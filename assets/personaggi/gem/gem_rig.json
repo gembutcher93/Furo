@@ -1,0 +1,2756 @@
+{
+ "animazioni": {
+  "camminata": {
+   "fotogrammi": [
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 0.0,
+      "perno": [
+       622.0,
+       509.0
+      ],
+      "rot": 0.0,
+      "scala_lunghezza": 0.0
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 0.0,
+      "perno": [
+       402.0,
+       509.0
+      ],
+      "rot": 0.0,
+      "scala_lunghezza": 0.0
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 6.0,
+      "perno": [
+       615.0,
+       509.0
+      ],
+      "rot": 0.0,
+      "scala_lunghezza": 0.043
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 6.0,
+      "perno": [
+       409.0,
+       509.0
+      ],
+      "rot": 3.142,
+      "scala_lunghezza": 0.043
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": 0.0
+     },
+     "file": "gem_camminata_f01.png",
+     "mano-dx": {
+      "perno": [
+       622.0,
+       509.0
+      ],
+      "tipo": "aperta"
+     },
+     "mano-sx": {
+      "perno": [
+       402.0,
+       509.0
+      ],
+      "tipo": "aperta"
+     },
+     "piedi": {
+      "dx": [
+       558.0,
+       512.0
+      ],
+      "sx": [
+       466.0,
+       512.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 40.0,
+      "perno": [
+       622.0,
+       558.0
+      ],
+      "rot": 1.571,
+      "scala_lunghezza": 0.299
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 40.0,
+      "perno": [
+       403.0,
+       461.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.299
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 44.0,
+      "perno": [
+       615.0,
+       515.0
+      ],
+      "rot": 1.43,
+      "scala_lunghezza": 0.306
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 44.0,
+      "perno": [
+       409.0,
+       504.0
+      ],
+      "rot": -1.711,
+      "scala_lunghezza": 0.306
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": 0.049
+     },
+     "file": "gem_camminata_f02.png",
+     "mano-dx": {
+      "perno": [
+       622.0,
+       598.0
+      ],
+      "tipo": "aperta"
+     },
+     "mano-sx": {
+      "perno": [
+       403.0,
+       421.0
+      ],
+      "tipo": "aperta"
+     },
+     "piedi": {
+      "dx": [
+       558.0,
+       450.0
+      ],
+      "sx": [
+       466.0,
+       574.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 56.0,
+      "perno": [
+       621.0,
+       578.0
+      ],
+      "rot": 1.571,
+      "scala_lunghezza": 0.423
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 56.0,
+      "perno": [
+       403.0,
+       441.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.423
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 62.0,
+      "perno": [
+       615.0,
+       517.0
+      ],
+      "rot": 1.471,
+      "scala_lunghezza": 0.431
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 62.0,
+      "perno": [
+       409.0,
+       502.0
+      ],
+      "rot": -1.67,
+      "scala_lunghezza": 0.431
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": 0.07
+     },
+     "file": "gem_camminata_f03.png",
+     "mano-dx": {
+      "perno": [
+       621.0,
+       634.0
+      ],
+      "tipo": "aperta"
+     },
+     "mano-sx": {
+      "perno": [
+       403.0,
+       384.0
+      ],
+      "tipo": "aperta"
+     },
+     "piedi": {
+      "dx": [
+       558.0,
+       425.0
+      ],
+      "sx": [
+       466.0,
+       599.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 40.0,
+      "perno": [
+       622.0,
+       558.0
+      ],
+      "rot": 1.571,
+      "scala_lunghezza": 0.299
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 40.0,
+      "perno": [
+       403.0,
+       461.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.299
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 44.0,
+      "perno": [
+       615.0,
+       515.0
+      ],
+      "rot": 1.43,
+      "scala_lunghezza": 0.306
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 44.0,
+      "perno": [
+       409.0,
+       504.0
+      ],
+      "rot": -1.711,
+      "scala_lunghezza": 0.306
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": 0.049
+     },
+     "file": "gem_camminata_f04.png",
+     "mano-dx": {
+      "perno": [
+       622.0,
+       598.0
+      ],
+      "tipo": "aperta"
+     },
+     "mano-sx": {
+      "perno": [
+       403.0,
+       421.0
+      ],
+      "tipo": "aperta"
+     },
+     "piedi": {
+      "dx": [
+       558.0,
+       450.0
+      ],
+      "sx": [
+       466.0,
+       574.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 0.0,
+      "perno": [
+       622.0,
+       509.0
+      ],
+      "rot": 1.571,
+      "scala_lunghezza": 0.0
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 0.0,
+      "perno": [
+       402.0,
+       509.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.0
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 6.0,
+      "perno": [
+       615.0,
+       509.0
+      ],
+      "rot": 0.0,
+      "scala_lunghezza": 0.043
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 6.0,
+      "perno": [
+       409.0,
+       509.0
+      ],
+      "rot": -3.142,
+      "scala_lunghezza": 0.043
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": 0.0
+     },
+     "file": "gem_camminata_f05.png",
+     "mano-dx": {
+      "perno": [
+       622.0,
+       509.0
+      ],
+      "tipo": "aperta"
+     },
+     "mano-sx": {
+      "perno": [
+       402.0,
+       509.0
+      ],
+      "tipo": "aperta"
+     },
+     "piedi": {
+      "dx": [
+       558.0,
+       512.0
+      ],
+      "sx": [
+       466.0,
+       512.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 40.0,
+      "perno": [
+       621.0,
+       461.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.299
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 40.0,
+      "perno": [
+       402.0,
+       558.0
+      ],
+      "rot": 1.571,
+      "scala_lunghezza": 0.299
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 44.0,
+      "perno": [
+       615.0,
+       504.0
+      ],
+      "rot": -1.43,
+      "scala_lunghezza": 0.306
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 44.0,
+      "perno": [
+       409.0,
+       515.0
+      ],
+      "rot": 1.711,
+      "scala_lunghezza": 0.306
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": -0.049
+     },
+     "file": "gem_camminata_f06.png",
+     "mano-dx": {
+      "perno": [
+       621.0,
+       421.0
+      ],
+      "tipo": "aperta"
+     },
+     "mano-sx": {
+      "perno": [
+       402.0,
+       598.0
+      ],
+      "tipo": "aperta"
+     },
+     "piedi": {
+      "dx": [
+       558.0,
+       574.0
+      ],
+      "sx": [
+       466.0,
+       450.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 56.0,
+      "perno": [
+       621.0,
+       441.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.423
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 56.0,
+      "perno": [
+       403.0,
+       578.0
+      ],
+      "rot": 1.571,
+      "scala_lunghezza": 0.423
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 62.0,
+      "perno": [
+       615.0,
+       502.0
+      ],
+      "rot": -1.471,
+      "scala_lunghezza": 0.431
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 62.0,
+      "perno": [
+       409.0,
+       517.0
+      ],
+      "rot": 1.67,
+      "scala_lunghezza": 0.431
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": -0.07
+     },
+     "file": "gem_camminata_f07.png",
+     "mano-dx": {
+      "perno": [
+       621.0,
+       384.0
+      ],
+      "tipo": "aperta"
+     },
+     "mano-sx": {
+      "perno": [
+       403.0,
+       634.0
+      ],
+      "tipo": "aperta"
+     },
+     "piedi": {
+      "dx": [
+       558.0,
+       599.0
+      ],
+      "sx": [
+       466.0,
+       425.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 40.0,
+      "perno": [
+       621.0,
+       461.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.299
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 40.0,
+      "perno": [
+       402.0,
+       558.0
+      ],
+      "rot": 1.571,
+      "scala_lunghezza": 0.299
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 44.0,
+      "perno": [
+       615.0,
+       504.0
+      ],
+      "rot": -1.43,
+      "scala_lunghezza": 0.306
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 44.0,
+      "perno": [
+       409.0,
+       515.0
+      ],
+      "rot": 1.711,
+      "scala_lunghezza": 0.306
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": -0.049
+     },
+     "file": "gem_camminata_f08.png",
+     "mano-dx": {
+      "perno": [
+       621.0,
+       421.0
+      ],
+      "tipo": "aperta"
+     },
+     "mano-sx": {
+      "perno": [
+       402.0,
+       598.0
+      ],
+      "tipo": "aperta"
+     },
+     "piedi": {
+      "dx": [
+       558.0,
+       574.0
+      ],
+      "sx": [
+       466.0,
+       450.0
+      ]
+     }
+    }
+   ],
+   "tela_px": 1024.0
+  },
+  "catena": {
+   "fotogrammi": [
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 143.0,
+      "perno": [
+       707.0,
+       817.0
+      ],
+      "rot": 2.512,
+      "scala_lunghezza": 1.077
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 58.0,
+      "perno": [
+       632.0,
+       632.0
+      ],
+      "rot": -0.91,
+      "scala_lunghezza": 0.439
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 138.0,
+      "perno": [
+       819.0,
+       735.0
+      ],
+      "rot": 2.512,
+      "scala_lunghezza": 0.964
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 63.0,
+      "perno": [
+       616.0,
+       694.0
+      ],
+      "rot": -1.326,
+      "scala_lunghezza": 0.442
+     },
+     "busto": {
+      "perno": [
+       717.0,
+       717.0
+      ],
+      "rot": 0.202
+     },
+     "file": "gem_catena_f01.png",
+     "mano-dx": {
+      "perno": [
+       591.0,
+       901.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       667.0,
+       586.0
+      ],
+      "tipo": "pugno"
+     },
+     "oggetto": "catena",
+     "piedi": {
+      "dx": [
+       766.0,
+       732.0
+      ],
+      "sx": [
+       668.0,
+       732.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 143.0,
+      "perno": [
+       684.0,
+       772.0
+      ],
+      "rot": 2.9,
+      "scala_lunghezza": 1.077
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 58.0,
+      "perno": [
+       633.0,
+       628.0
+      ],
+      "rot": -0.91,
+      "scala_lunghezza": 0.439
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 138.0,
+      "perno": [
+       818.0,
+       739.0
+      ],
+      "rot": 2.9,
+      "scala_lunghezza": 0.964
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 63.0,
+      "perno": [
+       617.0,
+       690.0
+      ],
+      "rot": -1.326,
+      "scala_lunghezza": 0.442
+     },
+     "busto": {
+      "perno": [
+       717.0,
+       717.0
+      ],
+      "rot": 0.243
+     },
+     "file": "gem_catena_f02.png",
+     "mano-dx": {
+      "perno": [
+       545.0,
+       807.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       668.0,
+       582.0
+      ],
+      "tipo": "pugno"
+     },
+     "oggetto": "catena",
+     "piedi": {
+      "dx": [
+       766.0,
+       732.0
+      ],
+      "sx": [
+       668.0,
+       732.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 143.0,
+      "perno": [
+       681.0,
+       720.0
+      ],
+      "rot": -2.996,
+      "scala_lunghezza": 1.077
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 58.0,
+      "perno": [
+       633.0,
+       628.0
+      ],
+      "rot": -0.91,
+      "scala_lunghezza": 0.439
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 138.0,
+      "perno": [
+       818.0,
+       740.0
+      ],
+      "rot": -2.996,
+      "scala_lunghezza": 0.964
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 63.0,
+      "perno": [
+       617.0,
+       689.0
+      ],
+      "rot": -1.326,
+      "scala_lunghezza": 0.442
+     },
+     "busto": {
+      "perno": [
+       717.0,
+       717.0
+      ],
+      "rot": 0.247
+     },
+     "file": "gem_catena_f03.png",
+     "mano-dx": {
+      "perno": [
+       539.0,
+       699.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       669.0,
+       582.0
+      ],
+      "tipo": "pugno"
+     },
+     "oggetto": "catena",
+     "piedi": {
+      "dx": [
+       766.0,
+       732.0
+      ],
+      "sx": [
+       668.0,
+       732.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 143.0,
+      "perno": [
+       700.0,
+       666.0
+      ],
+      "rot": -2.608,
+      "scala_lunghezza": 1.077
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 58.0,
+      "perno": [
+       632.0,
+       631.0
+      ],
+      "rot": -0.91,
+      "scala_lunghezza": 0.439
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 138.0,
+      "perno": [
+       819.0,
+       737.0
+      ],
+      "rot": -2.608,
+      "scala_lunghezza": 0.964
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 63.0,
+      "perno": [
+       617.0,
+       692.0
+      ],
+      "rot": -1.326,
+      "scala_lunghezza": 0.442
+     },
+     "busto": {
+      "perno": [
+       717.0,
+       717.0
+      ],
+      "rot": 0.215
+     },
+     "file": "gem_catena_f04.png",
+     "mano-dx": {
+      "perno": [
+       576.0,
+       593.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       668.0,
+       585.0
+      ],
+      "tipo": "pugno"
+     },
+     "oggetto": "catena",
+     "piedi": {
+      "dx": [
+       766.0,
+       732.0
+      ],
+      "sx": [
+       668.0,
+       732.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 143.0,
+      "perno": [
+       736.0,
+       620.0
+      ],
+      "rot": -2.221,
+      "scala_lunghezza": 1.077
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 58.0,
+      "perno": [
+       631.0,
+       637.0
+      ],
+      "rot": -0.91,
+      "scala_lunghezza": 0.439
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 138.0,
+      "perno": [
+       820.0,
+       730.0
+      ],
+      "rot": -2.221,
+      "scala_lunghezza": 0.964
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 63.0,
+      "perno": [
+       615.0,
+       699.0
+      ],
+      "rot": -1.326,
+      "scala_lunghezza": 0.442
+     },
+     "busto": {
+      "perno": [
+       717.0,
+       717.0
+      ],
+      "rot": 0.151
+     },
+     "file": "gem_catena_f05.png",
+     "mano-dx": {
+      "perno": [
+       649.0,
+       506.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       666.0,
+       591.0
+      ],
+      "tipo": "pugno"
+     },
+     "oggetto": "catena",
+     "piedi": {
+      "dx": [
+       766.0,
+       732.0
+      ],
+      "sx": [
+       668.0,
+       732.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 143.0,
+      "perno": [
+       784.0,
+       588.0
+      ],
+      "rot": -1.833,
+      "scala_lunghezza": 1.077
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 58.0,
+      "perno": [
+       629.0,
+       646.0
+      ],
+      "rot": -0.91,
+      "scala_lunghezza": 0.439
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 138.0,
+      "perno": [
+       820.0,
+       721.0
+      ],
+      "rot": -1.833,
+      "scala_lunghezza": 0.964
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 63.0,
+      "perno": [
+       614.0,
+       708.0
+      ],
+      "rot": -1.326,
+      "scala_lunghezza": 0.442
+     },
+     "busto": {
+      "perno": [
+       717.0,
+       717.0
+      ],
+      "rot": 0.065
+     },
+     "file": "gem_catena_f06.png",
+     "mano-dx": {
+      "perno": [
+       747.0,
+       449.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       665.0,
+       600.0
+      ],
+      "tipo": "pugno"
+     },
+     "oggetto": "catena",
+     "piedi": {
+      "dx": [
+       766.0,
+       732.0
+      ],
+      "sx": [
+       668.0,
+       732.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 143.0,
+      "perno": [
+       838.0,
+       574.0
+      ],
+      "rot": -1.446,
+      "scala_lunghezza": 1.077
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 58.0,
+      "perno": [
+       629.0,
+       656.0
+      ],
+      "rot": -0.91,
+      "scala_lunghezza": 0.439
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 138.0,
+      "perno": [
+       820.0,
+       711.0
+      ],
+      "rot": -1.446,
+      "scala_lunghezza": 0.964
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 63.0,
+      "perno": [
+       614.0,
+       718.0
+      ],
+      "rot": -1.326,
+      "scala_lunghezza": 0.442
+     },
+     "busto": {
+      "perno": [
+       717.0,
+       717.0
+      ],
+      "rot": -0.031
+     },
+     "file": "gem_catena_f07.png",
+     "mano-dx": {
+      "perno": [
+       855.0,
+       432.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       665.0,
+       610.0
+      ],
+      "tipo": "pugno"
+     },
+     "oggetto": "catena",
+     "piedi": {
+      "dx": [
+       766.0,
+       732.0
+      ],
+      "sx": [
+       668.0,
+       732.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 143.0,
+      "perno": [
+       887.0,
+       581.0
+      ],
+      "rot": -1.058,
+      "scala_lunghezza": 1.077
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 58.0,
+      "perno": [
+       629.0,
+       666.0
+      ],
+      "rot": -0.91,
+      "scala_lunghezza": 0.439
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 138.0,
+      "perno": [
+       819.0,
+       702.0
+      ],
+      "rot": -1.058,
+      "scala_lunghezza": 0.964
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 63.0,
+      "perno": [
+       614.0,
+       727.0
+      ],
+      "rot": -1.326,
+      "scala_lunghezza": 0.442
+     },
+     "busto": {
+      "perno": [
+       717.0,
+       717.0
+      ],
+      "rot": -0.123
+     },
+     "file": "gem_catena_f08.png",
+     "mano-dx": {
+      "perno": [
+       957.0,
+       456.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       665.0,
+       620.0
+      ],
+      "tipo": "pugno"
+     },
+     "oggetto": "catena",
+     "piedi": {
+      "dx": [
+       766.0,
+       732.0
+      ],
+      "sx": [
+       668.0,
+       732.0
+      ]
+     }
+    }
+   ],
+   "tela_px": 1434.0
+  },
+  "coltello": {
+   "fotogrammi": [
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 31.0,
+      "perno": [
+       615.0,
+       479.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.231
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 62.0,
+      "perno": [
+       424.0,
+       443.0
+      ],
+      "rot": -0.96,
+      "scala_lunghezza": 0.469
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 31.0,
+      "perno": [
+       615.0,
+       509.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.214
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 68.0,
+      "perno": [
+       409.0,
+       509.0
+      ],
+      "rot": -1.344,
+      "scala_lunghezza": 0.476
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": 0.0
+     },
+     "file": "gem_coltello_f01.png",
+     "mano-dx": {
+      "perno": [
+       615.0,
+       448.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       460.0,
+       392.0
+      ],
+      "tipo": "pugno"
+     },
+     "oggetto": "coltello",
+     "piedi": {
+      "dx": [
+       561.0,
+       527.0
+      ],
+      "sx": [
+       463.0,
+       527.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 1.0,
+      "perno": [
+       613.0,
+       507.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.006
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 62.0,
+      "perno": [
+       424.0,
+       438.0
+      ],
+      "rot": -0.96,
+      "scala_lunghezza": 0.469
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 7.0,
+      "perno": [
+       615.0,
+       514.0
+      ],
+      "rot": -1.855,
+      "scala_lunghezza": 0.05
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 68.0,
+      "perno": [
+       409.0,
+       505.0
+      ],
+      "rot": -1.344,
+      "scala_lunghezza": 0.476
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": 0.043
+     },
+     "file": "gem_coltello_f02.png",
+     "mano-dx": {
+      "perno": [
+       613.0,
+       506.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       460.0,
+       387.0
+      ],
+      "tipo": "pugno"
+     },
+     "oggetto": "coltello",
+     "piedi": {
+      "dx": [
+       561.0,
+       527.0
+      ],
+      "sx": [
+       463.0,
+       527.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 48.0,
+      "perno": [
+       612.0,
+       463.0
+      ],
+      "rot": -1.595,
+      "scala_lunghezza": 0.359
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 62.0,
+      "perno": [
+       424.0,
+       445.0
+      ],
+      "rot": -0.96,
+      "scala_lunghezza": 0.469
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 45.0,
+      "perno": [
+       615.0,
+       507.0
+      ],
+      "rot": -1.648,
+      "scala_lunghezza": 0.31
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 68.0,
+      "perno": [
+       409.0,
+       512.0
+      ],
+      "rot": -1.344,
+      "scala_lunghezza": 0.476
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": -0.024
+     },
+     "file": "gem_coltello_f03.png",
+     "mano-dx": {
+      "perno": [
+       611.0,
+       415.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       460.0,
+       394.0
+      ],
+      "tipo": "pugno"
+     },
+     "oggetto": "coltello",
+     "piedi": {
+      "dx": [
+       561.0,
+       527.0
+      ],
+      "sx": [
+       463.0,
+       527.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 133.0,
+      "perno": [
+       593.0,
+       382.0
+      ],
+      "rot": -1.622,
+      "scala_lunghezza": 1.001
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 62.0,
+      "perno": [
+       425.0,
+       458.0
+      ],
+      "rot": -0.96,
+      "scala_lunghezza": 0.469
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 114.0,
+      "perno": [
+       614.0,
+       494.0
+      ],
+      "rot": -1.751,
+      "scala_lunghezza": 0.799
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 68.0,
+      "perno": [
+       409.0,
+       525.0
+      ],
+      "rot": -1.344,
+      "scala_lunghezza": 0.476
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": -0.147
+     },
+     "file": "gem_coltello_f04.png",
+     "mano-dx": {
+      "perno": [
+       587.0,
+       249.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       461.0,
+       407.0
+      ],
+      "tipo": "pugno"
+     },
+     "oggetto": "coltello",
+     "piedi": {
+      "dx": [
+       561.0,
+       527.0
+      ],
+      "sx": [
+       463.0,
+       527.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 159.0,
+      "perno": [
+       588.0,
+       358.0
+      ],
+      "rot": -1.625,
+      "scala_lunghezza": 1.194
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 62.0,
+      "perno": [
+       425.0,
+       462.0
+      ],
+      "rot": -0.96,
+      "scala_lunghezza": 0.469
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 136.0,
+      "perno": [
+       613.0,
+       491.0
+      ],
+      "rot": -1.761,
+      "scala_lunghezza": 0.946
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 68.0,
+      "perno": [
+       410.0,
+       528.0
+      ],
+      "rot": -1.344,
+      "scala_lunghezza": 0.476
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": -0.183
+     },
+     "file": "gem_coltello_f05.png",
+     "mano-dx": {
+      "perno": [
+       579.0,
+       199.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       461.0,
+       411.0
+      ],
+      "tipo": "pugno"
+     },
+     "oggetto": "coltello",
+     "piedi": {
+      "dx": [
+       561.0,
+       527.0
+      ],
+      "sx": [
+       463.0,
+       527.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 95.0,
+      "perno": [
+       602.0,
+       418.0
+      ],
+      "rot": -1.616,
+      "scala_lunghezza": 0.712
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 62.0,
+      "perno": [
+       424.0,
+       452.0
+      ],
+      "rot": -0.96,
+      "scala_lunghezza": 0.469
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 83.0,
+      "perno": [
+       615.0,
+       500.0
+      ],
+      "rot": -1.726,
+      "scala_lunghezza": 0.578
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 68.0,
+      "perno": [
+       409.0,
+       519.0
+      ],
+      "rot": -1.344,
+      "scala_lunghezza": 0.476
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": -0.092
+     },
+     "file": "gem_coltello_f06.png",
+     "mano-dx": {
+      "perno": [
+       598.0,
+       323.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       460.0,
+       401.0
+      ],
+      "tipo": "pugno"
+     },
+     "oggetto": "coltello",
+     "piedi": {
+      "dx": [
+       561.0,
+       527.0
+      ],
+      "sx": [
+       463.0,
+       527.0
+      ]
+     }
+    }
+   ],
+   "tela_px": 1024.0
+  },
+  "corsa": {
+   "fotogrammi": [
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 26.0,
+      "perno": [
+       622.0,
+       509.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.192
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 26.0,
+      "perno": [
+       402.0,
+       509.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.192
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 6.0,
+      "perno": [
+       615.0,
+       509.0
+      ],
+      "rot": 0.0,
+      "scala_lunghezza": 0.043
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 6.0,
+      "perno": [
+       409.0,
+       509.0
+      ],
+      "rot": 3.142,
+      "scala_lunghezza": 0.043
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": 0.0
+     },
+     "file": "gem_corsa_f01.png",
+     "mano-dx": {
+      "perno": [
+       622.0,
+       484.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       402.0,
+       484.0
+      ],
+      "tipo": "pugno"
+     },
+     "piedi": {
+      "dx": [
+       558.0,
+       512.0
+      ],
+      "sx": [
+       466.0,
+       512.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 9.0,
+      "perno": [
+       621.0,
+       587.0
+      ],
+      "rot": 1.571,
+      "scala_lunghezza": 0.071
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 61.0,
+      "perno": [
+       403.0,
+       432.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.456
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 70.0,
+      "perno": [
+       615.0,
+       518.0
+      ],
+      "rot": 1.483,
+      "scala_lunghezza": 0.487
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 70.0,
+      "perno": [
+       409.0,
+       501.0
+      ],
+      "rot": -1.659,
+      "scala_lunghezza": 0.487
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": 0.079
+     },
+     "file": "gem_corsa_f02.png",
+     "mano-dx": {
+      "perno": [
+       621.0,
+       597.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       403.0,
+       371.0
+      ],
+      "tipo": "pugno"
+     },
+     "piedi": {
+      "dx": [
+       558.0,
+       414.0
+      ],
+      "sx": [
+       466.0,
+       610.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 24.0,
+      "perno": [
+       621.0,
+       619.0
+      ],
+      "rot": 1.571,
+      "scala_lunghezza": 0.18
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 75.0,
+      "perno": [
+       403.0,
+       400.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.565
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 98.0,
+      "perno": [
+       615.0,
+       521.0
+      ],
+      "rot": 1.508,
+      "scala_lunghezza": 0.687
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 98.0,
+      "perno": [
+       410.0,
+       498.0
+      ],
+      "rot": -1.633,
+      "scala_lunghezza": 0.687
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": 0.112
+     },
+     "file": "gem_corsa_f03.png",
+     "mano-dx": {
+      "perno": [
+       621.0,
+       643.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       403.0,
+       324.0
+      ],
+      "tipo": "pugno"
+     },
+     "piedi": {
+      "dx": [
+       558.0,
+       373.0
+      ],
+      "sx": [
+       466.0,
+       651.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 9.0,
+      "perno": [
+       621.0,
+       587.0
+      ],
+      "rot": 1.571,
+      "scala_lunghezza": 0.071
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 61.0,
+      "perno": [
+       403.0,
+       432.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.456
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 70.0,
+      "perno": [
+       615.0,
+       518.0
+      ],
+      "rot": 1.483,
+      "scala_lunghezza": 0.487
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 70.0,
+      "perno": [
+       409.0,
+       501.0
+      ],
+      "rot": -1.659,
+      "scala_lunghezza": 0.487
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": 0.079
+     },
+     "file": "gem_corsa_f04.png",
+     "mano-dx": {
+      "perno": [
+       621.0,
+       597.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       403.0,
+       371.0
+      ],
+      "tipo": "pugno"
+     },
+     "piedi": {
+      "dx": [
+       558.0,
+       414.0
+      ],
+      "sx": [
+       466.0,
+       610.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 26.0,
+      "perno": [
+       622.0,
+       509.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.192
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 26.0,
+      "perno": [
+       402.0,
+       509.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.192
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 6.0,
+      "perno": [
+       615.0,
+       509.0
+      ],
+      "rot": 0.0,
+      "scala_lunghezza": 0.043
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 6.0,
+      "perno": [
+       409.0,
+       509.0
+      ],
+      "rot": -3.142,
+      "scala_lunghezza": 0.043
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": 0.0
+     },
+     "file": "gem_corsa_f05.png",
+     "mano-dx": {
+      "perno": [
+       622.0,
+       484.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       402.0,
+       484.0
+      ],
+      "tipo": "pugno"
+     },
+     "piedi": {
+      "dx": [
+       558.0,
+       512.0
+      ],
+      "sx": [
+       466.0,
+       512.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 61.0,
+      "perno": [
+       621.0,
+       432.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.456
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 9.0,
+      "perno": [
+       403.0,
+       587.0
+      ],
+      "rot": 1.571,
+      "scala_lunghezza": 0.071
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 70.0,
+      "perno": [
+       615.0,
+       501.0
+      ],
+      "rot": -1.483,
+      "scala_lunghezza": 0.487
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 70.0,
+      "perno": [
+       409.0,
+       518.0
+      ],
+      "rot": 1.659,
+      "scala_lunghezza": 0.487
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": -0.079
+     },
+     "file": "gem_corsa_f06.png",
+     "mano-dx": {
+      "perno": [
+       621.0,
+       371.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       403.0,
+       597.0
+      ],
+      "tipo": "pugno"
+     },
+     "piedi": {
+      "dx": [
+       558.0,
+       610.0
+      ],
+      "sx": [
+       466.0,
+       414.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 75.0,
+      "perno": [
+       621.0,
+       400.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.565
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 24.0,
+      "perno": [
+       403.0,
+       619.0
+      ],
+      "rot": 1.571,
+      "scala_lunghezza": 0.18
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 98.0,
+      "perno": [
+       614.0,
+       498.0
+      ],
+      "rot": -1.508,
+      "scala_lunghezza": 0.687
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 98.0,
+      "perno": [
+       409.0,
+       521.0
+      ],
+      "rot": 1.633,
+      "scala_lunghezza": 0.687
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": -0.112
+     },
+     "file": "gem_corsa_f07.png",
+     "mano-dx": {
+      "perno": [
+       621.0,
+       324.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       403.0,
+       643.0
+      ],
+      "tipo": "pugno"
+     },
+     "piedi": {
+      "dx": [
+       558.0,
+       651.0
+      ],
+      "sx": [
+       466.0,
+       373.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 61.0,
+      "perno": [
+       621.0,
+       432.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.456
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 9.0,
+      "perno": [
+       403.0,
+       587.0
+      ],
+      "rot": 1.571,
+      "scala_lunghezza": 0.071
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 70.0,
+      "perno": [
+       615.0,
+       501.0
+      ],
+      "rot": -1.483,
+      "scala_lunghezza": 0.487
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 70.0,
+      "perno": [
+       409.0,
+       518.0
+      ],
+      "rot": 1.659,
+      "scala_lunghezza": 0.487
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": -0.079
+     },
+     "file": "gem_corsa_f08.png",
+     "mano-dx": {
+      "perno": [
+       621.0,
+       371.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       403.0,
+       597.0
+      ],
+      "tipo": "pugno"
+     },
+     "piedi": {
+      "dx": [
+       558.0,
+       610.0
+      ],
+      "sx": [
+       466.0,
+       414.0
+      ]
+     }
+    }
+   ],
+   "tela_px": 1024.0
+  },
+  "fermo": {
+   "fotogrammi": [
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 26.0,
+      "perno": [
+       622.0,
+       484.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.192
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 26.0,
+      "perno": [
+       402.0,
+       484.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.192
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 26.0,
+      "perno": [
+       615.0,
+       509.0
+      ],
+      "rot": -1.335,
+      "scala_lunghezza": 0.184
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 26.0,
+      "perno": [
+       409.0,
+       509.0
+      ],
+      "rot": -1.806,
+      "scala_lunghezza": 0.184
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": 0.0
+     },
+     "file": "gem_fermo_f01.png",
+     "mano-dx": {
+      "perno": [
+       622.0,
+       458.0
+      ],
+      "tipo": "aperta"
+     },
+     "mano-sx": {
+      "perno": [
+       402.0,
+       458.0
+      ],
+      "tipo": "aperta"
+     },
+     "piedi": {
+      "dx": [
+       561.0,
+       527.0
+      ],
+      "sx": [
+       463.0,
+       527.0
+      ]
+     }
+    }
+   ],
+   "tela_px": 1024.0
+  },
+  "guida": {
+   "fotogrammi": [
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 98.0,
+      "perno": [
+       605.0,
+       407.0
+      ],
+      "rot": -2.058,
+      "scala_lunghezza": 0.74
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 98.0,
+      "perno": [
+       419.0,
+       407.0
+      ],
+      "rot": -1.084,
+      "scala_lunghezza": 0.74
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 103.0,
+      "perno": [
+       615.0,
+       509.0
+      ],
+      "rot": -1.67,
+      "scala_lunghezza": 0.718
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 103.0,
+      "perno": [
+       409.0,
+       509.0
+      ],
+      "rot": -1.471,
+      "scala_lunghezza": 0.718
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": 0.0
+     },
+     "file": "gem_guida_f01.png",
+     "mano-dx": {
+      "perno": [
+       559.0,
+       320.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       465.0,
+       320.0
+      ],
+      "tipo": "pugno"
+     },
+     "oggetto": "volante",
+     "piedi": {
+      "dx": [
+       568.0,
+       297.0
+      ],
+      "sx": [
+       456.0,
+       297.0
+      ]
+     }
+    }
+   ],
+   "tela_px": 1024.0
+  },
+  "pugno": {
+   "fotogrammi": [
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 31.0,
+      "perno": [
+       615.0,
+       479.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.231
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 62.0,
+      "perno": [
+       424.0,
+       443.0
+      ],
+      "rot": -0.96,
+      "scala_lunghezza": 0.469
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 31.0,
+      "perno": [
+       615.0,
+       509.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.214
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 68.0,
+      "perno": [
+       409.0,
+       509.0
+      ],
+      "rot": -1.344,
+      "scala_lunghezza": 0.476
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": 0.0
+     },
+     "file": "gem_pugno_f01.png",
+     "mano-dx": {
+      "perno": [
+       615.0,
+       448.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       460.0,
+       392.0
+      ],
+      "tipo": "pugno"
+     },
+     "piedi": {
+      "dx": [
+       561.0,
+       527.0
+      ],
+      "sx": [
+       463.0,
+       527.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 1.0,
+      "perno": [
+       613.0,
+       507.0
+      ],
+      "rot": -1.571,
+      "scala_lunghezza": 0.006
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 62.0,
+      "perno": [
+       424.0,
+       438.0
+      ],
+      "rot": -0.96,
+      "scala_lunghezza": 0.469
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 7.0,
+      "perno": [
+       615.0,
+       514.0
+      ],
+      "rot": -1.855,
+      "scala_lunghezza": 0.05
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 68.0,
+      "perno": [
+       409.0,
+       505.0
+      ],
+      "rot": -1.344,
+      "scala_lunghezza": 0.476
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": 0.043
+     },
+     "file": "gem_pugno_f02.png",
+     "mano-dx": {
+      "perno": [
+       613.0,
+       506.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       460.0,
+       387.0
+      ],
+      "tipo": "pugno"
+     },
+     "piedi": {
+      "dx": [
+       561.0,
+       527.0
+      ],
+      "sx": [
+       463.0,
+       527.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 48.0,
+      "perno": [
+       612.0,
+       463.0
+      ],
+      "rot": -1.595,
+      "scala_lunghezza": 0.359
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 62.0,
+      "perno": [
+       424.0,
+       445.0
+      ],
+      "rot": -0.96,
+      "scala_lunghezza": 0.469
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 45.0,
+      "perno": [
+       615.0,
+       507.0
+      ],
+      "rot": -1.648,
+      "scala_lunghezza": 0.31
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 68.0,
+      "perno": [
+       409.0,
+       512.0
+      ],
+      "rot": -1.344,
+      "scala_lunghezza": 0.476
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": -0.024
+     },
+     "file": "gem_pugno_f03.png",
+     "mano-dx": {
+      "perno": [
+       611.0,
+       415.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       460.0,
+       394.0
+      ],
+      "tipo": "pugno"
+     },
+     "piedi": {
+      "dx": [
+       561.0,
+       527.0
+      ],
+      "sx": [
+       463.0,
+       527.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 133.0,
+      "perno": [
+       593.0,
+       382.0
+      ],
+      "rot": -1.622,
+      "scala_lunghezza": 1.001
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 62.0,
+      "perno": [
+       425.0,
+       458.0
+      ],
+      "rot": -0.96,
+      "scala_lunghezza": 0.469
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 114.0,
+      "perno": [
+       614.0,
+       494.0
+      ],
+      "rot": -1.751,
+      "scala_lunghezza": 0.799
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 68.0,
+      "perno": [
+       409.0,
+       525.0
+      ],
+      "rot": -1.344,
+      "scala_lunghezza": 0.476
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": -0.147
+     },
+     "file": "gem_pugno_f04.png",
+     "mano-dx": {
+      "perno": [
+       587.0,
+       249.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       461.0,
+       407.0
+      ],
+      "tipo": "pugno"
+     },
+     "piedi": {
+      "dx": [
+       561.0,
+       527.0
+      ],
+      "sx": [
+       463.0,
+       527.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 159.0,
+      "perno": [
+       588.0,
+       358.0
+      ],
+      "rot": -1.625,
+      "scala_lunghezza": 1.194
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 62.0,
+      "perno": [
+       425.0,
+       462.0
+      ],
+      "rot": -0.96,
+      "scala_lunghezza": 0.469
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 136.0,
+      "perno": [
+       613.0,
+       491.0
+      ],
+      "rot": -1.761,
+      "scala_lunghezza": 0.946
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 68.0,
+      "perno": [
+       410.0,
+       528.0
+      ],
+      "rot": -1.344,
+      "scala_lunghezza": 0.476
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": -0.183
+     },
+     "file": "gem_pugno_f05.png",
+     "mano-dx": {
+      "perno": [
+       579.0,
+       199.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       461.0,
+       411.0
+      ],
+      "tipo": "pugno"
+     },
+     "piedi": {
+      "dx": [
+       561.0,
+       527.0
+      ],
+      "sx": [
+       463.0,
+       527.0
+      ]
+     }
+    },
+    {
+     "avambraccio-dx": {
+      "lunghezza_px": 95.0,
+      "perno": [
+       602.0,
+       418.0
+      ],
+      "rot": -1.616,
+      "scala_lunghezza": 0.712
+     },
+     "avambraccio-sx": {
+      "lunghezza_px": 62.0,
+      "perno": [
+       424.0,
+       452.0
+      ],
+      "rot": -0.96,
+      "scala_lunghezza": 0.469
+     },
+     "braccio-sup-dx": {
+      "lunghezza_px": 83.0,
+      "perno": [
+       615.0,
+       500.0
+      ],
+      "rot": -1.726,
+      "scala_lunghezza": 0.578
+     },
+     "braccio-sup-sx": {
+      "lunghezza_px": 68.0,
+      "perno": [
+       409.0,
+       519.0
+      ],
+      "rot": -1.344,
+      "scala_lunghezza": 0.476
+     },
+     "busto": {
+      "perno": [
+       512.0,
+       512.0
+      ],
+      "rot": -0.092
+     },
+     "file": "gem_pugno_f06.png",
+     "mano-dx": {
+      "perno": [
+       598.0,
+       323.0
+      ],
+      "tipo": "pugno"
+     },
+     "mano-sx": {
+      "perno": [
+       460.0,
+       401.0
+      ],
+      "tipo": "pugno"
+     },
+     "piedi": {
+      "dx": [
+       561.0,
+       527.0
+      ],
+      "sx": [
+       463.0,
+       527.0
+      ]
+     }
+    }
+   ],
+   "tela_px": 1024.0
+  }
+ },
+ "appunti": "In studio: maglia bianca tipo jersey con 666 bordeaux, pantaloni neri, maniche corte. Capelli come Luca ma più scuri. Variante: maschera.",
+ "capelli": "corti",
+ "cartella": "gem",
+ "corpo_cm": {
+  "braccia": 8.0,
+  "seno": false,
+  "spalle": 46.0,
+  "spessore_busto": 23.0
+ },
+ "gioco": "FURO",
+ "ombra": "spostata di 6 cm a destra e 6 cm in basso rispetto al centro del corpo",
+ "personaggio": "Gem",
+ "pezzi": {
+  "lunghezza_riposo_px": {
+   "avambraccio": 133.0,
+   "braccio-sup": 143.0,
+   "gamba": 399.0
+  },
+  "nota": "ogni PNG dei pezzi ha il perno al centro della tela. Braccio e avambraccio sono disegnati verso l'alto (rotazione −π/2) con la lunghezza di riposo indicata: nel fotogramma ruotali con \"rot\" e allungali con \"scala_lunghezza\" (vista dall'alto, le braccia si accorciano in prospettiva).",
+  "tele_px": {
+   "avambraccio-dx": 512.0,
+   "avambraccio-sx": 512.0,
+   "braccio-sup-dx": 512.0,
+   "braccio-sup-sx": 512.0,
+   "busto": 512.0,
+   "capelli": 512.0,
+   "gamba-dx": 1024.0,
+   "gamba-sx": 1024.0,
+   "mano-dx-aperta": 512.0,
+   "mano-dx-pugno": 512.0,
+   "mano-sx-aperta": 512.0,
+   "mano-sx-pugno": 512.0,
+   "ombra": 512.0,
+   "piede-dx": 512.0,
+   "piede-sx": 512.0,
+   "testa": 512.0
+  }
+ },
+ "px_per_metro": 512.0,
+ "px_per_metro_pezzi": 128.0,
+ "scala_gioco": "nel gioco 1 m = 10 px: i disegni vanno rimpiccioliti di 51.2 volte",
+ "verso": "il personaggio guarda verso l'alto (−y); rotazioni in radianti, 0 = verso destra, positivo = orario"
+}

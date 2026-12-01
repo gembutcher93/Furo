@@ -1,0 +1,48 @@
+{
+ "nota": "avanti = verso l'alto; centro dell'oggetto = centro della tela",
+ "oggetti": {
+  "albero-grande": {
+   "chioma_m": 8.0,
+   "tela_px": 1638.0
+  },
+  "albero-medio": {
+   "chioma_m": 5.0,
+   "tela_px": 1024.0
+  },
+  "albero-piccolo": {
+   "chioma_m": 3.0,
+   "tela_px": 614.0
+  },
+  "ape-car": {
+   "larghezza_m": 1.29,
+   "lunghezza_m": 2.85,
+   "tela_px": 584.0
+  },
+  "auto-media": {
+   "larghezza_m": 1.78,
+   "lunghezza_m": 4.2,
+   "tela_px": 860.0
+  },
+  "panchina": {
+   "larghezza_m": 0.6,
+   "lunghezza_m": 1.8,
+   "tela_px": 369.0
+  },
+  "panda-4x4": {
+   "larghezza_m": 1.49,
+   "lunghezza_m": 3.38,
+   "tela_px": 692.0
+  },
+  "pickup": {
+   "larghezza_m": 1.8,
+   "lunghezza_m": 5.0,
+   "tela_px": 1024.0
+  },
+  "tetto-due-falde": {
+   "larghezza_m": 8.0,
+   "lunghezza_m": 10.0,
+   "tela_px": 2048.0
+  }
+ },
+ "px_per_metro": 128.0
+}

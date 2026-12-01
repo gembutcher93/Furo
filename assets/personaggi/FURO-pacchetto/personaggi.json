@@ -1,0 +1,217 @@
+{
+ "gioco": "FURO",
+ "tipo": "libreria-manichino",
+ "versione": 2,
+ "personaggi": [
+  {
+   "id": "gem",
+   "nome": "Gem",
+   "base": "gem",
+   "body": {
+    "sw": 46,
+    "td": 23,
+    "aw": 8,
+    "bust": false,
+    "hw": 0.152,
+    "hl": 0.2,
+    "cap": "corti"
+   },
+   "note": "In studio: maglia bianca tipo jersey con 666 bordeaux, pantaloni neri, maniche corte. Capelli come Luca ma più scuri. Variante: maschera."
+  },
+  {
+   "id": "luca",
+   "nome": "Luca",
+   "base": "luca",
+   "body": {
+    "sw": 50,
+    "td": 26,
+    "aw": 9.5,
+    "bust": false,
+    "hw": 0.158,
+    "hl": 0.205,
+    "cap": "corti"
+   },
+   "note": ""
+  },
+  {
+   "id": "vicky",
+   "nome": "Vicky",
+   "base": "vicky",
+   "body": {
+    "sw": 37,
+    "td": 19,
+    "aw": 6.5,
+    "bust": true,
+    "hw": 0.142,
+    "hl": 0.185,
+    "cap": "lunghi"
+   },
+   "note": ""
+  },
+  {
+   "id": "aldo",
+   "nome": "Aldo",
+   "base": "luca",
+   "body": {
+    "sw": 50,
+    "td": 26,
+    "aw": 9.5,
+    "bust": false,
+    "hw": 0.158,
+    "hl": 0.205,
+    "cap": "pelato"
+   },
+   "note": "Pelato, a volte con tatuaggi. Sta alla reception."
+  },
+  {
+   "id": "abitante-01",
+   "nome": "Abitante 1",
+   "base": "uomo",
+   "body": {
+    "sw": 46,
+    "td": 24,
+    "aw": 8.5,
+    "bust": false,
+    "hw": 0.155,
+    "hl": 0.2,
+    "cap": "corti"
+   },
+   "note": ""
+  },
+  {
+   "id": "abitante-02",
+   "nome": "Abitante 2",
+   "base": "uomo",
+   "body": {
+    "sw": 48,
+    "td": 25,
+    "aw": 8.5,
+    "bust": false,
+    "hw": 0.155,
+    "hl": 0.2,
+    "cap": "ricci"
+   },
+   "note": ""
+  },
+  {
+   "id": "abitante-03",
+   "nome": "Abitante 3",
+   "base": "donna",
+   "body": {
+    "sw": 43,
+    "td": 23,
+    "aw": 7,
+    "bust": true,
+    "hw": 0.145,
+    "hl": 0.19,
+    "cap": "lunghi"
+   },
+   "note": ""
+  },
+  {
+   "id": "abitante-04",
+   "nome": "Abitante 4",
+   "base": "robusto",
+   "body": {
+    "sw": 50,
+    "td": 30,
+    "aw": 10.5,
+    "bust": false,
+    "hw": 0.162,
+    "hl": 0.205,
+    "cap": "pelato"
+   },
+   "note": ""
+  },
+  {
+   "id": "abitante-05",
+   "nome": "Abitante 5",
+   "base": "uomo",
+   "body": {
+    "sw": 47,
+    "td": 24,
+    "aw": 8.5,
+    "bust": false,
+    "hw": 0.155,
+    "hl": 0.2,
+    "cap": "corti"
+   },
+   "note": ""
+  },
+  {
+   "id": "abitante-06",
+   "nome": "Abitante 6",
+   "base": "donna",
+   "body": {
+    "sw": 42,
+    "td": 22,
+    "aw": 7,
+    "bust": true,
+    "hw": 0.145,
+    "hl": 0.19,
+    "cap": "coda"
+   },
+   "note": ""
+  },
+  {
+   "id": "abitante-07",
+   "nome": "Abitante 7",
+   "base": "uomo",
+   "body": {
+    "sw": 44,
+    "td": 23,
+    "aw": 8.5,
+    "bust": false,
+    "hw": 0.155,
+    "hl": 0.2,
+    "cap": "cresta"
+   },
+   "note": ""
+  },
+  {
+   "id": "abitante-08",
+   "nome": "Abitante 8",
+   "base": "uomo",
+   "body": {
+    "sw": 46,
+    "td": 24,
+    "aw": 8.5,
+    "bust": false,
+    "hw": 0.155,
+    "hl": 0.2,
+    "cap": "pelato"
+   },
+   "note": ""
+  },
+  {
+   "id": "abitante-09",
+   "nome": "Abitante 9",
+   "base": "donna",
+   "body": {
+    "sw": 41,
+    "td": 22,
+    "aw": 7,
+    "bust": true,
+    "hw": 0.145,
+    "hl": 0.19,
+    "cap": "lunghi"
+   },
+   "note": ""
+  },
+  {
+   "id": "abitante-10",
+   "nome": "Abitante 10",
+   "base": "uomo",
+   "body": {
+    "sw": 50,
+    "td": 26,
+    "aw": 8.5,
+    "bust": false,
+    "hw": 0.155,
+    "hl": 0.2,
+    "cap": "ricci"
+   },
+   "note": ""
+  }
+ ]
+}

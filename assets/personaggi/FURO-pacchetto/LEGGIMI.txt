@@ -1,0 +1,41 @@
+FURO – pacchetto del manichino
+Creato il 01/12/2026 · tela base 1024 px
+Scala personaggi: 512 pixel = 1 metro (uguale in tutte le pose e in tutti i pezzi)
+Scala oggetti: 158 pixel = 1 metro (uguale per tutte le macchine e gli oggetti)
+Personaggi: Gem
+
+COSA C'È
+personaggi/<nome>/pezzi/            un PNG per ogni pezzo staccato: ombra, busto, testa, capelli,
+                                    braccio-sup, avambraccio, mano aperta e a pugno, piede, gamba (sx e dx).
+                                    Il perno è sempre al centro della tela. Braccia e avambracci partono
+                                    dal perno e salgono verso l'alto; la gamba scende.
+personaggi/<nome>/pose/<animazione>/  un PNG per fotogramma: fermo (1), camminata (8), corsa (8),
+                                    pugno (6), coltello (6), catena (8), guida (1), ko (1).
+                                    Catena e KO hanno una tela più grande, ma la scala è la stessa.
+personaggi/<nome>/<nome>_rig.json   perni, rotazioni e allungamenti di ogni fotogramma (per Claude Code / Godot).
+personaggi/<nome>/<nome>_scheda.txt corporatura e appunti su vestiti e capelli.
+oggetti/                            macchine, alberi, tetto, panchina, tutti alla stessa scala.
+personaggi.json                     la libreria: si reimporta nel manichino con "Importa…".
+
+COME DISEGNARE SULL'IPAD
+1. Apri lo ZIP dall'app File: si estrae da solo in una cartella.
+2. In Procreate importa il PNG (Importa, oppure trascinalo nella galleria): diventa una tela della stessa misura.
+3. Abbassa quel livello al 30% e bloccalo. Disegna su livelli nuovi, luce sempre da in alto a sinistra.
+4. Non ridimensionare e non spostare: il perno deve restare dov'è, altrimenti i pezzi non combaciano.
+5. Nascondi il manichino e lo sfondo, poi Condividi → PNG (così resta trasparente).
+6. Salva con lo STESSO nome dentro una cartella parallela che si chiama FURO-disegni, stesso percorso:
+      FURO-pacchetto/personaggi/gem/pezzi/gem_testa.png
+      FURO-disegni/personaggi/gem/pezzi/gem_testa.png
+7. Quello che non ridisegni lascialo fuori: al suo posto resta il manichino.
+8. Alla fine, nell'app File: tieni premuto su FURO-disegni → Comprimi, e passa lo ZIP a Claude Code.
+
+DUE MODI DI USARE I DISEGNI
+- PEZZI (consigliato): disegni ogni pezzo una volta sola e Godot lo muove con lo scheletro
+  seguendo il rig. Meno lavoro e animazioni morbide. Basta ridisegnare la cartella "pezzi".
+- POSE: ridisegni i fotogrammi a mano, uno per uno. Più lavoro, più carattere.
+  Ha senso solo per i momenti speciali (il colpo di catena, il KO), non per tutto.
+Si possono mischiare: pezzi per camminare e correre, pose disegnate per i colpi.
+
+NOMI DEI FILE
+<nome>_<animazione>_f01.png ... per le pose, <nome>_<pezzo>.png per i pezzi.
+Tutto minuscolo, niente spazi e niente accenti, così Godot e Claude Code li trovano senza errori.
