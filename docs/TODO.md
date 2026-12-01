@@ -1,0 +1,76 @@
+# FURO – lavoro da fare (versione 0.12 in poi)
+
+> **Dalla 0.20 la web app è congelata come versione di prova.** Qui sotto resta la lista storica: le fasi non ancora fatte passano al gioco in Godot. Sulla web app solo correzioni di bug.
+
+Fai le fasi in ordine. Alla fine di ogni fase: build, smoke test, screenshot guardati, commit, e un riassunto breve a Gem di cosa è cambiato e cosa provare sul telefono. Se una posizione non è chiara dagli screenshot, chiedi a Gem invece di indovinare.
+
+## Fase 1 – Mappa: posizioni, locali mancanti, grafica
+
+### Correzioni di posizione (screenshot `docs/riferimenti/studio-farmacia-bar-nazionale.jpg`)
+Lo screenshot è del gioco, con i segni di Gem.
+- **Porta dello studio Podere 173** (segno azzurro): sulla parete ovest del palazzo in fondo al braccio sinistro del vicolo a T, non sulla testata del vicolo dove è ora (`D.MS[0]`, `STUDIO` in story.js).
+- **Farmacia** (segno verde): spostala sull'altro lato dell'angolo, sul fronte della strada principale a destra (est) dell'imbocco del vicolo. Ora è proprio sull'angolo.
+- **Bar Nazionale** (segno viola, nuovo): bar gelateria storico, sul fronte della strada principale a sinistra (ovest) dell'imbocco del vicolo. Interno da bar-gelateria vecchio stile (bancone con vetrina dei gelati, tavolini).
+
+### Locali mancanti da aggiungere (con l'IIFE in cima a shops.js come modello)
+- **La Centrale** (`via-roma-la-centrale.jpg`, il bicchiere arancione): bar su via Roma, lato sud, poco dopo Manunta Sport Abbigliamento. È il ritrovo dei giovani di Ozieri: dentro e davanti all'ingresso tanti ragazzi (pedoni fermi a gruppi, musica). Ci vanno agganciati incontri e lavoretti, e sarà un luogo di missioni.
+- **Manunta Sport Abbigliamento** e **L'Isola fiorita di Pietro Amati** (fioraio) su via Roma, se mancano.
+- Piazza Garibaldi (`piazza-garibaldi-cardinale-torino-armeria.jpg`, segni di Gem):
+  - arancione = ingresso del **Cardinale caffè** (bar). Attenzione: l'etichetta di Google sta più in alto, l'ingresso vero è il segno arancione;
+  - viola = **Caffè Torino**: il quadrato bianco è il suo **gazebo aperto**, con tavolini all'esterno. Quando il giocatore ci passa sotto il tetto del gazebo diventa trasparente e si vedono i tavoli (stesso trucco della chioma degli alberi). L'ingresso del bar è nel palazzo, nell'angolo segnato;
+  - verde = **Armeria**: negozio dove si comprano le armi (vedi fase 4);
+  - rosso = **Manunta Sport Calzature** (negozio di scarpe).
+
+### Ponte dei Manunta (`ponte-dei-manunta.jpg`)
+Via Roma (linea verde) in quel punto è un **ponte**. La strada rossa sale da sud, passa **sotto** il ponte, fa un tornante a U secco in salita e si ricollega a via Roma più a est. Nel punto d'incrocio le due strade **non sono collegate**: sul marciapiede del ponte c'è una ringhiera/griglia.
+Serve un sistema a livelli:
+- tratti di strada marcati come "ponte" (livello 1) e "sotto" (livello 0); il livello di giocatore, auto, pedoni e polizia dipende da dove sono entrati;
+- chi è sul ponte non può scendere sulla strada rossa (ringhiera) e viceversa; collisioni e A* della polizia rispettano i livelli;
+- disegno: la strada di sotto è disegnata prima, il ponte dopo, con ombra; chi passa sotto è coperto dal ponte (o il ponte si fa trasparente sopra di lui).
+Fallo generico: se Gem segnala altri ponti o sottopassi, si riusa.
+
+### Grafica delle aree
+Le aree speciali oggi sono rettangoli pieni. Disegnale come sono davvero, con cache su canvas:
+- campi da calcio: erba a strisce, linee bianche (perimetro, metà campo, cerchio, aree, dischetti), porte con rete;
+- campi da tennis, basket, pallavolo con le loro linee e reti;
+- parcheggi con gli stalli; piscine con acqua e bordo; cimiteri con viali e tombe; piazze con pavimentazione; giardini con aiuole e panchine; distributori di benzina con pensilina e pompe.
+Usa i tag OSM che hai in `D` (guarda come sono codificate le aree in core.js); dove il tag non basta, chiedi a Gem.
+
+## Fase 2 – Lo studio Podere 173
+
+Nello studio lavorano in tre: **Gem** (la sua postazione è quella più in alto, lasciala così), **Luca** e **Vittoria** (nuova, va aggiunta).
+- Ognuno alla sua postazione, con più vita: lavorano sul cliente, si alzano, vanno al lavandino o alla reception, chiacchierano, battute diverse quando il protagonista passa vicino.
+- Ufficialmente "non c'entrano" con la rivolta (devono restare anonimi), ma in realtà sono tutti dello stesso gruppo: lascialo trasparire con battute e sguardi, e più avanti con la storia.
+- Chiedi a Gem com'è Vittoria (aspetto) e dove sta la sua postazione prima di disegnarla. Luca oggi è troppo neutro: dagli personalità (sempre positiva).
+
+## Fase 3 – Pullman e viaggio rapido
+
+Dati: `data/fermate.json` (111 fermate ARST vere, con linee). Screenshot delle fermate principali di Ozieri in `docs/riferimenti/fermata-*.jpg`.
+- Fermate visibili sulla mappa (palina, pensilina dove c'è), sulla minimappa e sulla mappa grande. Le più importanti: Ozieri Piazza San Sebastiano (capolinea), Guardia di Finanza (la "fermata del 46"), Via Roma – Le Grazie, Bivio Stazione, Chilivani FS, San Nicola, Tula Municipio, Nughedu San Nicolò, Ardara, Mores, Ploaghe.
+- Viaggio rapido: vai alla fermata, paghi il biglietto (1,30–3 € secondo la distanza), scegli la destinazione **solo tra le fermate raggiungibili con le linee reali** (es. 9216 Ozieri–Fraigas–Tula–Erula, 761 Sassari–Mores–Ozieri–Nughedu, 9218 Ozieri–Ardara, 9207 Chilivani–Bono, 9213 Ozieri–Pattada, 754/712 Ploaghe), arriva il pullman, sali, breve viaggio accelerato lungo la strada vera (5 secondi circa), scendi a destinazione.
+- Con stelle della polizia attive il pullman non ti fa salire.
+- Pullman blu generici (senza marchi) che girano nel traffico sulle strade principali e si fermano alle fermate.
+
+## Fase 4 – Armi e combattimento
+
+- **Balentes**: alcuni pedoni "ambigui" (un nuovo temperamento) in rissa tirano fuori il coltello. I tranquilli scappano come ora.
+- Armi nuove in `WEAPONS`, nello zaino e nella ruota delle armi:
+  - **catena**: più lunga della leppa, colpo a frusta ad arco, può prendere due persone. È l'arma "da Ozieri" (si diceva che gli ozieresi nelle risse picchiassero con le catene);
+  - **spranga** e **mazza da baseball**: lente ma pesanti;
+  - **resolza**: il coltello pattadese, più forte della leppa;
+  - **guanto del pugilatore** (leggendaria, dalle missioni arcane): pugno che manda a terra con un colpo, colpo caricato che spinge via chi è intorno;
+  - il revolver Broccu resta bloccato finché la storia non lo dà.
+- **Armeria** di piazza Garibaldi: interno da armeria, vende catena, spranga, mazza, resolza (prezzi da gioco). La ruota delle armi diventa a più spicchi.
+- Ogni arma ha un'animazione di attacco sua in `drawPerson`.
+
+## Fase 5 – Missioni della storia
+
+Dalla bibbia (`docs/bibbia.md`). Oggi esiste solo la missione 1 (`M1` in story.js). Generalizza il sistema delle missioni (tabella di passi, obiettivi, dialoghi, condizioni) e implementa gli atti uno alla volta, chiedendo conferma a Gem a fine di ogni atto.
+
+## Fase 6 – Missioni arcane, prima parte
+
+Dal documento `docs/missioni-arcane.md`:
+- ciclo giorno e notte (luce, lampioni, fari delle auto);
+- lo "sguardo antico" (tasto vicino ai siti: schermo scuro, segni a semicerchi concentrici che brillano);
+- il diario nello zaino;
+- Tziu Bainzu (personaggio inventato) e la Grotta di San Michele (in mappa a lat 40.5806, lon 9.0042, tra via San Michele e via Altana) come interno esplorabile: sale e cunicoli, stalattiti, una domus de janas, il vaso rotto da ricomporre.
