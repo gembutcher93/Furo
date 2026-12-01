@@ -56,11 +56,15 @@ C:\Godot\Godot.exe --path . -- --shot=C:/Progetti/furo-godot/tools/shots/x.png [
 
 ## Esportazione Android
 
-Preset "Android" in `export_presets.cfg`: debug, arm64, nome FURO, pacchetto `it.furo.othieri`, icona `assets/icon-192.png`, orientamento orizzontale (sensore). Il JSON va incluso (`include_filter`). Servono JDK 17 e Android SDK, impostati in Editor → Impostazioni editor → Export → Android. Poi:
+Preset "Android" in `export_presets.cfg`: debug, solo arm64, nome FURO, pacchetto `it.furo.othieri` (confermato da Gem), icona `assets/icon-192.png`, orientamento orizzontale a sensore. Il JSON va incluso (`include_filter`). Nel progetto è attiva la compressione texture ETC2/ASTC, che Android richiede.
+
+Impostazioni dell'editor (Export → Android): JDK `C:/Program Files/Eclipse Adoptium/jdk-17.0.21.10002-hotspot` (il JBR di Android Studio è Java 25, non usarlo), SDK `C:/Users/morbo/AppData/Local/Android/Sdk` (build-tools 35/36.1/37, platform 36), keystore di debug in `%APPDATA%/Godot/keystores/debug.keystore`.
+
+**Niente deploy via USB**: Gem installa l'APK a mano. Si esporta solo così:
 ```
-C:\Godot\Godot.exe --headless --path . --export-debug Android build/FURO.apk
-adb install -r build/FURO.apk
+C:\Godot\Godot.exe --headless --path . --export-debug Android build/furo-debug.apk
 ```
+Il risultato pesa circa 32 MB (`mappa.json` 4,8 MB, il resto è soprattutto il motore).
 
 ## Prestazioni (misurate)
 

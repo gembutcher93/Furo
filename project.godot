@@ -51,4 +51,5 @@ common/physics_ticks_per_second=60
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="mobile"
 textures/canvas_textures/default_texture_filter=1
+textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.533, 0.62, 0.314, 1)
