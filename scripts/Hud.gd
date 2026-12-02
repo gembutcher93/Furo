@@ -43,7 +43,7 @@ func _ready() -> void:
 	var sb := StyleBoxFlat.new(); sb.bg_color = Ctx.col("#0e0f11"); sb.border_color = Ctx.col(LINE); sb.set_border_width_all(1); sb.set_corner_radius_all(10); sb.content_margin_left = 12; sb.content_margin_right = 12
 	nome_edit.add_theme_stylebox_override("normal", sb); nome_edit.add_theme_stylebox_override("focus", sb)
 	add_child(nome_edit)
-	stemma = _senza_grigio(load("res://assets/logo/furo-stemma.png"))
+	stemma = load("res://assets/logo/furo-stemma-menu.png")  # già senza fondo grigio (tools: preparato con PIL)
 
 ## i PNG del logo hanno lo sfondo grigio: si toglie al caricamento come keyOut della web app
 static func _senza_grigio(t: Texture2D) -> Texture2D:

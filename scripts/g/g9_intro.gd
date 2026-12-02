@@ -979,7 +979,7 @@ func _boot(x: Ctx, w: float, h: float, hud) -> void:
 	var g := Ctx.radial(w / 2, h * .38, 0, w / 2, h * .38, maxf(w, h) * .62)
 	g.add_color_stop(0, "#5a2410"); g.add_color_stop(.45, "#2a0f08"); g.add_color_stop(.8, "#0b0606"); g.add_color_stop(1, "#0b0606")
 	x.fill_style = g; x.fill_rect(0, 0, w, h)
-	if boot_logo == null: boot_logo = hud._senza_grigio(load("res://assets/logo/furo-simbolo.png"))
+	if boot_logo == null: boot_logo = load("res://assets/logo/furo-simbolo-boot.png")
 	var lw := minf(minf(w * .7, h * .46), 360.0); var tot := lw + 6 + 18 + 22 + 24 + 6 + 16
 	var y := h / 2 - tot / 2
 	x.composite("lighter"); x.global_alpha = .35; x.draw_image(soft("255,140,40"), w / 2 - lw * .7, y - lw * .2, lw * 1.4, lw * 1.4); x.global_alpha = 1; x.composite("source-over")

@@ -9,7 +9,7 @@ func _ready() -> void:
 	# la mappa si legge in un thread mentre si vede la schermata iniziale (sul telefono ci vogliono secondi)
 	G.attach_base(mondo)
 	G.boot_open = true
-	_t0 = Time.get_ticks_msec()
+	_t0 = Time.get_ticks_msec(); print("Main: _ready a %d ms dall'apertura" % _t0)
 	_carico = WorkerThreadPool.add_task(func() -> void: G.carica(); G._prepara_blocchi(), true, "mappa")
 var _carico := -1
 var _t0 := 0
