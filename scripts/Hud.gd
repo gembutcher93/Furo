@@ -72,13 +72,19 @@ func _area() -> void:
 	if not DisplayServer.is_touchscreen_available(): ins = Vector4.ZERO
 
 func _process(dt: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_hud_process(dt)
+	G.pp["hud"] = G.pp.get("hud", 0) + Time.get_ticks_usec() - t0
+	hud_us = Time.get_ticks_usec() - t0
+var hud_us := 0
+func _hud_process(dt: float) -> void:
 	_t += dt
 	W = size.x; H = size.y; _area()
 	G.bW = W; G.bH = H
 	RenderingServer.canvas_item_clear(_it); x.reset(); hits.clear()
 	_nome_vis = false
 	_disegna()
-	x.flush()
+	var f0 := Time.get_ticks_usec(); x.flush(); G.pp["h_flush"] = G.pp.get("h_flush", 0) + Time.get_ticks_usec() - f0
 	# il campo del nome si mostra/nasconde solo quando cambia: nasconderlo toglie il fuoco e Android chiude la tastiera
 	if nome_edit.visible != _nome_vis:
 		nome_edit.visible = _nome_vis
@@ -90,9 +96,44 @@ func _disegna() -> void:
 		return
 	if G.menu_on(): _menu(); return
 	if G.started:
-		_schermo()
-		_hud()
-	_sovrapposti()
+		var a := Time.get_ticks_usec(); _schermo(); var b := Time.get_ticks_usec(); G.pp["h_schermo"] = G.pp.get("h_schermo", 0) + b - a
+		_hud(); a = Time.get_ticks_usec(); G.pp["h_hud"] = G.pp.get("h_hud", 0) + a - b
+	var c := Time.get_ticks_usec(); _sovrapposti(); G.pp["h_sovr"] = G.pp.get("h_sovr", 0) + Time.get_ticks_usec() - c
+	_versione()
+
+# ------------------------------------------------------------------ pannello di debug: 5 tocchi veloci sulla versione in basso a sinistra
+var dbg_on := false
+var _tocchi: Array = []
+var _campioni: Array = []  # [ms, dt ms, update µs, render µs] degli ultimi 2 s
+func _versione() -> void:
+	var s := "v" + Furo.VERSIONE
+	var r := Rect2(ins.x + 2, H - ins.w - 18, tw(s, "600 10px Rubik") + 14, 18)
+	t(s, r.position.x + 7, r.get_center().y, "600 10px Rubik", "rgba(255,255,255,.35)", 0, 1)
+	hit(r, func(_p) -> void:
+		var ora := Time.get_ticks_msec()
+		_tocchi.append(ora); _tocchi = _tocchi.filter(func(v): return ora - v < 1500)
+		if _tocchi.size() >= 5:
+			_tocchi.clear(); dbg_on = not dbg_on
+			RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), dbg_on))
+	if not dbg_on: return
+	var ora := Time.get_ticks_msec()
+	_campioni.append([ora, get_process_delta_time() * 1000.0, G.ultimo_us.x, G.ultimo_us.y, hud_us])
+	while _campioni.size() and ora - _campioni[0][0] > 2000: _campioni.pop_front()
+	var med := 0.0; var peg := 0.0; var up := 0.0; var re := 0.0; var hu := 0.0
+	for c in _campioni: med += c[1]; peg = maxf(peg, c[1]); up += c[2]; re += c[3]; hu += c[4]
+	var n := maxf(1, _campioni.size()); med /= n; up /= n * 1000.0; re /= n * 1000.0; hu /= n * 1000.0
+	var vp := get_viewport().get_viewport_rid()
+	var righe := [
+		"%d fps" % Engine.get_frames_per_second(),
+		"fotogramma %.1f ms · peggiore %.1f" % [med, peg],
+		"logica %.1f · mondo %.1f · HUD %.1f ms" % [up, re, hu],
+		"GPU %.1f ms · CPU render %.1f ms" % [RenderingServer.viewport_get_measured_render_time_gpu(vp), RenderingServer.viewport_get_measured_render_time_cpu(vp)],
+		"%d draw call" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		"auto %d · pedoni %d" % [G.cars.size(), G.peds.size()],
+		"%s · %s" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()]]
+	var pr := Rect2(ins.x + 10, H - ins.w - 30 - righe.size() * 15 - 10, 230, righe.size() * 15 + 10)
+	rr(pr, 8, "rgba(0,0,0,.7)")
+	for i in righe.size(): t(righe[i], pr.position.x + 8, pr.position.y + 5 + i * 15 + 7, "600 11px Rubik", "#7be38f", 0, 1)
 
 var _nome_vis := false
 var _nome_rect := Rect2()
@@ -279,12 +320,12 @@ func _hud() -> void:
 		t(G.weapon_label(), px + 9, yy + 14, "700 12px Rubik", SUN, 0, 0)
 	hit(r, func(_p) -> void: tl_open = not tl_open; G.sfx("tick"))
 	# obiettivo
-	_obiettivo(px, py + (150.0 if tl_open else 84.0) - 10 + 10)
+	var o0 := Time.get_ticks_usec(); _obiettivo(px, py + (150.0 if tl_open else 84.0) - 10 + 10); G.pp["h_obiet"] = G.pp.get("h_obiet", 0) + Time.get_ticks_usec() - o0
 	# minimappa
 	if not inside:
 		var mr := Rect2(W - ins.z - 10 - 118, 10 + ins.y, 118, 118)
 		x.save(); x.begin_path(); x.round_rect(mr.position.x, mr.position.y, 118, 118, 14); x.clip()
-		x.translate(mr.position.x, mr.position.y); G.draw_mini(x, 118); x.restore()
+		var m0 := Time.get_ticks_usec(); x.translate(mr.position.x, mr.position.y); G.draw_mini(x, 118); x.restore(); G.pp["h_mini"] = G.pp.get("h_mini", 0) + Time.get_ticks_usec() - m0
 		rr(mr, 14, null, "rgba(255,255,255,.35)", 2)
 		hit(mr, func(_p) -> void: G.toggle_big())
 	# zaino, pausa, zoom

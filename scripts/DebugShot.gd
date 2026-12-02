@@ -13,6 +13,7 @@ var _fps: Array[float] = []
 var _avvio := 0
 var _t := 0.0
 var _log_t := 0.0
+var _picchi := 0
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -30,7 +31,11 @@ func _process(dt: float) -> void:
 	if _frame == 2:
 		_avvio = Time.get_ticks_msec()
 		_prepara()
+	# regime: misure azzerate dopo il primo terzo (lì ci sono le costruzioni iniziali); i picchi si contano a parte
+	if _frame == 2 + _attesa / 3:
+		G.pp.clear(); G.prof = [0, 0, 0]; _fps.clear()
 	if _frame > 10: _fps.append(dt)
+	if _frame > 2 + _attesa / 3 and dt > 0.025: _picchi += 1
 	if _args.has("scrivi"): _prova_scrittura()
 	if _frame > 2:
 		_t += dt
@@ -56,12 +61,15 @@ func _process(dt: float) -> void:
 			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), _avvio])
 		var n: int = maxi(1, G.prof[2])
 		if _args.has("atlante"): G.rit_atlas.get_texture().get_image().save_png(_args.atlante)
-		print("DebugShot: update %.1f ms · render %.1f ms per fotogramma" % [G.prof[0] / 1000.0 / n, G.prof[1] / 1000.0 / n])
+		print("DebugShot: update %.1f ms · render %.1f ms per fotogramma · %d fotogrammi oltre 25 ms" % [G.prof[0] / 1000.0 / n, G.prof[1] / 1000.0 / n, _picchi])
 		for k in G.pp: print("  %s %.2f ms" % [k, G.pp[k] / 1000.0 / n])
 		get_tree().quit()
 
 func _prepara() -> void:
 	G.debug_prepara(_args)
+	if _args.has("pannello"):  # come 5 tocchi sulla versione
+		var hud = get_tree().root.get_node("Main/HUD/Hud")
+		hud.dbg_on = true; RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 
 ## --fai=creatore --scrivi=Nome: tocca il campo del nome come un dito, scrive con la tastiera e controlla che il fuoco resti
 func _prova_scrittura() -> void:

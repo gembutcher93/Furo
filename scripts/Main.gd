@@ -39,6 +39,7 @@ func _process(delta: float) -> void:
 	if not coperto: G.render()
 	var t2 := Time.get_ticks_usec()
 	G.prof[0] += t1 - t0; G.prof[1] += t2 - t1; G.prof[2] += 1
+	G.ultimo_us = Vector2i(t1 - t0, t2 - t1)
 	camera.position = Vector2(G.cam_x, G.cam_y)
 	camera.zoom = Vector2(G.cam_z, G.cam_z) * G.camera_scala()
 	camera.ignore_rotation = false

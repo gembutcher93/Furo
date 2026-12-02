@@ -740,7 +740,12 @@ var vx1 := 0.0
 var vy1 := 0.0
 func vis(o) -> bool: return o.x > vx0 - 60 and o.x < vx1 + 60 and o.y > vy0 - 60 and o.y < vy1 + 60
 func vis_r(o, r: float) -> bool: return o.x > vx0 - r and o.x < vx1 + r and o.y > vy0 - r and o.y < vy1 + r
+var _pt0 := 0
+## misura a sezioni di render() (finiscono in pp come r_*, le stampa DebugShot)
+func _pt(k: String) -> void:
+	var t := Time.get_ticks_usec(); pp[k] = pp.get(k, 0) + t - _pt0; _pt0 = t
 func render() -> void:
+	_pt0 = Time.get_ticks_usec()
 	for z in dyn: RenderingServer.canvas_item_clear((dyn[z] as Ctx).item); (dyn[z] as Ctx).reset()
 	if INT:
 		render_interior(); mondo_visibile(false)
@@ -750,8 +755,11 @@ func render() -> void:
 	var z := cam_z
 	var hw := W / (2 * z); var hh := H / (2 * z)
 	vx0 = cam_x - hw; vy0 = cam_y - hh; vx1 = cam_x + hw; vy1 = cam_y + hh
+	vista = Rect2(vx0, vy0, vx1 - vx0, vy1 - vy0)
 	draw_ground(dyn[Z_TERRENO], vx0, vy0, vx1, vy1)
+	_pt("r_terreno")
 	_blocchi(vx0, vy0, vx1, vy1)
+	_pt("r_blocchi")
 	stamp += 1
 	var cells: Array = []
 	for cy in range(floori(vy0 / CS), floori(vy1 / CS) + 1):
@@ -771,6 +779,7 @@ func render() -> void:
 		if c.lv == 0 and vis(c): draw_car(xs, c)
 	var p_under: bool = not player.in_car and player.lv == 0
 	if p_under: draw_ped(xs, player, true)
+	_pt("r_sotto")
 	for c in cells:
 		for B: Bridge in bridge_grid.get(c[0], EMPTY):
 			if B.st != stamp: B.st = stamp; draw_bridge(dyn[Z_PONTI], B)
@@ -789,6 +798,7 @@ func render() -> void:
 		if c.lv != 0 and vis(c): draw_car(xm, c)
 	for d in DECOR:
 		if d.has("hi") and vis_r(d, d.r): d.hi.call(xm)
+	_pt("r_mezzo")
 	# palazzi dei portici (trasparenti quando ci passi sotto) e soletta
 	var xt: Ctx = dyn[Z_TETTI_DIN]
 	for P: Portico in PORTICI:
@@ -803,15 +813,19 @@ func render() -> void:
 		if P.open > .02 and vis_r(P, P.r): draw_portico_top(xt, P)
 	for t: F in TETTOIE:
 		if t.bb[2] > vx0 and t.bb[0] < vx1 and t.bb[3] > vy0 and t.bb[1] < vy1: draw_tettoia(dyn[Z_TETTOIE], t)
+	_pt("r_portici")
 	draw_animals(dyn[Z_ANIMALI])
 	draw_canopy(cells)
+	_pt("r_alberi")
 	var hc := HCELL
 	(dyn[Z_RILIEVO] as Ctx).draw_image(ril.get_texture(), -hc / 2, -hc / 2, HG.w * hc, HG.h * hc)
 	var xg: Ctx = dyn[Z_GIOCATORE]
 	if not player.in_car and not p_under: draw_ped(xg, player, true)
 	story_draw_top(xg)
 	draw_labels(dyn[Z_ETICHETTE])
+	_pt("r_sopra")
 	for zz in dyn: (dyn[zz] as Ctx).flush()
+	_pt("r_flush")
 
 var _mondo_vis := true
 func mondo_visibile(v: bool) -> void:

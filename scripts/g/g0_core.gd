@@ -834,6 +834,14 @@ func step_car2(c: E, inp: Dictionary, dt: float) -> void:
 	fs = clamp_(fs, -130, c.max + 90)
 	var sf := minf(1, absf(fs) / 110) * signf(fs)
 	var na: float = c.a + inp.steer * (3.6 if inp.hand else 2.7) * sf * dt
+	# traffico lontano dallo schermo: fisica semplificata, una sola prova al centro invece di 8 punti per 2-3 volte
+	# (G0.6: Gem ha dato il permesso; vicino al giocatore resta tutto come la web app)
+	if c.ai == "traffic" and c != player.in_car and lontano(c):
+		var gl := exp(-9.0 * dt); var fx2 := cos(na); var fy2 := sin(na)
+		var vx2 := fx2 * fs + lx * gl; var vy2 := fy2 * fs + ly * gl
+		var nx2 := c.x + vx2 * dt; var ny2 := c.y + vy2 * dt
+		if not car_blocked(nx2, ny2):
+			c.a = na; c.vx = vx2; c.vy = vy2; c.x = nx2; c.y = ny2; c.sp = fs; return
 	if na != c.a and not car_hits(c.x, c.y, na): c.a = na
 	fx = cos(c.a); fy = sin(c.a)
 	var g := exp(-(1.6 if inp.hand else 9.0) * dt); lx *= g; ly *= g
@@ -844,6 +852,10 @@ func step_car2(c: E, inp: Dictionary, dt: float) -> void:
 	elif not car_hits(c.x, ny, c.a): c.y = ny; c.vx *= -0.25; c.vy *= 0.85
 	else: c.vx *= -0.3; c.vy *= -0.3
 	c.sp = fs
+
+## fuori dalla vista dell'ultimo render con 250 px di margine (le auto vicine restano identiche alla web app)
+var vista := Rect2()
+func lontano(o: E) -> bool: return not vista.grow(250).has_point(Vector2(o.x, o.y))
 
 # ------------------------------------------------------------------ IA traffico
 const CRUISE := {motorway = 180, trunk = 170, primary = 150, primary_link = 110, secondary = 145, secondary_link = 110, tertiary = 125, tertiary_link = 100, unclassified = 115, residential = 95, living_street = 70}
@@ -875,19 +887,20 @@ func ai_traffic(c: E) -> Dictionary:
 	var target: float = CRUISE.get(EDGES[c.e].cls, 90)
 	if absf(d) > 0.45: target = minf(target, 60)
 	var fx := cos(c.a); var fy := sin(c.a)
-	var chk := func(o: E) -> void:
-		if lv_clash(o, c): return
-		var rx := o.x - c.x; var ry := o.y - c.y
-		if absf(rx) > 100 or absf(ry) > 100: return
-		var ah := rx * fx + ry * fy; var side := absf(-rx * fy + ry * fx)
-		if ah > 0 and ah < 90 and side < 22: target = minf(target, 0.0 if ah < 46 else 35.0)
+	# chi c'è davanti (stesso conto della web app, senza la lambda: costa molto meno)
 	for o in cars:
-		if o != c: chk.call(o)
-	if not player.in_car: chk.call(player)
+		if o != c: target = _davanti(c, o, fx, fy, target)
+	if not player.in_car: target = _davanti(c, player, fx, fy, target)
 	for p in peds:
-		if p.state != "dead": chk.call(p)
+		if p.state != "dead": target = _davanti(c, p, fx, fy, target)
 	var fs := c.vx * fx + c.vy * fy
 	return {throttle = 0.75 if fs < target else (-0.7 if fs > target + 20 else 0.0), steer = clamp_(d * 2.5, -1, 1), hand = false}
+func _davanti(c: E, o: E, fx: float, fy: float, target: float) -> float:
+	var rx := o.x - c.x; var ry := o.y - c.y
+	if absf(rx) > 100 or absf(ry) > 100 or lv_clash(o, c): return target
+	var ah := rx * fx + ry * fy
+	if ah > 0 and ah < 90 and absf(-rx * fy + ry * fx) < 22: return minf(target, 0.0 if ah < 46 else 35.0)
+	return target
 func ai_police(c: E, dt: float) -> Dictionary:
 	var tg: E = player.in_car if player.in_car else player
 	var dx := tg.x - c.x; var dy := tg.y - c.y; var dist := Vector2(dx, dy).length(); var fs := c.vx * cos(c.a) + c.vy * sin(c.a)
@@ -1447,6 +1460,7 @@ func show_district(_n: String) -> void: pass
 func impostazioni_salva() -> void: pass
 var dlg_open := false
 var pp := {}
+var ultimo_us := Vector2i.ZERO  # update e render dell'ultimo fotogramma (pannello di debug)
 var prof := [0, 0, 0]  # µs di update, µs di render, fotogrammi (misure per DebugShot)
 
 # ------------------------------------------------------------------ agganci del ciclo (Main) e dei comandi touch (Comandi)
