@@ -1,36 +1,31 @@
 extends Node
-## Costanti e comandi condivisi (autoload "Furo").
+## Costanti del progetto e font (Rubik e Bungee come nella web app).
 
-const M := 40.0                 # pixel per metro (la web app usava 10)
-const VERSIONE := "G0 · 0.1"
+const VERSIONE := "0.5.0"
+const GIOCO := "FURO"
+const CAPITOLO := "Othieri"
+## Il rig a pezzi del Manichino (G0) resta nel progetto ma spento: si riaccende quando ci sono i disegni di Gem.
+const USA_RIG_MANICHINO := false
 
-# velocità a piedi (m/s): la web app aveva un solo passo da 9,5 m/s; qui diventa la corsa
-const CAMMINA := 4.5
-const CORRE := 9.5
+var _rubik: FontFile
+var _bungee: FontFile
+var _var := {}
 
-# vettore del joystick virtuale (lo scrive Comandi.gd)
-var joy := Vector2.ZERO
+func _ensure() -> void:
+	if _rubik: return
+	_rubik = load("res://assets/fonts/Rubik.ttf")
+	_bungee = load("res://assets/fonts/Bungee.ttf")
 
-func _ready() -> void:
-	_tasti({
-		"su": [KEY_W, KEY_UP], "giu": [KEY_S, KEY_DOWN], "sinistra": [KEY_A, KEY_LEFT], "destra": [KEY_D, KEY_RIGHT],
-		"corri": [KEY_SHIFT], "azione": [KEY_E], "auto": [KEY_F], "colpisci": [KEY_SPACE], "pausa": [KEY_ESCAPE, KEY_P],
-	})
+func font_rubik(peso := 400) -> Font:
+	_ensure()
+	var f: FontVariation = _var.get(peso)
+	if f == null:
+		f = FontVariation.new()
+		f.base_font = _rubik
+		f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): peso}
+		_var[peso] = f
+	return f
 
-func _tasti(mappa: Dictionary) -> void:
-	for azione in mappa:
-		if not InputMap.has_action(azione):
-			InputMap.add_action(azione)
-		for k in mappa[azione]:
-			var ev := InputEventKey.new()
-			ev.physical_keycode = k
-			InputMap.action_add_event(azione, ev)
-
-## direzione di marcia da tastiera o joystick (lunghezza 0..1)
-func direzione() -> Vector2:
-	var v := Input.get_vector("sinistra", "destra", "su", "giu")
-	return joy if joy.length() > 0.15 else v
-
-## metri (coordinate della web app) -> pixel nel mondo Godot (origine piazza Garibaldi)
-func da_web(x_m: float, y_m: float) -> Vector2:
-	return Vector2(x_m - 30342.0, y_m - 25262.0) * M
+func font_bungee() -> Font:
+	_ensure()
+	return _bungee

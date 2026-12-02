@@ -19,14 +19,15 @@ config/icon="res://assets/icon-512.png"
 [autoload]
 
 Furo="*res://scripts/Furo.gd"
+G="*res://scripts/g/g9_fine.gd"
 DebugShot="*res://scripts/DebugShot.gd"
 
 [display]
 
-window/size/viewport_width=1920
-window/size/viewport_height=1080
-window/size/window_width_override=1280
-window/size/window_height_override=720
+window/size/viewport_width=915
+window/size/viewport_height=412
+window/size/window_width_override=1830
+window/size/window_height_override=824
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
@@ -41,15 +42,11 @@ texture={
 
 pointing/emulate_mouse_from_touch=true
 
-[physics]
-
-3d/physics_engine="Jolt Physics"
-common/physics_ticks_per_second=60
-
 [rendering]
 
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="mobile"
 textures/canvas_textures/default_texture_filter=1
 textures/vram_compression/import_etc2_astc=true
-environment/defaults/default_clear_color=Color(0.533, 0.62, 0.314, 1)
+environment/defaults/default_clear_color=Color(0.0784, 0.0941, 0.1137, 1)
+anti_aliasing/quality/msaa_2d=2

@@ -1,0 +1,417 @@
+{
+ "_nota": "Battute di Rai, del dottor Manunta e di Alessia, e le frasi del minigioco di 'Origas longas'. Si possono cambiare liberamente: dopo ogni modifica rilancia node tools/build.mjs. {nome} = nome del giocatore.",
+ "rai": {
+  "saluto": [
+   "Rai, vigilanza. Qui da me non passa niente senza che io lo sappia. Tranne il caffè: quello passa sempre.",
+   "Alt! Documenti. ...Ah, sei tu, {nome}. Riposo, riposo."
+  ],
+  "piedi": [
+   "Alt! Nome, cognome e gruppo sanguigno. Ah, sei tu. Passa, passa.",
+   "A piedi? Bravo, così il parcheggio lo lasci a chi ha la patente vera.",
+   "Ite ses faghende? Qui si entra solo con la faccia da bravo ragazzo. Tu passi per un pelo.",
+   "Cammina dritto, che ti tengo d'occhio. Ho gli occhiali apposta."
+  ],
+  "macchina": [
+   "Rallenta, campione! Questa è una sbarra, non il traguardo di Monza.",
+   "Patente e libretto. E pure la ricevuta dell'autolavaggio, che 'sta macchina fa paura.",
+   "Alzo la sbarra solo perché mi stai simpatico. Al commissario non dirlo.",
+   "Bella macchina. Chi te l'ha prestata?"
+  ],
+  "veloce": [
+   "Ohhh! Piano! Questo è un ospedale: se corri così il letto te lo prenotiamo noi.",
+   "A sa lestra, eh? Guarda che l'autovelox sono io, e ti ho beccato.",
+   "Ma tue ses maccu? Qui la gente esce in carrozzina, non in Formula 1!"
+  ],
+  "botta": [
+   "Bum! Bravo, hai trovato il palo. Era lì da vent'anni, l'hai visto tu per primo.",
+   "Tranquillo, il pronto soccorso è a cento metri. Per la macchina invece non c'è niente da fare.",
+   "Questa la metto a verbale: 'Il soggetto ha baciato il cordolo con passione.'"
+  ],
+  "prontosoccorso": [
+   "Eccolo! Uscito dal pronto soccorso con le sue gambe. Quasi un miracolo.",
+   "Allora? Ti hanno messo i punti o ti hanno solo fatto la predica?",
+   "Mi', mi'... ieri il grande eroe, oggi col cerotto in fronte. La vita, eh.",
+   "Ti ho visto entrare in barella. Ho riso così tanto che mi hanno dovuto dare un'aspirina."
+  ],
+  "notte": [
+   "A quest'ora in giro? O sei un fantasma o sei di turno. E tu turni non ne fai.",
+   "Bona note. Io qui veglio su tutta Ozieri. Più o meno. Diciamo su questa sbarra.",
+   "Di notte la sbarra è più severa. Non chiedermi perché: è il regolamento. L'ho scritto io."
+  ],
+  "insistente": [
+   "Ancora tu? Guarda che non ti faccio la tessera fedeltà.",
+   "Se mi parli un'altra volta ti faccio la multa per disturbo della quiete pubblica. Anzi, della quiete mia.",
+   "Sì, sì, ho capito che ti manco. Ma io sto lavorando. Più o meno.",
+   "Basta. Ti assegno un numero: sei il visitatore 74. Mettiti in fila."
+  ],
+  "copuletas_inizio": [
+   "Per ordine superiore, cioè mio, devi consegnare questo vassoio. Copulette, le ha fatte un mio amico.",
+   "Va' a quella casa dall'altra parte del paese. Prendi le curve come se fossero uova.",
+   "Se arriva una copuletta rotta, risponde il corriere. Cioè tu. Ajò!"
+  ],
+  "copuletas_durante": [
+   "Piano con le curve! Sento le copulette piangere da qui.",
+   "Ogni botta è una copuletta in meno. E una nota sul tuo fascicolo."
+  ],
+  "copuletas_tutte": "Tutte intere? Mi commuovo. Ti propongo per una medaglia. Di cioccolato, però.",
+  "copuletas_molte": "Qualcuna l'hai sbriciolata, eh. Vabbè, le sbriciolate le mangio io. Per controllo qualità.",
+  "copuletas_poche": "Ma le hai portate o le hai fatte rotolare? Comunque il pensiero conta. Poco, ma conta.",
+  "furbu_inizio": [
+   "Hai visto? Quello è passato sotto la mia sbarra senza fermarsi! Sotto la MIA sbarra!",
+   "Ti nomino agente sul campo. Niente spari: tagliagli la strada, fallo fermare con le buone. Con le buonissime.",
+   "Vai, vai! Io coordino da qui."
+  ],
+  "furbu_durante": [
+   "Stagli addosso! Ma con educazione.",
+   "Io da qui vedo tutto. Più o meno. Vai a destra! O a sinistra. Vai!"
+  ],
+  "furbu_dopo": [
+   "Fermato! Ottimo lavoro. Del mio, intendo: ho coordinato tutto io da qui.",
+   "Nel rapporto scriverò: 'Brillante operazione della vigilanza.' Tu sei in nota a piè di pagina."
+  ],
+  "dopo_missioni": [
+   "Eccolo, il mio agente migliore. Anche perché è l'unico.",
+   "Se ti serve una raccomandazione per entrare in polizia, non chiederla a me: non mi ascolta nessuno."
+  ]
+ },
+ "manunta": {
+  "presentazione": [
+   "Ah. Tu devi essere quello che guida come se la strada gli dovesse dei soldi.",
+   "Antonio Manunta, nefrologo. I reni filtrano il sangue, io filtro le persone. Tu sei passato. Per ora.",
+   "Non guardarmi così. Gli occhiali sulla fronte servono a pensare, quelli sul naso a leggere. Io penso di più."
+  ],
+  "battute": [
+   "Sto lavorando a un rene che si ricarica col sole. Il problema è che poi la gente vuole stare sempre al mare.",
+   "Ho calcolato che il traffico di Ozieri si risolve con tre rotonde e un elicottero. Le rotonde non me le fanno fare.",
+   "Il genio è uno per cento ispirazione e novantanove per cento caffè della macchinetta del piano terra. Che è pessimo: quindi il merito è tutto mio.",
+   "Ho brevettato un camice che non si macchia. L'ho chiamato 'camice'. Il marketing non è il mio campo.",
+   "Se ti senti stupido vicino a me è normale. Succede anche ai primari.",
+   "La dieta perfetta esiste. Le pazienti di Dietologia me lo confermano ogni giorno. Poi passano dal bar.",
+   "Bevi acqua. Due litri. Non lo dico da medico, lo dico da persona che dovrà rimetterti in sesto.",
+   "Tu hai la faccia di uno che fa domande. Bene. Le domande sono gratis, le risposte no."
+  ],
+  "da_solo": [
+   "Se il rotore gira a trecento giri e io ne metto quattrocento... no. Troppo bello per essere legale.",
+   "Titanio, no. Alluminio, forse. Fil di ferro e ottimismo: sì.",
+   "Ricordarsi: comprare elio. E latte.",
+   "Se inverto la pompa... ecco. Ecco! No. Quasi."
+  ],
+  "porta": "Cosa c'è dietro quella porta? Il futuro. Chiuso a chiave, come tutti i futuri seri.",
+  "forgia": "Quella è la mia forgia. Ci costruirò cose che nei negozi non trovi. Per ora ti basta sapere che esiste. E che scotta.",
+  "moscone_inizio": [
+   "Ho un prototipo sul tetto. Un elicottero. L'ho chiamato Su moscone, perché ronza e nessuno lo ama.",
+   "Non è quello dell'elisoccorso, è mio: l'ho montato io, nei ritagli di tempo. Collaudalo.",
+   "Decolli, passi nei cerchi che ho segnato sopra Ozieri, arrivi fino al punto fuori città e torni. Atterri sul tetto. Intero, possibilmente: il tetto, intendo.",
+   "La scala per il tetto è qui, in fondo al corridoio. Ti seguo via radio."
+  ],
+  "moscone_radio": [
+   "Bene. Il rotore regge. Non ne ero sicuro, ma non volevo metterti ansia.",
+   "Più a sinistra. L'altra sinistra.",
+   "Se senti un rumore strano è normale. Se non lo senti più, preoccupati.",
+   "Bel volo. Sotto di te c'è mezza Ozieri che ti guarda e pensa che tu sia l'elisoccorso. Saluta.",
+   "Ultimo cerchio. Poi torna: atterrare è come volare, ma con più testimoni."
+  ],
+  "moscone_fine": "Atterrato! Il moscone è vivo, e tu pure. Statisticamente non era scontato. Tienilo: è tuo quando vuoi, il tetto è sempre aperto.",
+  "moscone_rotto": "Ehm. Questo si chiama 'atterraggio creativo'. Lo rimetto in piedi io, tu riprova."
+ },
+ "alessia": {
+  "saluto": [
+   "{nome}! Finalmente! Siediti, ordiniamo, stasera non si torna a casa prima dell'alba.",
+   "Ajò, che la serata è giovane. Noi pure, più o meno."
+  ],
+  "origas_inizio": [
+   "Ssst. Non girarti. Al tavolo in fondo ci sono quelli del Commendatore.",
+   "Parlano di qualcosa di grosso. Noi facciamo finta di divertirci e ascoltiamo. Origas longas, capito?",
+   "Regola numero uno: se ci annoiamo, quelli se ne accorgono. Quindi beviamo, balliamo, brindiamo. Per la causa."
+  ],
+  "noia": [
+   "Ehi, mi stai addormentando. Quelli ci guardano...",
+   "Fai qualcosa! Balla, brinda, raccontami una cosa!"
+  ],
+  "azioni": {
+   "bevi": [
+    "Alla salute!",
+    "Ancora uno? Sei un mito.",
+    "Piano, eh... no, scherzavo: vai!"
+   ],
+   "balla": [
+    "Questa è la nostra canzone! Ogni canzone è la nostra canzone.",
+    "Che passi! Sembri un'anguilla felice."
+   ],
+   "brinda": [
+    "A Othieri!",
+    "A noi, che siamo bellissimi!",
+    "A chi ci vuole male: salute anche a loro, poveretti."
+   ],
+   "chiacchiera": [
+    "Ti ricordi quella volta a Chilivani? No? Meglio così.",
+    "Gem dice che sono rumorosa. Io dico che sono presente.",
+    "Dopo andiamo a ballare. Non è una domanda."
+   ]
+  },
+  "fine": [
+   "Se ne vanno. Ajò, abbiamo sentito abbastanza.",
+   "Corri da Gem e raccontagli tutto. Io finisco il mio bicchiere. Per la causa."
+  ]
+ },
+ "gem_origas": {
+  "_nota": "Gem risponde in base a quante parole hai azzeccato. {frase} = una frase sbagliata che hai capito tu (solo in 'medio' e 'male').",
+  "bene": [
+   "Amico, questo è oro. Adesso sappiamo dove guardare.",
+   "Alessia ti porta fuori e tu torni con mezzo piano del Commendatore. Ci serve gente così."
+  ],
+  "medio": [
+   "Qualcosa torna, qualcosa no. Tipo: \"{frase}\" Ne sei sicuro?",
+   "Va bene lo stesso: è più di quanto sapevamo stamattina."
+  ],
+  "male": [
+   "Fammi capire. Secondo te hanno detto: \"{frase}\"",
+   "Amico... la prossima volta meno spritz e più orecchie."
+  ]
+ },
+ "origas_frasi": [
+  {
+   "testo": "Il carico arriva {0} alla stazione di {1}.",
+   "buchi": [
+    {
+     "giusta": "giovedì",
+     "simili": [
+      "già bevi",
+      "giù di lì"
+     ],
+     "lontane": [
+      "domenica",
+      "a Natale"
+     ]
+    },
+    {
+     "giusta": "Chilivani",
+     "simili": [
+      "chili vani",
+      "chi li vanga"
+     ],
+     "lontane": [
+      "Tula",
+      "Mores"
+     ]
+    }
+   ]
+  },
+  {
+   "testo": "Il Commendatore vuole tutti i {0} vicino al {1}.",
+   "buchi": [
+    {
+     "giusta": "terreni",
+     "simili": [
+      "tortellini",
+      "terrazzini"
+     ],
+     "lontane": [
+      "cavalli",
+      "trattori"
+     ]
+    },
+    {
+     "giusta": "lago",
+     "simili": [
+      "mago",
+      "ago"
+     ],
+     "lontane": [
+      "mare",
+      "bosco"
+     ]
+    }
+   ]
+  },
+  {
+   "testo": "Su Corvu dice di stare {0} fino alla {1}.",
+   "buchi": [
+    {
+     "giusta": "zitti",
+     "simili": [
+      "ziti",
+      "zitelli"
+     ],
+     "lontane": [
+      "calmi",
+      "a casa"
+     ]
+    },
+    {
+     "giusta": "festa",
+     "simili": [
+      "pesta",
+      "testa"
+     ],
+     "lontane": [
+      "vendemmia",
+      "fiera"
+     ]
+    }
+   ]
+  },
+  {
+   "testo": "Le chiavi del {0} le tiene il {1}.",
+   "buchi": [
+    {
+     "giusta": "deposito",
+     "simili": [
+      "depilato",
+      "dopo tutto"
+     ],
+     "lontane": [
+      "garage",
+      "magazzino"
+     ]
+    },
+    {
+     "giusta": "cugino",
+     "simili": [
+      "cuscino",
+      "codino"
+     ],
+     "lontane": [
+      "barista",
+      "vicino"
+     ]
+    }
+   ]
+  },
+  {
+   "testo": "Domani sera ci vediamo dietro il {0} con le {1} nuove.",
+   "buchi": [
+    {
+     "giusta": "mattatoio",
+     "simili": [
+      "materasso",
+      "matto io"
+     ],
+     "lontane": [
+      "campo",
+      "distributore"
+     ]
+    },
+    {
+     "giusta": "macchine",
+     "simili": [
+      "macchiette",
+      "marmotte"
+     ],
+     "lontane": [
+      "casse",
+      "carte"
+     ]
+    }
+   ]
+  },
+  {
+   "testo": "Hanno comprato il {0} del {1}.",
+   "buchi": [
+    {
+     "giusta": "silenzio",
+     "simili": [
+      "salsiccio",
+      "sbadiglio"
+     ],
+     "lontane": [
+      "voto",
+      "terreno"
+     ]
+    },
+    {
+     "giusta": "guardiano",
+     "simili": [
+      "gabbiano",
+      "guardaroba"
+     ],
+     "lontane": [
+      "pastore",
+      "fattore"
+     ]
+    }
+   ]
+  },
+  {
+   "testo": "I {0} sono nascosti sotto le {1}.",
+   "buchi": [
+    {
+     "giusta": "soldi",
+     "simili": [
+      "sordi",
+      "solchi"
+     ],
+     "lontane": [
+      "documenti",
+      "fucili"
+     ]
+    },
+    {
+     "giusta": "tegole",
+     "simili": [
+      "teglie",
+      "tigelle"
+     ],
+     "lontane": [
+      "pietre",
+      "assi"
+     ]
+    }
+   ]
+  },
+  {
+   "testo": "Se la confraternita si muove, la {0} a {1}.",
+   "buchi": [
+    {
+     "giusta": "fermiamo",
+     "simili": [
+      "fumiamo",
+      "fermentiamo"
+     ],
+     "lontane": [
+      "seguiamo",
+      "aspettiamo"
+     ]
+    },
+    {
+     "giusta": "Pattada",
+     "simili": [
+      "patata",
+      "pattinata"
+     ],
+     "lontane": [
+      "Sassari",
+      "Ittireddu"
+     ]
+    }
+   ]
+  },
+  {
+   "testo": "Il {0} parte senza {1}.",
+   "buchi": [
+    {
+     "giusta": "camion",
+     "simili": [
+      "camino",
+      "camicione"
+     ],
+     "lontane": [
+      "pullman",
+      "treno"
+     ]
+    },
+    {
+     "giusta": "targa",
+     "simili": [
+      "tarta",
+      "barca"
+     ],
+     "lontane": [
+      "autista",
+      "permesso"
+     ]
+    }
+   ]
+  }
+ ]
+}

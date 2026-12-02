@@ -1,80 +1,60 @@
 extends Node
-## Occhi per Claude Code: screenshot automatici.
-##   Godot --path . -- --shot=C:/percorso/foto.png [--at=30342,25262] [--wait=60] [--joy=0,-1] [--fai=cammina|corri|pugno|auto|guida|studio|scendi|entra|esci] [--zoom=1] [--touch]
-## --at è in metri nelle coordinate della web app (quelle di data.json e dei documenti di Resolza).
-## Alla fine stampa gli fps medi e chiude.
+## Occhi per Claude Code: screenshot automatici e prove.
+##   Godot --path . --resolution 2400x1080 -- --shot=C:/percorso/foto.png [--at=30342,25262] [--wait=90] [--joy=1,0] [--fai=...] [--touch] [--zoom=1]
+## --at è in metri nelle coordinate della web app (data.json, documenti di Resolza); in Godot x_px = metri × 10 come nella web app.
+## --fai: auto (sale sulla macchina più vicina), guida (sale e accelera), studio, ospedale, notte...
+## --log=0.5 stampa posizione e angolo del giocatore (o dell'auto) ogni mezzo secondo: serve alla prova di guida.
+## Alla fine stampa fps medi, fotogramma peggiore, draw call e avvio, poi chiude.
 
 var _args := {}
-var _main: Node
 var _frame := 0
-var _attesa := 60
-var _fps: Array[float] = []  # durata dei fotogrammi (s)
+var _attesa := 90
+var _fps: Array[float] = []
 var _avvio := 0
+var _t := 0.0
+var _log_t := 0.0
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		_args[kv[0]] = kv[1] if kv.size() > 1 else ""
-	if not _args.has("shot"):
+	if not _args.has("shot") and not _args.has("log"):
 		set_process(false)
 		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_attesa = int(_args.get("wait", "60"))
+	_attesa = int(_args.get("wait", "90"))
 
 func _process(dt: float) -> void:
 	_frame += 1
 	if _frame == 2:
 		_avvio = Time.get_ticks_msec()
 		_prepara()
-	if _frame > 10:
-		_fps.append(dt)
+	if _frame > 10: _fps.append(dt)
+	if _frame > 2:
+		_t += dt
+		if _args.has("joy"):
+			var j: PackedStringArray = _args.joy.split(",")
+			G.joy_x = float(j[0]); G.joy_y = float(j[1]); G.joy_mag = minf(1, Vector2(G.joy_x, G.joy_y).length())
+		if _args.has("log"):
+			_log_t -= dt
+			if _log_t <= 0:
+				_log_t = float(_args.log)
+				var o = G.player.in_car if G.player.in_car else G.player
+				print("LOG t=%.2f x=%.1f y=%.1f a=%.3f v=%.1f" % [_t, o.x / G.PXM, o.y / G.PXM, o.a, Vector2(o.vx, o.vy).length() / G.PXM])
 	if _frame == _attesa + 2:
 		await RenderingServer.frame_post_draw
-		var img := get_viewport().get_texture().get_image()
-		img.save_png(_args.shot)
+		if _args.has("shot"):
+			var img := get_viewport().get_texture().get_image()
+			img.save_png(_args.shot)
 		var somma := 0.0
 		for f in _fps: somma += f
-		print("DebugShot: salvato %s · %.0f fps medi · fotogramma peggiore %.1f ms · %d draw call · avvio %d ms" % [_args.shot,
+		print("DebugShot: %s · %.0f fps medi · fotogramma peggiore %.1f ms · %d draw call · avvio %d ms" % [_args.get("shot", "-"),
 			_fps.size() / maxf(somma, 0.0001), _fps.max() * 1000.0 if _fps.size() else 0.0,
 			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), _avvio])
+		var n: int = maxi(1, G.prof[2])
+		print("DebugShot: update %.1f ms · render %.1f ms per fotogramma" % [G.prof[0] / 1000.0 / n, G.prof[1] / 1000.0 / n])
+		for k in G.pp: print("  %s %.2f ms" % [k, G.pp[k] / 1000.0 / n])
 		get_tree().quit()
 
 func _prepara() -> void:
-	_main = get_tree().current_scene
-	if _args.has("at"):
-		var xy: PackedStringArray = _args.at.split(",")
-		_main.teletrasporta(Furo.da_web(float(xy[0]), float(xy[1])))
-	if _args.has("zoom"):
-		var z := float(_args.zoom)
-		_main.zoom_fisso = z
-		_main.camera.zoom = Vector2(z, z)
-	if _args.has("joy"):
-		var j: PackedStringArray = _args.joy.split(",")
-		Furo.joy = Vector2(float(j[0]), float(j[1]))
-	match _args.get("fai", ""):
-		"cammina":
-			if Furo.joy == Vector2.ZERO: Furo.joy = Vector2(0.8, -0.6)
-		"corri":
-			if Furo.joy == Vector2.ZERO: Furo.joy = Vector2(0.8, -0.6)
-			Input.action_press("corri")
-		"pugno":
-			Input.action_press("colpisci")
-		"auto":
-			_main.teletrasporta(_main.panda.position + Vector2(0, 2.2 * Furo.M))
-			_main.gem.sali(_main.panda)
-		"guida":
-			_main.gem.sali(_main.panda)
-			Furo.joy = Vector2(0.3, -1)
-		"studio":
-			_main.in_studio = true
-			_main.teletrasporta(_main.studio.position + _main.studio.ingresso)
-		"scendi":  # sale sulla Panda e scende dopo mezzo secondo
-			_main.gem.sali(_main.panda)
-			get_tree().create_timer(0.5).timeout.connect(_main.gem.scendi)
-		"entra":  # davanti alla porta dello studio, preme Azione
-			_main.teletrasporta(_main.porta + Vector2.from_angle(_main.STUDIO_PORTA_A) * 1.2 * Furo.M)
-			Input.action_press("azione")
-		"esci":  # dentro lo studio, cammina verso la porta
-			_main.in_studio = true
-			_main.teletrasporta(_main.studio.position + _main.studio.ingresso)
-			Furo.joy = Vector2(-0.35, 1)
+	G.debug_prepara(_args)

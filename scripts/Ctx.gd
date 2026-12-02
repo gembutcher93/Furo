@@ -1,0 +1,724 @@
+class_name Ctx
+extends RefCounted
+## Il canvas 2D del browser sopra il RenderingServer di Godot.
+## Stesse chiamate di ctx nella web app (fill_rect, arc, fill, stroke, save, restore...), così il disegno si traduce riga per riga.
+## I punti dei percorsi si trasformano subito (come nel canvas); i comandi vanno sull'elemento `item` con trasformazione identità.
+
+const OUTLINE_K := 1.0  # quanto spessore di contorno dare al testo rispetto a lineWidth
+
+var item: RID
+var t := Transform2D.IDENTITY
+var line_width := 1.0
+var line_cap := 0     # 0 butt, 1 round, 2 square
+var line_join := 0    # 0 miter, 1 round, 2 bevel
+var global_alpha := 1.0
+var dash := PackedFloat32Array()
+var dash_offset := 0.0
+var text_align := 0     # 0 left/start, 1 center, 2 right/end
+var text_baseline := 0  # 0 alphabetic, 1 middle, 2 top, 3 bottom
+var lighter := false    # globalCompositeOperation 'lighter' (si disegna su un elemento a parte, additivo)
+var _font: Font
+var _font_size := 10.0
+var _fill: Variant = Color.BLACK
+var _stroke: Variant = Color.BLACK
+var _clip: Array = []   # poligoni (spazio dell'elemento); vuoto = niente ritaglio
+var _stack: Array = []
+var _subs: Array = []    # [PackedVector2Array, chiuso]
+var _cur := PackedVector2Array()
+var _cur_closed := false
+var _has_cur := false
+var _add_item: RID       # elemento additivo per 'lighter'
+
+var fill_style: Variant:
+	get: return _fill
+	set(v): _fill = col(v) if v is String else v
+var stroke_style: Variant:
+	get: return _stroke
+	set(v): _stroke = col(v) if v is String else v
+
+func _init(target: RID = RID()) -> void:
+	item = target
+
+# ---------------------------------------------------------------- colori CSS
+static var _cols := {}
+static func col(s: String) -> Color:
+	var c: Variant = _cols.get(s)
+	if c != null: return c
+	var r := Color.BLACK
+	var x := s.strip_edges()
+	if x.begins_with("#"):
+		var h := x.substr(1)
+		if h.length() == 3: h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]
+		r = Color.html(h)
+	elif x.begins_with("rgb"):
+		var p := x.substr(x.find("(") + 1).trim_suffix(")").split(",")
+		r = Color(float(p[0]) / 255.0, float(p[1]) / 255.0, float(p[2]) / 255.0, float(p[3]) if p.size() > 3 else 1.0)
+	elif x.begins_with("hsl"):
+		var p := x.substr(x.find("(") + 1).trim_suffix(")").replace("%", "").split(",")
+		r = _hsl(float(p[0]) / 360.0, float(p[1]) / 100.0, float(p[2]) / 100.0, float(p[3]) if p.size() > 3 else 1.0)
+	elif x == "transparent": r = Color(0, 0, 0, 0)
+	else: r = Color.from_string(x, Color.BLACK)
+	_cols[s] = r
+	return r
+
+static func _hsl(h: float, s: float, l: float, a: float) -> Color:
+	var q := l * (1 + s) if l < 0.5 else l + s - l * s
+	var p := 2 * l - q
+	var f := func(tt: float) -> float:
+		tt = fposmod(tt, 1.0)
+		if tt < 1.0 / 6: return p + (q - p) * 6 * tt
+		if tt < 0.5: return q
+		if tt < 2.0 / 3: return p + (q - p) * (2.0 / 3 - tt) * 6
+		return p
+	return Color(f.call(h + 1.0 / 3), f.call(h), f.call(h - 1.0 / 3), a)
+
+## shade() della web app: schiarisce (a>0) o scurisce (a<0) verso il bianco o il nero.
+static func shade(hex: Variant, a: float) -> Color:
+	var c: Color = col(hex) if hex is String else hex
+	var f := 0.0 if a < 0 else 1.0
+	var k := absf(a)
+	return Color(roundf((c.r + (f - c.r) * k) * 255) / 255, roundf((c.g + (f - c.g) * k) * 255) / 255, roundf((c.b + (f - c.b) * k) * 255) / 255, c.a)
+
+# ---------------------------------------------------------------- stato
+## stato iniziale di un canvas nuovo
+func reset() -> void:
+	t = Transform2D.IDENTITY; _fill = Color.BLACK; _stroke = Color.BLACK; line_width = 1.0; line_cap = 0; line_join = 0
+	global_alpha = 1.0; dash = PackedFloat32Array(); dash_offset = 0.0; text_align = 0; text_baseline = 0; _clip = []; _stack.clear(); lighter = false
+	begin_path()
+
+func save() -> void:
+	_stack.append([t, _fill, _stroke, line_width, line_cap, line_join, global_alpha, dash, dash_offset, _font, _font_size, text_align, text_baseline, _clip, lighter])
+
+func restore() -> void:
+	if _stack.is_empty(): return
+	var s: Array = _stack.pop_back()
+	t = s[0]; _fill = s[1]; _stroke = s[2]; line_width = s[3]; line_cap = s[4]; line_join = s[5]
+	global_alpha = s[6]; dash = s[7]; dash_offset = s[8]; _font = s[9]; _font_size = s[10]
+	text_align = s[11]; text_baseline = s[12]; _clip = s[13]; lighter = s[14]
+
+func translate(x: float, y: float) -> void: t = t.translated_local(Vector2(x, y))
+func rotate(a: float) -> void: t = t * Transform2D(a, Vector2.ZERO)
+func scale(sx: float, sy: float) -> void: t = t.scaled_local(Vector2(sx, sy))
+func set_transform(a: float, b: float, c: float, d: float, e: float, f: float) -> void: t = Transform2D(Vector2(a, b), Vector2(c, d), Vector2(e, f))
+func transform(a: float, b: float, c: float, d: float, e: float, f: float) -> void: t = t * Transform2D(Vector2(a, b), Vector2(c, d), Vector2(e, f))
+func set_line_dash(d: Array) -> void: dash = PackedFloat32Array(d)
+func cap(s: String) -> void: line_cap = 1 if s == "round" else (2 if s == "square" else 0)
+func join(s: String) -> void: line_join = 1 if s == "round" else (2 if s == "bevel" else 0)
+func composite(s: String) -> void: lighter = s == "lighter"
+
+func _scale() -> float: return sqrt(absf(t.determinant()))
+
+# ---------------------------------------------------------------- percorsi
+func begin_path() -> void:
+	_subs.clear(); _cur = PackedVector2Array(); _cur_closed = false; _has_cur = false
+
+func _flush_sub() -> void:
+	if _cur.size() > 0: _subs.append([_cur, _cur_closed])
+	_cur = PackedVector2Array(); _cur_closed = false
+
+func move_to(x: float, y: float) -> void:
+	_flush_sub(); _cur.append(t * Vector2(x, y)); _has_cur = true
+
+func line_to(x: float, y: float) -> void:
+	if not _has_cur: move_to(x, y); return
+	_cur.append(t * Vector2(x, y))
+
+func close_path() -> void:
+	if _cur.size() == 0: return
+	var first := _cur[0]
+	_cur_closed = true
+	_flush_sub()
+	_cur.append(first)  # il punto corrente torna all'inizio del sottopercorso
+	_has_cur = true
+
+func _segs(r_dev: float, sweep: float) -> int:
+	return clampi(int(ceil(absf(sweep) / TAU * clampf(r_dev * 0.9 + 10.0, 10.0, 72.0))), 2, 96)
+
+func arc(x: float, y: float, r: float, a0: float, a1: float, ccw := false) -> void:
+	var sw := _sweep(a0, a1, ccw)
+	var n := _segs(r * _scale(), sw)
+	for i in n + 1:
+		var a := a0 + sw * i / n
+		var p := t * Vector2(x + cos(a) * r, y + sin(a) * r)
+		if i == 0 and not _has_cur: _flush_sub(); _has_cur = true
+		_cur.append(p)
+
+static func _sweep(a0: float, a1: float, ccw: bool) -> float:
+	if not ccw:
+		if a1 - a0 >= TAU: return TAU
+		var s := fposmod(a1 - a0, TAU)
+		return s
+	if a0 - a1 >= TAU: return -TAU
+	return -fposmod(a0 - a1, TAU)
+
+func ellipse(x: float, y: float, rx: float, ry: float, rot: float, a0: float, a1: float, ccw := false) -> void:
+	var sw := _sweep(a0, a1, ccw)
+	var n := _segs(maxf(rx, ry) * _scale(), sw)
+	var cr := cos(rot); var sr := sin(rot)
+	for i in n + 1:
+		var a := a0 + sw * i / n
+		var ex := cos(a) * rx; var ey := sin(a) * ry
+		var p := t * Vector2(x + ex * cr - ey * sr, y + ex * sr + ey * cr)
+		if i == 0 and not _has_cur: _flush_sub(); _has_cur = true
+		_cur.append(p)
+
+func rect(x: float, y: float, w: float, h: float) -> void:
+	move_to(x, y); line_to(x + w, y); line_to(x + w, y + h); line_to(x, y + h); close_path()
+	move_to(x, y)
+
+func round_rect(x: float, y: float, w: float, h: float, r: Variant) -> void:
+	var rr: float = r if (r is float or r is int) else float(r[0])
+	if w < 0: x += w; w = -w
+	if h < 0: y += h; h = -h
+	rr = minf(rr, minf(w, h) / 2)
+	if rr <= 0.0: rect(x, y, w, h); return
+	_flush_sub(); _has_cur = false
+	arc(x + w - rr, y + rr, rr, -PI / 2, 0)
+	arc(x + w - rr, y + h - rr, rr, 0, PI / 2)
+	arc(x + rr, y + h - rr, rr, PI / 2, PI)
+	arc(x + rr, y + rr, rr, PI, PI * 1.5)
+	close_path()
+	move_to(x, y)
+
+func quadratic_curve_to(cx: float, cy: float, x: float, y: float) -> void:
+	if not _has_cur: move_to(cx, cy)
+	var p0 := _cur[_cur.size() - 1]
+	var p1 := t * Vector2(cx, cy); var p2 := t * Vector2(x, y)
+	var n := clampi(int((p0.distance_to(p1) + p1.distance_to(p2)) / 3.0) + 2, 2, 24)
+	for i in range(1, n + 1):
+		var s := float(i) / n
+		_cur.append(p0 * (1 - s) * (1 - s) + p1 * 2 * (1 - s) * s + p2 * s * s)
+
+func bezier_curve_to(c1x: float, c1y: float, c2x: float, c2y: float, x: float, y: float) -> void:
+	if not _has_cur: move_to(c1x, c1y)
+	var p0 := _cur[_cur.size() - 1]
+	var p1 := t * Vector2(c1x, c1y); var p2 := t * Vector2(c2x, c2y); var p3 := t * Vector2(x, y)
+	var n := clampi(int((p0.distance_to(p1) + p1.distance_to(p2) + p2.distance_to(p3)) / 3.0) + 2, 2, 28)
+	for i in range(1, n + 1):
+		var s := float(i) / n; var u := 1.0 - s
+		_cur.append(p0 * u * u * u + p1 * 3 * u * u * s + p2 * 3 * u * s * s + p3 * s * s * s)
+
+## percorso già pronto (Path2D della web app): punti nello spazio del mondo, trasformati adesso
+func path(p: PackedVector2Array, closed: bool) -> void:
+	begin_path()
+	_cur = t * p if t != Transform2D.IDENTITY else p.duplicate()
+	_cur_closed = closed; _has_cur = true
+
+# ---------------------------------------------------------------- riempimento
+func fill() -> void:
+	_flush_sub()
+	for s in _subs:
+		var p: PackedVector2Array = s[0]
+		if p.size() >= 3: _fill_poly(p, _fill)
+	# il punto corrente resta, ma i sottopercorsi sono già stati raccolti: rimettili
+	_restore_subs_after_paint()
+
+var _painted_subs: Array = []
+func _restore_subs_after_paint() -> void:
+	pass
+
+func fill_path(p: PackedVector2Array) -> void:
+	if p.size() >= 3: _fill_poly(t * p if t != Transform2D.IDENTITY else p, _fill)
+
+func fill_rect(x: float, y: float, w: float, h: float) -> void:
+	if w == 0 or h == 0: return
+	var p := PackedVector2Array([t * Vector2(x, y), t * Vector2(x + w, y), t * Vector2(x + w, y + h), t * Vector2(x, y + h)])
+	if _clip.is_empty() and _fill is Color and not lighter:
+		var c: Color = _fill; c.a *= global_alpha
+		if c.a <= 0.002: return
+		_tri(item, p, PackedInt32Array([0, 1, 2, 0, 2, 3]), c)
+		return
+	_fill_poly(p, _fill, true)
+
+func clear_rect(_x: float, _y: float, _w: float, _h: float) -> void:
+	pass  # gli elementi si svuotano da fuori (canvas_item_clear)
+
+# ---------------------------------------------------------------- lotto di triangoli (una draw call per elemento e texture)
+var _bp := PackedVector2Array()
+var _bc := PackedColorArray()
+var _bu := PackedVector2Array()
+var _bi := PackedInt32Array()
+var _btex := RID()
+var _btgt := RID()
+var _buv := false
+
+func _tri(tgt: RID, pts: PackedVector2Array, idx: PackedInt32Array, c: Color, uvs := PackedVector2Array(), tex := RID()) -> void:
+	if tgt != _btgt or tex != _btex or _bp.size() + pts.size() > 60000: flush()
+	_btgt = tgt; _btex = tex
+	var base := _bp.size()
+	_bp.append_array(pts)
+	var n := pts.size()
+	var k := _bc.size(); _bc.resize(k + n)
+	for i in n: _bc[k + i] = c
+	if tex.is_valid():
+		_buv = true
+		_bu.append_array(uvs)
+	for i in idx: _bi.append(i + base)
+
+## manda al RenderingServer i triangoli accumulati
+func flush() -> void:
+	if _bi.size() > 0 and _btgt.is_valid():
+		if _btex.is_valid(): RenderingServer.canvas_item_add_triangle_array(_btgt, _bi, _bp, _bc, _bu, PackedInt32Array(), PackedFloat32Array(), _btex)
+		else: RenderingServer.canvas_item_add_triangle_array(_btgt, _bi, _bp, _bc)
+	_bp = PackedVector2Array(); _bc = PackedColorArray(); _bu = PackedVector2Array(); _bi = PackedInt32Array(); _btex = RID(); _buv = false
+
+func _target() -> RID:
+	if not lighter: return item
+	if not _add_item.is_valid():
+		_add_item = RenderingServer.canvas_item_create()
+		RenderingServer.canvas_item_set_parent(_add_item, item)
+		var m := CanvasItemMaterial.new(); m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		RenderingServer.canvas_item_set_material(_add_item, m.get_rid())
+		_mats.append(m)
+	return _add_item
+var _mats: Array = []
+
+func _fill_poly(p: PackedVector2Array, style: Variant, convex := false) -> void:
+	var polys: Array
+	if _clip.is_empty(): polys = [p]
+	else:
+		polys = []
+		var pb := _bbox(p)
+		for c: PackedVector2Array in _clip:
+			var cb := _bbox(c)
+			if not pb.intersects(cb): continue
+			if _dentro(p, pb, c): polys.append(p)
+			else: polys.append_array(Geometry2D.intersect_polygons(p, c))
+	for q: PackedVector2Array in polys:
+		var idx: PackedInt32Array
+		if convex and q.size() == 4 and _clip.is_empty(): idx = PackedInt32Array([0, 1, 2, 0, 2, 3])
+		else:
+			idx = Geometry2D.triangulate_polygon(q)
+			if idx.is_empty():
+				q = _dedup(q)
+				if q.size() < 3: continue
+				idx = Geometry2D.triangulate_polygon(q)
+				if idx.is_empty():
+					for m in Geometry2D.merge_polygons(q, PackedVector2Array()):
+						if not Geometry2D.is_polygon_clockwise(m) or true:
+							var i2 := Geometry2D.triangulate_polygon(m)
+							if not i2.is_empty(): _emit(m, i2, style)
+					continue
+		_emit(q, idx, style)
+
+static func _bbox(p: PackedVector2Array) -> Rect2:
+	var r := Rect2(p[0], Vector2.ZERO)
+	for v in p: r = r.expand(v)
+	return r
+
+## la forma p sta tutta dentro il ritaglio c? (vertici dentro e nessun vertice di c nel suo riquadro)
+static func _dentro(p: PackedVector2Array, pb: Rect2, c: PackedVector2Array) -> bool:
+	for v in p:
+		if not Geometry2D.is_point_in_polygon(v, c): return false
+	for v in c:
+		if pb.has_point(v): return false
+	return true
+
+static func _dedup(p: PackedVector2Array) -> PackedVector2Array:
+	var o := PackedVector2Array()
+	for v in p:
+		if o.is_empty() or o[o.size() - 1].distance_squared_to(v) > 0.0001: o.append(v)
+	if o.size() > 1 and o[0].distance_squared_to(o[o.size() - 1]) < 0.0001: o.resize(o.size() - 1)
+	return o
+
+func _emit(pts: PackedVector2Array, idx: PackedInt32Array, style: Variant) -> void:
+	var tgt := _target()
+	if style is Color:
+		var c: Color = style; c.a *= global_alpha
+		if c.a <= 0.002: return
+		_tri(tgt, pts, idx, c)
+		return
+	var inv := t.affine_inverse()
+	var uvs := PackedVector2Array(); uvs.resize(pts.size())
+	var tex: Texture2D = style.uv(pts, inv, uvs)
+	_tri(tgt, pts, idx, Color(1, 1, 1, global_alpha), uvs, tex.get_rid())
+
+# ---------------------------------------------------------------- contorni
+func stroke() -> void:
+	_flush_sub()
+	for s in _subs: _stroke_poly(s[0], s[1])
+
+func stroke_path(p: PackedVector2Array, closed: bool) -> void:
+	_stroke_poly(t * p if t != Transform2D.IDENTITY else p, closed)
+
+func stroke_rect(x: float, y: float, w: float, h: float) -> void:
+	var p := PackedVector2Array([t * Vector2(x, y), t * Vector2(x + w, y), t * Vector2(x + w, y + h), t * Vector2(x, y + h)])
+	var j := line_join; line_join = 0
+	_stroke_poly(p, true)
+	line_join = j
+
+func _stroke_poly(p: PackedVector2Array, closed: bool) -> void:
+	if p.size() < 2: return
+	var c: Color
+	if _stroke is Color: c = _stroke
+	else: c = _stroke.mid_color()
+	c.a *= global_alpha
+	if c.a <= 0.002: return
+	var w := line_width * _scale()
+	if w <= 0: return
+	var lines: Array = []
+	if not dash.is_empty():
+		var q := p
+		if closed: q = p.duplicate(); q.append(p[0])
+		lines = _dashes(q, _scale())
+		closed = false
+	else: lines = [p]
+	if not _clip.is_empty():
+		var cl: Array = []
+		for l: PackedVector2Array in lines:
+			var l2 := l
+			if closed: l2 = l.duplicate(); l2.append(l[0])
+			for c2 in _clip: cl.append_array(Geometry2D.intersect_polyline_with_polygon(l2, c2))
+		lines = cl
+		closed = false
+	for l: PackedVector2Array in lines:
+		if l.size() < 2: continue
+		if w <= 1.5:
+			var l3 := l
+			if closed: l3 = l.duplicate(); l3.append(l[0])
+			_thin(l3, w, c)
+		elif not closed:
+			# linea aperta: contorno esatto calcolato in C++ (giunti e terminali come il canvas)
+			var polys := Geometry2D.offset_polyline(l, w / 2, Geometry2D.JOIN_ROUND if line_join == 1 else (Geometry2D.JOIN_SQUARE if line_join == 2 else Geometry2D.JOIN_MITER),
+				[Geometry2D.END_BUTT, Geometry2D.END_ROUND, Geometry2D.END_SQUARE][line_cap])
+			if polys.is_empty(): continue
+			var verso := Geometry2D.is_polygon_clockwise(polys[0])
+			for q in polys:
+				if Geometry2D.is_polygon_clockwise(q) != verso: continue  # buchi (anelli)
+				var idx := Geometry2D.triangulate_polygon(q)
+				if idx.is_empty(): continue
+				_tri(_target(), q, idx, c)
+		elif line_join == 1 and w > 6:
+			_thick(l, closed, w, c)
+		else:
+			_ring(l, w, c)
+
+## linea sottile: un quadrilatero per segmento
+func _thin(p: PackedVector2Array, w: float, c: Color) -> void:
+	var hw := w * 0.5
+	var pts := PackedVector2Array(); var idx := PackedInt32Array()
+	for i in range(1, p.size()):
+		var a := p[i - 1]; var b := p[i]
+		var d := b - a
+		var l := d.length()
+		if l < 0.00001: continue
+		var nn := Vector2(-d.y, d.x) / l * hw
+		var k := pts.size()
+		pts.append(a + nn); pts.append(b + nn); pts.append(b - nn); pts.append(a - nn)
+		idx.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
+	if idx.size(): _tri(_target(), pts, idx, c)
+
+## contorno chiuso: striscia con giunti a spigolo (veloce, va bene per i contorni sottili)
+func _ring(p: PackedVector2Array, w: float, c: Color) -> void:
+	var q := _dedup(p)
+	var n := q.size()
+	if n < 2: return
+	var hw := w * 0.5
+	var pts := PackedVector2Array(); pts.resize(n * 2)
+	for i in n:
+		var a := q[(i - 1 + n) % n]; var v := q[i]; var b := q[(i + 1) % n]
+		var d0 := (v - a).normalized(); var d1 := (b - v).normalized()
+		var n0 := Vector2(-d0.y, d0.x); var n1 := Vector2(-d1.y, d1.x)
+		var m := (n0 + n1)
+		var ml := m.length()
+		var off: Vector2
+		if ml < 0.0001: off = n1 * hw
+		else:
+			m /= ml
+			var cs := m.dot(n1)
+			off = m * hw / maxf(cs, 0.25)
+		pts[2 * i] = v + off; pts[2 * i + 1] = v - off
+	var idx := PackedInt32Array()
+	for i in n:
+		var j := (i + 1) % n
+		idx.append_array([2 * i, 2 * j, 2 * j + 1, 2 * i, 2 * j + 1, 2 * i + 1])
+	_tri(_target(), pts, idx, c)
+
+## contorno spesso: un quadrilatero per segmento più giunti e terminali (tondi, a punta o tagliati)
+func _thick(p: PackedVector2Array, closed: bool, w: float, c: Color) -> void:
+	var hw := w * 0.5
+	var pts := PackedVector2Array(); var idx := PackedInt32Array()
+	var n := p.size()
+	var segn := n if closed else n - 1
+	var dirs: Array[Vector2] = []
+	for i in segn:
+		var a := p[i]; var b := p[(i + 1) % n]
+		var d := b - a
+		var l := d.length()
+		dirs.append(d / l if l > 0.00001 else Vector2.ZERO)
+	for i in segn:
+		var d := dirs[i]
+		if d == Vector2.ZERO: continue
+		var a := p[i]; var b := p[(i + 1) % n]
+		if not closed and line_cap == 2:
+			if i == 0: a -= d * hw
+			if i == segn - 1: b += d * hw
+		var nn := Vector2(-d.y, d.x) * hw
+		var k := pts.size()
+		pts.append(a + nn); pts.append(b + nn); pts.append(b - nn); pts.append(a - nn)
+		idx.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
+	# giunti
+	var first := 0 if closed else 1
+	var last := n if closed else n - 1
+	for i in range(first, last):
+		var d0: Vector2 = dirs[(i - 1 + segn) % segn]; var d1: Vector2 = dirs[i % segn]
+		if d0 == Vector2.ZERO or d1 == Vector2.ZERO: continue
+		var v := p[i]
+		var cr := d0.cross(d1)
+		if absf(cr) < 0.0001 and d0.dot(d1) > 0: continue
+		if line_join == 1: _disk(pts, idx, v, hw)
+		else:
+			var s := -1.0 if cr > 0 else 1.0  # lato esterno
+			var n0 := Vector2(-d0.y, d0.x) * hw * s; var n1 := Vector2(-d1.y, d1.x) * hw * s
+			var k := pts.size()
+			pts.append(v); pts.append(v + n0); pts.append(v + n1)
+			idx.append_array([k, k + 1, k + 2])
+			if line_join == 0:
+				var m := (n0 + n1).normalized()
+				var cosh := m.dot(n0.normalized())
+				if cosh > 0.1:  # limite 10 come il canvas
+					var tip := v + m * hw / cosh
+					pts.append(tip)
+					idx.append_array([k + 1, k + 3, k + 2])
+	if not closed and line_cap == 1:
+		_disk(pts, idx, p[0], hw); _disk(pts, idx, p[n - 1], hw)
+	if idx.is_empty(): return
+	_tri(_target(), pts, idx, c)
+
+static func _disk(pts: PackedVector2Array, idx: PackedInt32Array, v: Vector2, r: float) -> void:
+	var n := clampi(int(r * 1.2) + 6, 6, 32)
+	var k := pts.size()
+	pts.append(v)
+	for i in n: pts.append(v + Vector2(cos(TAU * i / n), sin(TAU * i / n)) * r)
+	for i in n: idx.append_array([k, k + 1 + i, k + 1 + (i + 1) % n])
+
+func _dashes(p: PackedVector2Array, sc: float) -> Array:
+	var out: Array = []
+	var pat := dash
+	if pat.size() % 2 == 1: pat = pat + pat
+	var total := 0.0
+	for v in pat: total += v * sc
+	if total <= 0: return [p]
+	var pos := fposmod(dash_offset * sc, total)
+	var di := 0
+	var rem := pat[0] * sc
+	while pos > 0:
+		if pos >= rem: pos -= rem; di = (di + 1) % pat.size(); rem = pat[di] * sc
+		else: rem -= pos; pos = 0
+	var cur := PackedVector2Array()
+	var on := di % 2 == 0
+	if on: cur.append(p[0])
+	for i in range(1, p.size()):
+		var a := p[i - 1]; var b := p[i]
+		var l := a.distance_to(b)
+		var s := 0.0
+		while l - s > rem:
+			s += rem
+			var q := a.lerp(b, s / l)
+			if on: cur.append(q); out.append(cur); cur = PackedVector2Array()
+			else: cur = PackedVector2Array([q])
+			on = not on
+			di = (di + 1) % pat.size(); rem = pat[di] * sc
+		rem -= l - s
+		if on: cur.append(b)
+	if on and cur.size() > 1: out.append(cur)
+	return out
+
+# ---------------------------------------------------------------- forme veloci
+func circle(x: float, y: float, r: float) -> void:
+	begin_path(); arc(x, y, r, 0, TAU); fill()
+
+# ---------------------------------------------------------------- ritaglio
+func clip() -> void:
+	_flush_sub()
+	var polys: Array = []
+	for s in _subs:
+		if (s[0] as PackedVector2Array).size() >= 3: polys.append(s[0])
+	if _clip.is_empty(): _clip = polys
+	else:
+		var out: Array = []
+		for a in _clip:
+			for b in polys: out.append_array(Geometry2D.intersect_polygons(a, b))
+		_clip = out
+	if _clip.is_empty(): _clip = [PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])]
+
+func clip_path(p: PackedVector2Array) -> void:
+	path(p, true); clip()
+
+# ---------------------------------------------------------------- immagini
+func draw_image(tex: Texture2D, dx: float, dy: float, dw := -1.0, dh := -1.0) -> void:
+	if tex == null: return
+	if dw < 0: dw = tex.get_width(); dh = tex.get_height()
+	flush()
+	RenderingServer.canvas_item_add_set_transform(_target(), t)
+	RenderingServer.canvas_item_add_texture_rect(_target(), Rect2(dx, dy, dw, dh), tex.get_rid(), false, Color(1, 1, 1, global_alpha))
+	RenderingServer.canvas_item_add_set_transform(_target(), Transform2D.IDENTITY)
+
+func draw_image_region(tex: Texture2D, sx: float, sy: float, sw: float, sh: float, dx: float, dy: float, dw: float, dh: float) -> void:
+	if tex == null: return
+	flush()
+	RenderingServer.canvas_item_add_set_transform(_target(), t)
+	RenderingServer.canvas_item_add_texture_rect_region(_target(), Rect2(dx, dy, dw, dh), tex.get_rid(), Rect2(sx, sy, sw, sh), Color(1, 1, 1, global_alpha))
+	RenderingServer.canvas_item_add_set_transform(_target(), Transform2D.IDENTITY)
+
+# ---------------------------------------------------------------- testo
+static var _fonts := {}
+static var rubik: FontFile
+static var bungee: FontFile
+
+## font della web app: "600 26px Rubik, sans-serif", "160px Bungee, Impact"
+func font(spec: String) -> void:
+	var k: Array = _fonts.get(spec, [])
+	if k.is_empty():
+		var w := 400
+		var size := 10.0
+		var bung := spec.contains("Bungee")
+		for tok in spec.split(" "):
+			if tok.ends_with("px"): size = float(tok.trim_suffix("px"))
+			elif tok == "bold": w = 700
+			elif tok.is_valid_int() and int(tok) >= 100: w = int(tok)
+		k = [(Engine.get_main_loop().root.get_node("Furo").font_bungee() if bung else Engine.get_main_loop().root.get_node("Furo").font_rubik(w)), size]
+		_fonts[spec] = k
+	_font = k[0]; _font_size = k[1]
+
+func _text_xf(s: String, x: float, y: float) -> Array:
+	var sc := _scale()
+	var px := maxi(1, int(round(_font_size * sc)))
+	var k := _font_size / px  # da pixel del font a unità locali
+	var wid := _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * k
+	var ox := 0.0
+	if text_align == 1: ox = -wid / 2
+	elif text_align == 2: ox = -wid
+	var asc := _font.get_ascent(px) * k; var des := _font.get_descent(px) * k
+	var oy := 0.0
+	if text_baseline == 1: oy = (asc - des) / 2
+	elif text_baseline == 2: oy = asc
+	elif text_baseline == 3: oy = -des
+	var xf := t.translated_local(Vector2(x + ox, y + oy)).scaled_local(Vector2(k, k))
+	return [xf, px]
+
+func measure_text(s: String) -> float:
+	if _font == null: font("10px Rubik")
+	var px := maxi(1, int(round(_font_size)))
+	return _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * _font_size / px
+
+func fill_text(s: String, x: float, y: float) -> void:
+	if _font == null: font("10px Rubik")
+	var c: Color = _fill if _fill is Color else Color.WHITE
+	c.a *= global_alpha
+	var a := _text_xf(s, x, y)
+	flush()
+	RenderingServer.canvas_item_add_set_transform(_target(), a[0])
+	_font.draw_string(_target(), Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, a[1], c)
+	RenderingServer.canvas_item_add_set_transform(_target(), Transform2D.IDENTITY)
+
+func stroke_text(s: String, x: float, y: float) -> void:
+	if _font == null: font("10px Rubik")
+	var c: Color = _stroke if _stroke is Color else Color.BLACK
+	c.a *= global_alpha
+	var a := _text_xf(s, x, y)
+	var px: int = a[1]
+	var ow := maxi(1, int(round(line_width * px / _font_size * OUTLINE_K)))
+	flush()
+	RenderingServer.canvas_item_add_set_transform(_target(), a[0])
+	_font.draw_string_outline(_target(), Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ow, c)
+	RenderingServer.canvas_item_add_set_transform(_target(), Transform2D.IDENTITY)
+
+# ---------------------------------------------------------------- sfumature e motivi
+static func linear(x0: float, y0: float, x1: float, y1: float) -> Grad:
+	var g := Grad.new(); g.radial = false; g.a = Vector2(x0, y0); g.b = Vector2(x1, y1); return g
+
+static func radial(x0: float, y0: float, r0: float, x1: float, y1: float, r1: float) -> Grad:
+	var g := Grad.new(); g.radial = true; g.a = Vector2(x1, y1); g.r0 = r0; g.r1 = r1; return g
+
+static func pattern(tex: Texture2D) -> Pat:
+	var p := Pat.new(); p.tex = tex; return p
+
+
+class Grad:
+	extends RefCounted
+	var radial := false
+	var a := Vector2.ZERO
+	var b := Vector2.ZERO
+	var r0 := 0.0
+	var r1 := 1.0
+	var stops: Array = []  # [offset, Color]
+	static var _tex := {}
+
+	func add_color_stop(o: float, c: Variant) -> void:
+		stops.append([o, Ctx.col(c) if c is String else c])
+
+	func color_at(x: float) -> Color:
+		if stops.is_empty(): return Color(0, 0, 0, 0)
+		if x <= stops[0][0]: return stops[0][1]
+		for i in range(1, stops.size()):
+			if x <= stops[i][0]:
+				var s0: Array = stops[i - 1]; var s1: Array = stops[i]
+				var f: float = (x - s0[0]) / maxf(0.00001, s1[0] - s0[0])
+				return (s0[1] as Color).lerp(s1[1], f)
+		return stops[stops.size() - 1][1]
+
+	func mid_color() -> Color: return color_at(0.5)
+
+	func _key() -> String:
+		var k := "r%.3f" % (r0 / maxf(r1, 0.0001)) if radial else "l"
+		for s in stops: k += "|%.3f:%s" % [s[0], (s[1] as Color).to_html()]
+		return k
+
+	func _texture() -> Texture2D:
+		var k := _key()
+		var tx: Texture2D = _tex.get(k)
+		if tx: return tx
+		var img: Image
+		if radial:
+			var N := 128
+			img = Image.create(N, N, false, Image.FORMAT_RGBA8)
+			var rr := r0 / maxf(r1, 0.0001)
+			for j in N:
+				for i in N:
+					var d := Vector2((i + 0.5) / N - 0.5, (j + 0.5) / N - 0.5).length() * 4.0  # in raggi r1 (il quadrato copre 2·r1 per lato)
+					img.set_pixel(i, j, color_at((d - rr) / maxf(1.0 - rr, 0.0001)))
+		else:
+			var N := 1024
+			img = Image.create(N, 1, false, Image.FORMAT_RGBA8)
+			for i in N: img.set_pixel(i, 0, color_at((i + 0.5) / N * 5.0 - 2.0))
+		var ct := CanvasTexture.new()
+		ct.diffuse_texture = ImageTexture.create_from_image(img)
+		ct.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		ct.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
+		_tex[k] = ct
+		return ct
+
+	## coordinate di texture per i punti (spazio elemento); inv = da elemento a spazio utente
+	func uv(pts: PackedVector2Array, inv: Transform2D, uvs: PackedVector2Array) -> Texture2D:
+		if radial:
+			for i in pts.size():
+				var u := (inv * pts[i] - a) / (4.0 * r1)
+				uvs[i] = u + Vector2(0.5, 0.5)
+		else:
+			var d := b - a
+			var l2 := maxf(d.length_squared(), 0.000001)
+			for i in pts.size():
+				var tt := (inv * pts[i] - a).dot(d) / l2
+				uvs[i] = Vector2((tt + 2.0) / 5.0, 0.5)
+		return _texture()
+
+
+class Pat:
+	extends RefCounted
+	var tex: Texture2D
+	var xf := Transform2D.IDENTITY
+	var _ct: CanvasTexture
+
+	func set_transform(x: Transform2D) -> void: xf = x
+	func mid_color() -> Color: return Color(0.5, 0.5, 0.5)
+
+	func uv(pts: PackedVector2Array, inv: Transform2D, uvs: PackedVector2Array) -> Texture2D:
+		if _ct == null:
+			_ct = CanvasTexture.new(); _ct.diffuse_texture = tex
+			_ct.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			_ct.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		var ix := xf.affine_inverse()
+		var sz := Vector2(tex.get_width(), tex.get_height())
+		for i in pts.size(): uvs[i] = (ix * (inv * pts[i])) / sz
+		return _ct

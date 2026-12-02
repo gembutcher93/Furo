@@ -1,120 +1,24 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/Main.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/Mappa.gd" id="2"]
-[ext_resource type="Script" path="res://scripts/Comandi.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/Comandi.gd" id="2"]
 
 [node name="Main" type="Node2D"]
 process_mode = 3
 script = ExtResource("1")
 
-[node name="Mappa" type="Node2D" parent="."]
-process_mode = 1
-script = ExtResource("2")
+[node name="Mondo" type="Node2D" parent="."]
 
 [node name="Camera" type="Camera2D" parent="."]
 
 [node name="HUD" type="CanvasLayer" parent="."]
-process_mode = 3
 
-[node name="Margine" type="MarginContainer" parent="HUD"]
+[node name="Comandi" type="Control" parent="HUD"]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-
-[node name="Comandi" type="Control" parent="HUD/Margine"]
-layout_mode = 2
-mouse_filter = 2
-script = ExtResource("3")
-
-[node name="Versione" type="Label" parent="HUD/Margine"]
-layout_mode = 2
-size_flags_horizontal = 0
-size_flags_vertical = 0
-theme_override_colors/font_color = Color(1, 1, 1, 0.8)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 22
-text = "FURO"
-
-[node name="Info" type="Label" parent="HUD/Margine"]
-layout_mode = 2
-size_flags_horizontal = 0
-size_flags_vertical = 8
-theme_override_colors/font_color = Color(1, 1, 1, 0.6)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
-theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 18
-
-[node name="Suggerimento" type="Label" parent="HUD/Margine"]
-layout_mode = 2
-size_flags_horizontal = 4
-size_flags_vertical = 8
-theme_override_colors/font_color = Color(0.95, 0.71, 0.2, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
-theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 30
-
-[node name="Pausa" type="Button" parent="HUD/Margine"]
-custom_minimum_size = Vector2(96, 96)
-layout_mode = 2
-size_flags_horizontal = 8
-size_flags_vertical = 0
-focus_mode = 0
-theme_override_font_sizes/font_size = 40
-text = "II"
-
-[node name="Dissolvenza" type="ColorRect" parent="HUD"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-color = Color(0, 0, 0, 0)
-
-[node name="MenuPausa" type="ColorRect" parent="HUD"]
-visible = false
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0.06, 0.05, 0.04, 0.75)
-
-[node name="Box" type="VBoxContainer" parent="HUD/MenuPausa"]
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -200.0
-offset_top = -150.0
-offset_right = 200.0
-offset_bottom = 150.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_constants/separation = 24
-alignment = 1
-
-[node name="Titolo" type="Label" parent="HUD/MenuPausa/Box"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.71, 0.2, 1)
-theme_override_font_sizes/font_size = 56
-text = "Pausa"
-horizontal_alignment = 1
-
-[node name="Riprendi" type="Button" parent="HUD/MenuPausa/Box"]
-custom_minimum_size = Vector2(0, 90)
-layout_mode = 2
-theme_override_font_sizes/font_size = 36
-text = "Riprendi"
-
-[node name="Esci" type="Button" parent="HUD/MenuPausa/Box"]
-custom_minimum_size = Vector2(0, 90)
-layout_mode = 2
-theme_override_font_sizes/font_size = 36
-text = "Esci"
+script = ExtResource("2")

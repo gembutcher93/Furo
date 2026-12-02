@@ -1,0 +1,1504 @@
+extends Node
+## core.js della web app tradotto in GDScript, funzione per funzione: dati della mappa, griglie, collisioni,
+## vegetazione, animali, grafo stradale, giocatore, auto e traffico, pedoni, input, update e camera.
+## Unità come nella web app: 10 px = 1 m (PXM), coordinate di data.json × U. Il disegno è in g1_disegno.gd.
+## Gli script in scripts/g/ si estendono uno dopo l'altro nell'ordine dei moduli della web app; l'autoload G è l'ultimo.
+
+const U := 5.0
+const PXM := 10.0
+const CS := 1000.0
+const BCS := 500.0
+const PI2 := 6.283
+
+var D: Dictionary
+var WX := 0.0
+var WY := 0.0
+var GW := 0
+var GH := 0
+var BGW := 0
+var BGH := 0
+
+## un elemento della mappa (aree, acque, strade, ferrovie, edifici, tettoie, ostacoli)
+class F:
+	var id := 0
+	var L := 0
+	var t := 0
+	var o := 0.0
+	var p := PackedFloat32Array()
+	var pv := PackedVector2Array()  # gli stessi punti come Vector2 (per disegnare)
+	var bb := PackedFloat32Array([0, 0, 0, 0])
+	var stamp := 0
+	var cls := ""
+	var pr := 0
+	var w := 0.0
+	var ow := 0
+	var name := ""
+	var urb := 0
+	var pw := 0.0
+	var cut := false
+	var k := 0
+	var ri := 0
+	var ang := 0.0
+	var cx := 0.0
+	var cy := 0.0
+	var hl := 0.0
+	var hw := 0.0
+	var area := 0.0
+	var rect := false
+	var fuel := false
+	var col := ""
+	var por = null
+	var sp := ""
+	var kind = null
+	var hard := false
+	var tables: Array = []
+	var obb_done := false
+	var bande: Array = []  # indice a fasce per i poligoni grandi (pip veloce, stesso risultato)
+	var banda_h := 0.0
+
+## giocatore, auto, pedoni, animali, nemici: oggetti come quelli della web app
+class E:
+	var x := 0.0
+	var y := 0.0
+	var a := 0.0
+	var vx := 0.0
+	var vy := 0.0
+	var sp := 0.0
+	var lv := -1
+	var br = null
+	var br_set := false
+	var ai := ""
+	var police := false
+	var model := ""
+	var color := ""
+	var acc := 0.0
+	var max := 0.0
+	var e := 0
+	var dir := 1
+	var k := 1
+	var stuck := 0.0
+	var rev := 0.0
+	var rev_steer := 1.0
+	var path = null
+	var pi := 0
+	var path_t := 0.0
+	var last_fs = null
+	var walk := 0.0
+	var hp := 100.0
+	var max_hp := 100.0
+	var state := ""
+	var t := 0.0
+	var seed := 0.0
+	var fx := 0.0
+	var fy := 0.0
+	var side := 1
+	var temper := ""
+	var cd := 0.0
+	var atk := 0.0
+	var wind := 0.0
+	var hurt := 0.0
+	var shirt := ""
+	var hair := ""
+	var look = null
+	var type := ""
+	var moving := false
+	var ha := 0.0
+	var heli := false
+	var alt := 0.0
+	var in_car = null
+	var last_hurt := -99.0
+	var hit_cd := 0.0
+	var money := 0
+	var name := ""
+	var weapon := 0
+	var inv := {}
+	var atk_cd := 0.0
+	var lying := false
+	var sit := false
+	var x_: Dictionary = {}  # campi rari
+
+# ------------------------------------------------------------------ utilità
+static func clamp_(v: float, a: float, b: float) -> float: return a if v < a else (b if v > b else v)
+static func pick(a: Array): return a[randi() % a.size()]
+static func ang_diff(a: float, b: float) -> float:
+	var d := a - b
+	while d > PI: d -= TAU
+	while d < -PI: d += TAU
+	return d
+static func _u32(v: int) -> int: return v & 0xFFFFFFFF
+static func _i32(v: int) -> int:
+	v &= 0xFFFFFFFF
+	return v - 0x100000000 if v >= 0x80000000 else v
+static func _imul(a: int, b: int) -> int: return _i32((a & 0xFFFFFFFF) * (b & 0xFFFFFFFF))
+## hash della web app (Math.imul), stessi numeri: tutto modulo 2^32 senza chiamate (in GDScript costano)
+static func h2(x: float, y: float) -> float:
+	var n: int = (int(x) * 374761393 + int(y) * 668265263) & 0xFFFFFFFF
+	n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+	n = n ^ (n >> 16)
+	return n / 4294967296.0
+static func dec(a: Array, s: int) -> PackedFloat32Array:
+	var n := (a.size() - s) / 2
+	var o := PackedFloat32Array(); o.resize(n * 2)
+	var x := 0.0; var y := 0.0
+	for i in n:
+		x += a[s + 2 * i]; y += a[s + 2 * i + 1]
+		o[2 * i] = x * U; o[2 * i + 1] = y * U
+	return o
+static func bb_of(p: PackedFloat32Array) -> PackedFloat32Array:
+	var x0 := 1e12; var y0 := 1e12; var x1 := -1e12; var y1 := -1e12
+	for i in range(0, p.size(), 2):
+		var x := p[i]; var y := p[i + 1]
+		if x < x0: x0 = x
+		if x > x1: x1 = x
+		if y < y0: y0 = y
+		if y > y1: y1 = y
+	return PackedFloat32Array([x0, y0, x1, y1])
+static func to_v2(p: PackedFloat32Array) -> PackedVector2Array:
+	var o := PackedVector2Array(); o.resize(p.size() / 2)
+	for i in o.size(): o[i] = Vector2(p[2 * i], p[2 * i + 1])
+	return o
+static func seg_d2(px: float, py: float, ax: float, ay: float, bx: float, by: float) -> float:
+	var dx := bx - ax; var dy := by - ay
+	var L := dx * dx + dy * dy
+	if L == 0: L = 1
+	var t := clamp_(((px - ax) * dx + (py - ay) * dy) / L, 0, 1)
+	var qx := ax + t * dx - px; var qy := ay + t * dy - py
+	return qx * qx + qy * qy
+static func pip(p: PackedFloat32Array, x: float, y: float) -> bool:
+	var c := false
+	var n := p.size() / 2
+	var j := n - 1
+	for i in n:
+		var xi := p[2 * i]; var yi := p[2 * i + 1]; var xj := p[2 * j]; var yj := p[2 * j + 1]
+		if ((yi > y) != (yj > y)) and (x < (xj - xi) * (y - yi) / (yj - yi) + xi): c = not c
+		j = i
+	return c
+
+## pip con indice a fasce orizzontali: per i poligoni con tanti vertici guarda solo i lati che attraversano la fascia di y
+static func pip_f(f: F, x: float, y: float) -> bool:
+	var p := f.p
+	var n := p.size() / 2
+	if n < 48: return pip(p, x, y)
+	if f.bande.is_empty():
+		var nb := clampi(n / 8, 8, 512)
+		f.banda_h = maxf(0.001, (f.bb[3] - f.bb[1]) / nb)
+		f.bande.resize(nb)
+		for b in nb: f.bande[b] = PackedInt32Array()
+		var j0 := n - 1
+		for i in n:
+			var ya := minf(p[2 * i + 1], p[2 * j0 + 1]); var yb := maxf(p[2 * i + 1], p[2 * j0 + 1])
+			for b in range(clampi(int((ya - f.bb[1]) / f.banda_h), 0, nb - 1), clampi(int((yb - f.bb[1]) / f.banda_h), 0, nb - 1) + 1):
+				f.bande[b].append(i)
+			j0 = i
+	if y < f.bb[1] or y > f.bb[3]: return false
+	var lista: PackedInt32Array = f.bande[clampi(int((y - f.bb[1]) / f.banda_h), 0, f.bande.size() - 1)]
+	var c := false
+	for i in lista:
+		var j := i - 1 if i > 0 else n - 1
+		var xi := p[2 * i]; var yi := p[2 * i + 1]; var xj := p[2 * j]; var yj := p[2 * j + 1]
+		if ((yi > y) != (yj > y)) and (x < (xj - xi) * (y - yi) / (yj - yi) + xi): c = not c
+	return c
+
+# ------------------------------------------------------------------ rilievi
+var HG: Dictionary
+var HGB: PackedByteArray
+var HGV: PackedByteArray
+var HCELL := 0.0
+func h_valid(i: int) -> int: return (HGV[i >> 3] >> (7 - (i & 7))) & 1
+func h_at(x: float, y: float) -> float:
+	var w: int = HG.w; var hh: int = HG.h
+	var gx := clamp_(x / HCELL, 0, w - 1.001); var gy := clamp_(y / HCELL, 0, hh - 1.001)
+	var ix := int(gx); var iy := int(gy); var fx := gx - ix; var fy := gy - iy; var i := iy * w + ix
+	return HG.mn + HG.st * ((HGB[i] * (1 - fx) + HGB[i + 1] * fx) * (1 - fy) + (HGB[i + w] * (1 - fx) + HGB[i + w + 1] * fx) * fy)
+
+# ------------------------------------------------------------------ griglie (sparse: chiave → array)
+var grid := {}
+var fid := 0
+const EMPTY: Array = []
+func gi(cx: int, cy: int) -> int:
+	return (clampi(cy, -1, GH - 2) + 1) * GW + clampi(cx, -1, GW - 2) + 1
+func cell(i: int) -> Array: return grid.get(i, EMPTY)
+## pezzo di polilinea (al massimo 16 punti) con il suo riquadro: serve solo a trovare in fretta i segmenti vicini
+class Pz:
+	var f: F
+	var p := PackedFloat32Array()
+	var bb := PackedFloat32Array()
+var road_grid := {}   # celle CS -> pezzi di strade
+var river_grid := {}  # celle CS -> pezzi di fiumi (t=1)
+static func pezzi(f: F, pad: float) -> Array:
+	var out: Array = []
+	var p := f.p
+	var n := p.size() / 2
+	var i := 0
+	while i < n - 1:
+		var j := mini(i + 16, n - 1)
+		var z := Pz.new(); z.f = f; z.p = p.slice(2 * i, 2 * j + 2)
+		var b := bb_of(z.p); b[0] -= pad; b[1] -= pad; b[2] += pad; b[3] += pad; z.bb = b
+		out.append(z)
+		i = j
+	return out
+func _metti(g: Dictionary, z: Pz, cs: float, w: int) -> void:
+	var b := z.bb
+	if w == 0:
+		for y in range(maxi(floori(b[1] / cs), -1), mini(floori(b[3] / cs), GH - 2) + 1):
+			for x in range(maxi(floori(b[0] / cs), -1), mini(floori(b[2] / cs), GW - 2) + 1):
+				var i := gi(x, y)
+				if not g.has(i): g[i] = []
+				g[i].append(z)
+	else:
+		for y in range(maxi(0, floori(b[1] / cs)), mini(BGH - 1, floori(b[3] / cs)) + 1):
+			for x in range(maxi(0, floori(b[0] / cs)), mini(BGW - 1, floori(b[2] / cs)) + 1):
+				var i := y * w + x
+				if not g.has(i): g[i] = []
+				g[i].append(z)
+
+## griglie per tipo (L): stessi elementi di grid, senza scorrere gli altri
+var gridL := [{}, {}, {}, {}, {}, {}]
+func cell_l(L: int, i: int) -> Array: return gridL[L].get(i, EMPTY)
+func each_cell(b: PackedFloat32Array, fn: Callable) -> void:
+	var x0 := floori(b[0] / CS); var x1 := floori(b[2] / CS); var y0 := floori(b[1] / CS); var y1 := floori(b[3] / CS)
+	for y in range(maxi(y0, -1), mini(y1, GH - 2) + 1):
+		for x in range(maxi(x0, -1), mini(x1, GW - 2) + 1): fn.call(gi(x, y))
+func add_f(f: F) -> F:
+	f.id = fid; fid += 1; f.stamp = 0
+	var x0 := floori(f.bb[0] / CS); var x1 := floori(f.bb[2] / CS); var y0 := floori(f.bb[1] / CS); var y1 := floori(f.bb[3] / CS)
+	for y in range(maxi(y0, -1), mini(y1, GH - 2) + 1):
+		for x in range(maxi(x0, -1), mini(x1, GW - 2) + 1):
+			var i := gi(x, y)
+			if not grid.has(i): grid[i] = []
+			grid[i].append(f)
+			var gl: Dictionary = gridL[f.L]
+			if not gl.has(i): gl[i] = []
+			gl[i].append(f)
+	return f
+
+const AREA_ORDER := {9: 0.0, 13: 0.5, 12: 1.0, 3: 1.0, 10: 2.0, 11: 2.0, 1: 3.0, 2: 4.0, 7: 5.0, 4: 6.0, 6: 7.0, 5: 8.0, 0: 9.0, 8: 10.0}
+const AREA_COL := {10: "#6f7a3c", 11: "#a39e92", 12: "#9fae5c", 0: "#3f7fa6", 1: "#86aa55", 2: "#3d6a33", 3: "#b8a660", 4: "#a39d92", 5: "#5f9e48", 6: "#7d7d7a", 7: "#8d9c6e", 8: "#55b9da", 9: "#b3ad9a", 13: "#c4b9a4"}
+## rettangolo orientato di un poligono (asse lungo = u)
+static func obb_of(f: F) -> void:
+	var p := f.p
+	var bl := 0.0; var ang := 0.0
+	var n := p.size() / 2
+	for i in n:
+		var j := (i + 1) % n
+		var dx := p[2 * j] - p[2 * i]; var dy := p[2 * j + 1] - p[2 * i + 1]; var l := dx * dx + dy * dy
+		if l > bl: bl = l; ang = atan2(dy, dx)
+	var ux := cos(ang); var uy := sin(ang)
+	var a0 := 1e12; var a1 := -1e12; var b0 := 1e12; var b1 := -1e12
+	for i in n:
+		var a := p[2 * i] * ux + p[2 * i + 1] * uy; var bb := -p[2 * i] * uy + p[2 * i + 1] * ux
+		if a < a0: a0 = a
+		if a > a1: a1 = a
+		if bb < b0: b0 = bb
+		if bb > b1: b1 = bb
+	var ca := (a0 + a1) / 2; var cb := (b0 + b1) / 2
+	var hl := (a1 - a0) / 2; var hw := (b1 - b0) / 2; var ar := 0.0
+	for i in n:
+		var j := (i + 1) % n
+		ar += p[2 * i] * p[2 * j + 1] - p[2 * j] * p[2 * i + 1]
+	f.ang = ang; f.cx = ca * ux - cb * uy; f.cy = ca * uy + cb * ux; f.hl = hl; f.hw = hw; f.area = absf(ar / 2)
+	f.rect = f.area / (4 * hl * hw + 1) > 0.82
+	if hw > hl: f.ang = ang + PI / 2; f.hl = hw; f.hw = hl
+	f.obb_done = true
+const PRIO := {motorway = 7, trunk = 7, footway = 0, path = 0, cycleway = 0, steps = 0, track = 1, service = 2, pedestrian = 3, living_street = 4, residential = 4, unclassified = 4, tertiary_link = 5, tertiary = 5, secondary_link = 6, secondary = 6, primary_link = 7, primary = 7}
+const ROADCOL := {0: "#d4c6a4", 1: "#ad8f60", 2: "#4a4c51", 3: "#c9b795", 4: "#3f4146", 5: "#3c3e43", 6: "#393b40", 7: "#36383d"}
+const ROOFS := ["#b5583a", "#a24c33", "#c06a43", "#9c5a3e", "#b8714e", "#a8452f", "#b9633f", "#97503a"]
+var ROADS: Array[F] = []
+var BLDS: Array[F] = []
+var TETTOIE: Array[F] = []
+func add_tettoia(p: PackedFloat32Array, fuel: bool, col := "") -> F:
+	var f := F.new(); f.L = 5; f.fuel = fuel; f.col = col; f.p = p; f.pv = to_v2(p); f.bb = bb_of(p); obb_of(f)
+	add_f(f); TETTOIE.append(f); return f
+var bgrid := {}
+func bcell(x: float, y: float) -> Array: return bgrid.get(floori(y / BCS) * BGW + floori(x / BCS), EMPTY)
+func bg_add(f: F) -> F:
+	var b := f.bb
+	for y in range(maxi(0, floori(b[1] / BCS)), mini(BGH - 1, floori(b[3] / BCS)) + 1):
+		for x in range(maxi(0, floori(b[0] / BCS)), mini(BGW - 1, floori(b[2] / BCS)) + 1):
+			var i := y * BGW + x
+			if not bgrid.has(i): bgrid[i] = []
+			bgrid[i].append(f)
+	return f
+## ostacoli invisibili (ringhiere, sedute, pilastri, panchine)
+func add_solid(p: PackedFloat32Array) -> F:
+	var f := F.new(); f.p = p; f.pv = to_v2(p); f.bb = bb_of(p); f.hard = true
+	return bg_add(f)
+static func box_poly(cx: float, cy: float, a: float, hl: float, hw: float) -> PackedFloat32Array:
+	var c := cos(a); var s := sin(a); var p := PackedFloat32Array(); p.resize(8)
+	var k := 0
+	for uv in [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]]:
+		p[2 * k] = cx + uv[0] * c - uv[1] * s; p[2 * k + 1] = cy + uv[0] * s + uv[1] * c; k += 1
+	return p
+
+# ------------------------------------------------------------------ portici
+class Portico:
+	var cx := 0.0
+	var cy := 0.0
+	var x := 0.0
+	var y := 0.0
+	var c := 0.0
+	var s := 0.0
+	var ox := 0.0
+	var oy := 0.0
+	var hl := 0.0
+	var hw := 0.0
+	var dout := 0.0
+	var r := 0.0
+	var sp := 0.0
+	var open := 0.0
+	var ang := 0.0
+	var k := 1
+	var blds: Array = []
+	var slab := PackedFloat32Array()
+var PORTICI: Array = []
+var PU := 0.0
+var PV := 0.0
+func portico_at(x: float, y: float):
+	for P: Portico in PORTICI:
+		if absf(x - P.cx) > P.r or absf(y - P.cy) > P.r: continue
+		var dx := x - P.cx; var dy := y - P.cy
+		PU = dx * P.c + dy * P.s; PV = dx * P.ox + dy * P.oy
+		if absf(PU) < P.hl and absf(PV) < P.hw: return P
+	return null
+func pillar_hit(P: Portico) -> bool: return PV > P.hw - 7 and absf(fmod(PU + P.hl, P.sp) - P.sp / 2) < 3.5
+func solid_at(x: float, y: float, car := false) -> bool:
+	if not (x > 20 and y > 20 and x < WX - 20 and y < WY - 20): return true
+	if PORTICI.size():
+		var P = portico_at(x, y)
+		if P: return true if car else pillar_hit(P)
+	var hit := false
+	for f: F in bcell(x, y):
+		var b := f.bb
+		if x < b[0] or x > b[2] or y < b[1] or y > b[3]: continue
+		if pip_f(f, x, y):
+			if f.hard: return true
+			hit = true
+	return (car or not ped_at(x, y)) if hit else false
+
+# ------------------------------------------------------------------ passaggi pedonali
+const PEDW := {steps = 15.0, footway = 12.0, path = 12.0, pedestrian = 12.0, cycleway = 12.0}
+const PEDFIX := [[30506, 25430, 23]]
+var pgrid := {}
+func ped_at(x: float, y: float):
+	for z: Pz in pgrid.get(floori(y / BCS) * BGW + floori(x / BCS), EMPTY):
+		var b := z.bb
+		if x < b[0] or x > b[2] or y < b[1] or y > b[3]: continue
+		var p := z.p; var lim := z.f.pw * z.f.pw
+		for i in range(2, p.size(), 2):
+			if seg_d2(x, y, p[i - 2], p[i - 1], p[i], p[i + 1]) < lim: return z.f
+	return null
+var agrid := {}
+func on_road_at(x: float, y: float) -> bool:
+	for z: Pz in road_grid.get(gi(floori(x / CS), floori(y / CS)), EMPTY):
+		var b := z.bb; var f := z.f; var m := f.w / 2 + 12 - 160
+		if x < b[0] - m or x > b[2] + m or y < b[1] - m or y > b[3] + m: continue
+		var lim := (f.w / 2 + 12) ** 2; var p := z.p
+		for i in range(2, p.size(), 2):
+			if seg_d2(x, y, p[i - 2], p[i - 1], p[i], p[i + 1]) < lim: return true
+	return false
+func area_at(x: float, y: float) -> int:
+	if not (x > 0 and y > 0 and x < WX and y < WY): return -1
+	var r := -1
+	for f: F in agrid.get(floori(y / BCS) * BGW + floori(x / BCS), EMPTY):
+		var b := f.bb
+		if x < b[0] or x > b[2] or y < b[1] or y > b[3]: continue
+		if pip_f(f, x, y):
+			if f.t != 2: return 0
+			r = 2
+	if r < 0:
+		for z: Pz in river_grid.get(gi(floori(x / CS), floori(y / CS)), EMPTY):
+			if true:
+				var b := z.bb
+				if x < b[0] or x > b[2] or y < b[1] or y > b[3]: continue
+				var p := z.p
+				for i in range(2, p.size(), 2):
+					if seg_d2(x, y, p[i - 2], p[i - 1], p[i], p[i + 1]) < 1600: return 0
+	return r
+func water_at(x: float, y: float) -> bool: return area_at(x, y) == 0 and not on_road_at(x, y)
+func on_drive_road_at(x: float, y: float) -> bool:
+	for z: Pz in road_grid.get(gi(floori(x / CS), floori(y / CS)), EMPTY):
+		var f := z.f
+		if f.pr == 0: continue
+		var b := z.bb; var m := f.w / 2 + 12 - 160
+		if x < b[0] - m or x > b[2] + m or y < b[1] - m or y > b[3] + m: continue
+		var lim := (f.w / 2 + 12) ** 2; var p := z.p
+		for i in range(2, p.size(), 2):
+			if seg_d2(x, y, p[i - 2], p[i - 1], p[i], p[i + 1]) < lim: return true
+	return false
+func slope_at(x: float, y: float) -> float:
+	var w: int = HG.w; var hh: int = HG.h
+	var i := clampi(roundi(x / HCELL), 0, w - 1); var j := clampi(roundi(y / HCELL), 0, hh - 1)
+	var g := func(a: int, b: int) -> float: return HGB[clampi(b, 0, hh - 1) * w + clampi(a, 0, w - 1)] * HG.st
+	return Vector2(g.call(i + 1, j) - g.call(i - 1, j), g.call(i, j + 1) - g.call(i, j - 1)).length() / (2 * HG.c)
+
+# ------------------------------------------------------------------ ponti e sottopassi
+class Bridge:
+	var cx := 0.0
+	var cy := 0.0
+	var ux := 0.0
+	var uy := 0.0
+	var ang := 0.0
+	var lh := 0.0
+	var w := 0.0
+	var wh := 0.0
+	var zh := 0.0
+	var pr := 0
+	var st := 0
+var BRIDGES: Array = []
+var bridge_grid := {}
+var BU := 0.0
+var BV := 0.0
+func BRIDGE(x1: float, y1: float, x2: float, y2: float, cls: String) -> Bridge:
+	var dx := x2 - x1; var dy := y2 - y1; var L := sqrt(dx * dx + dy * dy)
+	if L == 0: L = 1
+	var w: float = D.rw[(D.cls as Array).find(cls)] * PXM
+	var B := Bridge.new(); B.cx = (x1 + x2) / 2; B.cy = (y1 + y2) / 2; B.ux = dx / L; B.uy = dy / L; B.ang = atan2(dy, dx)
+	B.lh = L / 2 + 10; B.w = w; B.wh = w / 2 + 11; B.pr = PRIO[cls]; B.zh = B.wh + 30
+	var r := Vector2(B.lh + 60, B.zh + 40).length()
+	for cy in range(floori((B.cy - r) / CS), floori((B.cy + r) / CS) + 1):
+		for cx in range(floori((B.cx - r) / CS), floori((B.cx + r) / CS) + 1):
+			var k := gi(cx, cy)
+			if not bridge_grid.has(k): bridge_grid[k] = []
+			bridge_grid[k].append(B)
+	BRIDGES.append(B); return B
+func bridge_at(x: float, y: float):
+	var c: Array = bridge_grid.get(gi(floori(x / CS), floori(y / CS)), EMPTY)
+	for B: Bridge in c:
+		var rx := x - B.cx; var ry := y - B.cy; var u := rx * B.ux + ry * B.uy; var v := ry * B.ux - rx * B.uy
+		if absf(u) < B.lh and absf(v) < B.zh: BU = u; BV = v; return B
+	return null
+func upd_lv(o: E) -> void:
+	var B = bridge_at(o.x, o.y)
+	if not B: o.lv = -1; o.br = null; o.br_set = true; return
+	if o.br != B:
+		o.lv = (1 if absf(BV) < B.wh else 0) if not o.br_set else (1 if absf(BU) / B.lh > absf(BV) / B.zh else 0)
+		o.br = B; o.br_set = true
+func br_blk(o: E, x: float, y: float, r: float) -> bool:
+	var B = o.br
+	if not B or o.lv < 0: return false
+	var rx: float = x - B.cx; var ry: float = y - B.cy; var u: float = absf(rx * B.ux + ry * B.uy); var v: float = absf(ry * B.ux - rx * B.uy)
+	return (u < B.lh and v > B.wh - r and v < B.zh + 40) if o.lv == 1 else (v < B.wh + r and u > B.lh - 4 - r and u < B.lh + 60)
+func lv_clash(a: E, b: E) -> bool: return a.br != null and a.br == b.br and a.lv >= 0 and b.lv >= 0 and a.lv != b.lv
+var cur_o: E = null
+## zone rialzate (piazza Cantareddu): {p, bb, allow: Callable}
+var RAISED: Array = []
+func car_blocked(x: float, y: float) -> bool:
+	if INT: return not int_free(x, y, 1, true)
+	if solid_at(x, y, true): return true
+	for z in RAISED:
+		var b: PackedFloat32Array = z.bb
+		if x > b[0] and x < b[2] and y > b[1] and y < b[3] and pip(z.p, x, y) and not z.allow.call(x, y) and not on_drive_road_at(x, y): return true
+	if cur_o and cur_o.br and br_blk(cur_o, x, y, 0): return true
+	var s = ped_at(x, y)
+	if s and s.cls == "steps" and not on_drive_road_at(x, y):
+		var ok := false
+		for z in RAISED:
+			if z.allow.call(x, y): ok = true; break
+		if not ok: return true
+	var a := area_at(x, y)
+	if a == 0: return not on_drive_road_at(x, y)
+	if veg_c(x, y) != 3 and forest_at(x, y): return not on_drive_road_at(x, y)
+	return false
+func free_circle(x: float, y: float, r: float) -> bool:
+	if INT: return int_free(x, y, r)
+	if cur_o and cur_o.br and br_blk(cur_o, x, y, r): return false
+	return not solid_at(x - r, y - r) and not solid_at(x + r, y - r) and not solid_at(x - r, y + r) and not solid_at(x + r, y + r) and not solid_at(x, y) and not water_at(x, y)
+
+# ------------------------------------------------------------------ vegetazione
+var VG: Dictionary
+var VEG: PackedByteArray
+var VCELL := 0.0
+static func vnoise(x: float, y: float) -> float:
+	var ix := floorf(x); var iy := floorf(y); var fx := x - ix; var fy := y - iy
+	var sx := fx * fx * (3 - 2 * fx); var sy := fy * fy * (3 - 2 * fy)
+	var a := h2(ix, iy); var b := h2(ix + 1, iy); var c := h2(ix, iy + 1); var d := h2(ix + 1, iy + 1)
+	return (a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy
+func veg_f(x: float, y: float) -> float:
+	var w: int = VG.w
+	var gx := clamp_(x / VCELL, 0, w - 1.001); var gy := clamp_(y / VCELL, 0, VG.h - 1.001)
+	var ix := int(gx); var iy := int(gy); var fx := gx - ix; var fy := gy - iy; var i := iy * w + ix
+	return (((VEG[i] >> 4) * (1 - fx) + (VEG[i + 1] >> 4) * fx) * (1 - fy) + ((VEG[i + w] >> 4) * (1 - fx) + (VEG[i + w + 1] >> 4) * fx) * fy) / 15.0
+func veg_c(x: float, y: float) -> int:
+	var wx := x + (vnoise(x / 900, y / 900) - .5) * 520; var wy := y + (vnoise(x / 900 + 31, y / 900 + 17) - .5) * 520
+	var ix := clampi(roundi(wx / VCELL), 0, VG.w - 1); var iy := clampi(roundi(wy / VCELL), 0, VG.h - 1)
+	return VEG[iy * VG.w + ix] & 15
+func forest_v(x: float, y: float) -> float:
+	return veg_f(x, y) + (vnoise(x / 260 + 7, y / 260) - .5) * 0.5 + (vnoise(x / 70, y / 70 + 3) - .5) * 0.2
+func forest_at(x: float, y: float) -> bool: return forest_v(x, y) > 0.5
+
+## campi, parcheggi, piscine, cimiteri, piazze e distributori: niente alberi finti sopra
+func paved_at(x: float, y: float) -> bool:
+	var ci := gi(floori(x / CS), floori(y / CS))
+	for f: F in cell_l(5, ci):
+		if f.fuel and absf(x - f.cx) < f.hl + f.hw + 60 and absf(y - f.cy) < f.hl + f.hw + 60: return true
+	for f: F in cell_l(0, ci):
+		var b := f.bb
+		if f.L == 5 and f.fuel:
+			if absf(x - f.cx) < f.hl + f.hw + 60 and absf(y - f.cy) < f.hl + f.hw + 60: return true
+			continue
+		if f.L != 0 or not (f.t >= 5 and f.t <= 8 or f.t == 13) or x < b[0] or x > b[2] or y < b[1] or y > b[3]: continue
+		if pip_f(f, x, y): return true
+	return false
+
+# alberi: posizioni per cella (calcolate nei thread da g1_disegno), tronchi per le collisioni
+var tree_cells := {}  # ci -> {trees: PackedFloat32Array [x,y,r,tipo...], trunks: PackedFloat32Array [x,y,r...]}
+var REALT := {}
+func trunks_near(x: float, y: float, R: float, fn: Callable) -> void:
+	var cx := floori(x / CS); var cy := floori(y / CS)
+	for oy in range(-1, 2):
+		for ox in range(-1, 2):
+			var t = tree_cells.get(gi(cx + ox, cy + oy))
+			if not t: continue
+			var k: PackedFloat32Array = t.trunks
+			for i in range(0, k.size(), 3):
+				if absf(k[i] - x) < R and absf(k[i + 1] - y) < R: fn.call(k[i], k[i + 1], k[i + 2])
+func trunk_hit(x: float, y: float, r: float) -> bool:
+	var cx := floori(x / CS); var cy := floori(y / CS)
+	for oy in range(-1, 2):
+		for ox in range(-1, 2):
+			var t = tree_cells.get(gi(cx + ox, cy + oy))
+			if not t: continue
+			var k: PackedFloat32Array = t.trunks
+			for i in range(0, k.size(), 3):
+				if absf(k[i] - x) < 60 and absf(k[i + 1] - y) < 60 and Vector2(k[i] - x, k[i + 1] - y).length() < k[i + 2] + r: return true
+	return false
+
+# ------------------------------------------------------------------ animali
+var animals: Array[E] = []
+func make_animal(type: String, x: float, y: float) -> E:
+	var A: Array = {boar = [55, 70], sheep = [14, 32], cow = [80, 22]}[type]
+	var a := E.new(); a.type = type; a.x = x; a.y = y; a.a = randf() * 6.28; a.hp = A[0]; a.max_hp = A[0]; a.sp = A[1]
+	a.state = "wander"; a.t = randf() * 3; a.walk = 0; a.cd = 0; a.hurt = 0; a.seed = randf() * 999
+	a.color = pick(["#f1ede4", "#7a4a2a", "#2a2422"]) if type == "cow" else ""
+	return a
+func spawn_animals() -> void:
+	if INT: return
+	for i in range(animals.size() - 1, -1, -1):
+		var a := animals[i]
+		if Vector2(a.x - player.x, a.y - player.y).length() > 1700 or (a.state == "dead" and a.t <= 0): animals.remove_at(i)
+	var alive := 0
+	for a in animals:
+		if a.state != "dead": alive += 1
+	if alive >= 14: return
+	for k in 3:
+		var an := randf() * 6.283; var r := 450 + randf() * 700; var x := player.x + cos(an) * r; var y := player.y + sin(an) * r
+		if on_road_at(x, y) or solid_at(x, y) or area_at(x, y) == 0: continue
+		if forest_at(x, y):
+			if randf() < 0.35: animals.append(make_animal("boar", x, y))
+			return
+		var cl := veg_c(x, y)
+		if cl == 0 and randf() < 0.25:
+			var n := 3 + int(randf() * 5)
+			for j in n:
+				var px := x + (randf() - .5) * 90; var py := y + (randf() - .5) * 90
+				if not solid_at(px, py): animals.append(make_animal("sheep", px, py))
+			return
+		if (cl == 0 or cl == 5) and randf() < 0.12:
+			var n := 1 + int(randf() * 3)
+			for j in n: animals.append(make_animal("cow", x + (randf() - .5) * 120, y + (randf() - .5) * 120))
+			return
+func animal_free(a: E, x: float, y: float) -> bool:
+	if solid_at(x, y) or water_at(x, y): return false
+	if a.type == "boar" and a.state == "wander" and not forest_at(x, y): return false
+	if a.type != "boar" and a.state == "wander" and on_road_at(x, y): return false
+	return true
+func update_animals(dt: float) -> void:
+	for a in animals:
+		if a.state == "dead": a.t -= dt; continue
+		a.hurt = maxf(0, a.hurt - dt); a.cd -= dt
+		var dx := player.x - a.x; var dy := player.y - a.y; var d := Vector2(dx, dy).length()
+		if d == 0: d = 1
+		var sp := 0.0
+		if player.in_car:
+			var s := Vector2(player.in_car.vx, player.in_car.vy).length()
+			if d < (30 if a.type == "cow" else 22) and s > 60:
+				kill_animal(a, true)
+				if a.type == "cow": player.in_car.vx *= .55; player.in_car.vy *= .55
+				continue
+		if a.type == "boar":
+			if a.state == "wander" and not player.in_car and d < 150 and a.hp > a.max_hp * .35: a.state = "charge"
+			if a.state == "charge":
+				if player.in_car or d > 420: a.state = "wander"
+				else:
+					a.a = atan2(dy, dx); sp = 140
+					if d < 20 and a.cd <= 0:
+						a.cd = 1.1; player.hp -= 9 + randf() * 5; player.last_hurt = time; sfx("hurt"); flash_hurt(); sfx("grunt")
+						var nx := player.x + dx / d * 16; var ny := player.y + dy / d * 16
+						if free_circle(nx, ny, 7): player.x = nx; player.y = ny
+						a.state = "back"; a.t = 0.55
+			elif a.state == "back":
+				a.t -= dt; a.a = atan2(-dy, -dx); sp = 90
+				if a.t <= 0: a.state = "charge"
+			elif a.state == "flee":
+				a.t -= dt; a.a = atan2(-dy, -dx); sp = 150
+				if a.t <= 0: a.state = "wander"
+		elif a.state == "flee":
+			a.t -= dt; a.a = atan2(-dy, -dx); sp = 60.0 if a.type == "cow" else 95.0
+			if a.t <= 0: a.state = "wander"
+		elif d < (220 if player.in_car else 110): a.state = "flee"; a.t = 2.5
+		if a.state == "wander":
+			a.t -= dt
+			if a.t <= 0: a.t = 2 + randf() * 4; a.moving = randf() < .6; a.a += (randf() - .5) * 2.4
+			sp = a.sp * .5 if a.moving else 0.0
+		if sp > 0:
+			var nx := a.x + cos(a.a) * sp * dt; var ny := a.y + sin(a.a) * sp * dt
+			if animal_free(a, nx, ny): a.x = nx; a.y = ny; a.walk += dt * sp * .25
+			else: a.a += 1.8 + randf(); a.t = minf(a.t, .6)
+func kill_animal(a: E, by_car: bool) -> void:
+	a.state = "dead"; a.t = 40; sfx("down")
+	if a.type == "boar": give_money(12, "Cinghiale")
+	elif not by_car or randf() < .5: crime(1)
+func hit_animals(hit: Callable, dmg: float) -> bool:
+	var any := false
+	for a in animals:
+		if a.state == "dead" or not hit.call(a): continue
+		any = true; a.hp -= dmg; a.hurt = .2
+		if a.hp <= 0: kill_animal(a, false)
+		elif a.type == "boar":
+			if a.hp < a.max_hp * .35: a.state = "flee"; a.t = 4
+			else: a.state = "charge"
+		else: a.state = "flee"; a.t = 3
+	return any
+
+# ------------------------------------------------------------------ soldi
+var money_pop = null  # {t, txt}
+func give_money(n: int, why := "") -> void:
+	player.money = maxi(0, player.money + n)
+	if n: money_pop = {t = 2.2, txt = ("+" if n > 0 else "") + str(n) + " €" + (" · " + why if why != "" else "")}
+
+# ------------------------------------------------------------------ grafo stradale
+var NODES := PackedFloat32Array()
+var NN := 0
+class Edge:
+	var a := 0
+	var b := 0
+	var cls := ""
+	var ow := 0
+	var drive := 0
+	var ped := 0
+	var p := PackedFloat32Array()
+	var n := 0
+	var w := 0.0
+	var len := 0.0
+var EDGES: Array[Edge] = []
+var ADJ: Array = []  # [[e, dir], ...]
+var egrid := {}
+var ngrid := {}
+func ep(E_: Edge, dir: int, k: int) -> Vector2:
+	var i := k if dir > 0 else E_.n - 1 - k
+	return Vector2(E_.p[2 * i], E_.p[2 * i + 1])
+func nearest_drive_node(x: float, y: float) -> int:
+	var best := -1; var bd := 1e18
+	var cx := floori(x / CS); var cy := floori(y / CS)
+	var r := 0
+	while r < 40 and best < 0:
+		for yy in range(cy - r, cy + r + 1):
+			for xx in range(cx - r, cx + r + 1):
+				for n in ngrid.get(gi(xx, yy), EMPTY):
+					var ok := false
+					for o in ADJ[n]:
+						if EDGES[o[0]].drive: ok = true; break
+					if not ok: continue
+					var d := (NODES[2 * n] - x) ** 2 + (NODES[2 * n + 1] - y) ** 2
+					if d < bd: bd = d; best = n
+		r += 1
+	return best
+## A* per le volanti
+func astar(s: int, t: int):
+	if s < 0 or t < 0: return null
+	var gS := {}; var came := {}; var came_e := {}; var closed := {}
+	gS[s] = 0.0
+	var tx := NODES[2 * t]; var ty := NODES[2 * t + 1]
+	var H: Array = [[0.0, s]]
+	var it := 0
+	while H.size() and it < 6000:
+		it += 1
+		var u: int = _hpop(H)[1]
+		if u == t: break
+		if closed.has(u): continue
+		closed[u] = true
+		for o in ADJ[u]:
+			var E_ := EDGES[o[0]]
+			if not E_.drive: continue
+			var v := E_.b if o[1] > 0 else E_.a
+			var g: float = gS[u] + E_.len
+			if g < gS.get(v, INF):
+				gS[v] = g; came[v] = u; came_e[v] = o[0]
+				_hpush(H, [g + Vector2(NODES[2 * v] - tx, NODES[2 * v + 1] - ty).length(), v])
+	if not came.has(t) and s != t: return null
+	var chain: Array = []
+	var v := t
+	while v != s: chain.append(v); v = came[v]
+	chain.reverse()
+	var way := PackedFloat32Array()
+	var u := s
+	for w in chain:
+		var E_ := EDGES[came_e[w]]
+		var dir := 1 if E_.a == u else -1
+		for k in range(1, E_.n):
+			var q := ep(E_, dir, k); way.append(q.x); way.append(q.y)
+		u = w
+	return way
+static func _hpush(H: Array, x: Array) -> void:
+	H.append(x)
+	var i := H.size() - 1
+	while i > 0:
+		var p := (i - 1) >> 1
+		if H[p][0] <= H[i][0]: break
+		var tmp = H[p]; H[p] = H[i]; H[i] = tmp; i = p
+static func _hpop(H: Array) -> Array:
+	var top: Array = H[0]
+	var l: Array = H.pop_back()
+	if H.size():
+		H[0] = l
+		var i := 0
+		while true:
+			var a := 2 * i + 1; var b := a + 1; var m := i
+			if a < H.size() and H[a][0] < H[m][0]: m = a
+			if b < H.size() and H[b][0] < H[m][0]: m = b
+			if m == i: break
+			var tmp = H[m]; H[m] = H[i]; H[i] = tmp; i = m
+	return top
+
+# ------------------------------------------------------------------ stato
+var SPAWN := {x = 0.0, y = 0.0, n = 0}
+var player := E.new()
+var cars: Array[E] = []
+var peds: Array[E] = []
+var wanted := 0
+var last_crime := -99.0
+var last_decay := 0.0
+var time := 0.0
+var bust_t := 0.0
+var paused := true
+var started := false
+var spawn_t := 0.0
+var INT = null  # interno in cui si trova il giocatore (interior.js)
+const CARCOLS := ["#d23c3c", "#2f6fd6", "#e8c13a", "#3fae5a", "#e9e6df", "#2a2a2e", "#8e44ad", "#e67e22", "#5fb7c9", "#9a9a9a"]
+const SHIRTS := ["#c0392b", "#2980b9", "#27ae60", "#8e44ad", "#f39c12", "#ecf0f1", "#34495e", "#d35400", "#16a085", "#7f8c8d"]
+const HAIR := ["#2b1d14", "#4a3020", "#111", "#b08a4a", "#888"]
+func pick_model() -> String:
+	var r := randf()
+	return "panda" if r < .34 else ("berlina" if r < .64 else ("pickup" if r < .76 else ("furgone" if r < .87 else "ape")))
+func make_car(x: float, y: float, a: float, ai: String, color := "") -> E:
+	var c := E.new(); c.x = x; c.y = y; c.a = a; c.ai = ai; c.police = ai == "police"
+	c.model = "carabinieri" if ai == "police" else ("panda" if color != "" else pick_model())
+	c.color = "#16233f" if ai == "police" else (color if color != "" else pick(CARCOLS))
+	c.acc = 520.0 if ai == "police" else (300.0 if ai == "traffic" else 440.0)
+	c.max = 390.0 if ai == "police" else (260.0 if ai == "traffic" else 370.0)
+	c.e = 0; c.dir = 1; c.k = 1
+	return c
+const CARPTS := [[21, 9], [21, -9], [-21, 9], [-21, -9], [21, 0], [-21, 0], [0, 10], [0, -10]]
+func car_hits(x: float, y: float, a: float) -> bool:
+	var ca := cos(a); var sa := sin(a)
+	for p in CARPTS:
+		if car_blocked(x + p[0] * ca - p[1] * sa, y + p[0] * sa + p[1] * ca): return true
+	return false
+
+# ------------------------------------------------------------------ fisica auto
+func step_car(c: E, inp: Dictionary, dt: float) -> void:
+	cur_o = null if INT else c
+	step_car2(c, inp, dt)
+	cur_o = null
+	if not INT: upd_lv(c)
+func step_car2(c: E, inp: Dictionary, dt: float) -> void:
+	var fx := cos(c.a); var fy := sin(c.a); var fs := c.vx * fx + c.vy * fy; var lx := c.vx - fx * fs; var ly := c.vy - fy * fs
+	var th: float = inp.throttle
+	if th > 0: fs += (900.0 if fs < -5 else c.acc) * th * dt
+	elif th < 0: fs += (-900.0 if fs > 5 else -260.0) * (-th) * dt
+	else: fs -= fs * 1.2 * dt
+	fs -= fs * 0.25 * dt
+	if inp.hand: fs -= fs * 1.5 * dt
+	var parked: bool = c != player.in_car and c.ai == ""
+	var sl := 0.0 if INT else (h_at(c.x + fx * 30, c.y + fy * 30) - h_at(c.x - fx * 30, c.y - fy * 30)) / 6
+	if parked: fs *= exp(-8 * dt); lx *= exp(-8 * dt); ly *= exp(-8 * dt)
+	else: fs -= 98 * sl * 3.4 * dt
+	if sl > 0.02 and fs > 0: fs = minf(fs, c.max * (1 - clamp_((sl - 0.02) * 2.6, 0, 0.55)))
+	if not INT and (c == player.in_car or c.ai == "police") and not on_road_at(c.x, c.y):
+		var k := veg_c(c.x, c.y)
+		fs -= fs * (2.6 if k == 2 else (1.0 if k == 1 else (0.0 if k == 3 else 0.6))) * dt
+		if k == 2: fs = minf(fs, 150)
+	fs = clamp_(fs, -130, c.max + 90)
+	var sf := minf(1, absf(fs) / 110) * signf(fs)
+	var na: float = c.a + inp.steer * (3.6 if inp.hand else 2.7) * sf * dt
+	if not car_hits(c.x, c.y, na): c.a = na
+	fx = cos(c.a); fy = sin(c.a)
+	var g := exp(-(1.6 if inp.hand else 9.0) * dt); lx *= g; ly *= g
+	c.vx = fx * fs + lx; c.vy = fy * fs + ly
+	var nx := c.x + c.vx * dt; var ny := c.y + c.vy * dt
+	if not car_hits(nx, ny, c.a): c.x = nx; c.y = ny
+	elif not car_hits(nx, c.y, c.a): c.x = nx; c.vy *= -0.25; c.vx *= 0.85
+	elif not car_hits(c.x, ny, c.a): c.y = ny; c.vx *= -0.25; c.vy *= 0.85
+	else: c.vx *= -0.3; c.vy *= -0.3
+	c.sp = fs
+
+# ------------------------------------------------------------------ IA traffico
+const CRUISE := {motorway = 180, trunk = 170, primary = 150, primary_link = 110, secondary = 145, secondary_link = 110, tertiary = 125, tertiary_link = 100, unclassified = 115, residential = 95, living_street = 70}
+func can_enter(o: Array) -> bool:
+	var E_ := EDGES[o[0]]
+	return E_.drive and (not E_.ow or o[1] == 1)
+func next_edge(c: E) -> void:
+	var E_ := EDGES[c.e]; var end := E_.b if c.dir > 0 else E_.a
+	var opts: Array = []
+	for o in ADJ[end]:
+		if o[0] != c.e and can_enter(o): opts.append(o)
+	if opts.is_empty(): c.dir = -c.dir; c.k = 1; return
+	var o: Array = pick(opts); c.e = o[0]; c.dir = o[1]; c.k = 1
+func traffic_target(c: E) -> Array:
+	var E_ := EDGES[c.e]; var q := ep(E_, c.dir, c.k); var r := ep(E_, c.dir, c.k - 1)
+	var dx := q.x - r.x; var dy := q.y - r.y; var l := Vector2(dx, dy).length()
+	if l == 0: l = 1
+	dx /= l; dy /= l
+	var o := 0.0 if E_.ow else E_.w * 0.25
+	return [q.x - dy * o, q.y + dx * o, dx, dy]
+func ai_traffic(c: E) -> Dictionary:
+	var t := traffic_target(c)
+	var g := 0
+	while g < 4 and (Vector2(t[0] - c.x, t[1] - c.y).length() < 34 or (c.x - t[0]) * t[2] + (c.y - t[1]) * t[3] > 0):
+		c.k += 1
+		if c.k >= EDGES[c.e].n: next_edge(c)
+		t = traffic_target(c); g += 1
+	var d := ang_diff(atan2(t[1] - c.y, t[0] - c.x), c.a)
+	var target: float = CRUISE.get(EDGES[c.e].cls, 90)
+	if absf(d) > 0.45: target = minf(target, 60)
+	var fx := cos(c.a); var fy := sin(c.a)
+	var chk := func(o: E) -> void:
+		if lv_clash(o, c): return
+		var rx := o.x - c.x; var ry := o.y - c.y
+		if absf(rx) > 100 or absf(ry) > 100: return
+		var ah := rx * fx + ry * fy; var side := absf(-rx * fy + ry * fx)
+		if ah > 0 and ah < 90 and side < 22: target = minf(target, 0.0 if ah < 46 else 35.0)
+	for o in cars:
+		if o != c: chk.call(o)
+	if not player.in_car: chk.call(player)
+	for p in peds:
+		if p.state != "dead": chk.call(p)
+	var fs := c.vx * fx + c.vy * fy
+	return {throttle = 0.75 if fs < target else (-0.7 if fs > target + 20 else 0.0), steer = clamp_(d * 2.5, -1, 1), hand = false}
+func ai_police(c: E, dt: float) -> Dictionary:
+	var tg: E = player.in_car if player.in_car else player
+	var dx := tg.x - c.x; var dy := tg.y - c.y; var dist := Vector2(dx, dy).length(); var fs := c.vx * cos(c.a) + c.vy * sin(c.a)
+	if wanted == 0: return {throttle = 0.0, steer = 0.0, hand = true}
+	if c.rev > 0: c.rev -= dt; return {throttle = -1.0, steer = c.rev_steer, hand = false}
+	if absf(fs) < 18 and dist > 70:
+		c.stuck += dt
+		if c.stuck > 1: c.rev = 0.8; c.stuck = 0; c.rev_steer = -1.0 if randf() < .5 else 1.0; c.path_t = 0
+	else: c.stuck = 0
+	var tx := tg.x; var ty := tg.y
+	if dist > 320:
+		c.path_t -= dt
+		if c.path_t <= 0 or c.path == null:
+			c.path_t = 1.5 + randf() * 0.5; c.path = astar(nearest_drive_node(c.x, c.y), nearest_drive_node(tg.x, tg.y)); c.pi = 0
+			if c.path:
+				var bi := 0; var bd := 1e18
+				for i in range(0, mini(c.path.size(), 40), 2):
+					var d: float = (c.path[i] - c.x) ** 2 + (c.path[i + 1] - c.y) ** 2
+					if d < bd: bd = d; bi = i
+				c.pi = bi
+		if c.path:
+			while c.pi < c.path.size() - 2 and Vector2(c.path[c.pi] - c.x, c.path[c.pi + 1] - c.y).length() < 55: c.pi += 2
+			if c.pi < c.path.size(): tx = c.path[c.pi]; ty = c.path[c.pi + 1]
+	var d := ang_diff(atan2(ty - c.y, tx - c.x), c.a)
+	var slow := absf(d) > 0.9 and absf(fs) > 200
+	return {throttle = ((-0.4 if slow else 1.0) if dist > 70 else (-1.0 if fs > 30 else 0.0)), steer = clamp_(d * 2.5, -1, 1), hand = false}
+
+# ------------------------------------------------------------------ pedoni
+func make_ped(x: float, y: float) -> E:
+	var r := randf(); var sh: String = pick(SHIRTS); var hr: String = pick(HAIR)
+	var p := E.new(); p.x = x; p.y = y; p.a = 0; p.sp = 20 + randf() * 14; p.state = "walk"; p.walk = randf() * 6
+	p.shirt = sh; p.hair = hr; p.seed = randf() * 1000; p.e = -1; p.dir = 1; p.k = 1; p.side = -1 if randf() < .5 else 1
+	p.hp = 30; p.max_hp = 30; p.temper = "rissoso" if r < .22 else ("pauroso" if r < .6 else "normale"); p.look = random_look(hr, sh)
+	return p
+## aspetto a caso per la gente in giro
+func random_look(hr: String, sh: String) -> Dictionary:
+	var fem := randf() < .5
+	var MH := ["rasato", "corti", "cresta", "pelato", "undercut", "tirati", "sfumati", "ricci", "afro", "dreadlock", "corti", "sfumati"]
+	var FH := ["lunghiLisci", "lunghiMossi", "coda", "chignon", "raccolti", "caschetto", "ricci", "afro", "lunghiLisci", "coda"]
+	var L := {sex = "f" if fem else "m", skin = int(randf() * 6), hairHex = hr, hs = pick(FH if fem else MH), shirtHex = sh,
+		top = pick(["maglietta", "maglietta", "maglietta", "felpa", "giubbotto", "canotta", "cappotto" if fem else "felpa"]),
+		pants = int(randf() * 5), width = .92 + randf() * .16, h = .95 + randf() * .08}
+	L.bottom = "gonna" if fem and randf() < .35 else 0
+	L.beard = pick(["corta", "curata"]) if not fem and randf() < .3 else 0
+	L.glasses = 1 if randf() < .12 else 0
+	return L
+func ped_off(E_: Edge) -> float:
+	return E_.w * 0.3 if (E_.cls == "footway" or E_.cls == "pedestrian" or E_.cls == "path") else E_.w / 2 + 9
+func ped_target(p: E) -> Vector2:
+	var E_ := EDGES[p.e]; var q := ep(E_, p.dir, p.k); var r := ep(E_, p.dir, p.k - 1)
+	var dx := q.x - r.x; var dy := q.y - r.y; var l := Vector2(dx, dy).length()
+	if l == 0: l = 1
+	dx /= l; dy /= l
+	var o := ped_off(E_) * p.side
+	return Vector2(q.x - dy * o, q.y + dx * o)
+func ped_next(p: E) -> void:
+	var E_ := EDGES[p.e]; var end := E_.b if p.dir > 0 else E_.a
+	var opts: Array = []
+	for o in ADJ[end]:
+		if o[0] != p.e and EDGES[o[0]].ped: opts.append(o)
+	if opts.is_empty() or randf() < 0.08: p.dir = -p.dir; p.k = 1; p.side = -p.side; return
+	var o: Array = pick(opts); p.e = o[0]; p.dir = o[1]; p.k = 1
+func scare(p: E, sx: float, sy: float) -> void:
+	var dx := p.x - sx; var dy := p.y - sy; var l := Vector2(dx, dy).length()
+	if l == 0: l = 1
+	p.state = "flee"; p.t = 2.5; p.fx = dx / l; p.fy = dy / l
+func update_ped(p: E, dt: float) -> void:
+	if p.state == "dead": p.t -= dt; return
+	p.hurt = maxf(0, p.hurt - dt)
+	if ped_special(p, dt): return
+	if p.state == "hang": p.a = p.ha + sin(time * 1.3 + p.seed) * .35; return
+	if p.state == "flee" or p.e < 0:
+		p.t -= dt
+		if p.t <= 0 and p.e >= 0: p.state = "walk"
+		var nx := p.x + p.fx * 95 * dt; var ny := p.y + p.fy * 95 * dt
+		if not solid_at(nx, ny) and not br_blk(p, nx, ny, 5): p.x = nx; p.y = ny
+		else:
+			var t := p.fx; p.fx = -p.fy; p.fy = t
+		p.a = atan2(p.fy, p.fx); p.walk += dt * 14; return
+	var tg := ped_target(p)
+	if Vector2(tg.x - p.x, tg.y - p.y).length() < 6:
+		p.k += 1
+		if p.k >= EDGES[p.e].n: ped_next(p)
+		tg = ped_target(p)
+	var dx := tg.x - p.x; var dy := tg.y - p.y; var l := Vector2(dx, dy).length()
+	if l == 0: l = 1
+	p.x += dx / l * p.sp * dt; p.y += dy / l * p.sp * dt; p.a = atan2(dy, dx); p.walk += dt * p.sp * 0.3
+
+# ------------------------------------------------------------------ spawn
+func edge_points_near(x: float, y: float, min_d: float, max_d: float, filter: Callable) -> Array:
+	var cx := floori(x / CS); var cy := floori(y / CS); var R := ceili(max_d / CS)
+	var seen := {}; var out: Array = []
+	for yy in range(cy - R, cy + R + 1):
+		for xx in range(cx - R, cx + R + 1):
+			for ei in egrid.get(gi(xx, yy), EMPTY):
+				if seen.has(ei): continue
+				seen[ei] = true
+				var E_ := EDGES[ei]
+				if not filter.call(E_): continue
+				for k in range(1, E_.n):
+					var d := Vector2(E_.p[2 * k] - x, E_.p[2 * k + 1] - y).length()
+					if d >= min_d and d <= max_d: out.append([ei, k])
+	return out
+func spawn_car(ai: String, min_d: float, max_d: float) -> void:
+	var pts := edge_points_near(player.x, player.y, min_d, max_d, func(E_: Edge) -> bool: return E_.drive and E_.cls != "living_street")
+	var t := 0
+	while t < 12 and pts.size():
+		t += 1
+		var pk: Array = pick(pts); var ei: int = pk[0]; var k: int = pk[1]; var E_ := EDGES[ei]
+		var dir := 1 if E_.ow else (1 if randf() < .5 else -1)
+		var kk := k if dir > 0 else E_.n - k
+		if kk < 1 or kk >= E_.n: continue
+		var c := make_car(0, 0, 0, ai, "#f2f2f2" if ai == "police" else "")
+		c.e = ei; c.dir = dir; c.k = kk
+		var r := ep(E_, dir, kk - 1); var q := ep(E_, dir, kk); var dx := q.x - r.x; var dy := q.y - r.y; var l := Vector2(dx, dy).length()
+		if l == 0: l = 1
+		var o := 0.0 if E_.ow else E_.w * 0.25
+		c.x = r.x + dx * 0.5 - dy / l * o; c.y = r.y + dy * 0.5 + dx / l * o; c.a = atan2(dy, dx)
+		if car_hits(c.x, c.y, c.a): continue
+		var near := false
+		for o2 in cars:
+			if Vector2(o2.x - c.x, o2.y - c.y).length() < 80: near = true; break
+		if near: continue
+		cars.append(c); return
+func spawn_ped() -> void:
+	var pts := edge_points_near(player.x, player.y, 450, 1100, func(E_: Edge) -> bool: return E_.ped)
+	var t := 0
+	while t < 8 and pts.size():
+		t += 1
+		var pk: Array = pick(pts); var ei: int = pk[0]; var k: int = pk[1]
+		var p := make_ped(0, 0); p.e = ei; p.dir = 1 if randf() < .5 else -1; p.k = k if p.dir > 0 else EDGES[ei].n - k
+		if p.k < 1 or p.k >= EDGES[ei].n: continue
+		var E_ := EDGES[ei]; var r := ep(E_, p.dir, p.k - 1); var q := ep(E_, p.dir, p.k)
+		var dx := q.x - r.x; var dy := q.y - r.y; var l := Vector2(dx, dy).length()
+		if l == 0: l = 1
+		var o := ped_off(E_) * p.side
+		p.x = r.x - dy / l * o; p.y = r.y + dx / l * o
+		if solid_at(p.x, p.y): continue
+		peds.append(p); return
+func manage_spawns() -> void:
+	for i in range(cars.size() - 1, -1, -1):
+		var c := cars[i]
+		if c == player.in_car: continue
+		var d := Vector2(c.x - player.x, c.y - player.y).length()
+		if d > 2600 or (c.ai == "police" and wanted == 0 and d > 700): cars.remove_at(i)
+	for i in range(peds.size() - 1, -1, -1):
+		var p := peds[i]
+		if Vector2(p.x - player.x, p.y - player.y).length() > 1500 or (p.state == "dead" and p.t <= 0): peds.remove_at(i)
+	var nt := 0; var np := 0; var na := 0
+	for c in cars:
+		if c.ai == "traffic": nt += 1
+		elif c.ai == "police": np += 1
+	if nt < 12: spawn_car("traffic", 900, 1900)
+	if wanted > 0 and np < mini(4, wanted): spawn_car("police", 700, 1500)
+	for p in peds:
+		if p.state != "dead": na += 1
+	for k in 3:
+		if na >= 34: break
+		var before := peds.size()
+		spawn_ped()
+		if peds.size() > before: na += 1
+	spawn_animals()
+
+# ------------------------------------------------------------------ input
+var joy_x := 0.0
+var joy_y := 0.0
+var joy_mag := 0.0
+var hand_btn := false
+func kd(keys: Array) -> bool:
+	for k in keys:
+		if Input.is_physical_key_pressed(k): return true
+	return false
+func player_car_input(c: E) -> Dictionary:
+	var hand := kd([KEY_SPACE]) or hand_btn
+	var ku := kd([KEY_W, KEY_UP]); var kdn := kd([KEY_S, KEY_DOWN]); var kl := kd([KEY_A, KEY_LEFT]); var kr := kd([KEY_D, KEY_RIGHT])
+	if ku or kdn or kl or kr: return {throttle = (1.0 if ku else 0.0) - (1.0 if kdn else 0.0), steer = (1.0 if kr else 0.0) - (1.0 if kl else 0.0), hand = hand}
+	if joy_mag > 0.25:
+		var ta := atan2(joy_y, joy_x); var d := ang_diff(ta, c.a)
+		if absf(d) < 2.2: return {throttle = joy_mag, steer = clamp_(d * 2.2, -1, 1), hand = hand}
+		var d2 := ang_diff(ta, c.a + PI)
+		return {throttle = -joy_mag, steer = -clamp_(d2 * 2.2, -1, 1), hand = hand}
+	return {throttle = 0.0, steer = 0.0, hand = hand}
+
+# ------------------------------------------------------------------ azioni
+func nearest_car():
+	var best = null; var bd := 60.0
+	for c in cars:
+		var d := Vector2(c.x - player.x, c.y - player.y).length()
+		if d < bd: bd = d; best = c
+	return best
+func toggle_car() -> void:
+	if paused or dlg_open: return
+	if INT and INT.get("garage"):
+		if player.in_car:
+			var c: E = player.in_car; var ca := cos(c.a); var sa := sin(c.a)
+			INT.cars.append(c)
+			for o in [[sa * 30, -ca * 30], [-sa * 30, ca * 30], [-ca * 36, -sa * 36], [ca * 36, sa * 36]]:
+				if int_free(c.x + o[0], c.y + o[1], 7): player.x = c.x + o[0]; player.y = c.y + o[1]; break
+			player.in_car = null; return
+		var best = null; var bd := 60.0
+		for c in INT.cars:
+			var d := Vector2(c.x - player.x, c.y - player.y).length()
+			if d < bd: bd = d; best = c
+		if best: INT.cars.erase(best); best.ai = ""; player.in_car = best
+		return
+	if INT:
+		var s = near_service()
+		if s: use_service(s)
+		return
+	var dd = near_door()
+	if dd: enter_door(dd); return
+	if player.in_car:
+		var c: E = player.in_car; var ca := cos(c.a); var sa := sin(c.a)
+		for o in [[sa * 30, -ca * 30], [-sa * 30, ca * 30], [-ca * 36, -sa * 36], [ca * 36, sa * 36]]:
+			if free_circle(c.x + o[0], c.y + o[1], 7): player.x = c.x + o[0]; player.y = c.y + o[1]; break
+		player.in_car = null; return
+	var c = nearest_car()
+	if not c: return
+	if c.ai != "":
+		var p := make_ped(c.x, c.y); scare(p, player.x, player.y); p.t = 4; peds.append(p)
+		if c.ai == "police": crime(2)
+		else:
+			for o in cars:
+				if o.ai == "police" and Vector2(o.x - player.x, o.y - player.y).length() < 600: crime(1); break
+	c.ai = ""; c.acc = 440; c.max = 400.0 if c.police else 370.0; player.in_car = c
+func crime(n: int) -> void:
+	wanted = mini(5, wanted + n); last_crime = time; last_decay = time
+func step_foot(dt: float) -> void:
+	cur_o = null if INT else player
+	step_foot2(dt)
+	cur_o = null
+	if not INT: upd_lv(player)
+func step_foot2(dt: float) -> void:
+	var jx := (1.0 if kd([KEY_D, KEY_RIGHT]) else 0.0) - (1.0 if kd([KEY_A, KEY_LEFT]) else 0.0)
+	var jy := (1.0 if kd([KEY_S, KEY_DOWN]) else 0.0) - (1.0 if kd([KEY_W, KEY_UP]) else 0.0)
+	var m := Vector2(jx, jy).length()
+	if m > 0: jx /= m; jy /= m; m = 1
+	if joy_mag > 0.15:
+		var jm := joy_mag if joy_mag != 0 else 1.0
+		jx = joy_x / jm; jy = joy_y / jm; m = joy_mag
+	if m > 0:
+		var slp := 0.0 if INT else (h_at(player.x + jx * 20, player.y + jy * 20) - h_at(player.x - jx * 20, player.y - jy * 20)) / 4
+		var sp := 95 * m * clamp_(1 - slp * 2.6, 0.4, 1.3) * (1.0 if INT else (0.78 if forest_at(player.x, player.y) else (0.85 if veg_c(player.x, player.y) == 2 else 1.0)))
+		var nx := player.x + jx * sp * dt; var ny := player.y + jy * sp * dt
+		if free_circle(nx, player.y, 7) and (INT or not trunk_hit(nx, player.y, 6)): player.x = nx
+		if free_circle(player.x, ny, 7) and (INT or not trunk_hit(player.x, ny, 6)): player.y = ny
+		player.a = atan2(jy, jx); player.walk += dt * sp * 0.25
+	for c in cars:
+		var dx := player.x - c.x; var dy := player.y - c.y; var d := Vector2(dx, dy).length()
+		if d < 22 and d > 0.1 and not lv_clash(player, c):
+			var nx := c.x + dx / d * 22; var ny := c.y + dy / d * 22
+			if free_circle(nx, ny, 7): player.x = nx; player.y = ny
+func collisions() -> void:
+	for i in cars.size():
+		for j in range(i + 1, cars.size()):
+			var a := cars[i]; var b := cars[j]; var dx := b.x - a.x; var dy := b.y - a.y; var d2 := dx * dx + dy * dy; var R := 30.0
+			if d2 < R * R and d2 > 0.01 and not lv_clash(a, b):
+				var d := sqrt(d2); var nx := dx / d; var ny := dy / d; var ov := (R - d) / 2
+				if not car_hits(a.x - nx * ov, a.y - ny * ov, a.a): a.x -= nx * ov; a.y -= ny * ov
+				if not car_hits(b.x + nx * ov, b.y + ny * ov, b.a): b.x += nx * ov; b.y += ny * ov
+				var rv := (b.vx - a.vx) * nx + (b.vy - a.vy) * ny
+				if rv < 0:
+					var jj := -1.3 * rv / 2; a.vx -= jj * nx; a.vy -= jj * ny; b.vx += jj * nx; b.vy += jj * ny
+					if -rv > 140 and ((a == player.in_car and b.ai == "police") or (b == player.in_car and a.ai == "police")): crime(1)
+	for c in cars:
+		var s := Vector2(c.vx, c.vy).length()
+		if s < 65: continue
+		for p in peds:
+			if p.state == "dead" or lv_clash(p, c): continue
+			var d := Vector2(p.x - c.x, p.y - c.y).length()
+			if d < 22 and p.state != "ko":
+				p.hp -= s * 0.22; p.hurt = .3
+				if p.hp <= 0 or s > 260: p.state = "dead"; p.t = 30; p.a = randf() * 6.28; sfx("down")
+				else: p.state = "ko"; p.t = 6 + randf() * 4; p.a = randf() * 6.28; sfx("hit")
+				if c == player.in_car: crime(1)
+			elif d < 130 and (p.state == "walk" or p.state == "flee"):
+				var hx := cos(c.a); var hy := sin(c.a); var rx := p.x - c.x; var ry := p.y - c.y; var ah := rx * hx + ry * hy; var lat := -rx * hy + ry * hx
+				if ah > 0 and absf(lat) < 34:
+					var sg := 1.0 if lat >= 0 else -1.0
+					p.state = "flee"; p.t = .7; p.fx = -hy * sg; p.fy = hx * sg
+					if s > 200 and randf() < .02: sfx("grunt")
+		if not player.in_car and player.hit_cd <= 0 and Vector2(player.x - c.x, player.y - c.y).length() < 25 and not lv_clash(player, c):
+			player.hp -= s * 0.09; player.hit_cd = 0.6; player.last_hurt = time
+			var dx := player.x - c.x; var dy := player.y - c.y; var d := Vector2(dx, dy).length()
+			if d == 0: d = 1
+			if free_circle(player.x + dx / d * 26, player.y + dy / d * 26, 7): player.x += dx / d * 26; player.y += dy / d * 26
+
+# ------------------------------------------------------------------ game over
+var msg_text := ""  # "ARRESTATO" / "FATTO FUORI" mentre è a schermo
+func game_over(text: String) -> void:
+	paused = true; msg_text = text
+	get_tree().create_timer(2.3, true).timeout.connect(func() -> void:
+		msg_text = ""
+		if player.in_car: player.in_car = null
+		var m: int = player.money
+		give_money(-roundi(m * (0.15 if text == "ARRESTATO" else 0.1)), "Cauzione" if text == "ARRESTATO" else "Spese mediche")
+		var sp: Dictionary = story_respawn(); player.x = sp.x; player.y = sp.y; player.hp = 100; wanted = 0; bust_t = 0
+		for i in range(cars.size() - 1, -1, -1):
+			if cars[i].ai == "police": cars.remove_at(i)
+		after_respawn(text); cam_x = player.x; cam_y = player.y; paused = false)
+
+# ------------------------------------------------------------------ zone e vie
+var DIST: Array = []
+func district_at(x: float, y: float) -> String:
+	var b = null; var bd := 1e18
+	for d in DIST:
+		var q := Vector2(x - d.x, y - d.y).length()
+		if q < d.r and q < bd: bd = q; b = d
+	if not b: return "Campagna"
+	var t: String = b.t
+	return (t.substr(0, 1) + t.substr(1).to_lower()).replace("s.n.", "San Nicolò").replace("nughedu", "Nughedu")
+func street_at(x: float, y: float) -> String:
+	var best := ""; var bd := 160.0 * 160.0
+	for z: Pz in road_grid.get(gi(floori(x / CS), floori(y / CS)), EMPTY):
+		var f := z.f
+		if f.name == "": continue
+		var b := z.bb
+		if x < b[0] or x > b[2] or y < b[1] or y > b[3]: continue
+		var p := z.p
+		for i in range(2, p.size(), 2):
+			var d := seg_d2(x, y, p[i - 2], p[i - 1], p[i], p[i + 1])
+			if d < bd: bd = d; best = f.name
+	return best
+
+# ------------------------------------------------------------------ update
+var cam_x := 0.0
+var cam_y := 0.0
+var cam_z := 1.0
+var cur_alt := 0
+var W := 915.0
+var H := 412.0
+var base_z := 1.0
+var cur_district := ""
+var cur_street := ""
+var info_t := 0.0
+var user_zoom := 1.0
+func update(dt: float) -> void:
+	demo_tick(dt)
+	if INT: update_interior(dt); return
+	time += dt; player.hit_cd -= dt
+	if player.in_car and player.in_car.heli: heli_step(dt)
+	elif player.in_car:
+		var c: E = player.in_car
+		step_car(c, player_car_input(c), dt)
+		player.x = c.x; player.y = c.y; player.a = c.a; player.lv = c.lv; player.br = c.br
+	else: step_foot(dt)
+	var _t0 := Time.get_ticks_usec()
+	for c in cars:
+		if c == player.in_car: continue
+		var inp: Dictionary = ai_traffic(c) if c.ai == "traffic" else (ai_police(c, dt) if c.ai == "police" else {throttle = 0.0, steer = 0.0, hand = true})
+		step_car(c, inp, dt)
+	var _t1 := Time.get_ticks_usec()
+	collisions()
+	var _t2 := Time.get_ticks_usec()
+	for p in peds: update_ped(p, dt); upd_lv(p)
+	var _t3 := Time.get_ticks_usec()
+	update_animals(dt)
+	var _t4 := Time.get_ticks_usec()
+	pp["auto"] = pp.get("auto", 0) + _t1 - _t0; pp["coll"] = pp.get("coll", 0) + _t2 - _t1; pp["pedoni"] = pp.get("pedoni", 0) + _t3 - _t2; pp["animali"] = pp.get("animali", 0) + _t4 - _t3
+	if wanted > 0 and time - last_crime > 16 and time - last_decay > 7: wanted -= 1; last_decay = time
+	if time - player.last_hurt > 5: player.hp = minf(100, player.hp + 3 * dt)
+	spawn_t -= dt
+	if spawn_t <= 0:
+		var _t5 := Time.get_ticks_usec()
+		spawn_t = 0.4; manage_spawns()
+		pp["spawn"] = pp.get("spawn", 0) + Time.get_ticks_usec() - _t5
+	var near := false
+	for c in cars:
+		if c.ai != "police" or lv_clash(c, player): continue
+		var d := Vector2(c.x - player.x, c.y - player.y).length()
+		if not player.in_car and d < 46: near = true
+		if player.in_car and d < 62 and Vector2(player.in_car.vx, player.in_car.vy).length() < 30: near = true
+	if near and wanted > 0 and not (player.in_car and player.in_car.heli):
+		bust_t += dt
+		if bust_t > (1.3 if player.in_car else 0.5): game_over("ARRESTATO"); return
+	else: bust_t = maxf(0, bust_t - dt)
+	story_update(dt)
+	if player.hp <= 0: game_over("FATTO FUORI"); return
+	var tg: E = player.in_car if player.in_car else player
+	var sp := Vector2(tg.vx, tg.vy).length() if player.in_car else 0.0
+	var lx := tg.vx * 0.4 if player.in_car else 0.0; var ly := tg.vy * 0.4 if player.in_car else 0.0; var k := minf(1, dt * 4.5)
+	cam_x += (tg.x + lx - cam_x) * k; cam_y += (tg.y + ly - cam_y) * k
+	var zt: float = base_z * user_zoom * (((1.05 - 0.42 * player.in_car.alt) if player.in_car.heli else (1.05 - 0.4 * minf(1, sp / 370))) if player.in_car else 1.75)
+	cam_z += (zt - cam_z) * minf(1, dt * 1.8)
+	info_t -= dt
+	if info_t <= 0:
+		info_t = 0.4
+		var dn := district_at(player.x, player.y)
+		if dn != cur_district: cur_district = dn; show_district(dn)
+		cur_street = street_at(player.x, player.y); cur_alt = roundi(h_at(player.x, player.y))
+
+func set_zoom(z: float) -> void:
+	user_zoom = clamp_(z, 0.5, 2.4)
+	impostazioni_salva()
+func resize(w: float, h: float) -> void:
+	W = w; H = h
+	base_z = clamp_(minf(W, H) / 650, 0.45, 1.4)
+	if not started: cam_z = base_z * 1.3
+
+# ------------------------------------------------------------------ caricamento
+const LBL_DEFAULT := []
+var LBL: Array = []
+var POIS: Array = []
+var MISS: Array = []
+var loaded := false
+func carica() -> void:
+	var t0 := Time.get_ticks_msec()
+	D = JSON.parse_string(FileAccess.get_file_as_string("res://data/data.json"))
+	var rwx := {primary = 7.5, primary_link = 5.5, secondary = 7, secondary_link = 5.5, tertiary = 6.5, unclassified = 5.5, residential = 5, living_street = 4.5, service = 3.5, pedestrian = 5}
+	var rw: Array = []
+	for i in (D.cls as Array).size(): rw.append(rwx.get(D.cls[i], D.rw[i]))
+	D.rw = rw
+	WX = D.W * PXM; WY = D.H * PXM
+	GW = ceili(WX / CS) + 3; GH = ceili(WY / CS) + 3
+	BGW = ceili(WX / BCS) + 1; BGH = ceili(WY / BCS) + 1
+	HG = D.HG; HGB = Marshalls.base64_to_raw(HG.b); HGV = Marshalls.base64_to_raw(HG.v); HCELL = HG.c * PXM
+	VG = D.VG; VEG = Marshalls.base64_to_raw(VG.b); VCELL = HG.c * PXM
+	var AS: Dictionary = D.get("AS", {})
+	for i in (D.A as Array).size():
+		var a: Array = D.A[i]
+		var f := F.new(); f.L = 0; f.t = a[0]; f.o = AREA_ORDER[f.t]; f.p = dec(a, 1); f.pv = to_v2(f.p); f.bb = bb_of(f.p); f.sp = AS.get(str(i), "")
+		add_f(f)
+	for s in D.get("SQ", []):
+		var f := F.new(); f.L = 0; f.t = 13; f.o = AREA_ORDER[13]; f.p = dec(s, 0); f.pv = to_v2(f.p); f.bb = bb_of(f.p); add_f(f)
+	for w in D.WW:
+		var f := F.new(); f.L = 1; f.t = w[0]; f.p = dec(w, 1); f.pv = to_v2(f.p); var r := 80.0 if f.t == 1 else (40.0 if f.t == 2 else 24.0)
+		var b := bb_of(f.p); b[0] -= r; b[1] -= r; b[2] += r; b[3] += r; f.bb = b; add_f(f)
+	for r in D.R:
+		var f := F.new(); f.L = 2; f.p = dec(r, 4); f.cls = D.cls[r[0]]; f.w = D.rw[r[0]] * PXM; f.ow = r[1]
+		f.name = D.names[r[2]] if r[2] >= 0 else ""; f.urb = r[3]; f.pr = PRIO[f.cls]
+		var b := bb_of(f.p); b[0] -= f.w; b[1] -= f.w; b[2] += f.w; b[3] += f.w; f.bb = b
+		ROADS.append(add_f(f))
+	for r in D.RL:
+		var f := F.new(); f.L = 3; f.t = r[0]; f.p = dec(r, 1); f.pv = to_v2(f.p); var b := bb_of(f.p); b[0] -= 30; b[1] -= 30; b[2] += 30; b[3] += 30; f.bb = b; add_f(f)
+	var RF: Dictionary = D.get("RF", {})
+	for bi in (D.B as Array).size():
+		var b: Array = D.B[bi]
+		var p := dec(b, 1)
+		if RF.has(str(bi)): add_tettoia(p, RF[str(bi)] == 1); continue
+		var f := F.new(); f.L = 4; f.k = b[0]; f.p = p; f.pv = to_v2(p); f.bb = bb_of(p); obb_of(f)
+		f.ri = ROOFS.size() if b[0] == 1 else int(h2(BLDS.size(), 7) * ROOFS.size())
+		add_f(f); BLDS.append(f)
+	for f in BLDS: bg_add(f)
+	# passaggi pedonali
+	for f in ROADS:
+		var w0: float = PEDW.get(f.cls, 0.0)
+		if not w0: continue
+		f.pw = maxf(w0, f.w / 2 if f.cls == "pedestrian" else 0.0)
+		for fx in PEDFIX:
+			if Vector2(f.p[0] - fx[0] * PXM, f.p[1] - fx[1] * PXM).length() < 15: f.pw = fx[2]
+		for z in pezzi(f, f.pw): _metti(pgrid, z, BCS, BGW)
+	# pezzi per le collisioni: strade (margine 160 px, il raggio di street_at) e fiumi (40 px)
+	for f in ROADS:
+		for z in pezzi(f, 160): _metti(road_grid, z, CS, 0)
+	for w in gridL[1].values():
+		for f: F in w:
+			if f.t == 1 and not f.obb_done:
+				f.obb_done = true  # segnato: una volta sola
+				for z in pezzi(f, 40): _metti(river_grid, z, CS, 0)
+	var der: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/derivati.json"))
+	for i in der.cut: ROADS[int(i)].cut = true
+	var seen := {}
+	for c in grid.values():
+		for f: F in c:
+			if f.L != 0 or not (f.t == 0 or f.t == 8 or f.t == 2) or seen.has(f.id): continue
+			seen[f.id] = true
+			var b := f.bb
+			for y in range(maxi(0, floori(b[1] / BCS)), mini(BGH - 1, floori(b[3] / BCS)) + 1):
+				for x in range(maxi(0, floori(b[0] / BCS)), mini(BGW - 1, floori(b[2] / BCS)) + 1):
+					var i := y * BGW + x
+					if not agrid.has(i): agrid[i] = []
+					agrid[i].append(f)
+	for b in D.get("BR", []): BRIDGE(b[0] * U, b[1] * U, b[2] * U, b[3] * U, D.cls[b[4]])
+	# grafo
+	NODES.resize((D.N as Array).size())
+	for i in NODES.size(): NODES[i] = D.N[i] * U
+	NN = NODES.size() / 2
+	for e in D.E:
+		var E_ := Edge.new(); E_.a = e[0]; E_.b = e[1]; E_.cls = D.cls[e[2]]; E_.ow = e[3]; E_.drive = e[4]; E_.ped = e[5]
+		E_.p = dec(e, 6); E_.n = E_.p.size() / 2; E_.w = D.rw[e[2]] * PXM
+		var l := 0.0
+		for i in range(2, E_.p.size(), 2): l += Vector2(E_.p[i] - E_.p[i - 2], E_.p[i + 1] - E_.p[i - 1]).length()
+		E_.len = l; EDGES.append(E_)
+	ADJ.resize(NN)
+	for i in NN: ADJ[i] = []
+	for i in EDGES.size(): ADJ[EDGES[i].a].append([i, 1]); ADJ[EDGES[i].b].append([i, -1])
+	for i in EDGES.size():
+		var E_ := EDGES[i]; var last := -1
+		for k in E_.n:
+			var c := gi(floori(E_.p[2 * k] / CS), floori(E_.p[2 * k + 1] / CS))
+			if not egrid.has(c): egrid[c] = []
+			var arr: Array = egrid[c]
+			if c != last and (arr.is_empty() or arr[arr.size() - 1] != i): arr.append(i)
+			last = c
+	for i in NN:
+		var c := gi(floori(NODES[2 * i] / CS), floori(NODES[2 * i + 1] / CS))
+		if not ngrid.has(c): ngrid[c] = []
+		ngrid[c].append(i)
+	for i in range(0, (D.T as Array).size(), 2):
+		var x: float = D.T[i] * U; var y: float = D.T[i + 1] * U; var k := gi(floori(x / CS), floori(y / CS))
+		if not REALT.has(k): REALT[k] = []
+		REALT[k].append([x, y, 30 + h2(i, 3) * 16])
+	for d in D.D: DIST.append({t = d[0], x = d[1] * U, y = d[2] * U, r = d[3] * PXM})
+	for l in D.L: LBL.append({t = l[0], x = l[1] * U, y = l[2] * U})
+	for i in (D.P as Array).size():
+		var p: Array = D.P[i]
+		POIS.append({i = i, c = p[0], x = p[1] * U, y = p[2] * U, n = D.PN[p[3]], t = D.PT[p[4]] if D.has("PT") else ""})
+	for m in D.MS: MISS.append({t = m[0], d = m[1], x = m[2] * U, y = m[3] * U})
+	# partenza
+	var n := nearest_drive_node(D.spawn[0] * U, D.spawn[1] * U)
+	SPAWN = {x = NODES[2 * n], y = NODES[2 * n + 1], n = n}
+	player.x = SPAWN.x; player.y = SPAWN.y; player.a = -PI / 2; player.hp = 100; player.in_car = null; player.walk = 0; player.last_hurt = -99
+	player.hit_cd = 0.0
+	cam_x = SPAWN.x; cam_y = SPAWN.y
+	# auto di partenza
+	var oo = null
+	for o in ADJ[SPAWN.n]:
+		if EDGES[o[0]].drive: oo = o; break
+	var x: float = SPAWN.x + 40; var y: float = SPAWN.y; var a := 0.0
+	if oo:
+		var E_ := EDGES[oo[0]]; var q := ep(E_, oo[1], 1); var dx: float = q.x - SPAWN.x; var dy: float = q.y - SPAWN.y; var l := Vector2(dx, dy).length()
+		if l == 0: l = 1
+		var t := minf(1, 90 / l)
+		a = atan2(dy, dx); x = SPAWN.x + dx * t - dy / l * E_.w * 0.25; y = SPAWN.y + dy * t + dx / l * E_.w * 0.25
+	cars.append(make_car(x, y, a, "", "#e8c13a"))
+	for o in [[-sin(a) * -34, cos(a) * -34], [sin(a) * -34, -cos(a) * -34], [0, 40], [0, -40]]:
+		if free_circle(x + o[0], y + o[1], 7): SPAWN.x = x + o[0]; SPAWN.y = y + o[1]; break
+	player.x = SPAWN.x; player.y = SPAWN.y
+	dopo_core()
+	print("G: mappa caricata in %d ms (%d edifici, %d strade, %d archi)" % [Time.get_ticks_msec() - t0, BLDS.size(), ROADS.size(), EDGES.size()])
+	carica_moduli()
+	for k in 25: manage_spawns()
+	cur_district = district_at(player.x, player.y); cur_street = street_at(player.x, player.y)
+	loaded = true
+
+## agganci per i moduli successivi (in JS erano funzioni globali definite più avanti)
+func dopo_core() -> void: pass
+func carica_moduli() -> void: pass
+func demo_tick(_dt: float) -> void: pass
+func update_interior(_dt: float) -> void: pass
+func heli_step(_dt: float) -> void: pass
+func story_update(_dt: float) -> void: pass
+func story_respawn() -> Dictionary: return {x = SPAWN.x, y = SPAWN.y}
+func after_respawn(_t: String) -> void: pass
+func int_free(_x: float, _y: float, _r: float, _car := false) -> bool: return true
+func near_service(): return null
+func use_service(_s) -> void: pass
+func near_door(): return null
+func enter_door(_d) -> void: pass
+func ped_special(_p: E, _dt: float) -> bool: return false
+func sfx(_k: String) -> void: pass
+func flash_hurt() -> void: pass
+func show_district(_n: String) -> void: pass
+func impostazioni_salva() -> void: pass
+var dlg_open := false
+var pp := {}
+var prof := [0, 0, 0]  # µs di update, µs di render, fotogrammi (misure per DebugShot)
+
+# ------------------------------------------------------------------ agganci del ciclo (Main) e dei comandi touch (Comandi)
+func avvio() -> void:
+	started = true; paused = false
+	player.look = {sex = "m", skin = 1, hair = 1, style = 1, shirt = 0, pants = 0, top = "maglietta", width = 1}
+func puo_aggiornare() -> bool: return not paused and not dlg_open
+func dopo_render(_dt: float) -> void: pass
+func tasto(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.physical_keycode == KEY_E or e.physical_keycode == KEY_ENTER: toggle_car()
+func menu_on() -> bool: return false
+func joy_attivo() -> bool: return true
+func attack() -> void: pass
+func btn_visibile(n: String) -> bool:
+	match n:
+		"car": return true
+		"hand": return player.in_car != null
+		"atk", "wpn": return player.in_car == null
+	return false
+## [testo, sfondo, colore testo] ("" = quello del CSS)
+func btn_testo(n: String) -> Array:
+	match n:
+		"car":
+			var nc: bool = not player.in_car and nearest_car() != null
+			var nd: bool = started and near_door() != null
+			var svc = near_service() if INT else null
+			var t: String = svc.label if svc else ("ENTRA" if nd else ("SCENDI" if player.in_car else "SALI"))
+			if not player.in_car and not nc and not nd: return [t, "#7d7666", "#2a2a2a"]
+			return [t, "", ""]
+		"hand": return ["FRENO", "", ""]
+		"atk": return ["COLPISCI", "", ""]
+		"wpn": return ["✊", "", ""]
+	return ["", "", ""]
+func premi(n: String) -> void:
+	match n:
+		"car": toggle_car()
+		"hand": hand_btn = true
+		"atk": attack()
+func rilascia(n: String) -> void:
+	if n == "hand": hand_btn = false
+
+# ------------------------------------------------------------------ prove automatiche (DebugShot)
+func debug_prepara(a: Dictionary) -> void:
+	if a.has("zoom"): user_zoom = float(a.zoom)
+	if a.has("at"):
+		var xy: PackedStringArray = a.at.split(",")
+		var p := Vector2(float(xy[0]) * PXM, float(xy[1]) * PXM)
+		if not free_circle(p.x, p.y, 7): p = Vector2(debug_libero(p.x, p.y))
+		player.x = p.x; player.y = p.y
+	if a.has("ang"): player.a = float(a.ang)
+	match a.get("fai", ""):
+		"auto", "guida":
+			var c := make_car(player.x, player.y, player.a, "", "#e8c13a")
+			if a.has("ang"): c.a = float(a.ang)
+			cars.append(c); player.in_car = c
+	cam_x = player.x; cam_y = player.y
+	var tg: E = player.in_car if player.in_car else player
+	cam_z = base_z * user_zoom * (1.05 if player.in_car else 1.75)
+	debug_moduli(a)
+func debug_moduli(_a: Dictionary) -> void: pass
+func debug_libero(x: float, y: float) -> Vector2:
+	var r := 10.0
+	while r < 600:
+		var an := 0.0
+		while an < 6.283:
+			var px := x + cos(an) * r; var py := y + sin(an) * r
+			if free_circle(px, py, 10): return Vector2(px, py)
+			an += 0.35
+		r += 15
+	return Vector2(x, y)

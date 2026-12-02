@@ -1,0 +1,970 @@
+extends "res://scripts/g/g0_core.gd"
+## Il disegno di core.js: render(), aree dipinte, strade, tetti, tettoie, portici, ponti, alberi, auto, animali, etichette.
+## Quello che non cambia (aree, strade, edifici) si disegna una volta in blocchi da 250 m e resta nel RenderingServer;
+## il resto si ridisegna a ogni fotogramma su elementi che si svuotano. Gli strati hanno lo z dell'ordine di render().
+
+const BLK := 2500.0
+const GCH := 5000.0
+const GRES := 500
+const SPR_M := 24.0
+const LW := "rgba(255,255,255,.88)"
+
+enum {Z_TERRENO = -100, Z_AREE = -90, Z_TE = -89, Z_ACQUE = -88, Z_MARC = -87, Z_CORDOLO = -86, Z_ASF = -85, Z_STRISCE = -76, Z_FERR = -75,
+	Z_SOTTO = -70, Z_PONTI = -69, Z_MEZZO = -68, Z_OMBRE = -60, Z_TETTI = -59, Z_TETTI_DIN = -58, Z_TAGLI = -57, Z_TETTOIE = -56,
+	Z_ANIMALI = -55, Z_CHIOMA = -54, Z_TRONCHI = -53, Z_RILIEVO = -52, Z_GIOCATORE = -51, Z_ETICHETTE = -50}
+
+var mondo: Node2D
+var slot := {}   # z -> Node2D
+var dyn := {}    # z -> Ctx sull'elemento dinamico dello strato
+var chioma: CanvasGroup
+var chioma_mat: ShaderMaterial
+var tele: Node
+var stamp := 1
+
+class Rnd:
+	var s := 0
+	func _init(seed: int) -> void: s = seed * 9301 + 49297
+	func n() -> float:
+		s = (s * 9301 + 49297) % 233280
+		return s / 233280.0
+
+# ------------------------------------------------------------------ preparazione
+func attach(m: Node2D) -> void:
+	mondo = m
+	tele = Node.new(); tele.name = "Tele"; m.add_child(tele)
+	for z in [Z_TERRENO, Z_AREE, Z_TE, Z_ACQUE, Z_MARC, Z_CORDOLO] + range(Z_ASF, Z_ASF + 8) + [Z_STRISCE, Z_FERR, Z_SOTTO, Z_PONTI, Z_MEZZO, Z_OMBRE, Z_TETTI, Z_TETTI_DIN, Z_TAGLI, Z_TETTOIE, Z_ANIMALI, Z_CHIOMA, Z_TRONCHI, Z_RILIEVO, Z_GIOCATORE, Z_ETICHETTE]:
+		var n: Node2D
+		if z == Z_CHIOMA:
+			chioma = CanvasGroup.new(); n = chioma
+			chioma_mat = ShaderMaterial.new(); chioma_mat.shader = load("res://shaders/chioma.gdshader"); chioma.material = chioma_mat
+		else: n = Node2D.new()
+		n.z_index = z; n.z_as_relative = false; n.name = "Z%d" % (z + 200)
+		n.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		m.add_child(n); slot[z] = n
+		var it := RenderingServer.canvas_item_create()
+		RenderingServer.canvas_item_set_parent(it, n.get_canvas_item())
+		dyn[z] = Ctx.new(it)
+	_prepara_texture()
+	_prepara_blocchi()
+	attach_moduli()
+
+func attach_moduli() -> void: pass
+
+var roofpat: Array = []
+var veg_img: ImageTexture
+var ril: Tela
+var ground_mat: Shader
+func _prepara_texture() -> void:
+	# tegole (tilePat): un motivo da 36×16 per colore
+	for base in ROOFS + ["#c79a72"]:
+		var t := Tela.nuova(tele, 36, 16, false)
+		t.dipingi(func(x: Ctx) -> void: _tile_pat(x, base))
+		roofpat.append(Ctx.pattern(t.get_texture()))
+	# vegetazione e altimetria come texture per gli shader
+	veg_img = ImageTexture.create_from_image(Image.create_from_data(VG.w, VG.h, false, Image.FORMAT_R8, VEG))
+	var hw: int = HG.w; var hh: int = HG.h
+	var hgb := ImageTexture.create_from_image(Image.create_from_data(hw, hh, false, Image.FORMAT_R8, HGB))
+	var vbytes := HGV.duplicate(); var rows := ceili(vbytes.size() / 1024.0); vbytes.resize(rows * 1024)
+	var hgv := ImageTexture.create_from_image(Image.create_from_data(1024, rows, false, Image.FORMAT_R8, vbytes))
+	ril = Tela.nuova(tele, hw, hh)
+	var rm := ShaderMaterial.new(); rm.shader = load("res://shaders/rilievo.gdshader")
+	rm.set_shader_parameter("hgb", hgb); rm.set_shader_parameter("hgv", hgv); rm.set_shader_parameter("hsize", Vector2(hw, hh))
+	rm.set_shader_parameter("mn", float(HG.mn)); rm.set_shader_parameter("st", float(HG.st)); rm.set_shader_parameter("hc", float(HG.c))
+	ril.shader_pieno(rm)
+	ground_mat = load("res://shaders/terreno.gdshader")
+
+func _tile_pat(x: Ctx, base: String) -> void:
+	x.fill_style = Ctx.shade(base, -0.32); x.fill_rect(0, 0, 36, 16)
+	for r in 2:
+		var oy := r * 8; var ox := 6 if r else 0
+		for i in range(-1, 4):
+			var tx := ox + i * 12
+			var g := Ctx.linear(tx + 1, 0, tx + 11, 0)
+			g.add_color_stop(0, Ctx.shade(base, -0.18)); g.add_color_stop(.45, Ctx.shade(base, 0.14)); g.add_color_stop(1, Ctx.shade(base, -0.22))
+			x.fill_style = g; x.fill_rect(tx + 1, oy, 10, 7)
+			x.fill_style = Ctx.shade(base, -0.4); x.fill_rect(tx + 1, oy + 6, 10, 1.2)
+			x.fill_style = Color(0, 0, 0, 0.05 + ((i * 7 + r * 3) % 5) * 0.03); x.fill_rect(tx + 1, oy, 10, 7)
+
+# ------------------------------------------------------------------ terreno (pezzi da 500 m fatti dallo shader)
+var ground_cache := {}   # chiave -> Tela
+var ground_lru: Array = []
+var ground_pool: Array = []
+func ground_chunk(cx: int, cy: int, made: Array) -> Texture2D:
+	var key := "%d,%d" % [cx, cy]
+	var t: Tela = ground_cache.get(key)
+	if t:
+		ground_lru.erase(key); ground_lru.append(key)
+		return t.get_texture()
+	if made[0] >= 2: return null
+	made[0] += 1
+	if ground_pool.size() < 24:
+		t = Tela.nuova(tele, GRES, GRES, false)
+		var m := ShaderMaterial.new(); m.shader = ground_mat
+		m.set_shader_parameter("veg_tex", veg_img); m.set_shader_parameter("veg_size", Vector2(VG.w, VG.h)); m.set_shader_parameter("vcell", VCELL)
+		t.set_meta("mat", m); ground_pool.append(t)
+	else:
+		var old: String = ground_lru.pop_front()
+		t = ground_cache[old]; ground_cache.erase(old)
+	var mat: ShaderMaterial = t.get_meta("mat")
+	mat.set_shader_parameter("origine", Vector2(cx * GCH, cy * GCH))
+	t.shader_pieno(mat)
+	ground_cache[key] = t; ground_lru.append(key)
+	return t.get_texture()
+func draw_ground(x: Ctx, vx0: float, vy0: float, vx1: float, vy1: float) -> void:
+	x.fill_style = "#a39f5e"; x.fill_rect(vx0 - 10, vy0 - 10, vx1 - vx0 + 20, vy1 - vy0 + 20)
+	var made := [0]
+	for cy in range(floori(vy0 / GCH), floori(vy1 / GCH) + 1):
+		for cx in range(floori(vx0 / GCH), floori(vx1 / GCH) + 1):
+			var c := ground_chunk(cx, cy, made)
+			if c: x.draw_image(c, cx * GCH - 1, cy * GCH - 1, GCH + 2, GCH + 2)
+
+# ------------------------------------------------------------------ alberi (celle da 100 m, calcolate nei thread)
+const TM := 90.0
+const FOREST_COLS := ["#2c5427", "#335d2c", "#28492a", "#3a6330", "#2f5a33"]
+var tree_items := {}    # ci -> RID
+var tree_lru: Array = []
+var tree_jobs := {}     # ci -> true (in calcolo)
+var tree_done: Array = []
+var tree_mutex := Mutex.new()
+func _tree_ok(x: float, y: float) -> bool:
+	return not on_road_at(x, y) and not solid_at(x, y) and area_at(x, y) != 0 and not paved_at(x, y)
+func make_trees(ci: int, cx: int, cy: int) -> void:
+	var list := PackedFloat32Array()
+	var gy := 0
+	while gy < CS:
+		var gx := 0
+		while gx < CS:
+			var x := cx * CS + gx + h2(cx * 977 + gx, cy * 131 + gy) * 48; var y := cy * CS + gy + h2(cy * 577 + gy, cx * 313 + gx) * 48
+			var r0 := h2(int(x), int(y) + 5)
+			var cl := veg_c(x, y)
+			if forest_v(x, y) > 0.5:
+				if _tree_ok(x, y): list.append_array([x, y, 30 + r0 * 22, 0])
+			elif cl == 2 and r0 < 0.55:
+				if _tree_ok(x, y): list.append_array([x, y, 13 + r0 * 16, 1])
+			elif (cl == 5 and r0 < 0.3) or (cl == 3 and r0 < 0.2) or (cl == 0 and r0 < 0.035) or (cl == 1 and r0 < 0.006):
+				if _tree_ok(x, y): list.append_array([x, y, 24 + r0 * 70, 2])
+			gx += 52
+		gy += 52
+	for t in REALT.get(ci, []): list.append_array([t[0], t[1], t[2], 2])
+	var trunks := PackedFloat32Array()
+	for i in range(0, list.size(), 4):
+		if list[i + 3] != 1: trunks.append_array([list[i], list[i + 1], maxf(3.5, list[i + 2] * 0.11)])
+	tree_mutex.lock()
+	tree_done.append([ci, list, trunks])
+	tree_mutex.unlock()
+func _trees_pump(cells: Array) -> void:
+	tree_mutex.lock()
+	var done := tree_done; tree_done = []
+	tree_mutex.unlock()
+	for d in done:
+		var ci: int = d[0]; tree_jobs.erase(ci)
+		tree_cells[ci] = {trees = d[1], trunks = d[2]}
+		var it := RenderingServer.canvas_item_create()
+		RenderingServer.canvas_item_set_parent(it, chioma.get_canvas_item())
+		_paint_trees(it, d[1])
+		tree_items[ci] = it; tree_lru.append(ci)
+		while tree_lru.size() > 48:
+			var old: int = tree_lru.pop_front()
+			RenderingServer.free_rid(tree_items[old]); tree_items.erase(old); tree_cells.erase(old)
+	for c in cells:
+		var ci: int = c[0]
+		if c[1] < 0 or c[2] < 0: continue
+		if tree_items.has(ci):
+			tree_lru.erase(ci); tree_lru.append(ci)
+		elif not tree_jobs.has(ci):
+			tree_jobs[ci] = true
+			WorkerThreadPool.add_task(make_trees.bind(ci, c[1], c[2]))
+func _paint_trees(it: RID, l: PackedFloat32Array) -> void:
+	var x := Ctx.new(it)
+	x.fill_style = Color(0, 0, 0, .3)
+	for i in range(0, l.size(), 4): x.circle(l[i] + l[i + 2] * .25, l[i + 1] + l[i + 2] * .3, l[i + 2])
+	for i in range(0, l.size(), 4):
+		var k := int(h2(int(l[i]), int(l[i + 1])) * 5)
+		var t := l[i + 3]
+		x.fill_style = "#556b2e" if t == 1 else ("#4d6b2f" if t == 2 else FOREST_COLS[k]); x.circle(l[i], l[i + 1], l[i + 2])
+	for i in range(0, l.size(), 4):
+		var r := l[i + 2]
+		x.fill_style = "rgba(140,160,80,.35)" if l[i + 3] == 1 else "rgba(150,190,90,.22)"; x.circle(l[i] - r * .3, l[i + 1] - r * .3, r * .55)
+	x.flush()
+
+# ------------------------------------------------------------------ blocchi statici
+var blk_feats := {}   # chiave blocco -> {aree, te, acque, strade, ferrovie, edifici}
+var blk_items := {}   # chiave -> Array di RID
+var blk_lru: Array = []
+var grandi: Array = []        # aree, acque e ferrovie più grandi di un blocco: un elemento ciascuna
+var grandi_items := {}
+func _bkey(x: float, y: float) -> int: return floori(y / BLK) * 100000 + floori(x / BLK)
+func _bl(k: int) -> Dictionary:
+	if not blk_feats.has(k): blk_feats[k] = {aree = [], te = [], acque = [], strade = [], ferrovie = [], edifici = []}
+	return blk_feats[k]
+func _prepara_blocchi() -> void:
+	var seen := {}
+	for c in grid.values():
+		for f: F in c:
+			if seen.has(f.id): continue
+			seen[f.id] = true
+			_assegna(f)
+func _assegna(f: F) -> void:
+	var b := f.bb
+	var big := (b[2] - b[0]) > BLK * 1.8 or (b[3] - b[1]) > BLK * 1.8
+	if f.L == 2:
+		# strade: un pezzo per blocco (punto medio dei segmenti)
+		var p := f.p; var cur := PackedFloat32Array(); var ck := -1
+		for i in range(2, p.size(), 2):
+			var k := _bkey((p[i - 2] + p[i]) / 2, (p[i - 1] + p[i + 1]) / 2)
+			if k != ck:
+				if cur.size(): _bl(ck).strade.append(_pezzo(f, cur))
+				cur = PackedFloat32Array([p[i - 2], p[i - 1]]); ck = k
+			cur.append(p[i]); cur.append(p[i + 1])
+		if cur.size(): _bl(ck).strade.append(_pezzo(f, cur))
+		return
+	var k := _bkey((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+	match f.L:
+		0:
+			if f.t == 2 or f.t == 3 or f.t == 10 or f.t == 12 or f.t == 9: return
+			if big: grandi.append(f)
+			else: _bl(k).aree.append(f)
+		1:
+			if big: grandi.append(f)
+			else: _bl(k).acque.append(f)
+		3:
+			if big: grandi.append(f)
+			else: _bl(k).ferrovie.append(f)
+		4: _bl(k).edifici.append(f)
+		5: _bl(k).te.append(f)
+func _pezzo(f: F, p: PackedFloat32Array) -> F:
+	var q := F.new(); q.id = f.id; q.L = 2; q.cls = f.cls; q.pr = f.pr; q.w = f.w; q.ow = f.ow; q.urb = f.urb; q.pw = f.pw; q.cut = f.cut; q.name = f.name
+	q.p = p; q.pv = to_v2(p); q.bb = bb_of(p)
+	return q
+
+var _ctx_aperti: Array = []
+func _item(z: int, list: Array) -> Ctx:
+	var it := RenderingServer.canvas_item_create()
+	RenderingServer.canvas_item_set_parent(it, (slot[z] as Node2D).get_canvas_item())
+	list.append(it)
+	var x := Ctx.new(it)
+	_ctx_aperti.append(x)
+	return x
+func _chiudi_ctx() -> void:
+	for x: Ctx in _ctx_aperti: x.flush()
+	_ctx_aperti.clear()
+
+func build_block(k: int) -> void:
+	var items: Array = []
+	var B: Dictionary = blk_feats.get(k, {})
+	if B.is_empty(): blk_items[k] = items; return
+	var aree: Array = B.aree.duplicate()
+	aree.sort_custom(func(a: F, b: F) -> bool:
+		if a.o != b.o: return a.o < b.o
+		return (a.bb[2] - a.bb[0]) * (a.bb[3] - a.bb[1]) > (b.bb[2] - b.bb[0]) * (b.bb[3] - b.bb[1]))
+	if aree.size():
+		var x := _item(Z_AREE, items)
+		for f in aree: _draw_area_static(x, f)
+	if B.te.size():
+		var x := _item(Z_TE, items)
+		for t: F in B.te:
+			if t.fuel: draw_fuel_floor(x, t)
+			elif t.tables.size():
+				for tb in t.tables: _draw_table(x, tb[0], tb[1])
+	if B.acque.size():
+		var x := _item(Z_ACQUE, items)
+		for f in B.acque: draw_water(x, f)
+	if B.strade.size(): _draw_roads(B.strade, items)
+	if B.ferrovie.size():
+		var x := _item(Z_FERR, items)
+		for f in B.ferrovie: draw_rail(x, f)
+	if B.edifici.size():
+		var xs := _item(Z_OMBRE, items); var xr := _item(Z_TETTI, items)
+		xs.fill_style = "rgba(0,0,0,.28)"; xs.translate(12, 16)
+		for f: F in B.edifici:
+			if f.por: continue
+			xs.fill_path(f.pv)
+			draw_roof(xr, f)
+	var cuts: Array = []
+	for f: F in B.strade:
+		if f.cut: cuts.append(f)
+	if cuts.size():
+		var x := _item(Z_TAGLI, items)
+		for f: F in cuts: draw_cut(x, f)
+	_chiudi_ctx()
+	blk_items[k] = items
+
+func _draw_area_static(x: Ctx, f: F) -> void:
+	if not draw_area(x, f):
+		x.fill_style = AREA_COL[f.t]; x.fill_path(f.pv)
+		if f.t == 0:
+			x.stroke_style = "rgba(20,50,80,.5)"; x.line_width = 6; x.join("round"); x.cap("round"); x.stroke_path(f.pv, true)
+func draw_water(x: Ctx, f: F) -> void:
+	x.cap("round"); x.join("round")
+	if f.t == 2:
+		x.fill_style = "#2f5e2a"
+		var p := f.p
+		for i in range(2, p.size(), 2):
+			var L := Vector2(p[i] - p[i - 2], p[i + 1] - p[i - 1]).length()
+			var d := 0.0
+			while d < L:
+				x.circle(p[i - 2] + (p[i] - p[i - 2]) * d / L, p[i - 1] + (p[i + 1] - p[i - 1]) * d / L, 24)
+				d += 70
+		return
+	x.stroke_style = "#4a86ad"; x.line_width = 80.0 if f.t == 1 else 24.0; x.stroke_path(f.pv, false)
+func _draw_roads(RO: Array, items: Array) -> void:
+	RO.sort_custom(func(a: F, b: F) -> bool: return a.pr < b.pr)
+	var xm := _item(Z_MARC, items); var xc := _item(Z_CORDOLO, items)
+	for x in [xm, xc]: x.cap("round"); x.join("round")
+	xm.stroke_style = "#aaa69c"; xc.stroke_style = "#8d897f"
+	for f: F in RO:
+		if f.urb and f.pr >= 2 and f.cls != "pedestrian":
+			xm.line_width = f.w + 22; xm.stroke_path(f.pv, false)
+			xc.line_width = f.w + 6; xc.stroke_path(f.pv, false)
+	var xa := {}
+	for f: F in RO:
+		if not xa.has(f.pr):
+			xa[f.pr] = _item(Z_ASF + f.pr, items); xa[f.pr].cap("round"); xa[f.pr].join("round")
+		var x: Ctx = xa[f.pr]
+		if f.cls == "steps": draw_steps(x, f); continue
+		x.stroke_style = ROADCOL[f.pr]; x.line_width = f.w; x.stroke_path(f.pv, false)
+	var xs: Ctx = null
+	for f: F in RO:
+		if f.pr >= 4 and not f.ow and f.w >= 60:
+			if not xs:
+				xs = _item(Z_STRISCE, items); xs.stroke_style = "rgba(240,232,200,.75)"; xs.line_width = 2.5; xs.set_line_dash([28, 36]); xs.cap("butt")
+			xs.stroke_path(f.pv, false)
+func draw_steps(x: Ctx, f: F) -> void:
+	var w := 2 * f.pw
+	x.cap("butt"); x.stroke_style = "rgba(0,0,0,.35)"; x.line_width = w + 4; x.stroke_path(f.pv, false)
+	x.stroke_style = "#cfc4ad"; x.line_width = w; x.stroke_path(f.pv, false)
+	x.stroke_style = "rgba(70,55,40,.55)"; x.set_line_dash([3, 6]); x.stroke_path(f.pv, false); x.set_line_dash([]); x.cap("round")
+func draw_rail(x: Ctx, f: F) -> void:
+	x.cap("butt"); x.join("round"); x.stroke_style = "#8a8270" if f.t else "#6c6158"; x.line_width = 34; x.stroke_path(f.pv, false)
+	if not f.t:
+		x.stroke_style = "#5a3d28"; x.line_width = 26; x.set_line_dash([5, 9]); x.stroke_path(f.pv, false); x.set_line_dash([])
+		x.stroke_style = "#c3c6cc"; x.line_width = 18; x.stroke_path(f.pv, false); x.stroke_style = "#6c6158"; x.line_width = 13; x.stroke_path(f.pv, false)
+		x.stroke_style = "#5a3d28"; x.set_line_dash([5, 9]); x.stroke_path(f.pv, false); x.set_line_dash([])
+	else:
+		x.stroke_style = "#8f8a80"; x.line_width = 16; x.stroke_path(f.pv, false); x.stroke_style = "#8a8270"; x.line_width = 11; x.stroke_path(f.pv, false)
+	x.cap("round")
+func draw_roof(x: Ctx, f: F) -> void:
+	x.join("round"); x.cap("round")
+	var pat: Ctx.Pat = roofpat[f.ri]
+	pat.set_transform(Transform2D(f.ang, Vector2(f.cx, f.cy)))
+	x.fill_style = pat; x.fill_path(f.pv)
+	if f.hw > 12:
+		x.save(); x.clip_path(f.pv); x.translate(f.cx, f.cy); x.rotate(f.ang); x.fill_style = "rgba(0,0,0,.17)"; x.fill_rect(-f.hl - 8, 0, 2 * f.hl + 16, f.hw + 8)
+		if not f.rect:
+			x.restore(); x.line_width = 3; x.stroke_style = "rgba(50,22,12,.6)"; x.stroke_path(f.pv, true); return
+		x.restore(); x.save(); x.clip_path(f.pv); x.translate(f.cx, f.cy); x.rotate(f.ang); x.fill_style = "rgba(0,0,0,.17)"; x.fill_rect(-f.hl - 8, 0, 2 * f.hl + 16, f.hw + 8)
+		var rl := maxf(0, f.hl - f.hw)
+		x.stroke_style = "rgba(70,30,18,.75)"; x.line_width = 3.5; x.begin_path(); x.move_to(-rl, 0); x.line_to(rl, 0)
+		x.move_to(-rl, 0); x.line_to(-f.hl, -f.hw); x.move_to(-rl, 0); x.line_to(-f.hl, f.hw); x.move_to(rl, 0); x.line_to(f.hl, -f.hw); x.move_to(rl, 0); x.line_to(f.hl, f.hw); x.stroke(); x.restore()
+	x.line_width = 3; x.stroke_style = "rgba(50,22,12,.6)"; x.stroke_path(f.pv, true)
+func draw_cut(x: Ctx, f: F) -> void:
+	if f.cls == "steps": draw_steps(x, f); return
+	x.cap("round"); x.join("round"); x.stroke_style = "rgba(0,0,0,.25)"; x.line_width = 2 * f.pw + 4; x.stroke_path(f.pv, false)
+	x.stroke_style = "#cdbf9f"; x.line_width = 2 * f.pw; x.stroke_path(f.pv, false)
+func _draw_table(x: Ctx, tx: float, ty: float) -> void:
+	x.fill_style = "rgba(0,0,0,.25)"; x.circle(tx + 2, ty + 3, 6)
+	x.fill_style = "#d6d1c4"
+	for o in [[-8, 0], [8, 0], [0, -8], [0, 8]]: x.circle(tx + o[0], ty + o[1], 2.6)
+	x.fill_style = "#f4f1ea"; x.circle(tx, ty, 5.5)
+
+## blocchi intorno alla vista: costruisce quelli che mancano (i più vicini prima) e libera i vecchi
+func _blocchi(vx0: float, vy0: float, vx1: float, vy1: float) -> void:
+	var need: Array = []
+	var cxm := (vx0 + vx1) / 2; var cym := (vy0 + vy1) / 2
+	for by in range(floori((vy0 - BLK) / BLK), floori((vy1 + BLK) / BLK) + 1):
+		for bx in range(floori((vx0 - BLK) / BLK), floori((vx1 + BLK) / BLK) + 1):
+			var k := by * 100000 + bx
+			if blk_items.has(k):
+				blk_lru.erase(k); blk_lru.append(k)
+			else: need.append([Vector2((bx + .5) * BLK - cxm, (by + .5) * BLK - cym).length_squared(), k])
+	need.sort_custom(func(a, b) -> bool: return a[0] < b[0])
+	var t0 := Time.get_ticks_usec()
+	for n in need:
+		build_block(n[1]); blk_lru.append(n[1])
+		if Time.get_ticks_usec() - t0 > 6000 and started: break
+	while blk_lru.size() > 40:
+		var old: int = blk_lru.pop_front()
+		for it in blk_items[old]: RenderingServer.free_rid(it)
+		blk_items.erase(old)
+	# elementi grandi
+	for f: F in grandi:
+		var b := f.bb
+		var vis := not (b[2] < vx0 - BLK or b[0] > vx1 + BLK or b[3] < vy0 - BLK or b[1] > vy1 + BLK)
+		if vis and not grandi_items.has(f.id):
+			var items: Array = []
+			if f.L == 0: _draw_area_static(_item(Z_AREE, items), f)
+			elif f.L == 1: draw_water(_item(Z_ACQUE, items), f)
+			else: draw_rail(_item(Z_FERR, items), f)
+			_chiudi_ctx()
+			grandi_items[f.id] = items
+		elif not vis and grandi_items.has(f.id) and not _vicino(b, vx0, vy0, vx1, vy1):
+			for it in grandi_items[f.id]: RenderingServer.free_rid(it)
+			grandi_items.erase(f.id)
+func _vicino(b: PackedFloat32Array, vx0: float, vy0: float, vx1: float, vy1: float) -> bool:
+	return not (b[2] < vx0 - 3 * BLK or b[0] > vx1 + 3 * BLK or b[3] < vy0 - 3 * BLK or b[1] > vy1 + 3 * BLK)
+
+# ------------------------------------------------------------------ aree dipinte
+func area_kind(f: F):
+	if f.t == 5: return f.sp if f.sp != "" else "campo"
+	if f.t == 6: return "parcheggio"
+	if f.t == 8: return "piscina"
+	if f.t == 7: return "cimitero"
+	if f.t == 13: return "piazza"
+	if f.t == 1 and f.area > 12000 and f.hw > 70: return "giardino"
+	return null
+func draw_area(x: Ctx, f: F) -> bool:
+	if not f.obb_done: obb_of(f)
+	if f.kind == null: f.kind = area_kind(f)
+	if f.kind == null: f.kind = false
+	if not f.kind: return false
+	if f.pv.is_empty(): f.pv = to_v2(f.p)
+	var L := 2 * f.hl; var Wd := 2 * f.hw
+	var R := Rnd.new(f.id * 13 + 7)
+	x.save(); x.clip_path(f.pv); x.translate(f.cx, f.cy); x.rotate(f.ang)
+	x.join("miter"); x.cap("butt")
+	match f.kind:
+		"calcio": soccer(x, L, Wd)
+		"stadio": _stadio(x, L, Wd)
+		"tennis": _tennis(x, L, Wd, R)
+		"basket": court(x, L, Wd, 280, 150, "#6d6f73", "#5d5f63", func(g: Ctx, w: float, h: float, s: float) -> void: g.fill_style = "#b0633e"; g.fill_rect(-w / 2, -h / 2, w, h); hoops(g, w, h, s))
+		"volley": court(x, L, Wd, 180, 90, "#c9a26a", "#b8915c", func(g: Ctx, w: float, h: float, s: float) -> void:
+			g.fill_style = "#d7b27a"; g.fill_rect(-w / 2, -h / 2, w, h); line_rect(g, -w / 2, -h / 2, w, h, 2)
+			g.begin_path(); g.move_to(-30 * s, -h / 2); g.line_to(-30 * s, h / 2); g.move_to(30 * s, -h / 2); g.line_to(30 * s, h / 2); g.stroke(); net(g, 0, -h / 2 - 10 * s, 0, h / 2 + 10 * s))
+		"multi": court(x, L, Wd, 280, 150, "#3d6b8a", "#355d78", func(g: Ctx, w: float, h: float, s: float) -> void:
+			g.fill_style = "#4a7fa3"; g.fill_rect(-w / 2, -h / 2, w, h); hoops(g, w, h, s); goal(g, -w / 2, 0, -1, 30 * s, 10 * s); goal(g, w / 2, 0, 1, 30 * s, 10 * s))
+		"atletica": _atletica(x, L, Wd)
+		"bocce": _bocce(x, L, Wd)
+		"campo": grass_stripes(x, L, Wd, 8, "#5f9e48", "#67a750"); line_rect(x, -L / 2 + 8, -Wd / 2 + 8, L - 16, Wd - 16, 2)
+		"parcheggio": _parcheggio(x, L, Wd, R)
+		"piscina": _piscina(x, L, Wd, R)
+		"cimitero": _cimitero(x, L, Wd, R)
+		"piazza": _piazza(x, L, Wd, R)
+		"giardino": _giardino(x, L, Wd, R)
+		_: x.restore(); return false
+	x.restore()
+	return true
+func line_rect(g: Ctx, x: float, y: float, w: float, h: float, lw := 2.5) -> void:
+	g.stroke_style = LW; g.line_width = lw if lw else 2.5; g.stroke_rect(x, y, w, h)
+func circ(g: Ctx, x: float, y: float, r: float, fill := false) -> void:
+	g.begin_path(); g.arc(x, y, r, 0, PI2)
+	if fill: g.fill()
+	else: g.stroke()
+func net(g: Ctx, x0: float, y0: float, x1: float, y1: float) -> void:
+	g.stroke_style = "rgba(0,0,0,.35)"; g.line_width = 5; g.begin_path(); g.move_to(x0 + 3, y0 + 4); g.line_to(x1 + 3, y1 + 4); g.stroke()
+	g.stroke_style = "#e9e9e9"; g.line_width = 2.2; g.begin_path(); g.move_to(x0, y0); g.line_to(x1, y1); g.stroke(); g.fill_style = "#555"; circ(g, x0, y0, 2.6, true); circ(g, x1, y1, 2.6, true)
+func goal(g: Ctx, x: float, y: float, dir: float, gw: float, depth: float) -> void:
+	g.fill_style = "rgba(0,0,0,.25)"; g.fill_rect(x + 3 if dir > 0 else x - depth + 3, y - gw / 2 + 4, depth, gw)
+	g.fill_style = "rgba(235,235,235,.35)"; g.fill_rect(x if dir > 0 else x - depth, y - gw / 2, depth, gw)
+	g.stroke_style = "rgba(255,255,255,.55)"; g.line_width = .8
+	var k := -gw / 2
+	while k <= gw / 2: g.begin_path(); g.move_to(x, y + k); g.line_to(x + dir * depth, y + k); g.stroke(); k += 4
+	k = 0
+	while k <= depth: g.begin_path(); g.move_to(x + dir * k, y - gw / 2); g.line_to(x + dir * k, y + gw / 2); g.stroke(); k += 4
+	g.stroke_style = "#fff"; g.line_width = 2.6; g.begin_path(); g.move_to(x, y - gw / 2); g.line_to(x + dir * depth, y - gw / 2); g.line_to(x + dir * depth, y + gw / 2); g.line_to(x, y + gw / 2); g.stroke()
+func grass_stripes(g: Ctx, L: float, W_: float, n: int, c1: String, c2: String) -> void:
+	g.fill_style = c1; g.fill_rect(-L / 2 - SPR_M, -W_ / 2 - SPR_M, L + 2 * SPR_M, W_ + 2 * SPR_M); g.fill_style = c2
+	var st := L / n
+	for i in range(0, n, 2): g.fill_rect(-L / 2 + i * st, -W_ / 2 - SPR_M, st, W_ + 2 * SPR_M)
+func soccer(g: Ctx, L: float, W_: float) -> void:
+	var ins := 15.0 if L > 300 else 6.0; var fl := L - 2 * ins; var fw := W_ - 2 * ins; var sx := fl / 1050; var sy := fw / 680; var sr := minf(sx, sy); var x0 := -fl / 2
+	grass_stripes(g, L, W_, maxi(6, roundi(fl / 90)), "#4e9a3d", "#5aa748")
+	line_rect(g, x0, -fw / 2, fl, fw); g.begin_path(); g.move_to(0, -fw / 2); g.line_to(0, fw / 2); g.stroke(); circ(g, 0, 0, 91.5 * sr); g.fill_style = LW; circ(g, 0, 0, 3, true)
+	var pd := 165 * sx; var pw := minf(403 * sy, fw * .72); var gd := 55 * sx; var gw2 := minf(183 * sy, pw * .55); var ps := 110 * sx; var ar := 91.5 * sr; var gw := maxf(30, 73.2 * sy)
+	for s: int in [-1, 1]:
+		var xe: float = s * fl / 2
+		g.stroke_rect(xe - pd if s > 0 else xe, -pw / 2, pd, pw); g.stroke_rect(xe - gd if s > 0 else xe, -gw2 / 2, gd, gw2); circ(g, xe - s * ps, 0, 3, true)
+		var k := (pd - ps) / ar
+		if k < 1:
+			var a := acos(k); g.begin_path()
+			if s > 0: g.arc(xe - ps, 0, ar, PI - a, PI + a)
+			else: g.arc(xe + ps, 0, ar, -a, a)
+			g.stroke()
+		for t: int in [-1, 1]:
+			g.begin_path()
+			var a0: float = (PI if t > 0 else PI / 2) if s > 0 else (-PI / 2 if t > 0 else 0.0)
+			var a1: float = (PI * 1.5 if t > 0 else PI) if s > 0 else (0.0 if t > 0 else PI / 2)
+			g.arc(xe, t * fw / 2, 10 * sr, a0, a1); g.stroke()
+		goal(g, xe, 0, s, gw, maxf(10, 20 * sr))
+func court(g: Ctx, L: float, W_: float, cw: float, ch: float, surf: String, out: String, draw: Callable) -> void:
+	g.fill_style = out; g.fill_rect(-L / 2 - SPR_M, -W_ / 2 - SPR_M, L + 2 * SPR_M, W_ + 2 * SPR_M)
+	var s := minf(1, minf(L / (cw * 1.25), W_ / (ch * 1.35))); var nx := clampi(floori(L / (cw * 1.25 * s)), 1, 4); var ny := clampi(floori(W_ / (ch * 1.35 * s)), 1, 4)
+	var sw := cw * s; var sh := ch * s; var gx := L / nx; var gy := W_ / ny
+	for i in nx:
+		for j in ny:
+			g.save(); g.translate(-L / 2 + gx * (i + .5), -W_ / 2 + gy * (j + .5)); g.fill_style = surf; g.fill_rect(-sw / 2 - 12 * s, -sh / 2 - 12 * s, sw + 24 * s, sh + 24 * s); draw.call(g, sw, sh, s); g.restore()
+func hoops(g: Ctx, w: float, h: float, s: float) -> void:
+	line_rect(g, -w / 2, -h / 2, w, h, 2); g.begin_path(); g.move_to(0, -h / 2); g.line_to(0, h / 2); g.stroke(); circ(g, 0, 0, 18 * s)
+	for d: int in [-1, 1]:
+		var xe: float = d * w / 2
+		g.stroke_rect(xe - 58 * s if d > 0 else xe, -24.5 * s, 58 * s, 49 * s); circ(g, xe - d * 58 * s, 0, 18 * s)
+		var a := atan2(66, 14.25); g.begin_path(); g.move_to(xe, -66 * s); g.line_to(xe - d * 30 * s, -66 * s); g.move_to(xe, 66 * s); g.line_to(xe - d * 30 * s, 66 * s); g.stroke()
+		g.begin_path(); g.arc(xe - d * 15.75 * s, 0, 67.5 * s, PI - a if d > 0 else -a, PI + a if d > 0 else a); g.stroke()
+		g.fill_style = "#eee"; g.fill_rect(xe - d * 12 * s - (2 if d > 0 else 0), -9 * s, 2, 18 * s); g.stroke_style = "#e8622a"; g.line_width = 2; circ(g, xe - d * 15.75 * s, 0, 4.5 * s); g.stroke_style = LW; g.line_width = 2
+func _stadio(g: Ctx, L: float, W_: float) -> void:
+	g.fill_style = "#8c8a84"; g.fill_rect(-L / 2 - SPR_M, -W_ / 2 - SPR_M, L + 2 * SPR_M, W_ + 2 * SPR_M)
+	g.stroke_style = "rgba(0,0,0,.22)"; g.line_width = 2
+	var k := 0
+	while k < 90: g.stroke_rect(-L / 2 + k, -W_ / 2 + k, L - 2 * k, W_ - 2 * k); k += 9
+	g.fill_style = "#b5523b"; g.fill_rect(-L / 2 + 95, -W_ / 2 + 95, L - 190, W_ - 190); g.save(); g.begin_path(); g.rect(-L / 2 + 125, -W_ / 2 + 125, L - 250, W_ - 250); g.clip(); soccer(g, L - 250, W_ - 250); g.restore()
+func _tennis(g: Ctx, L: float, W_: float, R: Rnd) -> void:
+	var cl := R.n() < .6
+	court(g, L, W_, 237.7, 109.7, "#c2643a" if cl else "#3f7f5a", "#b25a34" if cl else "#356c4c", func(g2: Ctx, w: float, h: float, s: float) -> void:
+		g2.fill_style = "#c96d42" if cl else "#4a8fc4"; g2.fill_rect(-w / 2, -h / 2, w, h); line_rect(g2, -w / 2, -h / 2, w, h, 2); var si := 13.7 * s
+		g2.begin_path(); g2.move_to(-w / 2, -h / 2 + si); g2.line_to(w / 2, -h / 2 + si); g2.move_to(-w / 2, h / 2 - si); g2.line_to(w / 2, h / 2 - si)
+		var sv := 64 * s; g2.move_to(-sv, -h / 2 + si); g2.line_to(-sv, h / 2 - si); g2.move_to(sv, -h / 2 + si); g2.line_to(sv, h / 2 - si); g2.move_to(-sv, 0); g2.line_to(sv, 0)
+		g2.move_to(-w / 2, 0); g2.line_to(-w / 2 + 4, 0); g2.move_to(w / 2, 0); g2.line_to(w / 2 - 4, 0); g2.stroke()
+		net(g2, 0, -h / 2 - 9 * s, 0, h / 2 + 9 * s))
+func _atletica(g: Ctx, L: float, W_: float) -> void:
+	g.fill_style = "#4e9a3d"; g.fill_rect(-L / 2 - SPR_M, -W_ / 2 - SPR_M, L + 2 * SPR_M, W_ + 2 * SPR_M); var r := W_ / 2 - 4
+	g.fill_style = "#b5523b"; g.begin_path(); g.round_rect(-L / 2 + 4, -W_ / 2 + 4, L - 8, W_ - 8, r); g.fill()
+	g.stroke_style = "rgba(255,255,255,.7)"; g.line_width = 1.2
+	for k in 6:
+		var i := 4 + k * 12
+		g.begin_path(); g.round_rect(-L / 2 + i, -W_ / 2 + i, L - 2 * i, W_ - 2 * i, maxf(1, r - i + 4)); g.stroke()
+	g.save(); g.begin_path(); g.round_rect(-L / 2 + 76, -W_ / 2 + 76, L - 152, W_ - 152, maxf(1, r - 72)); g.clip(); soccer(g, L - 152, W_ - 152); g.restore()
+func _bocce(g: Ctx, L: float, W_: float) -> void:
+	g.fill_style = "#8a6a48"; g.fill_rect(-L / 2 - SPR_M, -W_ / 2 - SPR_M, L + 2 * SPR_M, W_ + 2 * SPR_M); var n := maxi(1, roundi(W_ / 45))
+	for i in n:
+		var y := -W_ / 2 + W_ * i / n
+		g.fill_style = "#d8c39a"; g.fill_rect(-L / 2 + 5, y + 4, L - 10, W_ / n - 8); g.fill_style = "rgba(0,0,0,.08)"
+		for k in 30: circ(g, -L / 2 + fmod(k * 37, L), y + 8 + fmod(k * 13, W_ / n - 16), 1.5, true)
+func _parcheggio(g: Ctx, L: float, W_: float, R: Rnd) -> void:
+	g.fill_style = "#55575b"; g.fill_rect(-L / 2 - SPR_M, -W_ / 2 - SPR_M, L + 2 * SPR_M, W_ + 2 * SPR_M)
+	g.fill_style = "rgba(0,0,0,.18)"
+	var k := 0
+	while k < L * W_ / 9000:
+		var ex := -L / 2 + R.n() * L; var ey := -W_ / 2 + R.n() * W_; var rx := 4 + R.n() * 6; var ry := 3 + R.n() * 4; var ro := R.n() * 3
+		g.begin_path(); g.ellipse(ex, ey, rx, ry, ro, 0, PI2); g.fill(); k += 1
+	var rows: Array = []
+	var v := -W_ / 2 + 4
+	while v + 50 <= W_ / 2 - 2:
+		rows.append(v); v += 50
+		if v + 110 > W_ / 2 - 2: break
+		v += 60; rows.append(v); v += 50
+	g.stroke_style = "rgba(240,240,230,.8)"; g.line_width = 1.6; g.begin_path()
+	for r in rows:
+		g.move_to(-L / 2 + 8, r); g.line_to(L / 2 - 8, r); g.move_to(-L / 2 + 8, r + 50); g.line_to(L / 2 - 8, r + 50)
+		var u := -L / 2 + 8
+		while u <= L / 2 - 8: g.move_to(u, r); g.line_to(u, r + 50); u += 25
+	g.stroke()
+func _piscina(g: Ctx, L: float, W_: float, R: Rnd) -> void:
+	g.fill_style = "#e5e9e8"; g.fill_rect(-L / 2 - SPR_M, -W_ / 2 - SPR_M, L + 2 * SPR_M, W_ + 2 * SPR_M); g.stroke_style = "rgba(0,0,0,.08)"; g.line_width = 1
+	var u := -L / 2
+	while u < L / 2: g.begin_path(); g.move_to(u, -W_ / 2 - SPR_M); g.line_to(u, W_ / 2 + SPR_M); g.stroke(); u += 10
+	var v := -W_ / 2
+	while v < W_ / 2: g.begin_path(); g.move_to(-L / 2 - SPR_M, v); g.line_to(L / 2 + SPR_M, v); g.stroke(); v += 10
+	var b := minf(12, W_ * .12); var gr := Ctx.linear(0, -W_ / 2, 0, W_ / 2); gr.add_color_stop(0, "#5fcbe8"); gr.add_color_stop(1, "#2b93c4"); g.fill_style = gr; g.fill_rect(-L / 2 + b, -W_ / 2 + b, L - 2 * b, W_ - 2 * b)
+	g.stroke_style = "rgba(255,255,255,.28)"; g.line_width = 1.2
+	var k := 0
+	while k < L * W_ / 1500:
+		var x := -L / 2 + b + R.n() * (L - 2 * b); var y := -W_ / 2 + b + R.n() * (W_ - 2 * b)
+		g.begin_path(); g.move_to(x, y); g.quadratic_curve_to(x + 6, y - 4, x + 12, y); g.stroke(); k += 1
+	if L > 200 and W_ > 60:
+		var n := floori((W_ - 2 * b) / 25)
+		for i in range(1, n):
+			var y := -W_ / 2 + b + i * (W_ - 2 * b) / n
+			g.set_line_dash([6, 6]); g.stroke_style = "#e8473b"; g.line_width = 1.5; g.begin_path(); g.move_to(-L / 2 + b, y); g.line_to(L / 2 - b, y); g.stroke()
+			g.dash_offset = 6; g.stroke_style = "#fff"; g.stroke(); g.set_line_dash([]); g.dash_offset = 0
+	g.stroke_style = "#c9cdd2"; g.line_width = 1.5
+	for d in [0, 5]: g.begin_path(); g.move_to(L / 2 - b - 14 + d, -W_ / 2 + b - 3); g.line_to(L / 2 - b - 14 + d, -W_ / 2 + b + 8); g.stroke()
+func _cimitero(g: Ctx, L: float, W_: float, R: Rnd) -> void:
+	g.fill_style = "#bfb7a2"; g.fill_rect(-L / 2 - SPR_M, -W_ / 2 - SPR_M, L + 2 * SPR_M, W_ + 2 * SPR_M)
+	g.fill_style = "rgba(0,0,0,.05)"
+	var k := 0
+	while k < L * W_ / 600: circ(g, -L / 2 + R.n() * L, -W_ / 2 + R.n() * W_, 1.2, true); k += 1
+	var av := 36.0; var cr := 26.0
+	var inside := func(u: float, v: float) -> bool: return absf(v) > av / 2 + 6 and absf(u) > cr / 2 + 6
+	g.fill_style = "#d9d1bd"; g.fill_rect(-L / 2, -av / 2, L, av); g.fill_rect(-cr / 2, -W_ / 2, cr, W_)
+	var u := -L / 2 + 12
+	while u < L / 2 - 6:
+		var v := -W_ / 2 + 10
+		while v < W_ / 2 - 24:
+			if inside.call(u, v) and inside.call(u, v + 22) and inside.call(u + 10, v):
+				var m := R.n()
+				g.fill_style = "rgba(0,0,0,.25)"; g.fill_rect(u + 2, v + 3, 10, 22); g.fill_style = "#e9e5db" if m < .5 else ("#d3cfc5" if m < .8 else "#a9a59c"); g.fill_rect(u, v, 10, 22)
+				g.fill_style = "#6d6a63"; g.fill_rect(u + 4, v + 3, 2, 7); g.fill_rect(u + 2, v + 5, 6, 2)
+				if m < .35: g.fill_style = ["#e8473b", "#f2b632", "#e9e2f0"][int(m * 9) % 3]; circ(g, u + 5, v + 17, 2.5, true)
+			v += 34
+		u += 18
+	g.fill_style = "#22402a"
+	u = -L / 2 + 20
+	while u < L / 2 - 10: circ(g, u, -av / 2 - 7, 7, true); circ(g, u, av / 2 + 7, 7, true); u += 48
+func _piazza(g: Ctx, L: float, W_: float, R: Rnd) -> void:
+	g.fill_style = "#c4b9a4"; g.fill_rect(-L / 2 - SPR_M, -W_ / 2 - SPR_M, L + 2 * SPR_M, W_ + 2 * SPR_M); var T := 15.0
+	var a := Ctx.col("rgba(255,255,255,.07)"); var b := Ctx.col("rgba(70,50,30,.07)")
+	var u := -L / 2 - SPR_M
+	while u < L / 2 + SPR_M:
+		var v := -W_ / 2 - SPR_M
+		while v < W_ / 2 + SPR_M:
+			var m := R.n(); g.fill_style = a if m < .5 else b; g.fill_rect(u, v, T, T); v += T
+		u += T
+	g.stroke_style = "rgba(90,75,55,.28)"; g.line_width = 1; g.begin_path()
+	u = -L / 2 - SPR_M
+	while u < L / 2 + SPR_M: g.move_to(u, -W_ / 2 - SPR_M); g.line_to(u, W_ / 2 + SPR_M); u += T
+	var v2 := -W_ / 2 - SPR_M
+	while v2 < W_ / 2 + SPR_M: g.move_to(-L / 2 - SPR_M, v2); g.line_to(L / 2 + SPR_M, v2); v2 += T
+	g.stroke()
+func _giardino(g: Ctx, L: float, W_: float, R: Rnd) -> void:
+	g.fill_style = "#86aa55"; g.fill_rect(-L / 2 - SPR_M, -W_ / 2 - SPR_M, L + 2 * SPR_M, W_ + 2 * SPR_M)
+	g.fill_style = "rgba(60,90,30,.12)"
+	var k := 0
+	while k < L * W_ / 500:
+		var x := -L / 2 + R.n() * L; var y := -W_ / 2 + R.n() * W_; circ(g, x, y, 2 + R.n() * 3, true); k += 1
+	var pw := 22.0; g.fill_style = "#d6c7a1"; g.fill_rect(-L / 2, -pw / 2, L, pw)
+	if W_ > 260: g.fill_rect(-pw / 2, -W_ / 2, pw, W_)
+	g.fill_style = "rgba(0,0,0,.08)"; g.fill_rect(-L / 2, pw / 2 - 2, L, 2)
+	for sv in [[-1, -1], [1, -1], [-1, 1], [1, 1]]:
+		var cu: float = sv[0] * L / 4; var cv: float = sv[1] * W_ / 4; var rr := minf(minf(L / 8, W_ / 8), 60)
+		if rr < 16: continue
+		g.fill_style = "#6b4a2f"; g.begin_path(); g.ellipse(cu, cv, rr, rr * .7, 0, 0, PI2); g.fill(); g.fill_style = "#4f7d2f"; g.begin_path(); g.ellipse(cu, cv, rr - 3, rr * .7 - 3, 0, 0, PI2); g.fill()
+		var kk := 0
+		while kk < rr * 1.5:
+			var a := R.n() * 6.283; var d := R.n() * (rr - 6)
+			g.fill_style = ["#e8473b", "#f2b632", "#f4f1ea", "#c084fc", "#ff7ab8"][kk % 5]; circ(g, cu + cos(a) * d, cv + sin(a) * d * .7, 2, true); kk += 1
+	var u := -L / 2 + 40
+	while u < L / 2 - 30:
+		for s: int in [-1, 1]:
+			g.fill_style = "rgba(0,0,0,.25)"; g.fill_rect(u + 2, s * (pw / 2 + 5) - 3 + 3, 18, 6); g.fill_style = "#7a5434"; g.fill_rect(u, s * (pw / 2 + 5) - 3, 18, 6)
+			g.fill_style = "#3a3a3a"; g.fill_rect(u + 1, s * (pw / 2 + 5) + (3 if s > 0 else -4), 16, 1.5)
+		u += 110
+
+# ------------------------------------------------------------------ tettoie, distributori, portici, ponti
+func draw_fuel_floor(x: Ctx, t: F) -> void:
+	x.save(); x.translate(t.cx, t.cy); x.rotate(t.ang); x.fill_style = "#b4b2ab"; x.fill_rect(-t.hl - 40, -t.hw - 40, 2 * t.hl + 80, 2 * t.hw + 80)
+	x.stroke_style = "rgba(0,0,0,.12)"; x.line_width = 1; x.stroke_rect(-t.hl - 40, -t.hw - 40, 2 * t.hl + 80, 2 * t.hw + 80)
+	var n := maxi(1, roundi(t.hl / 45))
+	for i in n:
+		var u := -t.hl + (2 * t.hl) * (i + .5) / n; x.fill_style = "#d9d6cc"; x.fill_rect(u - 8, -t.hw * .6, 16, t.hw * 1.2)
+		for v in [-t.hw * .35, t.hw * .35]:
+			x.fill_style = "#e9e6df"; x.fill_rect(u - 5, v - 7, 10, 14); x.fill_style = "#c0392b"; x.fill_rect(u - 5, v - 7, 10, 4); x.fill_style = "#2a2a2e"; x.fill_rect(u - 3, v - 1, 6, 4)
+	x.restore()
+func draw_tettoia(x: Ctx, t: F) -> void:
+	var o: E = player.in_car if player.in_car else player
+	var under: bool = not INT and absf(o.x - t.cx) < t.hl + t.hw + 30 and absf(o.y - t.cy) < t.hl + t.hw + 30 and pip(t.p, o.x, o.y)
+	x.global_alpha = .22 if under else .94; x.fill_style = "rgba(0,0,0,.22)"; x.save(); x.translate(8, 11); x.fill_path(t.pv); x.restore()
+	x.fill_style = t.col if t.col != "" else "#ecebe6"; x.fill_path(t.pv); x.line_width = 3; x.stroke_style = "#c0392b" if t.fuel else "rgba(80,80,80,.6)"; x.join("round"); x.stroke_path(t.pv, true)
+	if t.fuel or t.col != "":
+		x.save(); x.clip_path(t.pv); x.translate(t.cx, t.cy); x.rotate(t.ang); x.fill_style = "rgba(192,57,43,.85)" if t.fuel else "rgba(255,255,255,.35)"
+		if t.fuel: x.fill_rect(-t.hl, -t.hw, 2 * t.hl, 8)
+		else:
+			var u := -t.hl
+			while u < t.hl: x.fill_rect(u, -t.hw, 7, 2 * t.hw); u += 14
+		x.restore()
+	x.global_alpha = 1
+## PORTICO(x1,y1,x2,y2,dentro,fuori,passo) in metri (core.js)
+func PORTICO(x1: float, y1: float, x2: float, y2: float, din: float, dout: float, step := 4.0) -> Portico:
+	x1 *= PXM; y1 *= PXM; x2 *= PXM; y2 *= PXM; din *= PXM; dout *= PXM
+	var L := Vector2(x2 - x1, y2 - y1).length(); var c := (x2 - x1) / L; var s := (y2 - y1) / L; var mx := (x1 + x2) / 2; var my := (y1 + y2) / 2
+	var ox := s; var oy := -c
+	if solid_at(mx + ox * din / 2, my + oy * din / 2): ox = -ox; oy = -oy
+	var P := Portico.new()
+	P.cx = mx + ox * (dout - din) / 2; P.cy = my + oy * (dout - din) / 2; P.x = mx; P.y = my; P.c = c; P.s = s; P.ox = ox; P.oy = oy; P.hl = L / 2; P.hw = (din + dout) / 2
+	P.dout = dout; P.r = L / 2 + din + dout; P.sp = step * PXM; P.open = 0; P.ang = atan2(s, c); P.k = 1 if ox * -s + oy * c > 0 else -1
+	for k in 9:
+		var t := -P.hl + 2 * P.hl * k / 8; var x := mx - ox * din / 2 + t * c; var y := my - oy * din / 2 + t * s
+		for f: F in bcell(x, y):
+			if f.L == 4 and not P.blds.has(f) and pip(f.p, x, y): P.blds.append(f); f.por = P
+	P.slab = PackedFloat32Array([x1, y1, x2, y2, x2 + ox * dout, y2 + oy * dout, x1 + ox * dout, y1 + oy * dout])
+	PORTICI.append(P)
+	return P
+func draw_portico_slab(x: Ctx, P: Portico) -> void:
+	if P.blds.is_empty(): return
+	var f: F = P.blds[0]; var a := 1 - .86 * P.open; var sp := to_v2(P.slab)
+	x.global_alpha = a * .9; x.fill_style = "rgba(0,0,0,.28)"; x.save(); x.translate(12, 16); x.fill_path(sp); x.restore()
+	x.global_alpha = a; var pat: Ctx.Pat = roofpat[f.ri]; pat.set_transform(Transform2D(f.ang, Vector2(f.cx, f.cy))); x.fill_style = pat; x.fill_path(sp)
+	x.fill_style = "rgba(0,0,0,.12)"; x.fill_path(sp); x.line_width = 3; x.stroke_style = "rgba(50,22,12,.6)"; x.stroke_path(sp, true); x.global_alpha = 1
+func draw_portico_floor(x: Ctx, P: Portico) -> void:
+	var hl := P.hl; var hw := P.hw; var k := P.k
+	x.save(); x.translate(P.cx, P.cy); x.rotate(P.ang)
+	x.fill_style = "#d8ccb0"; x.fill_rect(-hl, -hw, 2 * hl, 2 * hw); x.stroke_style = "rgba(90,70,45,.18)"; x.line_width = 1; x.begin_path()
+	var u := -hl
+	while u < hl: x.move_to(u, -hw); x.line_to(u, hw); u += 9
+	var v := -hw
+	while v < hw: x.move_to(-hl, v); x.line_to(hl, v); v += 9
+	x.stroke()
+	x.fill_style = "rgba(40,25,10,.22)"; x.fill_rect(-hl, -hw if k > 0 else hw - hw * .7, 2 * hl, hw * .7)
+	x.fill_style = "#4a3424"
+	u = -hl + P.sp
+	while u < hl - P.sp / 2: x.fill_rect(u - 6, -hw if k > 0 else hw - 3, 12, 3); u += P.sp * 2
+	x.restore()
+func draw_portico_top(x: Ctx, P: Portico) -> void:
+	var hl := P.hl; var hw := P.hw; var k := P.k; var vo := k * (hw - 3.5); var vb := k * hw
+	x.save(); x.translate(P.cx, P.cy); x.rotate(P.ang); x.global_alpha = P.open
+	x.stroke_style = "rgba(120,100,75,.55)"; x.line_width = 2; x.begin_path()
+	var u := -hl + P.sp / 2
+	while u + P.sp <= hl + 1: x.move_to(u, vo); x.quadratic_curve_to(u + P.sp / 2, vo - k * hw * 1.1, u + P.sp, vo); u += P.sp
+	x.stroke()
+	x.stroke_style = "rgba(120,100,75,.25)"; x.line_width = 1; x.begin_path()
+	u = -hl + P.sp / 2
+	while u <= hl: x.move_to(u, vo); x.line_to(u, -vb); u += P.sp
+	x.stroke()
+	x.fill_style = "#efe5cf"; x.fill_rect(-hl, vb - (2.5 if k > 0 else 0.0), 2 * hl, 2.5)
+	u = -hl + P.sp / 2
+	while u <= hl:
+		x.fill_style = "rgba(0,0,0,.3)"; x.fill_rect(u - 2.5, vo - 1.5, 7, 7); x.fill_style = "#ece1c8"; x.fill_rect(u - 3.5, vo - 3.5, 7, 7)
+		x.stroke_style = "rgba(70,50,30,.7)"; x.line_width = .8; x.stroke_rect(u - 3.5, vo - 3.5, 7, 7); u += P.sp
+	x.restore(); x.global_alpha = 1
+func draw_bridge(x: Ctx, B: Bridge) -> void:
+	var o: E = player.in_car if player.in_car else player
+	var under: bool = o.br == B and o.lv == 0
+	x.save(); x.translate(B.cx, B.cy); x.rotate(B.ang); x.global_alpha = .5 if under else 1.0
+	x.fill_style = "rgba(0,0,0,.3)"; x.fill_rect(-B.lh, -B.wh + 9, 2 * B.lh, 2 * B.wh + 6)
+	x.fill_style = "#aaa69c"; x.fill_rect(-B.lh, -B.wh, 2 * B.lh, 2 * B.wh); x.fill_style = "#8d897f"; x.fill_rect(-B.lh, -B.w / 2 - 3, 2 * B.lh, B.w + 6)
+	x.fill_style = ROADCOL.get(B.pr, "#3f4146"); x.fill_rect(-B.lh, -B.w / 2, 2 * B.lh, B.w)
+	for s: int in [-1, 1]:
+		x.fill_style = "#2e3034"; x.fill_rect(-B.lh, s * B.wh - (3 if s > 0 else 0), 2 * B.lh, 3); x.fill_style = "#6d7077"
+		var u := -B.lh
+		while u <= B.lh: x.fill_rect(u - 1, s * B.wh - (4 if s > 0 else -1) - 1, 2, 3); u += 7
+	x.restore(); x.global_alpha = 1
+
+# ------------------------------------------------------------------ arredi (DECOR): {x, y, r, lo: Callable(ctx), hi: Callable(ctx)}
+var DECOR: Array = []
+
+# ------------------------------------------------------------------ render()
+var vx0 := 0.0
+var vy0 := 0.0
+var vx1 := 0.0
+var vy1 := 0.0
+func vis(o) -> bool: return o.x > vx0 - 60 and o.x < vx1 + 60 and o.y > vy0 - 60 and o.y < vy1 + 60
+func vis_r(o, r: float) -> bool: return o.x > vx0 - r and o.x < vx1 + r and o.y > vy0 - r and o.y < vy1 + r
+func render() -> void:
+	for z in dyn: RenderingServer.canvas_item_clear((dyn[z] as Ctx).item); (dyn[z] as Ctx).t = Transform2D.IDENTITY; (dyn[z] as Ctx).global_alpha = 1
+	if INT:
+		render_interior(); mondo_visibile(false)
+		for z in dyn: (dyn[z] as Ctx).flush()
+		return
+	mondo_visibile(true)
+	var z := cam_z
+	var hw := W / (2 * z); var hh := H / (2 * z)
+	vx0 = cam_x - hw; vy0 = cam_y - hh; vx1 = cam_x + hw; vy1 = cam_y + hh
+	draw_ground(dyn[Z_TERRENO], vx0, vy0, vx1, vy1)
+	_blocchi(vx0, vy0, vx1, vy1)
+	stamp += 1
+	var cells: Array = []
+	for cy in range(floori(vy0 / CS), floori(vy1 / CS) + 1):
+		for cx in range(floori(vx0 / CS), floori(vx1 / CS) + 1): cells.append([gi(cx, cy), cx, cy])
+	person_budget()
+	var o: E = player.in_car if player.in_car else player
+	var xs: Ctx = dyn[Z_SOTTO]
+	for P: Portico in PORTICI:
+		var dx := o.x - P.cx; var dy := o.y - P.cy; var u := dx * P.c + dy * P.s; var v := dx * P.ox + dy * P.oy
+		P.open += ((1.0 if absf(u) < P.hl + 40 and v > -P.hw and v < P.hw + 70 else 0.0) - P.open) * .12
+		if vis_r(P, P.r): draw_portico_floor(xs, P)
+	for d in DECOR:
+		if d.has("lo") and vis_r(d, d.r): d.lo.call(xs)
+	for p in peds:
+		if p.lv == 0 and vis(p): draw_ped(xs, p)
+	for c in cars:
+		if c.lv == 0 and vis(c): draw_car(xs, c)
+	var p_under: bool = not player.in_car and player.lv == 0
+	if p_under: draw_ped(xs, player, true)
+	for c in cells:
+		for B: Bridge in bridge_grid.get(c[0], EMPTY):
+			if B.st != stamp: B.st = stamp; draw_bridge(dyn[Z_PONTI], B)
+	var xm: Ctx = dyn[Z_MEZZO]
+	for p in peds:
+		if (p.state == "dead" or p.state == "ko") and p.lv != 0 and vis(p): draw_ped(xm, p)
+	for p in peds:
+		if p.state != "dead" and p.state != "ko" and p.lv != 0 and vis(p): draw_ped(xm, p)
+	story_draw(xm)
+	draw_doors(xm)
+	if not player.in_car:
+		var c = nearest_car()
+		if c:
+			xm.stroke_style = Color(242 / 255.0, 182 / 255.0, 50 / 255.0, 0.5 + 0.4 * sin(time * 6)); xm.line_width = 2; xm.begin_path(); xm.arc(c.x, c.y, 30, 0, PI2); xm.stroke()
+	for c in cars:
+		if c.lv != 0 and vis(c): draw_car(xm, c)
+	for d in DECOR:
+		if d.has("hi") and vis_r(d, d.r): d.hi.call(xm)
+	# palazzi dei portici (trasparenti quando ci passi sotto) e soletta
+	var xt: Ctx = dyn[Z_TETTI_DIN]
+	for P: Portico in PORTICI:
+		if not vis_r(P, P.r + 400): continue
+		for f: F in P.blds:
+			xt.global_alpha = 1 - .86 * P.open
+			xt.save(); xt.fill_style = "rgba(0,0,0,.28)"; xt.translate(12, 16); xt.fill_path(f.pv); xt.restore()
+			draw_roof(xt, f)
+		xt.global_alpha = 1
+	for P: Portico in PORTICI:
+		if vis_r(P, P.r): draw_portico_slab(xt, P)
+		if P.open > .02 and vis_r(P, P.r): draw_portico_top(xt, P)
+	for t: F in TETTOIE:
+		if t.bb[2] > vx0 and t.bb[0] < vx1 and t.bb[3] > vy0 and t.bb[1] < vy1: draw_tettoia(dyn[Z_TETTOIE], t)
+	draw_animals(dyn[Z_ANIMALI])
+	draw_canopy(cells)
+	var hc := HCELL
+	(dyn[Z_RILIEVO] as Ctx).draw_image(ril.get_texture(), -hc / 2, -hc / 2, HG.w * hc, HG.h * hc)
+	var xg: Ctx = dyn[Z_GIOCATORE]
+	if not player.in_car and not p_under: draw_ped(xg, player, true)
+	story_draw_top(xg)
+	draw_labels(dyn[Z_ETICHETTE])
+	for zz in dyn: (dyn[zz] as Ctx).flush()
+
+var _mondo_vis := true
+func mondo_visibile(v: bool) -> void:
+	if v == _mondo_vis: return
+	_mondo_vis = v
+	for z in slot: (slot[z] as Node2D).visible = v
+
+func draw_canopy(cells: Array) -> void:
+	_trees_pump(cells)
+	var foot: bool = not player.in_car and not INT
+	var c2 := mondo.get_viewport().get_canvas_transform() * Vector2(player.x, player.y)
+	var sc := mondo.get_viewport().get_canvas_transform().get_scale().x
+	var st := mondo.get_viewport().get_screen_transform()
+	chioma_mat.set_shader_parameter("centro", st * c2)
+	chioma_mat.set_shader_parameter("raggio", 230 * sc * st.get_scale().x)
+	chioma_mat.set_shader_parameter("attivo", 1.0 if foot else 0.0)
+	if not foot: return
+	var R := 230.0; var x: Ctx = dyn[Z_TRONCHI]
+	trunks_near(player.x, player.y, R, func(kx: float, ky: float, kr: float) -> void:
+		var d := Vector2(kx - player.x, ky - player.y).length()
+		if d > R: return
+		x.global_alpha = 1 - d / R * 0.7
+		x.fill_style = "rgba(0,0,0,.3)"; x.circle(kx + 2, ky + 3, kr + 1); x.fill_style = "#4a3524"; x.circle(kx, ky, kr)
+		x.fill_style = "#6b4e36"; x.circle(kx - kr * .3, ky - kr * .3, kr * .45))
+	x.global_alpha = 1
+
+func draw_labels(x: Ctx) -> void:
+	x.text_align = 1; x.text_baseline = 1; x.join("round")
+	x.font("600 26px Rubik, sans-serif")
+	for l in LBL:
+		if l.x < vx0 - 300 or l.x > vx1 + 300 or l.y < vy0 - 40 or l.y > vy1 + 40: continue
+		x.line_width = 6; x.stroke_style = "rgba(0,0,0,.7)"; x.stroke_text(l.t, l.x, l.y); x.fill_style = "#fff6dc"; x.fill_text(l.t, l.x, l.y)
+	x.font("160px Bungee, Impact, sans-serif")
+	for d in DIST:
+		if d.x < vx0 - 1500 or d.x > vx1 + 1500 or d.y < vy0 - 200 or d.y > vy1 + 200: continue
+		x.global_alpha = .7; x.line_width = 16; x.stroke_style = "rgba(0,0,0,.6)"; x.stroke_text(d.t, d.x, d.y); x.fill_style = "rgba(242,182,50,.85)"; x.fill_text(d.t, d.x, d.y); x.global_alpha = 1
+
+# ------------------------------------------------------------------ auto
+const MODELS := {panda = [38, 19], berlina = [46, 21], pickup = [48, 22], furgone = [52, 23], ape = [30, 16], carabinieri = [46, 21]}
+var car_atlas: Tela
+func car_sprite(model: String, color: String) -> Array:
+	if not car_atlas:
+		car_atlas = Tela.nuova(tele, 2048, 1024); car_atlas.come_atlante(192, 96)
+	var key := model + color
+	var i := car_atlas.trova(key)
+	if i < 0: i = car_atlas.aggiungi(key, func(g: Ctx) -> void: _paint_car(g, model, color))
+	var r := car_atlas.rect_di(i)
+	return [r, MODELS[model][0], MODELS[model][1]]
+func _paint_car(g: Ctx, model: String, color: String) -> void:
+	var L: float = MODELS[model][0]; var Wd: float = MODELS[model][1]; var S := 3.0
+	g.scale(S, S); g.translate(L / 2 + 4, Wd / 2 + 4)
+	var Rr := func(x: float, y: float, w: float, h: float, r: float, f) -> void: g.begin_path(); g.round_rect(x, y, w, h, r); g.fill_style = f; g.fill()
+	var body := func():
+		var gr := Ctx.linear(0, -Wd / 2, 0, Wd / 2)
+		gr.add_color_stop(0, Ctx.shade(color, -0.35)); gr.add_color_stop(.18, color); gr.add_color_stop(.5, Ctx.shade(color, 0.12)); gr.add_color_stop(.82, color); gr.add_color_stop(1, Ctx.shade(color, -0.35))
+		return gr
+	g.fill_style = "#111"; var wx := L * 0.3; var wy := Wd / 2 - 1.5
+	if model == "ape": g.fill_rect(L / 2 - 9, -1.8, 6, 3.6); g.fill_rect(-L / 2 + 3, -wy - 1, 7, 3); g.fill_rect(-L / 2 + 3, wy - 2, 7, 3)
+	else:
+		for sx: int in [-1, 1]:
+			for sy: int in [-1, 1]: g.fill_rect(sx * wx - 3.5, sy * wy - 1.5, 7, 3)
+	if model == "ape":
+		Rr.call(L / 2 - 14, -Wd / 2 + 2, 14, Wd - 4, 4, body.call()); Rr.call(L / 2 - 7, -Wd / 2 + 3.5, 5, Wd - 7, 1.5, "#1b2430")
+		Rr.call(-L / 2, -Wd / 2, L - 14, Wd, 1.5, "#5b4a38"); g.stroke_style = "#3d3125"; g.line_width = .8
+		var i := -L / 2 + 3
+		while i < L / 2 - 15: g.begin_path(); g.move_to(i, -Wd / 2 + 1); g.line_to(i, Wd / 2 - 1); g.stroke(); i += 3.5
+	elif model == "pickup":
+		Rr.call(-L / 2, -Wd / 2, L, Wd, 4, body.call()); Rr.call(-L / 2 + 2, -Wd / 2 + 2.5, L * 0.45, Wd - 5, 1.5, Ctx.shade(color, -0.45)); g.stroke_style = Ctx.shade(color, -0.25); g.line_width = .8
+		var i := -L / 2 + 5
+		while i < -L / 2 + L * .45: g.begin_path(); g.move_to(i, -Wd / 2 + 3); g.line_to(i, Wd / 2 - 3); g.stroke(); i += 4
+		Rr.call(L * 0.08, -Wd / 2 + 2, L * 0.24, Wd - 4, 3, Ctx.shade(color, 0.05)); Rr.call(L * 0.25, -Wd / 2 + 2.5, 6, Wd - 5, 1.5, "#1b2430"); Rr.call(L * 0.04, -Wd / 2 + 3, 3.5, Wd - 6, 1, "#1b2430")
+	elif model == "furgone":
+		Rr.call(-L / 2, -Wd / 2, L, Wd, 3, body.call()); Rr.call(L / 2 - 9, -Wd / 2 + 2, 6, Wd - 4, 1.5, "#1b2430"); g.stroke_style = "rgba(0,0,0,.18)"; g.line_width = .8
+		var i := -L / 2 + 5
+		while i < L / 2 - 12: g.begin_path(); g.move_to(i, -Wd / 2 + 2); g.line_to(i, Wd / 2 - 2); g.stroke(); i += 5
+	else:
+		var r := 3.0 if model == "panda" else 6.0; Rr.call(-L / 2, -Wd / 2, L, Wd, r, body.call())
+		var fw := L * 0.2 if model == "panda" else L * 0.24; var cab := L * 0.42 if model == "panda" else L * 0.38
+		Rr.call(L / 2 - fw - 7, -Wd / 2 + 2.2, 6.5, Wd - 4.4, 2, "#1b2430"); Rr.call(L / 2 - fw - 5.5, -Wd / 2 + 3.5, 2, Wd / 2 - 4, 1, "rgba(255,255,255,.25)")
+		Rr.call(L / 2 - fw - 7 - cab, -Wd / 2 + 2.8, cab, Wd - 5.6, 2, Ctx.shade(color, 0.08))
+		Rr.call(L / 2 - fw - 12 - cab, -Wd / 2 + 2.8, 5, Wd - 5.6, 1.5, "#1b2430")
+		if model == "carabinieri":
+			g.fill_style = "#c0262d"; g.fill_rect(-L / 2 + 2, -Wd / 2, L - 6, 1.4); g.fill_rect(-L / 2 + 2, Wd / 2 - 1.4, L - 6, 1.4); Rr.call(L / 2 - fw - 7 - cab * 0.65, -Wd / 2 + 3, 4, Wd - 6, 1, "#cfd6e6")
+	if model != "ape": g.fill_style = Ctx.shade(color, -0.3); g.fill_rect(L * 0.12, -Wd / 2 - 1.6, 2.4, 1.8); g.fill_rect(L * 0.12, Wd / 2 - 0.2, 2.4, 1.8)
+	g.fill_style = "#fff6c0"; g.fill_rect(L / 2 - 1.6, -Wd / 2 + 1.5, 1.6, 3); g.fill_rect(L / 2 - 1.6, Wd / 2 - 4.5, 1.6, 3)
+	g.fill_style = "#d42a22"; g.fill_rect(-L / 2, -Wd / 2 + 1.5, 1.4, 3); g.fill_rect(-L / 2, Wd / 2 - 4.5, 1.4, 3)
+func draw_car(x: Ctx, c: E) -> void:
+	var sp := car_sprite(c.model if c.model != "" else "panda", c.color)
+	var r: Rect2 = sp[0]; var L: float = sp[1]; var Wd: float = sp[2]
+	x.save(); x.translate(c.x, c.y); x.rotate(c.a)
+	x.fill_style = "rgba(0,0,0,.35)"; x.begin_path(); x.round_rect(-L / 2 + 2, -Wd / 2 + 3, L, Wd, 5); x.fill()
+	x.draw_image_region(car_atlas.get_texture(), r.position.x, r.position.y, (L + 8) * 3, (Wd + 8) * 3, -L / 2 - 4, -Wd / 2 - 4, L + 8, Wd + 8)
+	if c == player.in_car or c.ai == "traffic":
+		var fs := c.vx * cos(c.a) + c.vy * sin(c.a)
+		if c.last_fs != null and fs < c.last_fs - 1.5:
+			x.fill_style = "rgba(255,40,30,.85)"; x.fill_rect(-L / 2 - 1, -Wd / 2 + 1, 2, 4); x.fill_rect(-L / 2 - 1, Wd / 2 - 5, 2, 4)
+		c.last_fs = fs
+	if c.police:
+		var on := int(time * 6) % 2 == 0
+		x.fill_style = "#2d7bff" if on else "#cfe2ff"; x.fill_rect(-3, -7, 5, 6); x.fill_style = "#cfe2ff" if on else "#2d7bff"; x.fill_rect(-3, 1, 5, 6)
+		if c.ai == "police" and wanted > 0:
+			x.fill_style = "rgba(45,123,255,.22)" if on else "rgba(200,220,255,.12)"; x.begin_path(); x.arc(-1, 0, 36, 0, PI2); x.fill()
+	x.restore()
+
+# ------------------------------------------------------------------ pedoni e animali
+func draw_ped(x: Ctx, p: E, is_player := false) -> void:
+	x.save(); x.translate(p.x, p.y); x.rotate(p.a)
+	if is_player:
+		draw_person(x, player.look, {walk = player.walk, atk = player.atk, weapon = player.weapon, a = player.a}); x.restore(); return
+	if p.state == "ko":
+		x.fill_style = p.shirt; x.fill_rect(-8, -5, 14, 10); x.fill_style = p.hair; x.begin_path(); x.arc(9, 0, 4, 0, PI2); x.fill()
+		x.restore(); x.save(); x.translate(p.x, p.y - 14); x.rotate(time * 3); x.fill_style = "#ffe27a"
+		for k in 3:
+			var a := k * 2.09; x.begin_path(); x.arc(cos(a) * 6, sin(a) * 3, 1.6, 0, PI2); x.fill()
+		x.restore(); return
+	if p.state == "dead":
+		x.fill_style = "rgba(120,10,10,.75)"
+		for k in 5:
+			var s := h2(int(p.seed), k); x.begin_path(); x.arc((s - .5) * 16, (h2(k, int(p.seed)) - .5) * 16, 4 + s * 6, 0, PI2); x.fill()
+		x.fill_style = p.shirt; x.fill_rect(-8, -5, 14, 10); x.fill_style = p.hair; x.begin_path(); x.arc(9, 0, 4, 0, PI2); x.fill(); x.restore(); return
+	if p.look:
+		if p.hurt > 0: x.global_alpha = .6
+		draw_person(x, p.look, {walk = 0.0 if p.state == "hang" else p.walk, atk = .15 if p.wind > 0 else p.atk, a = p.a}); x.global_alpha = 1; x.restore(); return
+	var sw := sin(p.walk) * 3.5; x.fill_style = "rgba(0,0,0,.3)"; x.begin_path(); x.ellipse(2, 3, 6, 9, 0, 0, PI2); x.fill()
+	x.fill_style = "#222"; x.fill_rect(-2 + sw, -5, 5, 3); x.fill_rect(-2 - sw, 2, 5, 3)
+	x.fill_style = "#f2b632" if is_player else p.shirt; x.begin_path(); x.ellipse(0, 0, 5, 8.5, 0, 0, PI2); x.fill()
+	x.fill_style = "#3b2414" if is_player else p.hair; x.begin_path(); x.arc(0, 0, 4.3, 0, PI2); x.fill(); x.restore()
+func draw_animals(x: Ctx) -> void:
+	for a in animals:
+		if not vis(a): continue
+		x.save(); x.translate(a.x, a.y); x.rotate(a.a)
+		if a.hurt > 0: x.global_alpha = .6
+		var lg := sin(a.walk) * 2.5
+		if a.state == "dead":
+			x.fill_style = "rgba(120,10,10,.6)"; x.begin_path(); x.arc(2, 3, 16 if a.type == "cow" else 9, 0, PI2); x.fill(); x.rotate(1.3)
+		x.fill_style = "rgba(0,0,0,.3)"
+		if a.type == "boar":
+			x.begin_path(); x.ellipse(2, 3, 13, 7, 0, 0, PI2); x.fill(); x.fill_style = "#2a1f18"; x.fill_rect(-6 + lg, -8, 3, 3); x.fill_rect(-6 - lg, 5, 3, 3); x.fill_rect(5 - lg, -8, 3, 3); x.fill_rect(5 + lg, 5, 3, 3)
+			x.fill_style = "#4a3626"; x.begin_path(); x.ellipse(0, 0, 12, 6.5, 0, 0, PI2); x.fill(); x.fill_style = "#3a2a1e"; x.fill_rect(-10, -1, 20, 2)
+			x.fill_style = "#3e2c20"; x.begin_path(); x.ellipse(12, 0, 5, 4, 0, 0, PI2); x.fill(); x.fill_style = "#8a6a58"; x.fill_rect(16, -1.5, 2.5, 3)
+			x.fill_style = "#efe6d2"; x.fill_rect(14, -3.5, 3, 1); x.fill_rect(14, 2.5, 3, 1)
+		elif a.type == "sheep":
+			x.begin_path(); x.ellipse(1.5, 2, 8, 6, 0, 0, PI2); x.fill(); x.fill_style = "#e9e4d6"
+			for o in [[-4, -2], [-4, 2], [0, -3], [0, 3], [4, 0], [0, 0]]: x.begin_path(); x.arc(o[0], o[1], 3.6, 0, PI2); x.fill()
+			x.fill_style = "#2a2522"; x.begin_path(); x.ellipse(8, 0, 3, 2.4, 0, 0, PI2); x.fill()
+		else:
+			x.begin_path(); x.ellipse(2, 3, 19, 9, 0, 0, PI2); x.fill(); x.fill_style = "#2a2422"; x.fill_rect(-12 + lg, -10, 3, 3); x.fill_rect(-12 - lg, 7, 3, 3); x.fill_rect(10 - lg, -10, 3, 3); x.fill_rect(10 + lg, 7, 3, 3)
+			x.fill_style = a.color; x.begin_path(); x.ellipse(0, 0, 17, 8.5, 0, 0, PI2); x.fill()
+			if a.color == "#f1ede4":
+				x.fill_style = "#2a2422"; x.begin_path(); x.ellipse(-5, -2, 5, 3.5, .5, 0, PI2); x.fill(); x.begin_path(); x.ellipse(6, 3, 4, 3, -.4, 0, PI2); x.fill()
+			x.fill_style = "#d8cfc0" if a.color == "#f1ede4" else Ctx.shade(a.color, -0.15); x.begin_path(); x.ellipse(19, 0, 5, 4.5, 0, 0, PI2); x.fill(); x.fill_style = "#d9c7a0"; x.fill_rect(18, -6, 2, 2.5); x.fill_rect(18, 3.5, 2, 2.5)
+		x.restore(); x.global_alpha = 1
+		if a.type == "boar" and a.state != "dead" and a.hp < a.max_hp:
+			x.fill_style = "rgba(0,0,0,.6)"; x.fill_rect(a.x - 12, a.y - 15, 24, 4); x.fill_style = "#ff4a3d"; x.fill_rect(a.x - 11, a.y - 14, 22 * a.hp / a.max_hp, 2)
+
+## a fine fotogramma: gli atlanti hanno già le celle nuove
+func fine_render() -> void:
+	if car_atlas: car_atlas.fine_fotogramma()
+	fine_render_moduli()
+
+# agganci dei moduli successivi
+func fine_render_moduli() -> void: pass
+func render_interior() -> void: pass
+func story_draw(_x: Ctx) -> void: pass
+func story_draw_top(_x: Ctx) -> void: pass
+func draw_doors(_x: Ctx) -> void: pass
+func person_budget() -> void: pass
+func draw_person(x: Ctx, _L, o: Dictionary) -> void:
+	x.fill_style = "#f2b632"; x.begin_path(); x.ellipse(0, 0, 5, 8.5, 0, 0, PI2); x.fill()
