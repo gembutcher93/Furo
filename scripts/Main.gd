@@ -63,3 +63,12 @@ func _notification(what: int) -> void:
 	if hud.scrive(): hud.nome_edit.release_focus()
 	elif G.big_open: G.toggle_big()
 	elif G.started and not G.menu_on(): G.set_pause(not G.pause_open)
+
+## all'uscita: niente deve tenere vive le texture delle tele (motivi dei tetti) dopo che le tele sono state liberate
+func _exit_tree() -> void:
+	if _carico >= 0: WorkerThreadPool.wait_for_task_completion(_carico); _carico = -1
+	if G.loaded: G.aspetta_compiti()
+	G.chiudi_intro()
+	G.roofpat.clear(); G._fissi.clear()
+	for z in G.dyn: (G.dyn[z] as Ctx).reset()
+	Ctx.svuota_cache()

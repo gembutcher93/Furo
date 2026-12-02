@@ -87,6 +87,24 @@ static func shade(hex: Variant, a: float) -> Color:
 	return Color(roundf((c.r + (f - c.r) * k) * 255) / 255, roundf((c.g + (f - c.g) * k) * 255) / 255, roundf((c.b + (f - c.b) * k) * 255) / 255, c.a)
 
 # ---------------------------------------------------------------- stato
+## all'uscita: le cache statiche (texture delle sfumature, materiale additivo) vanno svuotate prima che si spenga
+## il RenderingServer, altrimenti si liberano dopo e il registro si riempie di "Attempted to free invalid ID"
+static func svuota_cache() -> void:
+	Grad._tex.clear(); _mat_add = null; _fonts.clear(); _cols.clear()
+	var l := _rid.keys(); l.reverse()  # prima i figli (creati dopo)
+	for r: RID in l: RenderingServer.free_rid(r)
+	_rid.clear()
+
+## registro degli elementi e dei canvas creati a mano sul RenderingServer: all'uscita si liberano quelli rimasti
+static var _rid := {}
+static var _rid_m := Mutex.new()
+static func nuovo_item() -> RID:
+	var r := RenderingServer.canvas_item_create(); _rid_m.lock(); _rid[r] = true; _rid_m.unlock(); return r
+static func nuovo_canvas() -> RID:
+	var r := RenderingServer.canvas_create(); _rid_m.lock(); _rid[r] = true; _rid_m.unlock(); return r
+static func libera(r: RID) -> void:
+	_rid_m.lock(); _rid.erase(r); _rid_m.unlock(); RenderingServer.free_rid(r)
+
 ## stato iniziale di un canvas nuovo
 func reset() -> void:
 	t = Transform2D.IDENTITY; _fill = Color.BLACK; _stroke = Color.BLACK; line_width = 1.0; line_cap = 0; line_join = 0
@@ -299,7 +317,7 @@ func _target() -> RID:
 	if _fi >= 0 and _figli[_fi][1] == lighter: return _figli[_fi][0]
 	_fi += 1
 	if _fi >= _figli.size():
-		var it := RenderingServer.canvas_item_create(); RenderingServer.canvas_item_set_parent(it, item)
+		var it := nuovo_item(); RenderingServer.canvas_item_set_parent(it, item)
 		_figli.append([it, not lighter])
 	var f: Array = _figli[_fi]
 	if f[1] != lighter:

@@ -117,6 +117,10 @@ func person_sprite(L: Dictionary, f: int, band: String) -> int:
 	if p_budget <= 0: return -2
 	p_budget -= 1
 	return -1
+func aspetta_compiti_moduli() -> void:
+	super()
+	for k in p_lavori: WorkerThreadPool.wait_for_task_completion(p_lavori[k].id)
+	p_lavori.clear()
 ## a ogni fotogramma: le persone dipinte nei thread entrano nell'atlante
 func _persone_pronte() -> void:
 	for k in p_lavori.keys():

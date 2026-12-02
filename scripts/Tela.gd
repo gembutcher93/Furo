@@ -26,8 +26,8 @@ static func nuova(parent: Node, w: int, h: int, trasparente := true) -> Tela:
 	t.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
 	if w * h <= 4096 * 4096: t.msaa_2d = Viewport.MSAA_4X
 	parent.add_child(t)
-	t._item = RenderingServer.canvas_item_create()
-	var cv := RenderingServer.canvas_create()
+	t._item = Ctx.nuovo_item()
+	var cv := Ctx.nuovo_canvas()
 	RenderingServer.viewport_attach_canvas(t.get_viewport_rid(), cv)
 	RenderingServer.canvas_item_set_parent(t._item, cv)
 	t.ctx = Ctx.new(t._item)
@@ -56,7 +56,7 @@ func tinta(col: Color, a: float) -> Tela:
 	var t := Tela.nuova(get_parent(), size.x, size.y)
 	t._src = self
 	RenderingServer.canvas_item_add_texture_rect(t._item, Rect2(Vector2.ZERO, size), get_texture().get_rid())
-	var it := RenderingServer.canvas_item_create(); RenderingServer.canvas_item_set_parent(it, t._item)
+	var it := Ctx.nuovo_item(); RenderingServer.canvas_item_set_parent(it, t._item)
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/tinta.gdshader"); m.set_shader_parameter("tinta", Color(col.r, col.g, col.b, a))
 	RenderingServer.canvas_item_set_material(it, m.get_rid())
 	RenderingServer.canvas_item_add_texture_rect(it, Rect2(Vector2.ZERO, size), get_texture().get_rid())
@@ -74,7 +74,7 @@ func come_atlante(cw: int, ch: int) -> void:
 	render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 	msaa_2d = Viewport.MSAA_DISABLED  # con l'MSAA le celle dipinte nei fotogrammi prima si perdono
-	_clear_item = RenderingServer.canvas_item_create()
+	_clear_item = Ctx.nuovo_item()
 	_clear_mat = ShaderMaterial.new(); _clear_mat.shader = load("res://shaders/cancella.gdshader")
 	_mat = _clear_mat
 	RenderingServer.canvas_item_set_material(_clear_item, _clear_mat.get_rid())

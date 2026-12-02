@@ -337,7 +337,7 @@ func attach_moduli() -> void:
 	super()
 	interno = Node2D.new(); interno.name = "Interno"; interno.z_index = -40; interno.z_as_relative = false; interno.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	mondo.add_child(interno)
-	var it := RenderingServer.canvas_item_create(); RenderingServer.canvas_item_set_parent(it, interno.get_canvas_item())
+	var it := Ctx.nuovo_item(); RenderingServer.canvas_item_set_parent(it, interno.get_canvas_item())
 	xi = Ctx.new(it)
 
 func render() -> void:

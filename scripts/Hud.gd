@@ -34,10 +34,10 @@ var stemma: Texture2D
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_it_mini = RenderingServer.canvas_item_create()
+	_it_mini = Ctx.nuovo_item()
 	RenderingServer.canvas_item_set_parent(_it_mini, get_canvas_item())
 	xm = Ctx.new(_it_mini)
-	_it = RenderingServer.canvas_item_create()
+	_it = Ctx.nuovo_item()
 	RenderingServer.canvas_item_set_parent(_it, get_canvas_item())
 	x = Ctx.new(_it)
 	touch = DisplayServer.is_touchscreen_available() or "--touch" in OS.get_cmdline_user_args()

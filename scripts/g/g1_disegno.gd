@@ -44,7 +44,7 @@ func attach(m: Node2D) -> void:
 		n.z_index = z; n.z_as_relative = false; n.name = "Z%d" % (z + 200)
 		n.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		m.add_child(n); slot[z] = n
-		var it := RenderingServer.canvas_item_create()
+		var it := Ctx.nuovo_item()
 		RenderingServer.canvas_item_set_parent(it, n.get_canvas_item())
 		dyn[z] = Ctx.new(it)
 	_prepara_texture()
@@ -127,7 +127,7 @@ const TM := 90.0
 const FOREST_COLS := ["#2c5427", "#335d2c", "#28492a", "#3a6330", "#2f5a33"]
 var tree_items := {}    # ci -> RID
 var tree_lru: Array = []
-var tree_jobs := {}     # ci -> true (in calcolo)
+var tree_jobs := {}     # ci -> id del compito (in calcolo)
 var tree_done: Array = []
 var tree_mutex := Mutex.new()
 func _tree_ok(x: float, y: float) -> bool:
@@ -161,24 +161,25 @@ func _trees_pump(cells: Array) -> void:
 	var done := tree_done; tree_done = []
 	tree_mutex.unlock()
 	for d in done:
-		var ci: int = d[0]; tree_jobs.erase(ci)
+		var ci: int = d[0]
+		if tree_jobs.get(ci, -1) is int and tree_jobs[ci] >= 0: WorkerThreadPool.wait_for_task_completion(tree_jobs[ci])  # finito: non aspetta
+		tree_jobs.erase(ci)
 		tree_cells[ci] = {trees = d[1], trunks = d[2]}
-		var it := RenderingServer.canvas_item_create()
+		var it := Ctx.nuovo_item()
 		RenderingServer.canvas_item_set_parent(it, chioma.get_canvas_item())
 		RenderingServer.canvas_item_set_material(it, chioma_mat.get_rid())
 		_paint_trees(it, d[1])
 		tree_items[ci] = it; tree_lru.append(ci)
 		while tree_lru.size() > 48:
 			var old: int = tree_lru.pop_front()
-			RenderingServer.free_rid(tree_items[old]); tree_items.erase(old); tree_cells.erase(old)
+			Ctx.libera(tree_items[old]); tree_items.erase(old); tree_cells.erase(old)
 	for c in cells:
 		var ci: int = c[0]
 		if c[1] < 0 or c[2] < 0: continue
 		if tree_items.has(ci):
 			tree_lru.erase(ci); tree_lru.append(ci)
 		elif not tree_jobs.has(ci):
-			tree_jobs[ci] = true
-			WorkerThreadPool.add_task(make_trees.bind(ci, c[1], c[2]))
+			tree_jobs[ci] = WorkerThreadPool.add_task(make_trees.bind(ci, c[1], c[2]))  # ogni compito va aspettato una volta
 func _paint_trees(it: RID, l: PackedFloat32Array) -> void:
 	var x := Ctx.new(it)
 	x.fill_style = Color(0, 0, 0, .3)
@@ -252,7 +253,7 @@ func _pezzo(f: F, p: PackedFloat32Array) -> F:
 
 var _ctx_aperti: Array = []
 func _item(z: int, list: Array) -> Ctx:
-	var it := RenderingServer.canvas_item_create()
+	var it := Ctx.nuovo_item()
 	RenderingServer.canvas_item_set_parent(it, (slot[z] as Node2D).get_canvas_item())
 	list.append(it)
 	var x := Ctx.new(it)
@@ -442,7 +443,7 @@ func _blocchi(vx0: float, vy0: float, vx1: float, vy1: float) -> void:
 	_avanza_cantiere(need, BUDGET_BLOCCHI)
 	while blk_lru.size() > 40:
 		var old: int = blk_lru.pop_front()
-		for it in blk_items[old]: RenderingServer.free_rid(it)
+		for it in blk_items[old]: Ctx.libera(it)
 		blk_items.erase(old)
 	# elementi grandi
 	for f: F in grandi:
@@ -456,7 +457,7 @@ func _blocchi(vx0: float, vy0: float, vx1: float, vy1: float) -> void:
 			_chiudi_ctx()
 			grandi_items[f.id] = items
 		elif not vis and grandi_items.has(f.id) and not _vicino(b, vx0, vy0, vx1, vy1):
-			for it in grandi_items[f.id]: RenderingServer.free_rid(it)
+			for it in grandi_items[f.id]: Ctx.libera(it)
 			grandi_items.erase(f.id)
 ## blocchi in preparazione (fuori vista): uno alla volta, il più vicino, per `budget` µs a fotogramma
 const BUDGET_BLOCCHI := 3000
@@ -483,6 +484,16 @@ func prepara_intorno(x: float, y: float, z: float, budget := 3000) -> bool:
 	need.sort_custom(func(a, b) -> bool: return a[0] < b[0])
 	_avanza_cantiere(need, budget)
 	return false
+## all'uscita: si aspettano i compiti ancora in corso (alberi, aree, persone), altrimenti restano oggetti vivi
+func aspetta_compiti() -> void:
+	for ci in tree_jobs: WorkerThreadPool.wait_for_task_completion(tree_jobs[ci])
+	tree_jobs.clear()
+	for k in _cantiere:
+		for st: Dictionary in _cantiere[k].attese:
+			if st.id >= 0: WorkerThreadPool.wait_for_task_completion(st.id); st.id = -1
+	_cantiere.clear()
+	aspetta_compiti_moduli()
+func aspetta_compiti_moduli() -> void: pass
 func _vicino(b: PackedFloat32Array, vx0: float, vy0: float, vx1: float, vy1: float) -> bool:
 	return not (b[2] < vx0 - 3 * BLK or b[0] > vx1 + 3 * BLK or b[3] < vy0 - 3 * BLK or b[1] > vy1 + 3 * BLK)
 
@@ -907,7 +918,7 @@ func render() -> void:
 
 ## elemento fisso nello strato z (disegnato una volta); ordine: indice di disegno tra i fissi dello stesso strato
 func _fisso(z: int, ordine: int, fn: Callable) -> RID:
-	var it := RenderingServer.canvas_item_create()
+	var it := Ctx.nuovo_item()
 	RenderingServer.canvas_item_set_parent(it, (slot[z] as Node2D).get_canvas_item())
 	RenderingServer.canvas_item_set_draw_index(it, ordine + 1)  # l'elemento dinamico dello strato resta sotto (indice 0)
 	var x := Ctx.new(it); fn.call(x); x.flush()

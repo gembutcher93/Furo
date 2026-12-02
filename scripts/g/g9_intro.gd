@@ -922,6 +922,10 @@ func end_intro(to_menu: bool) -> void:
 	if was and to_menu and IV.menuT: MB.bar0 = IV.bar; MB.tyS = S7.ty + IV.bar
 	if was: ia_stop(); ls_set(INTRO_KEY, "1"); _libera(); IV.L = []; IV.spr = null
 	if to_menu and not menu_aperto: show_menu()
+## all'uscita: scene dell'intro e sfondo del menu liberati come quando si esce dall'intro (spezza i riferimenti circolari)
+func chiudi_intro() -> void:
+	if intro_attiva: intro_attiva = false; _libera(); IV.L = []; IV.spr = null
+	menu_bg_stop()
 func rivedi_intro() -> void: sfx("tick"); hide_menu(); menu_bg_stop(); start_intro()
 
 # ------------------------------------------------------------------ sfondo del menu
