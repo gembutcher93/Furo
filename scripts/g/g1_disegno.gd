@@ -72,6 +72,7 @@ func _prepara_texture() -> void:
 	rm.set_shader_parameter("mn", float(HG.mn)); rm.set_shader_parameter("st", float(HG.st)); rm.set_shader_parameter("hc", float(HG.c))
 	ril.shader_pieno(rm)
 	ground_mat = load("res://shaders/terreno.gdshader")
+	car_atlas = Tela.nuova(tele, 2048, 1024); car_atlas.come_atlante(192, 96)
 
 func _tile_pat(x: Ctx, base: String) -> void:
 	x.fill_style = Ctx.shade(base, -0.32); x.fill_rect(0, 0, 36, 16)
@@ -209,8 +210,13 @@ func _assegna(f: F) -> void:
 	var b := f.bb
 	var big := (b[2] - b[0]) > BLK * 1.8 or (b[3] - b[1]) > BLK * 1.8
 	if f.L == 2:
-		# strade: un pezzo per blocco (punto medio dei segmenti)
-		var p := f.p; var cur := PackedFloat32Array(); var ck := -1
+		# strade: un pezzo per blocco (punto medio dei segmenti); i segmenti lunghi si spezzano ogni 100 m
+		var p0 := f.p; var p := PackedFloat32Array([p0[0], p0[1]])
+		for i in range(2, p0.size(), 2):
+			var ax := p0[i - 2]; var ay := p0[i - 1]; var bx := p0[i]; var by := p0[i + 1]
+			var n := ceili(Vector2(bx - ax, by - ay).length() / 1000.0)
+			for k in range(1, n + 1): p.append(ax + (bx - ax) * k / n); p.append(ay + (by - ay) * k / n)
+		var cur := PackedFloat32Array(); var ck := -1
 		for i in range(2, p.size(), 2):
 			var k := _bkey((p[i - 2] + p[i]) / 2, (p[i - 1] + p[i + 1]) / 2)
 			if k != ck:

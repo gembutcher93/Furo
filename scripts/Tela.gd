@@ -14,6 +14,7 @@ var _keys := {}       # chiave -> indice cella
 var _lru: Array = []  # chiavi in ordine d'uso
 var _free: Array = []
 var _dirty := false
+var _nato := 0
 
 static func nuova(parent: Node, w: int, h: int, trasparente := true) -> Tela:
 	var t := Tela.new()
@@ -51,11 +52,13 @@ func shader_pieno(mat: ShaderMaterial) -> void:
 
 # ------------------------------------------------------------------ atlante
 func come_atlante(cw: int, ch: int) -> void:
+	_nato = Engine.get_frames_drawn()
 	cell = Vector2i(cw, ch)
 	cols = size.x / cw; rows = size.y / ch
 	for i in cols * rows: _free.append(i)
 	render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
 	render_target_update_mode = SubViewport.UPDATE_ONCE
+	msaa_2d = Viewport.MSAA_DISABLED  # con l'MSAA le celle dipinte nei fotogrammi prima si perdono
 	_clear_item = RenderingServer.canvas_item_create()
 	_clear_mat = ShaderMaterial.new(); _clear_mat.shader = load("res://shaders/cancella.gdshader")
 	_mat = _clear_mat
@@ -75,10 +78,11 @@ func trova(key: String) -> int:
 
 ## prepara una cella nuova per la chiave e la dipinge con fn(ctx) nel sistema della cella (origine in alto a sinistra)
 func aggiungi(key: String, fn: Callable) -> int:
-	if not _dirty:
+	# i comandi del fotogramma prima si tolgono solo quando la tela ha già disegnato almeno una volta
+	if not _dirty and Engine.get_frames_drawn() > _nato + 2:
 		RenderingServer.canvas_item_clear(_item)
 		RenderingServer.canvas_item_clear(_clear_item)
-		_dirty = true
+	_dirty = true
 	var i: int
 	if _free.size(): i = _free.pop_back()
 	else:

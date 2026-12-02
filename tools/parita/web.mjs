@@ -28,8 +28,8 @@ const r = await pg.evaluate(S => {
     if (S.vel) { c.vx = Math.cos(c.a) * S.vel * PXM; c.vy = Math.sin(c.a) * S.vel * PXM; } }
   cam.x = player.x; cam.y = player.y; cam.z = baseZ * (player.inCar ? 1.05 : 1.75);
   if (S.joy) { joy.x = S.joy[0]; joy.y = S.joy[1]; joy.mag = Math.min(1, Math.hypot(joy.x, joy.y)); }
-  if (S.js) eval(S.js);
-  return { baseZ, W, H, z: cam.z };
+  let js = null; if (S.js) js = eval(S.js);
+  return { baseZ, W, H, z: cam.z, js: window.__r };
 }, S);
 // prova di guida: registra posizione e angolo ogni mezzo secondo
 const log = [];
@@ -40,5 +40,6 @@ while (Date.now() - t0 < att) {
   if (S.joy) await pg.evaluate(S => { joy.x = S.joy[0]; joy.y = S.joy[1]; joy.mag = Math.min(1, Math.hypot(joy.x, joy.y)); }, S);
 }
 if (out && out !== '-') await pg.screenshot({ path: out });
+r.js = await pg.evaluate(() => window.__r);
 console.log(JSON.stringify({ ...r, log, errori: errs }));
 await b.close(); srv.close();

@@ -236,6 +236,11 @@ func premi(n: String) -> void:
 func joy_attivo() -> bool: return not paused or false
 func debug_moduli(a: Dictionary) -> void:
 	super(a)
+	debug_moduli2(a)
+	if a.has("punto"):
+		var q: PackedStringArray = a.punto.split(",")
+		debug_punto(float(q[0]), float(q[1]))
+		dopo_timer(2.0, func() -> void: debug_alberi_strada(float(q[0]), float(q[1])))
 	if a.has("alberi"):
 		dopo_timer(3.0, func() -> void:
 			var p := Vector2(30311 * PXM, 25273 * PXM)
@@ -243,3 +248,17 @@ func debug_moduli(a: Dictionary) -> void:
 				var l: PackedFloat32Array = tree_cells[ci].trees
 				for i in range(0, l.size(), 4):
 					if Vector2(l[i], l[i + 1]).distance_to(p) < 200: print("ALBERO ", ci, " ", l[i], " ", l[i + 1], " r=", l[i + 2], " t=", l[i + 3]))
+func debug_moduli2(a: Dictionary) -> void:
+	match a.get("fai", ""):
+		"studio": enter_interior(STUDIO_INT, {x = STUDIO.x, y = STUDIO.y}); cam_x = INT.w / 2; cam_z = minf(W / (INT.w + 60), H / 170) * user_zoom
+	if a.has("vel") and player.in_car:
+		var c: E = player.in_car; c.vx = cos(c.a) * float(a.vel) * PXM; c.vy = sin(c.a) * float(a.vel) * PXM
+func debug_punto(xm: float, ym: float) -> void:
+	var X := xm * PXM; var Y := ym * PXM
+	print("PUNTO free=", free_circle(X, Y, 10), " solid=", solid_at(X, Y), " water=", water_at(X, Y), " area=", area_at(X, Y), " road=", on_road_at(X, Y), " corners=", [solid_at(X - 10, Y - 10), solid_at(X + 10, Y - 10), solid_at(X - 10, Y + 10), solid_at(X + 10, Y + 10)], " water_c=", water_at(X, Y))
+func debug_alberi_strada(xm: float, ym: float) -> void:
+	var p := Vector2(xm * PXM, ym * PXM)
+	for ci in tree_cells:
+		var l: PackedFloat32Array = tree_cells[ci].trees
+		for i in range(0, l.size(), 4):
+			if Vector2(l[i], l[i + 1]).distance_to(p) < 150: print("ALB ", l[i], ",", l[i + 1], " t=", l[i + 3], " road=", on_road_at(l[i], l[i + 1]), " ok=", _tree_ok(l[i], l[i + 1]), " forest=", forest_v(l[i], l[i + 1]))
