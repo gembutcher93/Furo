@@ -12,6 +12,9 @@ d = ImageDraw.Draw(M)
 try: f = ImageFont.truetype('assets/fonts/Rubik.ttf', 30)
 except Exception: f = ImageFont.load_default()
 d.text((10, 18), 'Web app (Resolza 0.22)', fill=(242, 182, 50), font=f)
-d.text((A.width + 34, 18), 'Godot (FURO ' + '0.5.0)', fill=(242, 182, 50), font=f)
+import re
+ver = re.search(r'VERSIONE := "([^"]+)"', open('scripts/Furo.gd', encoding='utf-8').read()).group(1)
+lab = 'Godot (FURO ' + ver + ')'
+d.text((M.width - 10 - d.textlength(lab, font=f), 18), lab, fill=(242, 182, 50), font=f)
 if titolo: d.text((M.width // 2 - len(titolo) * 7, 18), titolo, fill=(246, 241, 228), font=f)
 M.save(out); print('scritto', out)
