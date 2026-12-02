@@ -36,14 +36,14 @@ func prepara_mappa() -> void:
 	for c in grid.values():
 		for f: F in c:
 			if not seen.has(f.id): seen[f.id] = true; fs.append(f)
-		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + 4000; pezzi += 1
+		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + (8000 if started else 4000); pezzi += 1
 	var ar: Array = []
 	for f: F in fs:
 		if f.L == 0 and f.t != 2 and f.t != 3 and f.t != 10 and f.t != 12 and f.t != 9: ar.append(f)
 	ar.sort_custom(func(a: F, b: F) -> bool: return a.o < b.o)
 	for f: F in ar:
 		m.fill_style = AREA_COL[f.t]; m.fill_path(f.pv)
-		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + 4000; pezzi += 1
+		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + (8000 if started else 4000); pezzi += 1
 	m.draw_image(ril.get_texture(), -HCELL / 2, -HCELL / 2, HG.w * HCELL, HG.h * HCELL)
 	for f: F in fs:
 		if f.L == 1 and f.t != 2: m.stroke_style = "#4a86ad"; m.line_width = maxf(80.0 if f.t == 1 else 24.0, 90); m.stroke_path(f.pv, false)
@@ -55,13 +55,13 @@ func prepara_mappa() -> void:
 		if f.pv.is_empty(): f.pv = to_v2(f.p)
 		m.stroke_style = "#f4e2a6" if f.pr >= 5 else ("#c3a574" if f.pr == 1 else ("#cbbf9f" if f.pr == 0 else "#e4e0d4"))
 		m.line_width = maxf(f.w * 1.4, 200.0 if f.pr >= 5 else (120.0 if f.pr >= 2 else 70.0)); m.stroke_path(f.pv, false)
-		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + 4000; pezzi += 1
+		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + (8000 if started else 4000); pezzi += 1
 	for f: F in fs:
 		if f.L == 3: m.stroke_style = "#6f675a" if f.t else "#3b332c"; m.line_width = 110; m.stroke_path(f.pv, false)
 	m.fill_style = "#8e5a45"
 	for f: F in BLDS:
 		m.fill_path(f.pv)
-		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + 4000; pezzi += 1
+		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + (8000 if started else 4000); pezzi += 1
 	m.flush()
 	mt.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw

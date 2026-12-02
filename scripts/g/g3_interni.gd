@@ -337,15 +337,43 @@ func attach_moduli() -> void:
 	super()
 	interno = Node2D.new(); interno.name = "Interno"; interno.z_index = -40; interno.z_as_relative = false; interno.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	mondo.add_child(interno)
-	var it := Ctx.nuovo_item(); RenderingServer.canvas_item_set_parent(it, interno.get_canvas_item())
-	xi = Ctx.new(it)
+	# G0.6: tre strati fissi (disegnati una volta per stanza) alternati a tre dinamici, nello stesso ordine di prima
+	var mk := func(i: int) -> Ctx:
+		var r := Ctx.nuovo_item(); RenderingServer.canvas_item_set_parent(r, interno.get_canvas_item()); RenderingServer.canvas_item_set_draw_index(r, i); return Ctx.new(r)
+	_ia = mk.call(0); xi = mk.call(1); _ib = mk.call(2); xi2 = mk.call(3); _ic = mk.call(4); xi3 = mk.call(5)
+var xi2: Ctx
+var xi3: Ctx
+var _ia: Ctx
+var _ib: Ctx
+var _ic: Ctx
+var _int_chiave = null
 
 func render() -> void:
-	RenderingServer.canvas_item_clear(xi.item); xi.reset()
+	for c: Ctx in [xi, xi2, xi3]: RenderingServer.canvas_item_clear(c.item); c.reset()
+	if not INT and _int_chiave != null: _int_fissi_via()
 	super()
+func _int_fissi_via() -> void:
+	for c: Ctx in [_ia, _ib, _ic]: RenderingServer.canvas_item_clear(c.item); c.reset()
+	_int_chiave = null
 func render_interior() -> void:
-	var I: Dictionary = INT; var x := xi
-	x.fill_style = "#0d0e10"; var hw := W / (2 * cam_z) + 20; var hh := H / (2 * cam_z) + 20; x.fill_rect(cam_x - hw, cam_y - hh, hw * 2, hh * 2)
+	var I: Dictionary = INT
+	var chiave := [I, I.solids.size(), I.walls.size(), I.chairs.size()]
+	if _int_chiave != chiave:
+		_int_fissi_via(); _int_chiave = chiave
+		for c: Ctx in [_ia, _ib, _ic]: c.oversample = xi.oversample
+		_int_a(_ia, I); _ia.flush(); _int_b(_ib, I); _ib.flush(); _int_c(_ic, I); _ic.flush()
+	var x := xi; var d: Dictionary = I.door
+	draw_interior_extras(x, I)
+	if I.get("garage"): draw_garage(x, I)
+	osp_draw_int(x, I); demo_draw_int(x)
+	x.flush(); x = xi2
+	_int_persone(x, I)
+	x.flush(); x = xi3
+	_int_sopra(x, I, d)
+	x.flush()
+## fisso: fondo, pavimenti, porta, luce, mobili
+func _int_a(x: Ctx, I: Dictionary) -> void:
+	x.fill_style = "#0d0e10"; x.fill_rect(-4000, -4000, I.w + 8000, I.h + 8000)
 	for f in I.floors:
 		var r: Array = f.r; var fx: float = r[0]; var fy: float = r[1]; var w: float = r[2]; var h: float = r[3]
 		x.fill_style = f.c; x.fill_rect(fx, fy, w, h)
@@ -376,9 +404,9 @@ func render_interior() -> void:
 		x.fill_style = "#fff"; x.begin_path(); x.ellipse(wp[0] + 4, wp[1] + 8, 5, 7, 0, 0, PI2); x.fill(); x.stroke_style = "#aab"; x.line_width = .8; x.stroke()
 		x.fill_rect(sp[0] - 6, sp[1], 14, 9); x.stroke_rect(sp[0] - 6, sp[1], 14, 9)
 	for o in I.solids: _draw_solid(x, o)
-	draw_interior_extras(x, I)
-	if I.get("garage"): draw_garage(x, I)
-	osp_draw_int(x, I); demo_draw_int(x)
+## fisso: sedie, muri, vetrate, porte interne
+func _int_b(x: Ctx, I: Dictionary) -> void:
+	var d: Dictionary = I.door
 	for c in I.chairs:
 		x.fill_style = "rgba(0,0,0,.35)"; x.begin_path(); x.arc(c[0] + 1.5, c[1] + 2, 5, 0, PI2); x.fill(); x.fill_style = "#d6d1c4"; x.begin_path(); x.arc(c[0], c[1], 5, 0, PI2); x.fill()
 	x.fill_style = "#e7e2d6"
@@ -393,7 +421,7 @@ func render_interior() -> void:
 	if I.get("decor"):
 		for o in I.decor:
 			if o.k == "porta": x.fill_style = "#6b4a33"; x.fill_rect(o.x, o.y, 4, 16); x.font("600 5px Rubik, sans-serif"); x.fill_style = "rgba(255,255,255,.7)"; x.text_align = 0; x.text_baseline = 0; x.fill_text(o.l, o.x + 6, o.y + 9)
-	p_budget = 5
+func _int_persone(x: Ctx, I: Dictionary) -> void:
 	for n in I.npcs:
 		x.save(); x.translate(n.x, n.y); x.rotate(n.get("a", 0.0))
 		var L: Dictionary = n.look
@@ -408,11 +436,15 @@ func render_interior() -> void:
 	if player.in_car: draw_car(x, player.in_car)
 	else:
 		x.save(); x.translate(player.x, player.y); x.rotate(player.a); draw_person(x, player.look, {walk = player.walk, atk = player.atk, weapon = player.weapon, a = player.a}); x.restore()
+## fisso: nomi dei mobili
+func _int_c(x: Ctx, I: Dictionary) -> void:
 	x.text_align = 1; x.text_baseline = 1; x.font("700 5px Rubik, sans-serif"); x.join("round")
 	for o in I.solids:
 		if not o.get("l"): continue
 		var r: Array = o.r
 		x.line_width = 1.6; x.stroke_style = "rgba(0,0,0,.6)"; x.stroke_text(o.l, r[0] + r[2] / 2, r[1] + r[3] / 2); x.fill_style = "rgba(255,255,255,.75)"; x.fill_text(o.l, r[0] + r[2] / 2, r[1] + r[3] / 2)
+func _int_sopra(x: Ctx, I: Dictionary, d: Dictionary) -> void:
+	x.text_align = 1; x.text_baseline = 1; x.join("round")
 	for sv in I.svc:
 		var near := Vector2(player.x - sv.x, player.y - sv.y).length() < 26
 		x.stroke_style = "rgba(123,227,143,.9)" if near else "rgba(123,227,143,.35)"; x.line_width = 1.2; x.begin_path(); x.arc(sv.x, sv.y, 9, 0, PI2); x.stroke()
@@ -427,7 +459,6 @@ func render_interior() -> void:
 			var r := 13 + 2 * sin(time * 4); x.stroke_style = "rgba(255,74,61,.85)"; x.line_width = 1.5; x.begin_path(); x.arc(GEM.x, GEM.y, r, 0, PI2); x.stroke()
 	osp_draw_int_top(x, I)
 	if d.w > 0: x.font("600 6px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_style = "rgba(255,255,255,.55)"; x.fill_text("↓ uscita", d.x, I.h - 6)
-	x.flush()
 
 func _draw_solid(x: Ctx, o: Dictionary) -> void:
 	var r: Array = o.r; var ox: float = r[0]; var oy: float = r[1]; var w: float = r[2]; var h: float = r[3]; var k: String = o.get("k", "")

@@ -48,7 +48,8 @@ func _process(delta: float) -> void:
 	camera.rotation = G.camera_rot()
 	var stretch := get_tree().root.get_final_transform().get_scale().x
 	for z in G.dyn: (G.dyn[z] as Ctx).oversample = stretch * G.cam_z
-	if G.xi: G.xi.oversample = stretch * G.cam_z
+	if G.xi:
+		for c: Ctx in [G.xi, G.xi2, G.xi3]: c.oversample = stretch * G.cam_z
 	$HUD/Hud.x.oversample = stretch; $HUD/Hud.xm.oversample = stretch
 	G.dopo_render(dt)
 	G.fine_render()

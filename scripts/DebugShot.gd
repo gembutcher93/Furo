@@ -38,6 +38,7 @@ func _process(dt: float) -> void:
 	if _args.has("tocca") and not _toccato and G.boot_open and G._intro_pronta:
 		_toccato = true; G.boot_tocca(); print("DebugShot: toccato prima della mappa (caricata: %s)" % G.loaded)
 	if not G.loaded or G.tele == null or G.dyn.is_empty(): return
+	if not G._map_pronta and not _args.has("boot"): return  # come sul telefono: la mappa piccola si dipinge dietro intro e menu
 	_frame += 1
 	if _frame == 2:
 		_avvio = Time.get_ticks_msec()
