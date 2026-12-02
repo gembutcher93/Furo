@@ -986,13 +986,16 @@ func _boot(x: Ctx, w: float, h: float, hud) -> void:
 	if boot_logo: x.draw_image(boot_logo, w / 2 - lw / 2, y, lw, lw)
 	y += lw + 6
 	hud.t("O T H I E R I", w / 2, y + 9, "700 15px Rubik", "#f2c58a", 1, 1); y += 18 + 22
-	x.global_alpha = .35 + .65 * (.5 + .5 * cos(Time.get_ticks_msec() / 1000.0 * TAU / 1.4)); hud.t("Tocca per iniziare", w / 2, y + 12, "700 18px Rubik", "#f6f1e4", 1, 1); x.global_alpha = 1
+	var pronto := loaded and SC.size() > 0 and not dyn.is_empty()
+	x.global_alpha = .35 + .65 * (.5 + .5 * cos(Time.get_ticks_msec() / 1000.0 * TAU / 1.4))
+	hud.t("Tocca per iniziare" if pronto else "Caricamento della mappa…", w / 2, y + 12, "700 18px Rubik", "#f6f1e4", 1, 1); x.global_alpha = 1
 	y += 30; hud.t("Meglio con l'audio acceso", w / 2, y + 8, "13px Rubik", "#b9b2a2", 1, 1)
-	hud.hit(Rect2(0, 0, w, h), func(_p) -> void: boot_tocca())
+	if pronto: hud.hit(Rect2(0, 0, w, h), func(_p) -> void: boot_tocca())
 
 # ------------------------------------------------------------------ prove: --intro=<s> salta a quell'istante (introSeek), --boot lascia la schermata iniziale
 func debug_prepara(a: Dictionary) -> void:
 	if a.has("boot"): return
+	if a.has("bench"): debug_bench()
 	boot_open = false
 	if a.has("menu"): show_menu()
 	if a.has("intro"):
@@ -1004,3 +1007,14 @@ func intro_frame_seek() -> void:
 	intro_t = maxf(0, _intro_seek - 1.2); ia.di = DR.size(); _intro_seek = -1.0
 	for i in 23: _intro_passo(.05)
 func _intro_passo(dt: float) -> void: intro_frame(dt)
+## --bench: tempo delle prove di collisione su punti fissi intorno alla partenza (per misurare le ottimizzazioni)
+func debug_bench() -> void:
+	seed(7); var pts: Array = []
+	for i in 20000: pts.append(Vector2(player.x + randf_range(-3000, 3000), player.y + randf_range(-3000, 3000)))
+	var t0 := Time.get_ticks_usec(); var n := 0
+	for p in pts: if car_blocked(p.x, p.y): n += 1
+	var t1 := Time.get_ticks_usec(); var m := 0
+	for p in pts: if on_drive_road_at(p.x, p.y): m += 1
+	var t2 := Time.get_ticks_usec(); var s := 0
+	for p in pts: if solid_at(p.x, p.y, true): s += 1
+	print("BENCH car_blocked %.2f µs (%d bloccati) · on_drive_road_at %.2f µs (%d) · solid_at %.2f µs (%d)" % [(t1 - t0) / 20000.0, n, (t2 - t1) / 20000.0, m, (Time.get_ticks_usec() - t2) / 20000.0, s])

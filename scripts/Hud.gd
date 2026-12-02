@@ -74,7 +74,9 @@ func _process(dt: float) -> void:
 	G.bW = W; G.bH = H
 	RenderingServer.canvas_item_clear(_it); x.reset(); hits.clear()
 	nome_edit.visible = false
-	if not G.loaded: return
+	if not G.loaded:
+		if G.boot_open: _menu(); x.flush()  # schermata iniziale mentre la mappa si carica
+		return
 	if G.menu_on(): _menu(); x.flush(); return
 	if G.started:
 		_schermo()

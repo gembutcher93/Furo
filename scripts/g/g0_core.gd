@@ -157,6 +157,20 @@ static func to_v2(p: PackedFloat32Array) -> PackedVector2Array:
 	var o := PackedVector2Array(); o.resize(p.size() / 2)
 	for i in o.size(): o[i] = Vector2(p[2 * i], p[2 * i + 1])
 	return o
+## c'è un segmento della polilinea p più vicino di sqrt(lim) a (x, y)? (seg_d2 in linea: in GDScript le chiamate costano)
+static func _seg_vicino(p: PackedFloat32Array, x: float, y: float, lim: float) -> bool:
+	var r := sqrt(lim)
+	var ax := p[0]; var ay := p[1]
+	for i in range(2, p.size(), 2):
+		var bx := p[i]; var by := p[i + 1]
+		if not ((x < ax - r and x < bx - r) or (x > ax + r and x > bx + r) or (y < ay - r and y < by - r) or (y > ay + r and y > by + r)):
+			var dx := bx - ax; var dy := by - ay; var L := dx * dx + dy * dy
+			if L == 0: L = 1
+			var t := clampf(((x - ax) * dx + (y - ay) * dy) / L, 0, 1)
+			var qx := ax + t * dx - x; var qy := ay + t * dy - y
+			if qx * qx + qy * qy < lim: return true
+		ax = bx; ay = by
+	return false
 static func seg_d2(px: float, py: float, ax: float, ay: float, bx: float, by: float) -> float:
 	var dx := bx - ax; var dy := by - ay
 	var L := dx * dx + dy * dy
@@ -221,6 +235,7 @@ func cell(i: int) -> Array: return grid.get(i, EMPTY)
 ## pezzo di polilinea (al massimo 16 punti) con il suo riquadro: serve solo a trovare in fretta i segmenti vicini
 class Pz:
 	var f: F
+	var lim := 0.0
 	var p := PackedFloat32Array()
 	var bb := PackedFloat32Array()
 var road_grid := {}   # celle CS -> pezzi di strade
@@ -384,8 +399,7 @@ func ped_at(x: float, y: float):
 		var b := z.bb
 		if x < b[0] or x > b[2] or y < b[1] or y > b[3]: continue
 		var p := z.p; var lim := z.f.pw * z.f.pw
-		for i in range(2, p.size(), 2):
-			if seg_d2(x, y, p[i - 2], p[i - 1], p[i], p[i + 1]) < lim: return z.f
+		if _seg_vicino(p, x, y, lim): return z.f
 	return null
 var agrid := {}
 func on_road_at(x: float, y: float) -> bool:
@@ -393,8 +407,7 @@ func on_road_at(x: float, y: float) -> bool:
 		var b := z.bb; var f := z.f; var m := f.w / 2 + 12 - 160
 		if x < b[0] - m or x > b[2] + m or y < b[1] - m or y > b[3] + m: continue
 		var lim := (f.w / 2 + 12) ** 2; var p := z.p
-		for i in range(2, p.size(), 2):
-			if seg_d2(x, y, p[i - 2], p[i - 1], p[i], p[i + 1]) < lim: return true
+		if _seg_vicino(p, x, y, lim): return true
 	return false
 func area_at(x: float, y: float) -> int:
 	if not (x > 0 and y > 0 and x < WX and y < WY): return -1
@@ -415,15 +428,12 @@ func area_at(x: float, y: float) -> int:
 					if seg_d2(x, y, p[i - 2], p[i - 1], p[i], p[i + 1]) < 1600: return 0
 	return r
 func water_at(x: float, y: float) -> bool: return area_at(x, y) == 0 and not on_road_at(x, y)
+var drive_grid := {}
 func on_drive_road_at(x: float, y: float) -> bool:
-	for z: Pz in road_grid.get(gi(floori(x / CS), floori(y / CS)), EMPTY):
-		var f := z.f
-		if f.pr == 0: continue
-		var b := z.bb; var m := f.w / 2 + 12 - 160
-		if x < b[0] - m or x > b[2] + m or y < b[1] - m or y > b[3] + m: continue
-		var lim := (f.w / 2 + 12) ** 2; var p := z.p
-		for i in range(2, p.size(), 2):
-			if seg_d2(x, y, p[i - 2], p[i - 1], p[i], p[i + 1]) < lim: return true
+	for z: Pz in drive_grid.get(floori(y / BCS) * BGW + floori(x / BCS), EMPTY):
+		var b := z.bb
+		if x < b[0] or x > b[2] or y < b[1] or y > b[3]: continue
+		if _seg_vicino(z.p, x, y, z.lim): return true
 	return false
 func slope_at(x: float, y: float) -> float:
 	var w: int = HG.w; var hh: int = HG.h
@@ -489,15 +499,16 @@ func car_blocked(x: float, y: float) -> bool:
 		var b: PackedFloat32Array = z.bb
 		if x > b[0] and x < b[2] and y > b[1] and y < b[3] and pip(z.p, x, y) and not z.allow.call(x, y) and not on_drive_road_at(x, y): return true
 	if cur_o and cur_o.br and br_blk(cur_o, x, y, 0): return true
+	# sulla carreggiata le prove sotto danno tutte "libero": si fa prima questa (stesso risultato, molto meno lavoro)
+	if on_drive_road_at(x, y): return false
 	var s = ped_at(x, y)
-	if s and s.cls == "steps" and not on_drive_road_at(x, y):
+	if s and s.cls == "steps":
 		var ok := false
 		for z in RAISED:
 			if z.allow.call(x, y): ok = true; break
 		if not ok: return true
-	var a := area_at(x, y)
-	if a == 0: return not on_drive_road_at(x, y)
-	if veg_c(x, y) != 3 and forest_at(x, y): return not on_drive_road_at(x, y)
+	if area_at(x, y) == 0: return true
+	if veg_c(x, y) != 3 and forest_at(x, y): return true
 	return false
 func free_circle(x: float, y: float, r: float) -> bool:
 	if INT: return int_free(x, y, r)
@@ -810,6 +821,8 @@ func step_car2(c: E, inp: Dictionary, dt: float) -> void:
 	fs -= fs * 0.25 * dt
 	if inp.hand: fs -= fs * 1.5 * dt
 	var parked: bool = c != player.in_car and c.ai == ""
+	# auto parcheggiata e ferma: niente cambia (stesso risultato, senza le prove di collisione)
+	if parked and th == 0 and absf(c.vx) < 0.01 and absf(c.vy) < 0.01: c.vx = 0.0; c.vy = 0.0; c.sp = 0.0; return
 	var sl := 0.0 if INT else (h_at(c.x + fx * 30, c.y + fy * 30) - h_at(c.x - fx * 30, c.y - fy * 30)) / 6
 	if parked: fs *= exp(-8 * dt); lx *= exp(-8 * dt); ly *= exp(-8 * dt)
 	else: fs -= 98 * sl * 3.4 * dt
@@ -821,7 +834,7 @@ func step_car2(c: E, inp: Dictionary, dt: float) -> void:
 	fs = clamp_(fs, -130, c.max + 90)
 	var sf := minf(1, absf(fs) / 110) * signf(fs)
 	var na: float = c.a + inp.steer * (3.6 if inp.hand else 2.7) * sf * dt
-	if not car_hits(c.x, c.y, na): c.a = na
+	if na != c.a and not car_hits(c.x, c.y, na): c.a = na
 	fx = cos(c.a); fy = sin(c.a)
 	var g := exp(-(1.6 if inp.hand else 9.0) * dt); lx *= g; ly *= g
 	c.vx = fx * fs + lx; c.vy = fy * fs + ly
@@ -1329,6 +1342,9 @@ func carica() -> void:
 	# pezzi per le collisioni: strade (margine 160 px, il raggio di street_at) e fiumi (40 px)
 	for f in ROADS:
 		for z in pezzi(f, 160): _metti(road_grid, z, CS, 0)
+		# solo carreggiate, margine esatto (metà larghezza + 12): on_drive_road_at guarda pochi pezzi
+		if f.pr != 0:
+			for z in pezzi(f, f.w / 2 + 12): z.lim = (f.w / 2 + 12) ** 2; _metti(drive_grid, z, BCS, BGW)
 	for w in gridL[1].values():
 		for f: F in w:
 			if f.t == 1 and not f.obb_done:

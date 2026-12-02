@@ -25,6 +25,7 @@ func _ready() -> void:
 	_attesa = int(_args.get("wait", "90"))
 
 func _process(dt: float) -> void:
+	if not G.loaded or G.tele == null or G.dyn.is_empty(): return
 	_frame += 1
 	if _frame == 2:
 		_avvio = Time.get_ticks_msec()

@@ -6,21 +6,37 @@ extends Node2D
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(_resize)
-	G.carica()
+	# la mappa si legge in un thread mentre si vede la schermata iniziale (sul telefono ci vogliono secondi)
+	G.attach_base(mondo)
+	G.boot_open = true
+	_t0 = Time.get_ticks_msec()
+	_carico = WorkerThreadPool.add_task(func() -> void: G.carica(); G._prepara_blocchi(), true, "mappa")
+var _carico := -1
+var _t0 := 0
+
+func _finisci_carico() -> void:
+	WorkerThreadPool.wait_for_task_completion(_carico); _carico = -1
+	var t1 := Time.get_ticks_msec()
 	G.attach(mondo)
 	_resize()
 	G.avvio()
+	print("Main: mappa %d ms (in un thread) · attach e avvio %d ms · pronto a %d ms dall'apertura" % [t1 - _t0, Time.get_ticks_msec() - t1, Time.get_ticks_msec()])
 
 func _resize() -> void:
 	var s := get_viewport_rect().size
 	G.resize(s.x, s.y)
 
 func _process(delta: float) -> void:
+	if _carico >= 0:
+		if WorkerThreadPool.is_task_completed(_carico): _finisci_carico()
+		return
 	var dt := minf(0.05, delta)
 	var t0 := Time.get_ticks_usec()
 	if G.puo_aggiornare(): G.update(dt)
 	var t1 := Time.get_ticks_usec()
-	G.render()
+	var coperto: bool = G.intro_on() or (G.menu_aperto and not G.started)  # intro e menu coprono tutto lo schermo
+	mondo.visible = not coperto
+	if not coperto: G.render()
 	var t2 := Time.get_ticks_usec()
 	G.prof[0] += t1 - t0; G.prof[1] += t2 - t1; G.prof[2] += 1
 	camera.position = Vector2(G.cam_x, G.cam_y)
@@ -35,4 +51,4 @@ func _process(delta: float) -> void:
 	G.fine_render()
 
 func _unhandled_input(e: InputEvent) -> void:
-	G.tasto(e)
+	if G.loaded: G.tasto(e)
