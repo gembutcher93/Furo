@@ -48,6 +48,9 @@ func visibile(nome: String) -> bool:
 
 func _input(e: InputEvent) -> void:
 	if not touch: return
+	if get_node("../Hud").scrive():  # mentre si scrive il gioco non reagisce
+		if joy_id >= 0: joy_id = -1; G.joy_x = 0; G.joy_y = 0; G.joy_mag = 0; queue_redraw()
+		return
 	if e is InputEventScreenTouch:
 		var pos: Vector2 = get_global_transform_with_canvas().affine_inverse() * e.position
 		if e.pressed:

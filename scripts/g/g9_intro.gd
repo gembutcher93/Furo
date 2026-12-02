@@ -998,6 +998,7 @@ func debug_prepara(a: Dictionary) -> void:
 	if a.has("bench"): debug_bench()
 	boot_open = false
 	if a.has("menu"): show_menu()
+	if a.get("fai", "") == "creatore": show_menu(); hide_menu(); open_creator(); return
 	if a.has("intro"):
 		hide_menu(); drone_stop(); start_intro(); _intro_seek = float(a.intro); IV.freeze = true; return
 	super(a)

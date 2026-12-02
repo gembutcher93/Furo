@@ -42,6 +42,9 @@ func _ready() -> void:
 	nome_edit.add_theme_font_override("font", Furo.font_rubik(600)); nome_edit.add_theme_font_size_override("font_size", 17)
 	var sb := StyleBoxFlat.new(); sb.bg_color = Ctx.col("#0e0f11"); sb.border_color = Ctx.col(LINE); sb.set_border_width_all(1); sb.set_corner_radius_all(10); sb.content_margin_left = 12; sb.content_margin_right = 12
 	nome_edit.add_theme_stylebox_override("normal", sb); nome_edit.add_theme_stylebox_override("focus", sb)
+	nome_edit.virtual_keyboard_enabled = true; nome_edit.virtual_keyboard_show_on_focus = true
+	nome_edit.text_submitted.connect(func(tx: String) -> void: nome_edit.release_focus(); G.creator_start(tx))
+	nome_edit.focus_exited.connect(func() -> void: DisplayServer.virtual_keyboard_hide())
 	add_child(nome_edit)
 	stemma = load("res://assets/logo/furo-stemma-menu.png")  # già senza fondo grigio (tools: preparato con PIL)
 
@@ -73,16 +76,36 @@ func _process(dt: float) -> void:
 	W = size.x; H = size.y; _area()
 	G.bW = W; G.bH = H
 	RenderingServer.canvas_item_clear(_it); x.reset(); hits.clear()
-	nome_edit.visible = false
+	_nome_vis = false
+	_disegna()
+	x.flush()
+	# il campo del nome si mostra/nasconde solo quando cambia: nasconderlo toglie il fuoco e Android chiude la tastiera
+	if nome_edit.visible != _nome_vis:
+		nome_edit.visible = _nome_vis
+		if not _nome_vis: nome_edit.release_focus()
+	_alza_per_tastiera()
+func _disegna() -> void:
 	if not G.loaded:
-		if G.boot_open: _menu(); x.flush()  # schermata iniziale mentre la mappa si carica
+		if G.boot_open: _menu()  # schermata iniziale mentre la mappa si carica
 		return
-	if G.menu_on(): _menu(); x.flush(); return
+	if G.menu_on(): _menu(); return
 	if G.started:
 		_schermo()
 		_hud()
 	_sovrapposti()
-	x.flush()
+
+var _nome_vis := false
+var _nome_rect := Rect2()
+## true mentre si scrive: joystick, pulsanti e tasti del gioco stanno fermi
+func scrive() -> bool: return nome_edit.visible and nome_edit.has_focus()
+## con la tastiera aperta la scheda scorre finché il campo resta sopra la tastiera
+func _alza_per_tastiera() -> void:
+	if not scrive(): return
+	var kh := float(DisplayServer.virtual_keyboard_get_height())
+	if kh <= 0: return
+	kh *= size.y / maxf(1.0, float(DisplayServer.window_get_size().y))
+	var serve := _nome_rect.end.y + 8 - (H - kh)
+	if serve > 0.5: scroll["creatore"] = scroll.get("creatore", 0.0) + serve
 
 # ------------------------------------------------------------------ disegno di base
 func hit(r: Rect2, fn: Callable) -> void: hits.append([r, fn])
@@ -130,6 +153,8 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion and not touch and (e.button_mask & MOUSE_BUTTON_MASK_LEFT):
 		pos = get_global_transform_with_canvas().affine_inverse() * e.position; trascina = true
 	else: return
+	if _nome_vis and _nome_rect.has_point(pos): return  # il tocco va al campo del nome (LineEdit)
+	if premuto and scrive(): nome_edit.release_focus()   # toccare fuori chiude la tastiera
 	if G.big_open: _big_input(pos, premuto, rilascio, trascina, idx); get_viewport().set_input_as_handled(); return
 	if premuto:
 		_press_pos = pos; _moved = 0
@@ -646,7 +671,7 @@ func _creatore() -> void:
 	righe.append({h = 70.0, draw = func(px: float, py: float, cw: float) -> void:
 		t("Nome", px, py + 8, "700 13px Rubik", MUTED, 0, 1)
 		var r := Rect2(px, py + 22, cw, 42)
-		nome_edit.visible = true; nome_edit.position = r.position; nome_edit.size = r.size})
+		_nome_vis = true; _nome_rect = r; nome_edit.position = r.position; nome_edit.size = r.size})
 	var riga_chips := func(lab: String, opts: Array, get_: Callable, set_: Callable) -> Dictionary:
 		var lines: Array = [[]]; var lw := 0.0; var maxw := w - 36 - 100
 		for o in opts:

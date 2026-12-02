@@ -31,6 +31,7 @@ func _process(dt: float) -> void:
 		_avvio = Time.get_ticks_msec()
 		_prepara()
 	if _frame > 10: _fps.append(dt)
+	if _args.has("scrivi"): _prova_scrittura()
 	if _frame > 2:
 		_t += dt
 		if _args.has("joy"):
@@ -61,3 +62,22 @@ func _process(dt: float) -> void:
 
 func _prepara() -> void:
 	G.debug_prepara(_args)
+
+## --fai=creatore --scrivi=Nome: tocca il campo del nome come un dito, scrive con la tastiera e controlla che il fuoco resti
+func _prova_scrittura() -> void:
+	var hud = get_tree().root.get_node("Main/HUD/Hud")
+	var k: Transform2D = get_viewport().get_final_transform() * hud.get_global_transform_with_canvas()
+	var p: Vector2 = k * hud._nome_rect.get_center()
+	if _frame == 20:
+		var tt := InputEventScreenTouch.new(); tt.position = p; tt.pressed = true; Input.parse_input_event(tt)
+		var m := InputEventMouseButton.new(); m.position = p; m.global_position = p; m.button_index = MOUSE_BUTTON_LEFT; m.pressed = true; Input.parse_input_event(m)
+	if _frame == 22:
+		var tt := InputEventScreenTouch.new(); tt.position = p; tt.pressed = false; Input.parse_input_event(tt)
+		var m := InputEventMouseButton.new(); m.position = p; m.global_position = p; m.button_index = MOUSE_BUTTON_LEFT; m.pressed = false; Input.parse_input_event(m)
+	if _frame >= 30 and _frame < 30 + _args.scrivi.length():
+		var e := InputEventKey.new(); e.pressed = true; e.unicode = _args.scrivi.unicode_at(_frame - 30); e.keycode = KEY_A
+		Input.parse_input_event(e)
+	if _frame == 60:
+		print("SCRIVI: testo='%s' fuoco=%s scrive=%s" % [hud.nome_edit.text, hud.nome_edit.has_focus(), hud.scrive()])
+		var e := InputEventKey.new(); e.pressed = true; e.keycode = KEY_ENTER; e.physical_keycode = KEY_ENTER; Input.parse_input_event(e)
+	if _frame == 70: print("SCRIVI: dopo Invio creatore=%s nome=%s" % [G.creator_open, G.player.name])

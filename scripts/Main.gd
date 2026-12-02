@@ -51,4 +51,12 @@ func _process(delta: float) -> void:
 	G.fine_render()
 
 func _unhandled_input(e: InputEvent) -> void:
-	if G.loaded: G.tasto(e)
+	if G.loaded and not $HUD/Hud.scrive(): G.tasto(e)
+
+## tasto Indietro di Android (quit_on_go_back è spento): chiude la tastiera, poi la mappa grande, poi apre la pausa; non esce mai
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST or not G.loaded: return
+	var hud = $HUD/Hud
+	if hud.scrive(): hud.nome_edit.release_focus()
+	elif G.big_open: G.toggle_big()
+	elif G.started and not G.menu_on(): G.set_pause(not G.pause_open)
