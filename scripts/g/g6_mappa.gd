@@ -1,0 +1,245 @@
+extends "res://scripts/g/g5_storia.gd"
+## Minimappa e mappa grande di core.js: mapImg (1 px = 16 m) dipinta una volta, punti d'interesse, missioni, polizia, freccia del giocatore.
+## Il disegno a schermo lo fa Hud.gd chiamando draw_mini() e draw_big() con un Ctx in coordinate dello schermo.
+
+const MS := 1.0 / 160
+const PCOL := ["#f2b632", "#ff7a45", "#5fb7c9", "#b8b8b8", "#4ade80", "#3a8bff", "#e9e6df", "#c084fc", "#d9c9a3"]
+const PLBL := ["Bar e caffè", "Ristoranti", "Negozi", "Benzina", "Salute", "Carabinieri", "Uffici", "Scuole", "Chiese"]
+var map_tela: Tela
+var p_hide := {}
+
+## mapImg: si dipinge al primo bisogno (mezzo secondo circa)
+func map_img() -> Texture2D:
+	if map_tela: return map_tela.get_texture()
+	var t0 := Time.get_ticks_msec()
+	var vt := Tela.nuova(tele, VG.w * 3, VG.h * 3, false)
+	var vm := ShaderMaterial.new(); vm.shader = load("res://shaders/vegmini.gdshader")
+	vm.set_shader_parameter("veg_tex", veg_img); vm.set_shader_parameter("veg_size", Vector2(VG.w, VG.h)); vm.set_shader_parameter("vcell", VCELL)
+	vt.shader_pieno(vm)
+	map_tela = Tela.nuova(tele, ceili(WX * MS), ceili(WY * MS), false)
+	map_tela.dipingi(func(m: Ctx) -> void:
+		m.fill_style = "#8f8c55"; m.fill_rect(0, 0, map_tela.size.x, map_tela.size.y)
+		m.draw_image(vt.get_texture(), -HCELL * MS / 2, -HCELL * MS / 2, VG.w * HCELL * MS, VG.h * HCELL * MS)
+		m.scale(MS, MS); m.cap("round"); m.join("round")
+		var fs: Array = []; var seen := {}
+		for c in grid.values():
+			for f: F in c:
+				if not seen.has(f.id): seen[f.id] = true; fs.append(f)
+		var ar: Array = []
+		for f: F in fs:
+			if f.L == 0 and f.t != 2 and f.t != 3 and f.t != 10 and f.t != 12 and f.t != 9: ar.append(f)
+		ar.sort_custom(func(a: F, b: F) -> bool: return a.o < b.o)
+		for f: F in ar: m.fill_style = AREA_COL[f.t]; m.fill_path(f.pv)
+		m.draw_image(ril.get_texture(), -HCELL / 2, -HCELL / 2, HG.w * HCELL, HG.h * HCELL)
+		for f: F in fs:
+			if f.L == 1 and f.t != 2: m.stroke_style = "#4a86ad"; m.line_width = maxf(80.0 if f.t == 1 else 24.0, 90); m.stroke_path(f.pv, false)
+		var ro: Array = []
+		for f: F in fs:
+			if f.L == 2: ro.append(f)
+		ro.sort_custom(func(a: F, b: F) -> bool: return a.pr < b.pr)
+		for f: F in ro:
+			if f.pv.is_empty(): f.pv = to_v2(f.p)
+			m.stroke_style = "#f4e2a6" if f.pr >= 5 else ("#c3a574" if f.pr == 1 else ("#cbbf9f" if f.pr == 0 else "#e4e0d4"))
+			m.line_width = maxf(f.w * 1.4, 200.0 if f.pr >= 5 else (120.0 if f.pr >= 2 else 70.0)); m.stroke_path(f.pv, false)
+		for f: F in fs:
+			if f.L == 3: m.stroke_style = "#6f675a" if f.t else "#3b332c"; m.line_width = 110; m.stroke_path(f.pv, false)
+		m.fill_style = "#8e5a45"
+		for f: F in BLDS: m.fill_path(f.pv))
+	print("G: mappa piccola dipinta in %d ms" % (Time.get_ticks_msec() - t0))
+	return map_tela.get_texture()
+
+func dots(c: Ctx, ox: float, oy: float, sc: float) -> void:
+	for car in cars:
+		if car.ai != "police": continue
+		c.fill_style = "#ff3030" if int(time * 6) % 2 else "#3a8bff"; c.circle((car.x - ox) * sc, (car.y - oy) * sc, 5)
+	c.save(); c.translate((player.x - ox) * sc, (player.y - oy) * sc); c.rotate(player.a); c.fill_style = "#fff"; c.stroke_style = "#000"; c.line_width = 2; c.join("miter")
+	c.begin_path(); c.move_to(10, 0); c.line_to(-7, -7); c.line_to(-3, 0); c.line_to(-7, 7); c.close_path(); c.fill(); c.stroke(); c.restore()
+
+## minimappa: c è un Ctx con l'origine nell'angolo della minimappa, lato `lato` px CSS (la web app usa una tela 236×236 per 118 px)
+func draw_mini(c: Ctx, lato: float) -> void:
+	var k := lato / 236.0
+	c.save(); c.scale(k, k)
+	var R := 6000.0; var w := 236.0; var sc := w / (R * 2); var ox := player.x - R; var oy := player.y - R
+	c.fill_style = "#8f8c55"; c.fill_rect(0, 0, w, w)
+	c.draw_image_region(map_img(), ox * MS, oy * MS, R * 2 * MS, R * 2 * MS, 0, 0, w, w)
+	for m in MISS:
+		var x: float = (m.x - ox) * sc; var y: float = (m.y - oy) * sc; var out := x < 10 or y < 10 or x > w - 10 or y > w - 10
+		if out: var a := atan2(y - w / 2, x - w / 2); var r := w / 2 - 12; x = w / 2 + cos(a) * r; y = w / 2 + sin(a) * r
+		c.fill_style = "#ff4a3d"; c.stroke_style = "#fff"; c.line_width = 2; c.begin_path(); c.arc(x, y, 7 if out else 9, 0, PI2); c.fill(); c.stroke()
+	demo_mini(c, ox, oy, sc, w)
+	dots(c, ox, oy, sc)
+	c.restore()
+func demo_mini(c: Ctx, ox: float, oy: float, sc: float, w: float) -> void:
+	if not sq_open(): return
+	var lst: Array = []
+	for n in NPCS:
+		if not sq_fatte.has(n.id): lst.append({x = n.x * PXM, y = n.y * PXM})
+	lst.append_array(osp_marks())
+	for n in lst:
+		var x: float = (n.x - ox) * sc; var y: float = (n.y - oy) * sc
+		if x < 0 or y < 0 or x > w or y > w: continue
+		c.fill_style = "#f2b632"; c.stroke_style = "#111"; c.line_width = 1.5; c.begin_path(); c.arc(x, y, 6, 0, PI2); c.fill(); c.stroke()
+		c.fill_style = "#111"; c.font("900 9px Rubik"); c.text_align = 1; c.text_baseline = 1; c.fill_text("!", x, y + .5)
+
+# ------------------------------------------------------------------ mappa grande
+var bW := 915.0
+var bH := 412.0
+func big_min_s() -> float: return minf(bW / WX, bH / WY) * 0.95
+func big_clamp() -> void:
+	bv.s = clamp_(bv.s, big_min_s(), bW / 1200); bv.cx = clamp_(bv.cx, 0, WX); bv.cy = clamp_(bv.cy, 0, WY)
+func to_w(sx: float, sy: float) -> Vector2: return Vector2(bv.cx + (sx - bW / 2) / bv.s, bv.cy + (sy - bH / 2) / bv.s)
+func zoom_at(sx: float, sy: float, f: float) -> void:
+	var w0 := to_w(sx, sy); bv.s *= f; big_clamp(); var w1 := to_w(sx, sy); bv.cx += w0.x - w1.x; bv.cy += w0.y - w1.y; big_clamp()
+func big_tap(sx: float, sy: float) -> void:
+	var best := ""; var bd := 26.0 * 26.0
+	var test := func(o, html: String) -> void:
+		var x: float = (o.x - bv.cx) * bv.s + bW / 2; var y: float = (o.y - bv.cy) * bv.s + bH / 2; var d := (x - sx) ** 2 + (y - sy) ** 2
+		if d < bd: bd = d; best = html
+	for m in MISS: test.call(m, m.t + "\n" + m.d)
+	if bv.s > bW / 60000:
+		for p in POIS:
+			if not p_hide.has(p.c): test.call(p, p.n + "\n" + PLBL[p.c])
+	test.call(player, "Sei qui")
+	big_info = best
+func big_missione() -> void:
+	if MISS.is_empty():
+		if M1_step >= 6: big_info = "Missione 2\nDisponibile nel gioco completo"
+		return
+	var m: Dictionary = MISS[0]; bv.cx = m.x; bv.cy = m.y; bv.s = bW / 3000; big_clamp(); big_info = m.t + "\n" + m.d
+func big_dove() -> void: bv.cx = player.x; bv.cy = player.y; bv.s = maxf(bv.s, bW / 30000); big_clamp()
+func draw_big(c: Ctx) -> void:
+	if bv_reset: bv_reset = false; bv.cx = player.x; bv.cy = player.y; bv.s = bW / 30000; big_clamp()
+	var s: float = bv.s; var ox: float = bW / 2 - s * bv.cx; var oy: float = bH / 2 - s * bv.cy
+	c.fill_style = "#8f8c55"; c.fill_rect(0, 0, bW, bH)
+	c.save(); c.transform(s, 0, 0, s, ox, oy)
+	c.draw_image(map_img(), 0, 0, map_tela.size.x / MS, map_tela.size.y / MS)
+	var vx0_: float = bv.cx - bW / 2 / s; var vx1_: float = bv.cx + bW / 2 / s; var vy0_: float = bv.cy - bH / 2 / s; var vy1_: float = bv.cy + bH / 2 / s
+	if vx1_ - vx0_ < 45000:
+		stamp += 1; var RO: Array = []; var BL: Array = []
+		for cy in range(floori(vy0_ / CS), floori(vy1_ / CS) + 1):
+			for cx in range(floori(vx0_ / CS), floori(vx1_ / CS) + 1):
+				for f: F in cell(gi(cx, cy)):
+					if f.stamp == stamp or (f.L != 2 and f.L != 4): continue
+					f.stamp = stamp; var b := f.bb
+					if b[2] < vx0_ or b[0] > vx1_ or b[3] < vy0_ or b[1] > vy1_: continue
+					if f.L == 2: RO.append(f)
+					else: BL.append(f)
+		RO.sort_custom(func(a: F, b: F) -> bool: return a.pr < b.pr)
+		c.cap("round"); c.join("round")
+		for f: F in RO:
+			if f.pr == 0: continue
+			if f.pv.is_empty(): f.pv = to_v2(f.p)
+			c.stroke_style = "#f4e2a6" if f.pr >= 5 else ("#c3a574" if f.pr == 1 else "#ece8dc"); c.line_width = maxf(f.w, 2.2 / s); c.stroke_path(f.pv, false)
+		c.fill_style = "#a05a42"
+		for f: F in BL: c.fill_path(f.pv)
+	c.restore()
+	var X := func(x: float) -> float: return x * s + ox
+	var Y := func(y: float) -> float: return y * s + oy
+	c.text_align = 1; c.text_baseline = 1; c.join("round")
+	c.font("%dpx Bungee, Impact, sans-serif" % clampi(roundi(s * 2600), 13, 34))
+	for d in DIST:
+		var x: float = X.call(d.x); var y: float = Y.call(d.y) - (60.0 if s > bW / 20000 else 0.0)
+		if x < -200 or x > bW + 200 or y < -50 or y > bH + 50: continue
+		c.line_width = 6; c.stroke_style = "rgba(0,0,0,.75)"; c.stroke_text(d.t, x, y); c.fill_style = "#ffe9a8"; c.fill_text(d.t, x, y)
+	if s > bW / 60000:
+		var big_ := s > bW / 8000; var boxes: Array = []; c.font("600 12px Rubik, sans-serif")
+		for p in POIS:
+			if p_hide.has(p.c): continue
+			var x: float = X.call(p.x); var y: float = Y.call(p.y)
+			if x < -20 or x > bW + 20 or y < -20 or y > bH + 20: continue
+			c.fill_style = PCOL[p.c]; c.stroke_style = "#111"; c.line_width = 1.5; c.begin_path(); c.arc(x, y, 6 if big_ else 4, 0, PI2); c.fill(); c.stroke()
+		if big_:
+			for p in POIS:
+				if p_hide.has(p.c): continue
+				var x: float = X.call(p.x); var y: float = Y.call(p.y) - 14
+				if x < -80 or x > bW + 80 or y < -20 or y > bH + 20: continue
+				var w := c.measure_text(p.n) / 2 + 3; var bx := [x - w, y - 8, x + w, y + 8]; var hit := false
+				for q in boxes:
+					if bx[0] < q[2] and bx[2] > q[0] and bx[1] < q[3] and bx[3] > q[1]: hit = true; break
+				if hit: continue
+				boxes.append(bx); c.line_width = 4; c.stroke_style = "rgba(0,0,0,.75)"; c.stroke_text(p.n, x, y); c.fill_style = "#fff"; c.fill_text(p.n, x, y)
+	for m in MISS:
+		var x: float = X.call(m.x); var y: float = Y.call(m.y); var r := 11 + 2 * sin(time * 4)
+		c.fill_style = "rgba(255,74,61,.25)"; c.circle(x, y, r + 10)
+		c.fill_style = "#ff4a3d"; c.stroke_style = "#fff"; c.line_width = 2; c.begin_path()
+		for k in 10:
+			var a := -PI / 2 + k * PI / 5; var rr := r * 0.45 if k % 2 else r; c.line_to(x + cos(a) * rr, y + sin(a) * rr)
+		c.close_path(); c.fill(); c.stroke()
+	demo_big(c, X, Y, s)
+	dots(c, -ox / s, -oy / s, s)
+func demo_big(c: Ctx, X: Callable, Y: Callable, s: float) -> void:
+	if s > bW / 30000:
+		for st in STOPS:
+			var x: float = X.call(st.x); var y: float = Y.call(st.y)
+			if x < -10 or y < -10 or x > bW + 10 or y > bH + 10: continue
+			c.fill_style = "#1d4fa8"; c.stroke_style = "#fff"; c.line_width = 1.5; c.fill_rect(x - 4, y - 4, 8, 8); c.stroke_rect(x - 4, y - 4, 8, 8)
+	if sq_open():
+		var lst: Array = []
+		for n in NPCS:
+			if not sq_fatte.has(n.id): lst.append({x = n.x * PXM, y = n.y * PXM})
+		lst.append_array(osp_marks())
+		for n in lst:
+			var x: float = X.call(n.x); var y: float = Y.call(n.y)
+			c.fill_style = "#f2b632"; c.stroke_style = "#111"; c.line_width = 2; c.begin_path(); c.arc(x, y, 8, 0, PI2); c.fill(); c.stroke()
+			c.fill_style = "#111"; c.font("900 11px Rubik"); c.text_align = 1; c.text_baseline = 1; c.fill_text("!", x, y + .5)
+
+# ------------------------------------------------------------------ agganci per l'HUD (ospedale, ritratti, intro, menu)
+func esci_al_menu() -> void:
+	set_pause(false); started = false; INT = null; player.in_car = null; SIDE = null; QST = null; MISS.clear(); foes.clear(); crate = null
+	NIGHT.on = 0; NIGHT.v = 0; GUARDS.clear(); main_obj = ""; dlg_open = false; call_open = false; end_open = ""
+	show_menu()
+func rivedi_intro() -> void: pass
+func menu_bg(x: Ctx, w: float, h: float) -> void:
+	var g := Ctx.radial(w / 2, h * .38, 0, w / 2, h * .38, maxf(w, h) * .7)
+	g.add_color_stop(0, "#5a2410"); g.add_color_stop(.45, "#2a0f08"); g.add_color_stop(.8, "#0b0606"); g.add_color_stop(1, "#0b0606")
+	x.fill_style = g; x.fill_rect(0, 0, w, h)
+func intro_draw_screen(_x: Ctx, _w: float, _h: float, _hud) -> void: pass
+func osp_draw_screen(_x: Ctx, _w: float, _h: float) -> void: pass
+func osp_overlay(_hud) -> void: pass
+func por_on() -> bool: return false
+func draw_portraits(_x: Ctx, _r: Rect2, _hud) -> void: pass
+
+## DebugShot: salta menu e intro e parte come lo script della web app (passo 6, fine della prova già vista)
+func debug_prepara(a: Dictionary) -> void:
+	if not a.has("menu"):
+		LS[DEMO_FINE] = 1
+		hide_menu(); drone_stop(); player.name = "Amsicora"; player.inv = {}; begin_game(int(a.get("passo", "6")))
+		banner_st = null
+	super(a)
+
+# ------------------------------------------------------------------ pulsanti touch (head.html: classi incar, act, dlgon, inside, svc, garage)
+func btn_visibile(n: String) -> bool:
+	var inside: bool = INT != null
+	match n:
+		"car":
+			if inside: return near_service() != null or INT.get("garage", false)
+			return true
+		"hand": return player.in_car != null and (not inside or INT.get("garage", false))
+		"atk": return player.in_car == null
+		"wpn": return player.in_car == null
+		"act": return ACT != null
+	return false
+func btn_testo(n: String) -> Array:
+	if n == "act": return [ACT.label if ACT else "", "", ""]
+	if n == "wpn": return [WEAPONS[player.weapon].ic if WEAPONS[player.weapon].ic.length() <= 2 else "🔪", "", ""]
+	if n == "car" and INT and near_service(): return [near_service().label, "#7be38f", ""]
+	return super(n)
+func premi(n: String) -> void:
+	if paused and n != "hand": return
+	match n:
+		"act":
+			if ACT and not dlg_open: ACT.fn.call()
+		"wpn":
+			if wheel_open: wheel_close()
+			else: wheel_apri()
+		_: super(n)
+func joy_attivo() -> bool: return not paused or false
+func debug_moduli(a: Dictionary) -> void:
+	super(a)
+	if a.has("alberi"):
+		dopo_timer(3.0, func() -> void:
+			var p := Vector2(30311 * PXM, 25273 * PXM)
+			for ci in tree_cells:
+				var l: PackedFloat32Array = tree_cells[ci].trees
+				for i in range(0, l.size(), 4):
+					if Vector2(l[i], l[i + 1]).distance_to(p) < 200: print("ALBERO ", ci, " ", l[i], " ", l[i + 1], " r=", l[i + 2], " t=", l[i + 3]))

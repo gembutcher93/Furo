@@ -23,6 +23,7 @@ static func nuova(parent: Node, w: int, h: int, trasparente := true) -> Tela:
 	t.render_target_update_mode = SubViewport.UPDATE_ONCE
 	t.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
 	t.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
+	if w * h <= 4096 * 4096: t.msaa_2d = Viewport.MSAA_4X
 	parent.add_child(t)
 	t._item = RenderingServer.canvas_item_create()
 	var cv := RenderingServer.canvas_create()

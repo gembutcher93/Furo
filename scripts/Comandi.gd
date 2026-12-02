@@ -34,7 +34,8 @@ func _area_sicura() -> void:
 	var ws := DisplayServer.window_get_size()
 	if ws.x <= 0 or sa.size.x <= 0: ins = Vector4.ZERO; return
 	var k := size.x / ws.x
-	ins = Vector4(sa.position.x * k, sa.position.y * k, (ws.x - sa.end.x) * k, (ws.y - sa.end.y) * k)
+	ins = Vector4(maxf(0, sa.position.x) * k, maxf(0, sa.position.y) * k, maxf(0, ws.x - sa.end.x) * k, maxf(0, ws.y - sa.end.y) * k)
+	if not DisplayServer.is_touchscreen_available(): ins = Vector4.ZERO
 
 func _centro(nome: String) -> Vector2:
 	var b: Array = BTN[nome]

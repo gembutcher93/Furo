@@ -1,0 +1,711 @@
+extends Control
+## HUD, pannelli e menu della web app (head.html + tail.html + le parti di storia che toccano il DOM), disegnati a mano
+## con le misure CSS: la finestra base è alta 412 come il telefono, quindi 1 unità = 1 px CSS.
+## Ogni fotogramma si ridisegna tutto (come hud() e storyDrawScreen) e si registrano le zone toccabili.
+
+const PANEL := "rgba(16,19,24,.74)"
+const LINE := "rgba(255,255,255,.16)"
+const SUN := "#f2b632"
+const FG := "#f6f1e4"
+const MUTED := "#b9b2a2"
+const DANGER := "#ff4a3d"
+
+var x: Ctx
+var _it: RID
+var hits: Array = []   # [Rect2, Callable], l'ultimo sta sopra
+var ins := Vector4.ZERO
+var touch := false
+var W := 915.0
+var H := 412.0
+var tl_open := false
+var nome_edit: LineEdit
+var scroll := {}       # chiave del pannello -> scorrimento
+var _drag_from = null
+var _drag_key := ""
+var _drag_start := 0.0
+var _press_pos := Vector2.ZERO
+var _moved := 0.0
+var big_ptr := {}
+var big_last = null
+var slider_drag := false
+var _t := 0.0
+var stemma: Texture2D
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_it = RenderingServer.canvas_item_create()
+	RenderingServer.canvas_item_set_parent(_it, get_canvas_item())
+	x = Ctx.new(_it)
+	touch = DisplayServer.is_touchscreen_available() or "--touch" in OS.get_cmdline_user_args()
+	nome_edit = LineEdit.new(); nome_edit.max_length = 18; nome_edit.placeholder_text = "Il tuo nome"; nome_edit.visible = false
+	nome_edit.add_theme_font_override("font", Furo.font_rubik(600)); nome_edit.add_theme_font_size_override("font_size", 17)
+	var sb := StyleBoxFlat.new(); sb.bg_color = Ctx.col("#0e0f11"); sb.border_color = Ctx.col(LINE); sb.set_border_width_all(1); sb.set_corner_radius_all(10); sb.content_margin_left = 12; sb.content_margin_right = 12
+	nome_edit.add_theme_stylebox_override("normal", sb); nome_edit.add_theme_stylebox_override("focus", sb)
+	add_child(nome_edit)
+	stemma = _senza_grigio(load("res://assets/logo/furo-stemma.png"))
+
+## i PNG del logo hanno lo sfondo grigio: si toglie al caricamento come keyOut della web app
+static func _senza_grigio(t: Texture2D) -> Texture2D:
+	if t == null: return null
+	var img := t.get_image()
+	if img.is_compressed(): img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var c0 := img.get_pixel(2, 2)
+	if c0.a < 0.5: return t
+	for j in img.get_height():
+		for i in img.get_width():
+			var c := img.get_pixel(i, j)
+			var d := absf(c.r - c0.r) + absf(c.g - c0.g) + absf(c.b - c0.b)
+			if d < 0.09: img.set_pixel(i, j, Color(c.r, c.g, c.b, 0))
+			elif d < 0.18: img.set_pixel(i, j, Color(c.r, c.g, c.b, (d - 0.09) / 0.09))
+	return ImageTexture.create_from_image(img)
+
+func _area() -> void:
+	var sa := DisplayServer.get_display_safe_area(); var ws := DisplayServer.window_get_size()
+	if ws.x <= 0 or sa.size.x <= 0: ins = Vector4.ZERO; return
+	var k := size.x / ws.x
+	ins = Vector4(maxf(0, sa.position.x) * k, maxf(0, sa.position.y) * k, maxf(0, ws.x - sa.end.x) * k, maxf(0, ws.y - sa.end.y) * k)
+	if not DisplayServer.is_touchscreen_available(): ins = Vector4.ZERO
+
+func _process(dt: float) -> void:
+	_t += dt
+	W = size.x; H = size.y; _area()
+	G.bW = W; G.bH = H
+	RenderingServer.canvas_item_clear(_it); x.reset(); hits.clear()
+	nome_edit.visible = false
+	if not G.loaded: return
+	if G.menu_on(): _menu(); x.flush(); return
+	if G.started:
+		_schermo()
+		_hud()
+	_sovrapposti()
+	x.flush()
+
+# ------------------------------------------------------------------ disegno di base
+func hit(r: Rect2, fn: Callable) -> void: hits.append([r, fn])
+func rr(r: Rect2, rad: float, bg, border = null, bw := 1.0) -> void:
+	if bg != null: x.fill_style = bg; x.begin_path(); x.round_rect(r.position.x, r.position.y, r.size.x, r.size.y, rad); x.fill()
+	if border != null: x.stroke_style = border; x.line_width = bw; x.join("round"); x.begin_path(); x.round_rect(r.position.x + bw / 2, r.position.y + bw / 2, r.size.x - bw, r.size.y - bw, maxf(0, rad - bw / 2)); x.stroke()
+func t(s: String, px: float, py: float, spec: String, col, al := 0, base := 0) -> void:
+	x.font(spec); x.fill_style = col; x.text_align = al; x.text_baseline = base; x.fill_text(s, px, py)
+func tw(s: String, spec: String) -> float: x.font(spec); return x.measure_text(s)
+func wrap(s: String, spec: String, w: float) -> Array:
+	x.font(spec); var out: Array = []
+	for par in s.split("\n"):
+		var line := ""
+		for word in par.split(" "):
+			var cand := word if line == "" else line + " " + word
+			if x.measure_text(cand) > w and line != "": out.append(line); line = word
+			else: line = cand
+		out.append(line)
+	return out
+func ombra_testo(s: String, px: float, py: float, spec: String, col, ox: float, oy: float, al := 1) -> void:
+	t(s, px + ox, py + oy, spec, "#000", al, 1); t(s, px - 1, py - 1, spec, "#000", al, 1); t(s, px, py, spec, col, al, 1)
+## pulsante come .card button / #menu button
+func bottone(r: Rect2, label: String, fn: Callable, primario := false, spec := "800 17px Rubik") -> void:
+	if primario:
+		rr(Rect2(r.position + Vector2(0, 4), r.size), 12, "#000")
+		rr(r, 12, SUN, "#000", 2); t(label, r.get_center().x, r.get_center().y, spec, "#111", 1, 1)
+	else:
+		rr(r, 12, "rgba(16,14,12,.78)", "rgba(255,255,255,.18)", 2); t(label, r.get_center().x, r.get_center().y, spec, FG, 1, 1)
+	hit(r, fn)
+
+# ------------------------------------------------------------------ input
+func _input(e: InputEvent) -> void:
+	var pos: Vector2; var premuto := false; var rilascio := false; var trascina := false; var idx := 0
+	if e is InputEventScreenTouch:
+		pos = get_global_transform_with_canvas().affine_inverse() * e.position; premuto = e.pressed; rilascio = not e.pressed; idx = e.index
+	elif e is InputEventScreenDrag:
+		pos = get_global_transform_with_canvas().affine_inverse() * e.position; trascina = true; idx = e.index
+	elif e is InputEventMouseButton and not touch:
+		pos = get_global_transform_with_canvas().affine_inverse() * e.position
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			if e.pressed: _rotella(pos, -1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0)
+			return
+		if e.button_index != MOUSE_BUTTON_LEFT: return
+		premuto = e.pressed; rilascio = not e.pressed
+	elif e is InputEventMouseMotion and not touch and (e.button_mask & MOUSE_BUTTON_MASK_LEFT):
+		pos = get_global_transform_with_canvas().affine_inverse() * e.position; trascina = true
+	else: return
+	if G.big_open: _big_input(pos, premuto, rilascio, trascina, idx); get_viewport().set_input_as_handled(); return
+	if premuto:
+		_press_pos = pos; _moved = 0
+		if slider_drag: return
+		for i in range(hits.size() - 1, -1, -1):
+			var h: Array = hits[i]
+			if (h[0] as Rect2).has_point(pos):
+				if h.size() > 2: _drag_key = h[2]; _drag_from = pos.y; _drag_start = scroll.get(_drag_key, 0.0)
+				else: h[1].call(pos)
+				get_viewport().set_input_as_handled(); return
+	elif trascina and _drag_from != null:
+		scroll[_drag_key] = _drag_start - (pos.y - _drag_from); _moved += absf(pos.y - _press_pos.y)
+		get_viewport().set_input_as_handled()
+	elif trascina and slider_drag: _slider(pos); get_viewport().set_input_as_handled()
+	elif rilascio:
+		if _drag_from != null:
+			var key := _drag_key; _drag_from = null; _drag_key = ""
+			if _moved < 8:
+				for i in range(hits.size() - 1, -1, -1):
+					var h: Array = hits[i]
+					if h.size() == 2 and (h[0] as Rect2).has_point(pos): h[1].call(pos); break
+			get_viewport().set_input_as_handled()
+		slider_drag = false
+func _rotella(pos: Vector2, d: float) -> void:
+	if G.big_open: G.zoom_at(pos.x, pos.y, exp(-d * 120 * 0.0015)); return
+	if G.started and not G.menu_on(): G.set_zoom(G.user_zoom * exp(-d * 120 * 0.0012))
+func _big_input(pos: Vector2, premuto: bool, rilascio: bool, trascina: bool, idx: int) -> void:
+	if premuto:
+		for i in range(hits.size() - 1, -1, -1):
+			var h: Array = hits[i]
+			if h.size() == 2 and (h[0] as Rect2).has_point(pos): h[1].call(pos); return
+		big_ptr[idx] = pos; _moved = 0; big_last = null
+	elif trascina and big_ptr.has(idx):
+		var old: Vector2 = big_ptr[idx]; big_ptr[idx] = pos
+		if big_ptr.size() == 1:
+			G.bv.cx -= (pos.x - old.x) / G.bv.s; G.bv.cy -= (pos.y - old.y) / G.bv.s; _moved += absf(pos.x - old.x) + absf(pos.y - old.y); G.big_clamp()
+		elif big_ptr.size() == 2:
+			var v: Array = big_ptr.values(); var a: Vector2 = v[0]; var b: Vector2 = v[1]; var d := a.distance_to(b); var m := (a + b) / 2
+			if big_last: G.zoom_at(m.x, m.y, d / big_last.d); G.bv.cx -= (m.x - big_last.m.x) / G.bv.s; G.bv.cy -= (m.y - big_last.m.y) / G.bv.s; G.big_clamp()
+			big_last = {d = d, m = m}; _moved += 99
+	elif rilascio and big_ptr.has(idx):
+		big_ptr.erase(idx); big_last = null
+		if big_ptr.is_empty() and _moved < 8: G.big_tap(pos.x, pos.y)
+
+# ------------------------------------------------------------------ storyDrawScreen, notte, freccia
+func _schermo() -> void:
+	if G.INT: pass
+	else:
+		_notte()
+		var m = G.MISS[0] if G.MISS.size() else null
+		if m and not G.dlg_open: _freccia(m, "#ff4a3d", 46, 14, -8, -3, 10)
+		if G.SIDE and not G.dlg_open: _freccia(G.SIDE.target, "#7be38f", 60, 12, -7, -2, 9)
+	G.osp_draw_screen(x, W, H)
+	if G.hurt_t > 0: x.fill_style = Color(200 / 255.0, 0, 0, G.hurt_t * 1.2); x.fill_rect(0, 0, W, H)
+	if G.money_pop:
+		var mp: Dictionary = G.money_pop
+		x.global_alpha = minf(1, mp.t); x.font("800 18px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 0; x.line_width = 4; x.stroke_style = "rgba(0,0,0,.8)"
+		var y: float = H * 0.3 - (2.2 - mp.t) * 14; x.stroke_text(mp.txt, W / 2, y); x.fill_style = "#ff6a5d" if mp.txt.begins_with("-") else "#7be38f"; x.fill_text(mp.txt, W / 2, y); x.global_alpha = 1
+func _freccia(m, col: String, marg: float, a1: float, a2: float, a3: float, a4: float) -> void:
+	var sx: float = (m.x - G.cam_x) * G.cam_z + W / 2; var sy: float = (m.y - G.cam_y) * G.cam_z + H / 2
+	if sx >= 20 and sy >= 20 and sx <= W - 20 and sy <= H - 20: return
+	var a := atan2(sy - H / 2, sx - W / 2); var r := minf(W, H) / 2 - marg
+	x.save(); x.translate(W / 2 + cos(a) * r, H / 2 + sin(a) * r); x.rotate(a); x.fill_style = col; x.stroke_style = "#fff"; x.line_width = 2; x.join("miter")
+	x.begin_path(); x.move_to(a1, 0); x.line_to(a2, -a4); x.line_to(a3, 0); x.line_to(a2, a4); x.close_path(); x.fill(); x.stroke(); x.restore()
+func _notte() -> void:
+	var nv: float = G.NIGHT.v
+	if nv < .02: return
+	var z: float = G.cam_z; var px: float = (G.player.x - G.cam_x) * z + W / 2; var py: float = (G.player.y - G.cam_y) * z + H / 2; var R := minf(W, H) * .5
+	x.global_alpha = nv
+	var gr := Ctx.radial(px, py, 0, px, py, R); gr.add_color_stop(0, "rgba(4,8,24,0)"); gr.add_color_stop(.35, "rgba(4,8,24,.25)"); gr.add_color_stop(1, "rgba(4,8,24,.86)")
+	x.fill_style = gr; x.fill_rect(px - R, py - R, 2 * R, 2 * R)
+	x.fill_style = "rgba(4,8,24,.86)"; x.fill_rect(0, 0, W, maxf(0, py - R)); x.fill_rect(0, py + R, W, H); x.fill_rect(0, py - R, maxf(0, px - R), 2 * R); x.fill_rect(px + R, py - R, W, 2 * R)
+	x.composite("lighter")
+	for g in G.GUARDS:
+		var gx: float = (g.x - G.cam_x) * z + W / 2; var gy: float = (g.y - G.cam_y) * z + H / 2
+		if gx < -200 or gy < -200 or gx > W + 200 or gy > H + 200: continue
+		var r := 150 * z
+		x.fill_style = "rgba(255,90,60,.2)" if g.state == "caccia" else "rgba(255,214,140,.16)"; x.begin_path(); x.move_to(gx, gy); x.arc(gx, gy, r, g.a - .62, g.a + .62); x.close_path(); x.fill()
+	x.composite("source-over"); x.global_alpha = 1
+
+# ------------------------------------------------------------------ HUD di gioco
+func _hud() -> void:
+	var inside: bool = G.INT != null
+	var dlg: bool = G.dlg_open
+	# riquadro in alto a sinistra
+	var px := 10 + ins.x; var py := 10 + ins.y
+	var hpan := 7 + 20 + 7 + 7
+	var show_money := not inside or tl_open
+	if show_money: hpan += 5 + 15
+	if tl_open: hpan += 6 + 2 + 20 + 18 + 18
+	hpan += 7
+	var r := Rect2(px, py, 150, hpan)
+	rr(r, 12, PANEL, LINE)
+	var stelle := ""
+	for i in 5:
+		var on: bool = i < G.wanted
+		var lamp: bool = G.wanted > 0 and G.time - G.last_crime < 16 and int(_t * 4) % 2 == 1
+		var col := (("#4aa3ff" if lamp else SUN) if on else "rgba(255,255,255,.18)")
+		t("★", px + 9 + i * 22, py + 7 + 10, "20px Rubik", col, 0, 1)
+	var ic := Vector2(px + 150 - 9 - 10, py + 7 + 10)
+	x.fill_style = SUN if tl_open else Color(0, 0, 0, 0); x.circle(ic.x, ic.y, 10)
+	x.stroke_style = SUN if tl_open else MUTED; x.line_width = 1.5; x.begin_path(); x.arc(ic.x, ic.y, 9.25, 0, TAU); x.stroke()
+	t("i", ic.x, ic.y, "800 12px Georgia, serif", "#111" if tl_open else MUTED, 1, 1)
+	var hy := py + 7 + 20 + 7
+	rr(Rect2(px + 9, hy, 132, 7), 4, "rgba(255,255,255,.12)")
+	var hw := clampf(G.player.hp, 0, 100) / 100.0 * 132
+	if hw > 0:
+		var g := Ctx.linear(px + 9, 0, px + 141, 0); g.add_color_stop(0, "#e8473b"); g.add_color_stop(1, SUN)
+		x.save(); x.begin_path(); x.round_rect(px + 9, hy, 132, 7, 4); x.clip(); x.fill_style = g; x.fill_rect(px + 9, hy, hw, 7); x.restore()
+	var yy := hy + 7
+	if show_money:
+		yy += 5; t(_euro(G.player.money) + " €", px + 9, yy + 12, "800 12px Rubik", "#7be38f", 0, 0); yy += 15
+	if tl_open:
+		yy += 6; x.fill_style = LINE; x.fill_rect(px + 9, yy, 132, 1); yy += 2
+		if G.player.in_car:
+			var kmh := roundi(absf(G.player.in_car.sp) * 0.36)
+			t(str(kmh), px + 9, yy + 18, "800 17px Rubik", FG, 0, 0); t(" km/h", px + 9 + tw(str(kmh), "800 17px Rubik"), yy + 18, "800 13px Rubik", MUTED, 0, 0)
+		else: t("a piedi", px + 9, yy + 17, "800 13px Rubik", MUTED, 0, 0)
+		yy += 20
+		var st: String = (G.cur_street if G.cur_street != "" else G.cur_district) + " · " + str(G.cur_alt) + " m"
+		t(_taglia(st, "12px Rubik", 132), px + 9, yy + 14, "12px Rubik", FG, 0, 0); yy += 18
+		t(G.weapon_label(), px + 9, yy + 14, "700 12px Rubik", SUN, 0, 0)
+	hit(r, func(_p) -> void: tl_open = not tl_open; G.sfx("tick"))
+	# obiettivo
+	_obiettivo(px, py + (150.0 if tl_open else 84.0) - 10 + 10)
+	# minimappa
+	if not inside:
+		var mr := Rect2(W - ins.z - 10 - 118, 10 + ins.y, 118, 118)
+		x.save(); x.begin_path(); x.round_rect(mr.position.x, mr.position.y, 118, 118, 14); x.clip()
+		x.translate(mr.position.x, mr.position.y); G.draw_mini(x, 118); x.restore()
+		rr(mr, 14, null, "rgba(255,255,255,.35)", 2)
+		hit(mr, func(_p) -> void: G.toggle_big())
+	# zaino, pausa, zoom
+	if not dlg:
+		var top_b := 10.0 if inside else 136.0
+		var br := Rect2(W - ins.z - 58 - 40, top_b + ins.y, 40, 40)
+		rr(br, 12, PANEL, LINE); t("🎒", br.get_center().x, br.get_center().y, "19px Rubik", FG, 1, 1)
+		var n: int = G.bag_count()
+		if n > 0: x.fill_style = SUN; x.circle(br.end.x - 5 + 3, br.position.y - 5 + 8, 8); t(str(n), br.end.x - 2, br.position.y + 3, "800 10px Rubik", "#111", 1, 1)
+		hit(br, func(_p) -> void: G.bag_apri())
+	var pr := Rect2(W - ins.z - 10 - 40, (10.0 if inside else 136.0) + ins.y, 40, 40)
+	rr(pr, 12, PANEL, LINE); t("II", pr.get_center().x, pr.get_center().y, "800 14px Rubik", FG, 1, 1); hit(pr, func(_p) -> void: G.set_pause(true))
+	var zt := (58.0 if inside else 184.0) + ins.y
+	for k in 2:
+		var zr := Rect2(W - ins.z - 10 - 40, zt + k * 46, 40, 40)
+		rr(zr, 12, PANEL, LINE); t("+" if k == 0 else "−", zr.get_center().x, zr.get_center().y, "800 20px Rubik", FG, 1, 1)
+		hit(zr, func(_p) -> void: G.set_zoom(G.user_zoom * 1.2 if k == 0 else G.user_zoom / 1.2))
+	# zona
+	if G.district_st:
+		var ds: Dictionary = G.district_st; var now := Time.get_ticks_msec(); var a := 1.0
+		if now > ds.fino: a = clampf(1 - (now - ds.fino) / 350.0, 0, 1)
+		var ain := clampf((now - ds.da) / 350.0, 0, 1)
+		a = minf(a, ain)
+		if a > 0:
+			x.global_alpha = a
+			if inside: ombra_testo(ds.n, W / 2, H - ins.w - 14 - 12, "20px Bungee", SUN, 3, 3)
+			else: ombra_testo(ds.n, W / 2, 140 + ins.y + 24 - 6 * (1 - ain), "%dpx Bungee" % clampi(roundi(W * 0.06), 22, 40), SUN, 3, 3)
+			x.global_alpha = 1
+		elif now > ds.fino + 400: G.district_st = null
+	if not touch:
+		var hint := "WASD muovi · E sali/entra · F colpisci · Q arma · B zaino · Spazio freno · M mappa"
+		var hw2 := tw(hint, "12px Rubik") + 20
+		rr(Rect2(12, H - ins.w - 12 - 26, hw2, 26), 8, PANEL); t(hint, 22, H - ins.w - 12 - 13, "12px Rubik", MUTED, 0, 1)
+
+func _euro(n: int) -> String:
+	var s := str(absi(n)); var o := ""
+	while s.length() > 3: o = "." + s.substr(s.length() - 3) + o; s = s.substr(0, s.length() - 3)
+	return ("-" if n < 0 else "") + s + o
+func _taglia(s: String, spec: String, w: float) -> String:
+	if tw(s, spec) <= w: return s
+	while s.length() > 1 and tw(s + "…", spec) > w: s = s.substr(0, s.length() - 1)
+	return s + "…"
+func _fmt_d(d: float) -> String: return ("%.1f" % (d / 1000)).replace(".", ",") + " km" if d >= 1000 else str(roundi(d)) + " m"
+func _obiettivo(px: float, py: float) -> void:
+	var side: String = G.SIDE.text if G.SIDE else ""
+	if G.main_obj == "" and side == "": return
+	var mn: bool = G.obj_min
+	var maxw := minf(W * .62, 320.0) if not mn else 150.0
+	var padx := 9.0 if mn else 10.0; var pady := 5.0 if mn else 7.0
+	var righe: Array = []  # [testo, spec, colore, x]
+	var m = G.MISS[0] if G.MISS.size() else null
+	var dist := ""
+	if m and not G.INT: dist = " · " + _fmt_d(Vector2(m.x - G.player.x, m.y - G.player.y).length() / G.PXM)
+	var cw := maxw - 2 * padx - 3
+	var h := pady
+	var lines: Array = []
+	if G.main_obj != "":
+		lines.append(["OBIETTIVO", "800 10px Rubik", DANGER, dist]); h += 13
+		if not mn:
+			for l in wrap(G.main_obj, "600 13px Rubik", cw): lines.append([l, "600 13px Rubik", FG, ""]); h += 17.5
+	if side != "":
+		if G.main_obj != "": h += 5 + 4
+		var sd := ""
+		if G.SIDE.has("timer"): sd += " · " + str(ceili(G.SIDE.timer)) + " s"
+		if not G.INT: sd += " · " + _fmt_d(Vector2(G.SIDE.target.x - G.player.x, G.SIDE.target.y - G.player.y).length() / G.PXM)
+		lines.append(["💼 " + G.SIDE.t, "600 13px Rubik", "#7be38f", sd]); h += 17.5
+		if not mn:
+			for l in wrap(side, "600 13px Rubik", cw): lines.append([l, "600 13px Rubik", "#7be38f", ""]); h += 17.5
+	h += pady
+	var wmax := 0.0
+	for l in lines: wmax = maxf(wmax, tw(l[0], l[1]) + (tw(l[3], "800 12px Rubik") + 4 if l[3] != "" else 0.0))
+	var w := minf(maxw, wmax + 2 * padx + 3)
+	var r := Rect2(px, py, w, h)
+	rr(r, 8, PANEL); x.fill_style = DANGER; x.fill_rect(px, py + 3, 3, h - 6)
+	var yy := py + pady
+	var prima_side := true
+	for l in lines:
+		if l[2] == "#7be38f" and prima_side and G.main_obj != "": yy += 5; x.fill_style = LINE; x.fill_rect(px + 3 + padx, yy - 3, w - 3 - 2 * padx, 1); yy += 4
+		if l[2] == "#7be38f": prima_side = false
+		var lh := 13.0 if l[1].begins_with("800 10") else 17.5
+		t(l[0], px + 3 + padx, yy + lh / 2, l[1], l[2], 0, 1)
+		if l[3] != "": t(l[3], px + 3 + padx + tw(l[0], l[1]) + 4, yy + lh / 2, "800 12px Rubik", SUN, 0, 1)
+		yy += lh
+	hit(r, func(_p) -> void: G.obj_min = not G.obj_min; G.obj_timer = 0; G.sfx("tick"))
+
+# ------------------------------------------------------------------ pannelli e schermate sopra il gioco
+func _sovrapposti() -> void:
+	var now := Time.get_ticks_msec()
+	if G.code_hud:
+		var ch: Dictionary = G.code_hud
+		if now < ch.fino + 350:
+			var k := clampf((ch.fino - now) / 350.0, 0, 1) if now > ch.fino else 1.0
+			var w := tw(ch.testo, "800 15px Rubik") + 28; var r := Rect2(W / 2 - w / 2, 12 + ins.y - (1 - k) * 50, w, 30)
+			rr(Rect2(r.position + Vector2(0, 3), r.size), 10, "#000"); rr(r, 10, "#f4f2ec", "#111", 2); t(ch.testo, W / 2, r.get_center().y, "800 15px Rubik", "#111", 1, 1)
+	if G.frag and now < G.frag.fino:
+		var i: int = G.frag.i; var w := minf(W * .86, 380.0)
+		var lines = wrap("«" + G.CODES[i].f + "»", "italic 600 17px Rubik", w - 32)
+		var h = 24 + 14 + lines.size() * 23.0; var r = Rect2(W / 2 - w / 2, H * .44, w, h)
+		x.global_alpha = clampf((G.frag.fino - now) / 500.0, 0, 1)
+		rr(r, 14, "rgba(12,8,6,.82)", "rgba(255,190,120,.35)")
+		t("CODICE #" + str(i + 1), W / 2, r.position.y + 12 + 6, "800 10px Rubik", "#ff5a46", 1, 1)
+		for k in lines.size(): t(lines[k], W / 2, r.position.y + 12 + 14 + k * 23 + 11, "600 17px Rubik", "#fff6dc", 1, 1)
+		x.global_alpha = 1
+	if G.banner_st:
+		var b: Dictionary = G.banner_st
+		var a := clampf((now - b.da) / 400.0, 0, 1)
+		if now > b.fino: a = clampf(1 - (now - b.fino) / 400.0, 0, 1)
+		if a <= 0 and now > b.fino: G.banner_st = null
+		else:
+			x.global_alpha = a
+			var sz := clampi(roundi(W * .09), 28, 58); var y := H * .34 + sz * .6
+			x.save(); x.translate(W / 2, y); var s := .9 + .1 * a; x.scale(s, s)
+			ombra_testo(b.t, 0, 0, "%dpx Bungee" % sz, SUN, 4, 4)
+			if b.sub != "":
+				var w := tw(b.sub, "700 15px Rubik") + 24
+				rr(Rect2(-w / 2, sz * .55 + 6, w, 28), 8, PANEL); t(b.sub, 0, sz * .55 + 6 + 14, "700 15px Rubik", FG, 1, 1)
+			x.restore(); x.global_alpha = 1
+	if G.call_open: _telefonata()
+	if G.dlg_open: _dialogo()
+	if G.msg_text != "":
+		var sz := clampi(roundi(W * .13), 40, 96)
+		x.save(); x.translate(W / 2, H / 2); x.rotate(deg_to_rad(-4)); ombra_testo(G.msg_text, 0, 0, "%dpx Bungee" % sz, DANGER, 5, 5); x.restore()
+	if G.wheel_open: _ruota()
+	if G.bag_open: _zaino()
+	if G.codes_open: _codici()
+	if G.bus_open: _bus()
+	G.osp_overlay(self)
+	if G.end_open != "": _fine()
+	if G.pause_open: _pausa()
+	if G.help_open: _aiuto()
+	if G.big_open: _mappa_grande()
+	if G.fade_txt != "":
+		x.fill_style = "#000"; x.fill_rect(0, 0, W, H); t(G.fade_txt, W / 2, H / 2, "700 18px Rubik", "#f1e6d2", 1, 1)
+		hit(Rect2(0, 0, W, H), func(_p) -> void: pass)
+
+func _velo(col := "rgba(8,8,8,.8)") -> void:
+	x.fill_style = col; x.fill_rect(0, 0, W, H); hit(Rect2(0, 0, W, H), func(_p) -> void: pass)
+## scheda .card centrata; contenuto: Array di righe {h, draw: Callable(y), tap: Callable}; scorre se è troppo alta
+func scheda(key: String, w: float, titolo: String, righe: Array, sotto := "") -> void:
+	var h := 18.0 + 22 + 12
+	if sotto != "": h += 18
+	for r in righe: h += r.h
+	h += 18
+	var maxh := H * .92
+	var hh := minf(h, maxh)
+	var r0 := Rect2(W / 2 - w / 2, H / 2 - hh / 2, w, hh)
+	var sc: float = clampf(scroll.get(key, 0.0), 0, maxf(0, h - hh)); scroll[key] = sc
+	rr(r0, 16, "#16181b", LINE)
+	hits.append([r0, func(_p) -> void: pass, key])
+	x.save(); x.begin_path(); x.round_rect(r0.position.x, r0.position.y, w, hh, 16); x.clip()
+	var y := r0.position.y + 18 - sc
+	t(titolo, r0.position.x + 18, y + 11, "22px Bungee", SUN, 0, 1); y += 22 + 12
+	if sotto != "": t(sotto, r0.position.x + 18, y + 2, "12px Rubik", Color(1, 1, 1, .6), 0, 1); y += 18
+	for r in righe:
+		if y + r.h > r0.position.y and y < r0.end.y: r.draw.call(r0.position.x + 18, y, w - 36)
+		y += r.h
+	x.restore()
+
+func _pausa() -> void:
+	_velo()
+	var w := minf(W * .84, 320.0) + 36
+	var b := func(lab: String, fn: Callable, prim := false) -> Dictionary:
+		return {h = 52.0, draw = func(px: float, py: float, cw: float) -> void: bottone(Rect2(px, py, cw, 43), lab, fn, prim)}
+	var righe := [b.call("Riprendi", func(_p) -> void: G.set_pause(false), true), b.call("Codici", func(_p) -> void: G.set_pause(false); G.open_codes()),
+		b.call("La demo", func(_p) -> void: G.set_pause(false); G.open_end("balente" if G.code_count() >= 20 else "fine")),
+		b.call("Salva partita", func(_p) -> void: G.pause_msg = "Partita salvata." if G.write_save() else "Salvataggio non riuscito."),
+		b.call("Comandi", func(_p) -> void: G.help_open = true), b.call("Audio: " + ("no" if G.muted else "sì"), func(_p) -> void: G.set_muto(not G.muted)),
+		b.call("Salva ed esci al menu", func(_p) -> void: G.write_save(); G.esci_al_menu())]
+	righe.append({h = 22.0, draw = func(px: float, py: float, cw: float) -> void: t(G.pause_msg, px + cw / 2, py + 10, "14px Rubik", SUN, 1, 1)})
+	scheda("pausa", w, "Pausa", righe, Furo.GIOCO + " · " + Furo.CAPITOLO + " · " + Furo.VERSIONE)
+func _aiuto() -> void:
+	_velo("rgba(8,8,8,.86)")
+	var w := minf(W * .92, 420.0)
+	var testo := ["Telefono: joystick con il pollice sinistro, a destra SALI/SCENDI, COLPISCI (a piedi) e FRENO (in auto). Tocca la minimappa per la mappa grande. Tocca il riquadro dei dialoghi per andare avanti.",
+		"Tastiera: WASD o frecce per muoverti, E per salire e scendere, F per colpire, Spazio per il freno a mano e i dialoghi, M per la mappa."]
+	var righe: Array = []
+	for p in testo:
+		var ls = wrap(p, "14px Rubik", w - 36)
+		righe.append({h = ls.size() * 21.0 + 14, draw = func(px: float, py: float, _cw: float) -> void:
+			for i in ls.size(): t(ls[i], px, py + 10 + i * 21, "14px Rubik", MUTED, 0, 1)})
+	righe.append({h = 52.0, draw = func(px: float, py: float, cw: float) -> void: bottone(Rect2(px, py, cw, 43), "Ho capito", func(_p) -> void: G.help_open = false, true)})
+	scheda("aiuto", w, "Comandi", righe)
+func _zaino() -> void:
+	_velo()
+	var w := minf(W * .92, 360.0)
+	var righe: Array = [{h = 52.0, draw = func(px: float, py: float, cw: float) -> void:
+		rr(Rect2(px, py, cw, 44), 10, "#0e0f11", LINE); t("💶", px + 25, py + 22, "24px Rubik", FG, 1, 1)
+		t(_euro(G.player.money) + " €", px + 50, py + 15, "800 13px Rubik", FG, 0, 1); t("Contanti", px + 50, py + 31, "11px Rubik", MUTED, 0, 1)}]
+	if G.player.inv.is_empty():
+		righe.append({h = 24.0, draw = func(px: float, py: float, _cw: float) -> void: t("Lo zaino è vuoto.", px, py + 10, "13px Rubik", MUTED, 0, 1)})
+	for k in G.player.inv:
+		var it: Dictionary = G.ITEMS.get(k, {n = k, ic = "❔", d = ""})
+		var nn: int = G.player.inv[k]
+		var dl = wrap(it.d, "11px Rubik", w - 36 - 60 - (60 if it.get("use") else 0))
+		var hh := maxf(44, 20 + dl.size() * 14 + 10)
+		righe.append({h = hh + 8, draw = func(px: float, py: float, cw: float) -> void:
+			rr(Rect2(px, py, cw, hh), 10, "#0e0f11", LINE); _icona(it.ic, px + 25, py + hh / 2, 24)
+			t(it.n + (" ×" + str(nn) if nn > 1 else ""), px + 50, py + 15, "800 13px Rubik", FG, 0, 1)
+			for i in dl.size(): t(dl[i], px + 50, py + 31 + i * 14, "11px Rubik", MUTED, 0, 1)
+			if it.get("use"): bottone(Rect2(px + cw - 64, py + hh / 2 - 15, 54, 30), "Usa", func(_p) -> void: G.use_item(k), false, "800 12px Rubik")})
+	righe.append({h = 52.0, draw = func(px: float, py: float, cw: float) -> void: bottone(Rect2(px, py + 6, cw, 43), "Chiudi", func(_p) -> void: G.bag_close())})
+	scheda("zaino", w, "Zaino", righe)
+	hits.insert(0, [Rect2(0, 0, W, H), func(_p) -> void: G.bag_close()])
+func _icona(ic: String, cx: float, cy: float, sz: float) -> void:
+	if ic == "leppa" or ic == "resolza":
+		x.save(); x.translate(cx, cy); x.rotate(-PI / 4); x.scale(sz / 22.0 * 1.6, sz / 22.0 * 1.6); x.translate(-1.6 if ic == "leppa" else -.4, 0); G.paint_knife(x, ic); x.restore()
+	else: t(ic, cx, cy, "%dpx Rubik" % int(sz), FG, 1, 1)
+func _ruota() -> void:
+	x.fill_style = "rgba(0,0,0,.45)"; x.fill_rect(0, 0, W, H)
+	hit(Rect2(0, 0, W, H), func(_p) -> void: G.wheel_close())
+	var c := Vector2(W - ins.z - 32 - 27, H - ins.w - 222 - 27); var R := 92.0
+	for i in G.WEAPONS.size():
+		var w: Dictionary = G.WEAPONS[i]; var a := PI + (i - 1) * 0.62 - 0.5
+		var p := Vector2(minf(W - 44, c.x + cos(a) * R), c.y + sin(a) * R)
+		var own: bool = G.owned(i)
+		x.global_alpha = 1.0 if own else .4
+		x.fill_style = "rgba(20,18,15,.95)"; x.circle(p.x, p.y, 38)
+		x.stroke_style = SUN if i == G.player.weapon else LINE; x.line_width = 2; x.begin_path(); x.arc(p.x, p.y, 37, 0, TAU); x.stroke()
+		if own: _icona(w.ic, p.x, p.y - 7, 28)
+		else: t("🔒", p.x, p.y - 7, "28px Rubik", FG, 1, 1)
+		t(w.n.split(" ")[0], p.x, p.y + 20, "700 10px Rubik", FG, 1, 1)
+		x.global_alpha = 1
+		hit(Rect2(p - Vector2(38, 38), Vector2(76, 76)), func(_p) -> void:
+			if G.set_weapon(i): G.wheel_close())
+func _codici() -> void:
+	_velo("rgba(8,8,8,.86)")
+	var w := minf(W * .92, 420.0); var cw := (w - 36 - 7) / 2
+	var righe: Array = []
+	for row in 10:
+		var hh := 0.0; var celle: Array = []
+		for col in 2:
+			var i := row * 2 + col; var c: Dictionary = G.CODES[i]; var on: bool = G.cod_trovati.has(i)
+			var fl = wrap("«" + c.f + "»" if on else "???", "italic 11px Rubik", cw - 16)
+			var zl = wrap(c.z, "11px Rubik", cw - 16)
+			var ch = 14 + 16 + zl.size() * 14 + fl.size() * 14
+			hh = maxf(hh, ch); celle.append([i, c, on, fl, zl])
+		righe.append({h = hh + 7, draw = func(px: float, py: float, _cw: float) -> void:
+			for k in 2:
+				var ce: Array = celle[k]; var on: bool = ce[2]; var cx := px + k * (cw + 7)
+				rr(Rect2(cx, py, cw, hh), 10, "#f4f2ec" if on else "#22252a", "#111" if on else LINE)
+				t("#" + str(ce[0] + 1), cx + 8, py + 7 + 8, "800 12px Rubik", "#c0392b" if on else MUTED, 0, 1)
+				var yy := py + 7 + 18
+				for l in ce[4]: t(l, cx + 8, yy + 6, "11px Rubik", "#555" if on else MUTED, 0, 1); yy += 14
+				for l in ce[3]: t(l, cx + 8, yy + 6, "italic 11px Rubik", "#111" if on else "#8d8a82", 0, 1); yy += 14})
+	righe.append({h = 56.0, draw = func(px: float, py: float, cw2: float) -> void: bottone(Rect2(px, py + 8, cw2, 43), "Chiudi", func(_p) -> void: G.close_codes())})
+	scheda("codici", w, "Codici " + str(G.code_count()) + " / 20", righe)
+func _bus() -> void:
+	_velo("rgba(8,8,8,.86)")
+	var s: Dictionary = G.bus_open; var w := minf(W * .92, 420.0)
+	var lst: Array = G.bus_list(s)
+	var righe: Array = [{h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("Bus ARST: scegli dove scendere.", px, py + 6, "12px Rubik", MUTED, 0, 1)}]
+	if lst.is_empty(): righe.append({h = 30.0, draw = func(px: float, py: float, _cw: float) -> void: t("Da qui non parte nessuna linea.", px, py + 12, "14px Rubik", MUTED, 0, 1)})
+	for o in lst:
+		righe.append({h = 46.0, draw = func(px: float, py: float, cw: float) -> void:
+			var r := Rect2(px, py, cw, 40); rr(r, 10, "#22252a", LINE)
+			t(o.n, px + 12, py + 20, "600 14px Rubik", FG, 0, 1); t(_fmt_d(Vector2(o.x - s.x, o.y - s.y).length() / G.PXM), px + cw - 12, py + 20, "14px Rubik", MUTED, 2, 1)
+			hit(r, func(_p) -> void: G.bus_go(o))})
+	righe.append({h = 52.0, draw = func(px: float, py: float, cw: float) -> void: bottone(Rect2(px, py + 6, cw, 43), "Resto qui", func(_p) -> void: G.close_bus())})
+	scheda("bus", w, "Fermata " + s.n, righe)
+func _fine() -> void:
+	var g := Ctx.radial(W / 2, H * .18, 0, W / 2, H * .18, maxf(W, H) * .9)
+	g.add_color_stop(0, "rgba(168,80,28,.6)"); g.add_color_stop(.45, "rgba(42,15,8,.94)"); g.add_color_stop(.8, "rgba(8,4,4,.98)"); g.add_color_stop(1, "rgba(8,4,4,.98)")
+	x.fill_style = g; x.fill_rect(0, 0, W, H); hit(Rect2(0, 0, W, H), func(_p) -> void: pass, )
+	var bal: bool = G.end_open == "balente"
+	var w := minf(W * .92, 430.0)
+	var ps: Array = []
+	if bal: ps = [["«" + G.CODES[19].f + "»", "italic 600 18px Rubik", "#fff6dc"], ["Hai trovato tutti e 20 i codici nascosti di Othieri.", "500 15px Rubik", "#f1e6d2"], ["Ci vediamo nel gioco completo.", "700 15px Rubik", "#fff"]]
+	else: ps = [["Hai chiuso la prima missione. Othieri è ancora tua: girala, esplorala, cerca quello che è nascosto.", "500 15px Rubik", "#f1e6d2"],
+		["Questa è la versione di prova di FURO. La grafica che vedi è quella dei primi test, fatta per mettere in piedi la città e la storia.", "500 15px Rubik", "#f1e6d2"],
+		["Il gioco vero lo stiamo ridisegnando da zero: personaggi disegnati a mano, animazioni vere, macchine, scontri, nuraghi. Sarà molto più esplosivo.", "500 15px Rubik", "#f1e6d2"],
+		["Capitolo I · Othieri — in arrivo.", "700 16px Rubik", SUN], ["Codici trovati: " + str(G.code_count()) + " / 20", "700 15px Rubik", "#111"]]
+	var righe: Array = []
+	righe.append({h = 160.0, draw = func(px: float, py: float, cw: float) -> void:
+		if stemma: var sw := minf(W * .78, 340.0) * .62; var sh := sw * stemma.get_height() / stemma.get_width(); x.draw_image(stemma, px + cw / 2 - sw / 2, py, sw, minf(sh, 150))})
+	righe.append({h = 50.0, draw = func(px: float, py: float, cw: float) -> void: ombra_testo("SEI UN VERO BALENTE" if bal else "FINE DELLA PROVA", px + cw / 2, py + 25, "%dpx Bungee" % clampi(roundi(W * .09), 28, 42), SUN, 3, 3)})
+	for p in ps:
+		var ls = wrap(p[0], p[1], w - 36)
+		righe.append({h = ls.size() * 22.0 + 10, draw = func(px: float, py: float, cw: float) -> void:
+			if p[2] == "#111": var tw_ := tw(p[0], p[1]) + 24; rr(Rect2(px + cw / 2 - tw_ / 2, py - 2, tw_, 26), 8, "#f4f2ec")
+			for i in ls.size(): t(ls[i], px + cw / 2, py + 11 + i * 22, p[1], p[2], 1, 1)})
+	for b in [["Continua a esplorare", func(_p) -> void: G.sfx("tick"); G.close_end(), true], ["Condividi", func(_p) -> void: DisplayServer.clipboard_set("https://resolza.pages.dev/"); G.banner("Link copiato", "https://resolza.pages.dev/", 1800), false], ["Menu", func(_p) -> void: G.write_save(); G.close_end(); G.esci_al_menu(), false]]:
+		righe.append({h = 52.0, draw = func(px: float, py: float, cw: float) -> void: var bw := minf(W * .8, 300.0); bottone(Rect2(px + cw / 2 - bw / 2, py, bw, 44), b[0], b[1], b[2], "800 16px Rubik")})
+	scheda("fine", w, "", righe)
+
+# ------------------------------------------------------------------ dialoghi e telefonate
+func _dialogo() -> void:
+	var w := minf(W * .94, 560.0)
+	var por: bool = G.por_on()
+	var padl := 104.0 if por else 16.0
+	var lines = wrap(G.dlg_full.substr(0, G.dlg_typing), "500 16px Rubik", w - padl - 16)
+	var full_lines = wrap(G.dlg_full, "500 16px Rubik", w - padl - 16)
+	var h := 14 + (21.0 if G.dlg_name != "" else 0.0) + maxf(46, full_lines.size() * 23.2) + 16
+	if por: h = maxf(h, 122)
+	var r := Rect2(W / 2 - w / 2, H - ins.w - 16 - h, w, h)
+	rr(r, 14, "rgba(14,12,10,.94)", "rgba(255,255,255,.14)", 2)
+	var y := r.position.y + 14
+	if G.dlg_name != "": t(G.dlg_name, r.position.x + padl, y + 9, "15px Bungee", G.dlg_col, 0, 1); y += 21
+	for i in lines.size(): t(lines[i], r.position.x + padl, y + 11 + i * 23.2, "500 16px Rubik", FG, 0, 1)
+	if int(_t * 2) % 2 == 0: t("▶", r.end.x - 14, r.end.y - 14, "16px Rubik", SUN, 2, 1)
+	if por: G.draw_portraits(x, r, self)
+	hit(r, func(_p) -> void: G.sfx("tick"); G.next_line())
+func _telefonata() -> void:
+	var w := minf(W * .92, 380.0); var r := Rect2(W / 2 - w / 2, 14 + ins.y, w, 68)
+	rr(r, 18, "rgba(18,20,24,.96)", LINE)
+	var av := r.position + Vector2(12 + 22, 34)
+	x.save(); x.translate(av.x, av.y); x.rotate(deg_to_rad(12) * sin(_t * TAU / .4)); x.fill_style = SUN; x.circle(0, 0, 22); t("GB", 0, 0, "16px Bungee", "#111", 1, 1); x.restore()
+	t(G.call_who, r.position.x + 12 + 44 + 12, r.position.y + 26, "700 16px Rubik", FG, 0, 1)
+	t("sta chiamando…", r.position.x + 12 + 44 + 12, r.position.y + 46, "13px Rubik", MUTED, 0, 1)
+	var bw := tw("Rispondi", "800 15px Rubik") + 32; var br := Rect2(r.end.x - 12 - bw, r.position.y + 34 - 20, bw, 40)
+	rr(br, 20, "#2fbf5b"); t("Rispondi", br.get_center().x, br.get_center().y, "800 15px Rubik", "#fff", 1, 1)
+	hit(br, func(_p) -> void: G.answer_call())
+
+# ------------------------------------------------------------------ mappa grande
+func _mappa_grande() -> void:
+	x.save(); G.draw_big(x); x.restore()
+	hit(Rect2(0, 0, W, H), func(_p) -> void: pass)
+	var bx := W - ins.z - 10; var by := 10 + ins.y
+	for b in [["Chiudi", func(_p) -> void: G.toggle_big(), true], ["Dove sono", func(_p) -> void: G.big_dove(), false], ["Missione", func(_p) -> void: G.big_missione(), false]]:
+		var bw := tw(b[0], "700 13px Rubik") + 28; bx -= bw
+		var r := Rect2(bx, by, bw, 36)
+		rr(r, 18, SUN if b[2] else PANEL, LINE); t(b[0], r.get_center().x, r.get_center().y, "700 13px Rubik", "#111" if b[2] else FG, 1, 1)
+		hit(r, b[1]); bx -= 8
+	var lx := 10 + ins.x; var ly := H - ins.w - 10 - 28
+	for i in G.PLBL.size():
+		var lab: String = G.PLBL[i]; var bw := tw(lab, "700 12px Rubik") + 20 + 16
+		if lx + bw > W - 10: lx = 10 + ins.x; ly -= 34
+		var r := Rect2(lx, ly, bw, 28); var off: bool = G.p_hide.has(i)
+		x.global_alpha = .4 if off else 1.0
+		rr(r, 14, PANEL, LINE); x.fill_style = G.PCOL[i]; x.circle(lx + 15, ly + 14, 5); x.stroke_style = "#111"; x.line_width = 1; x.begin_path(); x.arc(lx + 15, ly + 14, 5, 0, TAU); x.stroke()
+		t(lab, lx + 26, ly + 14, "700 12px Rubik", FG, 0, 1); x.global_alpha = 1
+		hit(r, func(_p) -> void:
+			if G.p_hide.has(i): G.p_hide.erase(i)
+			else: G.p_hide[i] = true)
+		lx += bw + 6
+	if G.big_info != "":
+		var ls: Array = G.big_info.split("\n"); var w := 0.0
+		for l in ls: w = maxf(w, tw(l, "700 14px Rubik"))
+		w = minf(w + 28, minf(W * .86, 360)); var r := Rect2(W / 2 - w / 2, 62 + ins.y, w, 18 + ls.size() * 20)
+		rr(r, 12, PANEL, LINE)
+		for i in ls.size(): t(ls[i], W / 2, r.position.y + 19 + i * 20, ("700 14px Rubik" if i == 0 else "14px Rubik"), FG, 1, 1)
+
+# ------------------------------------------------------------------ menu, creazione del personaggio
+func _menu() -> void:
+	if G.intro_on(): G.intro_draw_screen(x, W, H, self); return
+	if G.creator_open: _creatore(); return
+	G.menu_bg(x, W, H)
+	var g := Ctx.linear(0, 0, 0, H); g.add_color_stop(0, "rgba(8,4,4,.35)"); g.add_color_stop(.3, "rgba(8,4,4,0)"); g.add_color_stop(.55, "rgba(8,4,4,0)"); g.add_color_stop(1, "rgba(8,4,4,.55)")
+	x.fill_style = g; x.fill_rect(0, 0, W, H)
+	var dw := tw("DEMO · " + Furo.VERSIONE, "800 11px Rubik") + 18
+	rr(Rect2(W - 12 - dw, 10 + ins.y + 2, dw, 22), 6, "#000"); rr(Rect2(W - 12 - dw, 10 + ins.y, dw, 22), 6, SUN); t("DEMO · " + Furo.VERSIONE, W - 12 - dw / 2, 10 + ins.y + 11, "800 11px Rubik", "#111", 1, 1)
+	var bw := minf(W * .84, 330.0)
+	var labels: Array = [["Nuova partita", func(_p) -> void: G.menu_nuova(), true]]
+	if G.load_save(): labels.append(["Continua", func(_p) -> void: G.menu_continua(), false])
+	labels.append(["Rivedi l'intro", func(_p) -> void: G.rivedi_intro(), false])
+	labels.append(["Comandi", func(_p) -> void: G.help_open = true, false])
+	labels.append(["Audio: " + ("no" if G.muted else "sì"), func(_p) -> void: G.set_muto(not G.muted), false])
+	var bh := 14 * 2 + labels.size() * 47 + (labels.size() - 1) * 10.0
+	var sp := 2.0 * H / 100
+	var stem_h := clampf(H - bh - 26 - sp * 3 - 20, 60, 400)
+	if stemma:
+		var sw := minf(minf(W * .96, 640.0), stem_h * stemma.get_width() / stemma.get_height())
+		var shh := sw * stemma.get_height() / stemma.get_width()
+		x.draw_image(stemma, W / 2 - sw / 2, sp + ins.y, sw, shh)
+	var pr := Rect2(W / 2 - bw / 2, H - ins.w - 26 - bh, bw, bh)
+	rr(pr, 18, "rgba(12,7,5,.62)", "rgba(255,190,120,.12)")
+	for i in labels.size():
+		var l: Array = labels[i]
+		bottone(Rect2(pr.position.x + 14, pr.position.y + 14 + i * 57, bw - 28, 47), l[0], l[1], l[2])
+	t((Furo.GIOCO + " · " + Furo.CAPITOLO + " · versione " + Furo.VERSIONE).to_upper(), W / 2, H - ins.w - 7 - 6, "600 11px Rubik", "rgba(242,197,138,.6)", 1, 1)
+	if G.help_open: _aiuto()
+
+func _creatore() -> void:
+	x.fill_style = "rgba(8,8,8,.86)"; x.fill_rect(0, 0, W, H)
+	var L: Dictionary = G.player.look
+	var w := minf(W * .92, 420.0)
+	var righe: Array = []
+	righe.append({h = 20.0, draw = func(px: float, py: float, _cw: float) -> void: t("Nel gioco lo vedi dall'alto, come qui sotto.", px, py + 4, "12px Rubik", MUTED, 0, 1)})
+	righe.append({h = 162.0, draw = func(px: float, py: float, cw: float) -> void: _anteprima(px + cw / 2, py + 75)})
+	righe.append({h = 70.0, draw = func(px: float, py: float, cw: float) -> void:
+		t("Nome", px, py + 8, "700 13px Rubik", MUTED, 0, 1)
+		var r := Rect2(px, py + 22, cw, 42)
+		nome_edit.visible = true; nome_edit.position = r.position; nome_edit.size = r.size})
+	var riga_chips := func(lab: String, opts: Array, get_: Callable, set_: Callable) -> Dictionary:
+		var lines: Array = [[]]; var lw := 0.0; var maxw := w - 36 - 100
+		for o in opts:
+			var ow := tw(o[0], "700 12px Rubik") + 20
+			if lw + ow > maxw and lines[-1].size(): lines.append([]); lw = 0
+			lines[-1].append([o, ow]); lw += ow + 6
+		return {h = lines.size() * 34.0 + 6, draw = func(px: float, py: float, _cw: float) -> void:
+			t(lab, px, py + 15, "700 13px Rubik", MUTED, 0, 1)
+			for li in lines.size():
+				var cx := px + 100
+				for it in lines[li]:
+					var o: Array = it[0]; var r := Rect2(cx, py + li * 34, it[1], 30); var on: bool = get_.call() == o[1]
+					rr(r, 15, SUN if on else "#0e0f11", LINE); t(o[0], r.get_center().x, r.get_center().y, "700 12px Rubik", "#111" if on else FG, 1, 1)
+					hit(r, func(_p) -> void: set_.call(o[1]); G.look_changed(G.player.look); G.sfx("tick"))
+					cx += it[1] + 6}
+	var riga_sw := func(lab: String, cols: Array, key: String) -> Dictionary:
+		var per := floori((w - 36 - 100) / 36.0); var nl := ceili(float(cols.size()) / per)
+		return {h = nl * 36.0 + 4, draw = func(px: float, py: float, _cw: float) -> void:
+			t(lab, px, py + 16, "700 13px Rubik", MUTED, 0, 1)
+			for i in cols.size():
+				var c := Vector2(px + 100 + (i % per) * 36 + 15, py + (i / per) * 36 + 16); var on: bool = int(L.get(key, -1)) == i and not L.has(key + "Hex")
+				x.fill_style = cols[i]; x.circle(c.x, c.y, 15)
+				x.stroke_style = SUN if on else "rgba(255,255,255,.25)"; x.line_width = 2; x.begin_path(); x.arc(c.x, c.y, 14, 0, TAU); x.stroke()
+				if on: x.line_width = 2; x.begin_path(); x.arc(c.x, c.y, 17, 0, TAU); x.stroke()
+				hit(Rect2(c - Vector2(15, 15), Vector2(30, 30)), func(_p) -> void: L[key] = i; G.look_changed(L); G.sfx("tick"))}
+	righe.append(riga_chips.call("Sesso", [["Uomo", "m"], ["Donna", "f"]], func(): return L.get("sex", "m"), func(v) -> void:
+		L.sex = v
+		if v == "f": L.beard = 0))
+	righe.append(riga_sw.call("Pelle", G.SKINS, "skin"))
+	righe.append({h = 38.0, draw = func(px: float, py: float, cw: float) -> void:
+		t("Corporatura", px, py + 15, "700 13px Rubik", MUTED, 0, 1)
+		var r := Rect2(px + 100, py + 4, cw - 100, 22); var v := (float(L.get("width", 1)) * 100 - 88) / (114 - 88)
+		rr(Rect2(r.position.x, r.get_center().y - 3, r.size.x, 6), 3, "#3a3d42"); rr(Rect2(r.position.x, r.get_center().y - 3, r.size.x * v, 6), 3, SUN)
+		x.fill_style = SUN; x.circle(r.position.x + r.size.x * v, r.get_center().y, 9)
+		_slider_rect = r
+		hit(r.grow(8), func(p) -> void: slider_drag = true; _slider(p))})
+	righe.append(riga_sw.call("Capelli", G.HAIRCOLS, "hair"))
+	var stili: Array = []
+	for i in G.HAIRSTYLES.size(): stili.append([G.HS_NOME[G.HAIRSTYLES[i]], i])
+	righe.append(riga_chips.call("Taglio", stili, func(): return G.HAIRSTYLES.find(L.hs) if L.has("hs") else int(L.get("style", 1)), func(v) -> void: L.style = v; L.erase("hs")))
+	righe.append(riga_chips.call("Barba", [["No", 0], ["Corta", "corta"], ["Curata", "curata"]], func(): return L.get("beard", 0) if L.get("beard") else 0, func(v) -> void: L.beard = v))
+	righe.append(riga_chips.call("Occhiali", [["No", 0], ["Sì", 1]], func(): return 1 if L.get("glasses") else 0, func(v) -> void: L.glasses = v))
+	righe.append(riga_chips.call("Piercing", [["No", 0], ["Naso", "naso"], ["Setto", "setto"], ["Labbro", "labbro"]],
+		func(): return "setto" if L.get("septum") else ("labbro" if L.get("lip") else ("naso" if L.get("nose") else 0)),
+		func(v) -> void: L.nose = 1 if v is String and v == "naso" else 0; L.septum = 1 if v is String and v == "setto" else 0; L.lip = 1 if v is String and v == "labbro" else 0))
+	righe.append(riga_chips.call("Sopra", [["Maglietta", "maglietta"], ["Canotta", "canotta"], ["Felpa", "felpa"], ["Giubbotto", "giubbotto"], ["Cappotto", "cappotto"]], func(): return L.get("top", "maglietta"), func(v) -> void: L.top = v))
+	righe.append(riga_sw.call("Colore", G.CLOTHES, "shirt"))
+	righe.append(riga_chips.call("Sotto", [["Pantaloni", 0], ["Gonna", "gonna"]], func(): return L.get("bottom", 0) if L.get("bottom") else 0, func(v) -> void: L.bottom = v))
+	righe.append(riga_sw.call("Colore", G.PANTS, "pants"))
+	righe.append({h = 62.0, draw = func(px: float, py: float, cw: float) -> void:
+		var bw := (cw - 10) / 2
+		rr(Rect2(px, py + 16, bw, 43), 12, null, "rgba(255,255,255,.18)", 2); t("Casuale", px + bw / 2, py + 37, "800 17px Rubik", FG, 1, 1)
+		hit(Rect2(px, py + 16, bw, 43), func(_p) -> void: G.creator_casuale(); G.sfx("tick"))
+		bottone(Rect2(px + bw + 10, py + 16, bw, 43), "Inizia", func(_p) -> void: G.creator_start(nome_edit.text), true)})
+	scheda("creatore", w, "Crea il personaggio", righe)
+var _slider_rect := Rect2()
+func _slider(p: Vector2) -> void:
+	var v := clampf((p.x - _slider_rect.position.x) / maxf(1, _slider_rect.size.x), 0, 1)
+	G.player.look.width = roundf(88 + v * 26) / 100.0; G.look_changed(G.player.look)
+var pv_a := 0.0
+func _anteprima(cx: float, cy: float) -> void:
+	pv_a += get_process_delta_time() * 0.8
+	var g := Ctx.radial(cx, cy, 10 / 2.0, cx, cy, 150 * .6 / 2 * 2)
+	g.add_color_stop(0, "#3a3d33"); g.add_color_stop(1, "#1b1d17")
+	x.fill_style = g; x.circle(cx, cy, 75); x.stroke_style = LINE; x.line_width = 2; x.begin_path(); x.arc(cx, cy, 74, 0, TAU); x.stroke()
+	var pa := -PI / 2 + sin(pv_a) * 0.5
+	x.save(); x.translate(cx, cy); x.scale(150 / 34.0, 150 / 34.0); x.rotate(pa)
+	G.p_budget = maxi(G.p_budget, 2)
+	G.draw_person(x, G.player.look, {walk = pv_a * 5, a = pa}); x.restore()

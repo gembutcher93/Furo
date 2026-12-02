@@ -16,6 +16,7 @@ var dash := PackedFloat32Array()
 var dash_offset := 0.0
 var text_align := 0     # 0 left/start, 1 center, 2 right/end
 var text_baseline := 0  # 0 alphabetic, 1 middle, 2 top, 3 bottom
+var oversample := 1.0   # pixel reali per unità (scala della finestra × zoom): il testo si rasterizza a questa risoluzione
 var lighter := false    # globalCompositeOperation 'lighter' (si disegna su un elemento a parte, additivo)
 var _font: Font
 var _font_size := 10.0
@@ -137,7 +138,8 @@ func _segs(r_dev: float, sweep: float) -> int:
 func arc(x: float, y: float, r: float, a0: float, a1: float, ccw := false) -> void:
 	var sw := _sweep(a0, a1, ccw)
 	var n := _segs(r * _scale(), sw)
-	for i in n + 1:
+	var last := n if absf(sw) < TAU - 0.0001 else n - 1  # cerchio pieno: niente punto doppio in fondo
+	for i in last + 1:
 		var a := a0 + sw * i / n
 		var p := t * Vector2(x + cos(a) * r, y + sin(a) * r)
 		if i == 0 and not _has_cur: _flush_sub(); _has_cur = true
@@ -155,7 +157,8 @@ func ellipse(x: float, y: float, rx: float, ry: float, rot: float, a0: float, a1
 	var sw := _sweep(a0, a1, ccw)
 	var n := _segs(maxf(rx, ry) * _scale(), sw)
 	var cr := cos(rot); var sr := sin(rot)
-	for i in n + 1:
+	var last := n if absf(sw) < TAU - 0.0001 else n - 1
+	for i in last + 1:
 		var a := a0 + sw * i / n
 		var ex := cos(a) * rx; var ey := sin(a) * ry
 		var p := t * Vector2(x + ex * cr - ey * sr, y + ex * sr + ey * cr)
@@ -288,11 +291,12 @@ func _fill_poly(p: PackedVector2Array, style: Variant, convex := false) -> void:
 		var idx: PackedInt32Array
 		if convex and q.size() == 4 and _clip.is_empty(): idx = PackedInt32Array([0, 1, 2, 0, 2, 3])
 		else:
-			idx = Geometry2D.triangulate_polygon(q)
+			if q.size() > 2 and q[0].distance_squared_to(q[q.size() - 1]) < 0.0001: q = _dedup(q)
+			idx = _triangola(q)
 			if idx.is_empty():
 				q = _dedup(q)
 				if q.size() < 3: continue
-				idx = Geometry2D.triangulate_polygon(q)
+				idx = _triangola(q)
 				if idx.is_empty():
 					for m in Geometry2D.merge_polygons(q, PackedVector2Array()):
 						if not Geometry2D.is_polygon_clockwise(m) or true:
@@ -300,6 +304,12 @@ func _fill_poly(p: PackedVector2Array, style: Variant, convex := false) -> void:
 							if not i2.is_empty(): _emit(m, i2, style)
 					continue
 		_emit(q, idx, style)
+
+## triangolazione in coordinate locali: con coordinate grandi (300 000 px) quella di Godot perde precisione
+static func _triangola(q: PackedVector2Array) -> PackedInt32Array:
+	var o := q[0]
+	if absf(o.x) < 4096 and absf(o.y) < 4096: return Geometry2D.triangulate_polygon(q)
+	return Geometry2D.triangulate_polygon(Transform2D(0, -o) * q)
 
 static func _bbox(p: PackedVector2Array) -> Rect2:
 	var r := Rect2(p[0], Vector2.ZERO)
@@ -385,7 +395,7 @@ func _stroke_poly(p: PackedVector2Array, closed: bool) -> void:
 			var verso := Geometry2D.is_polygon_clockwise(polys[0])
 			for q in polys:
 				if Geometry2D.is_polygon_clockwise(q) != verso: continue  # buchi (anelli)
-				var idx := Geometry2D.triangulate_polygon(q)
+				var idx := _triangola(q)
 				if idx.is_empty(): continue
 				_tri(_target(), q, idx, c)
 		elif line_join == 1 and w > 6:
@@ -526,7 +536,17 @@ func _dashes(p: PackedVector2Array, sc: float) -> Array:
 
 # ---------------------------------------------------------------- forme veloci
 func circle(x: float, y: float, r: float) -> void:
-	begin_path(); arc(x, y, r, 0, TAU); fill()
+	if not _clip.is_empty() or not (_fill is Color):
+		begin_path(); arc(x, y, r, 0, TAU); fill(); return
+	var c: Color = _fill; c.a *= global_alpha
+	if c.a <= 0.002 or r <= 0: return
+	var n := _segs(r * _scale(), TAU)
+	var pts := PackedVector2Array(); pts.resize(n + 1)
+	pts[0] = t * Vector2(x, y)
+	for i in n: pts[i + 1] = t * Vector2(x + cos(TAU * i / n) * r, y + sin(TAU * i / n) * r)
+	var idx := PackedInt32Array(); idx.resize(n * 3)
+	for i in n: idx[3 * i] = 0; idx[3 * i + 1] = 1 + i; idx[3 * i + 2] = 1 + (i + 1) % n
+	_tri(_target(), pts, idx, c)
 
 # ---------------------------------------------------------------- ritaglio
 func clip() -> void:
@@ -582,7 +602,7 @@ func font(spec: String) -> void:
 	_font = k[0]; _font_size = k[1]
 
 func _text_xf(s: String, x: float, y: float) -> Array:
-	var sc := _scale()
+	var sc := _scale() * oversample
 	var px := maxi(1, int(round(_font_size * sc)))
 	var k := _font_size / px  # da pixel del font a unità locali
 	var wid := _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * k

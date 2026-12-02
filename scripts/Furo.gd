@@ -15,6 +15,11 @@ func _ensure() -> void:
 	if _rubik: return
 	_rubik = load("res://assets/fonts/Rubik.ttf")
 	_bungee = load("res://assets/fonts/Bungee.ttf")
+	# emoji e simboli (🎒 ✊ 📦 ★): font di sistema come fa il browser
+	var emo := SystemFont.new()
+	emo.font_names = PackedStringArray(["Noto Color Emoji", "Segoe UI Emoji", "Apple Color Emoji", "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans"])
+	_rubik.fallbacks = [emo]
+	_bungee.fallbacks = [_rubik]
 
 func font_rubik(peso := 400) -> Font:
 	_ensure()

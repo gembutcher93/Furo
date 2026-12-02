@@ -16,7 +16,7 @@ enum {Z_TERRENO = -100, Z_AREE = -90, Z_TE = -89, Z_ACQUE = -88, Z_MARC = -87, Z
 var mondo: Node2D
 var slot := {}   # z -> Node2D
 var dyn := {}    # z -> Ctx sull'elemento dinamico dello strato
-var chioma: CanvasGroup
+var chioma: Node2D
 var chioma_mat: ShaderMaterial
 var tele: Node
 var stamp := 1
@@ -34,10 +34,10 @@ func attach(m: Node2D) -> void:
 	tele = Node.new(); tele.name = "Tele"; m.add_child(tele)
 	for z in [Z_TERRENO, Z_AREE, Z_TE, Z_ACQUE, Z_MARC, Z_CORDOLO] + range(Z_ASF, Z_ASF + 8) + [Z_STRISCE, Z_FERR, Z_SOTTO, Z_PONTI, Z_MEZZO, Z_OMBRE, Z_TETTI, Z_TETTI_DIN, Z_TAGLI, Z_TETTOIE, Z_ANIMALI, Z_CHIOMA, Z_TRONCHI, Z_RILIEVO, Z_GIOCATORE, Z_ETICHETTE]:
 		var n: Node2D
+		n = Node2D.new()
 		if z == Z_CHIOMA:
-			chioma = CanvasGroup.new(); n = chioma
-			chioma_mat = ShaderMaterial.new(); chioma_mat.shader = load("res://shaders/chioma.gdshader"); chioma.material = chioma_mat
-		else: n = Node2D.new()
+			chioma = n
+			chioma_mat = ShaderMaterial.new(); chioma_mat.shader = load("res://shaders/chioma.gdshader")
 		n.z_index = z; n.z_as_relative = false; n.name = "Z%d" % (z + 200)
 		n.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		m.add_child(n); slot[z] = n
@@ -161,6 +161,7 @@ func _trees_pump(cells: Array) -> void:
 		tree_cells[ci] = {trees = d[1], trunks = d[2]}
 		var it := RenderingServer.canvas_item_create()
 		RenderingServer.canvas_item_set_parent(it, chioma.get_canvas_item())
+		RenderingServer.canvas_item_set_material(it, chioma_mat.get_rid())
 		_paint_trees(it, d[1])
 		tree_items[ci] = it; tree_lru.append(ci)
 		while tree_lru.size() > 48:
@@ -809,11 +810,7 @@ func mondo_visibile(v: bool) -> void:
 func draw_canopy(cells: Array) -> void:
 	_trees_pump(cells)
 	var foot: bool = not player.in_car and not INT
-	var c2 := mondo.get_viewport().get_canvas_transform() * Vector2(player.x, player.y)
-	var sc := mondo.get_viewport().get_canvas_transform().get_scale().x
-	var st := mondo.get_viewport().get_screen_transform()
-	chioma_mat.set_shader_parameter("centro", st * c2)
-	chioma_mat.set_shader_parameter("raggio", 230 * sc * st.get_scale().x)
+	chioma_mat.set_shader_parameter("centro", Vector2(player.x, player.y))
 	chioma_mat.set_shader_parameter("attivo", 1.0 if foot else 0.0)
 	if not foot: return
 	var R := 230.0; var x: Ctx = dyn[Z_TRONCHI]

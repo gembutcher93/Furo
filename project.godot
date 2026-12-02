@@ -19,7 +19,7 @@ config/icon="res://assets/icon-512.png"
 [autoload]
 
 Furo="*res://scripts/Furo.gd"
-G="*res://scripts/g/g9_fine.gd"
+G="*res://scripts/g/gz_fine.gd"
 DebugShot="*res://scripts/DebugShot.gd"
 
 [display]
