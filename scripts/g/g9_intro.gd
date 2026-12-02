@@ -955,10 +955,24 @@ func menu_bg(x: Ctx, w: float, h: float) -> void:
 
 # ------------------------------------------------------------------ schermata "Tocca per iniziare" e intro sull'HUD
 func dopo_core() -> void:
-	super(); _q_init(); _dr(); _sc()
-func avvio() -> void:
 	super()
-	menu_aperto = false; boot_open = true; paused = true; drone_stop()
+	if not _intro_pronta: _q_init(); _dr(); _sc(); _intro_pronta = true
+## G0.6: prima della mappa (in _ready, mentre la mappa si legge nel thread) servono solo salvataggi, audio e scene
+## dell'intro: così "Tocca per iniziare" compare subito e intro e menu girano mentre il resto si carica.
+var _intro_pronta := false
+func prima_della_mappa(m: Node2D) -> void:
+	_ls_load()
+	muted = bool(ls_get("furo_muto", false))
+	if not suono: suono = load("res://scripts/Suono.gd").new(); suono.name = "Suono"; m.add_child(suono); suono.muto = muted
+	_q_init(); _dr(); _sc(); _intro_pronta = true
+	boot_open = true; menu_aperto = false; paused = true
+## a mappa caricata: avvio() della storia riapre il menu; qui si rimette dov'era il giocatore (schermata iniziale, intro o menu)
+func avvio() -> void:
+	var b := boot_open; var m := menu_aperto
+	super()
+	if b: menu_aperto = false; boot_open = true; paused = true; drone_stop()
+	elif intro_attiva: menu_aperto = m; drone_stop()
+	else: menu_aperto = true
 func boot_tocca() -> void:
 	boot_open = false
 	if str(ls_get(INTRO_KEY, "")) == "1": show_menu()
@@ -975,6 +989,7 @@ func intro_draw_screen(x: Ctx, w: float, h: float, hud) -> void:
 		hud.rr(r, 17, "rgba(16,19,24,.74)", "rgba(255,255,255,.16)"); hud.t("Salta ›", r.get_center().x, r.get_center().y, "700 13px Rubik", "#f6f1e4", 1, 1)
 		hud.hit(r, func(_p) -> void: end_intro(true))
 var boot_logo: Texture2D
+var _detto := false
 func _boot(x: Ctx, w: float, h: float, hud) -> void:
 	var g := Ctx.radial(w / 2, h * .38, 0, w / 2, h * .38, maxf(w, h) * .62)
 	g.add_color_stop(0, "#5a2410"); g.add_color_stop(.45, "#2a0f08"); g.add_color_stop(.8, "#0b0606"); g.add_color_stop(1, "#0b0606")
@@ -986,11 +1001,12 @@ func _boot(x: Ctx, w: float, h: float, hud) -> void:
 	if boot_logo: x.draw_image(boot_logo, w / 2 - lw / 2, y, lw, lw)
 	y += lw + 6
 	hud.t("O T H I E R I", w / 2, y + 9, "700 15px Rubik", "#f2c58a", 1, 1); y += 18 + 22
-	var pronto := loaded and SC.size() > 0 and not dyn.is_empty()
+	var pronto := _intro_pronta and SC.size() > 0
 	x.global_alpha = .35 + .65 * (.5 + .5 * cos(Time.get_ticks_msec() / 1000.0 * TAU / 1.4))
 	hud.t("Tocca per iniziare" if pronto else "Caricamento della mappa…", w / 2, y + 12, "700 18px Rubik", "#f6f1e4", 1, 1); x.global_alpha = 1
 	y += 30; hud.t("Meglio con l'audio acceso", w / 2, y + 8, "13px Rubik", "#b9b2a2", 1, 1)
 	if pronto: hud.hit(Rect2(0, 0, w, h), func(_p) -> void: boot_tocca())
+	if pronto and not _detto: _detto = true; print("G: \"Tocca per iniziare\" a %d ms dall'apertura" % Time.get_ticks_msec())
 
 # ------------------------------------------------------------------ prove: --intro=<s> salta a quell'istante (introSeek), --boot lascia la schermata iniziale
 func debug_prepara(a: Dictionary) -> void:

@@ -867,7 +867,7 @@ var suono: AudioStreamPlayer
 func attach_moduli() -> void:
 	super()
 	_stk(); _stops()
-	suono = load("res://scripts/Suono.gd").new(); suono.name = "Suono"; mondo.add_child(suono); suono.muto = muted
+	if not suono: suono = load("res://scripts/Suono.gd").new(); suono.name = "Suono"; mondo.add_child(suono); suono.muto = muted
 func draw_sticker(x: Ctx, s: Dictionary, i: int) -> void:
 	var p := .5 + .5 * sin(time * 4 + i); var d := Vector2(s.x - player.x, s.y - player.y).length()
 	if d > 320: return

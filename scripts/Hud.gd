@@ -103,7 +103,7 @@ func _ridisegna() -> void:
 		if not _nome_vis: nome_edit.release_focus()
 func _disegna() -> void:
 	if not G.loaded:
-		if G.boot_open: _menu()  # schermata iniziale mentre la mappa si carica
+		if G.menu_on(): _menu()  # schermata iniziale, intro e menu mentre la mappa si carica
 		return
 	if G.menu_on(): _menu(); return
 	if G.started:
@@ -709,6 +709,7 @@ func _menu() -> void:
 	var bw := minf(W * .84, 330.0)
 	var labels: Array = [["Nuova partita", func(_p) -> void: G.menu_nuova(), true]]
 	if G.load_save(): labels.append(["Continua", func(_p) -> void: G.menu_continua(), false])
+	if not G.loaded: labels = [["Caricamento della mappa…", func(_p) -> void: pass, true]]  # si gioca appena la mappa è pronta
 	labels.append(["Rivedi l'intro", func(_p) -> void: G.rivedi_intro(), false])
 	labels.append(["Comandi", func(_p) -> void: G.help_open = true, false])
 	labels.append(["Audio: " + ("no" if G.muted else "sì"), func(_p) -> void: G.set_muto(not G.muted), false])

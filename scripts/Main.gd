@@ -8,7 +8,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_resize)
 	# la mappa si legge in un thread mentre si vede la schermata iniziale (sul telefono ci vogliono secondi)
 	G.attach_base(mondo)
-	G.boot_open = true
+	G.prima_della_mappa(mondo)  # salvataggi, audio e intro: la schermata iniziale è subito toccabile
 	_t0 = Time.get_ticks_msec(); print("Main: _ready a %d ms dall'apertura" % _t0)
 	_carico = WorkerThreadPool.add_task(func() -> void: G.carica(); G._prepara_blocchi(), true, "mappa")
 var _carico := -1

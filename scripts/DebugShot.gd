@@ -32,7 +32,11 @@ func _ready() -> void:
 	_attesa = int(_args.get("wait", "90"))
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 
+var _toccato := false
 func _process(dt: float) -> void:
+	# --tocca: tocca "Tocca per iniziare" appena compare, prima che la mappa sia pronta (prova dell'avvio anticipato)
+	if _args.has("tocca") and not _toccato and G.boot_open and G._intro_pronta:
+		_toccato = true; G.boot_tocca(); print("DebugShot: toccato prima della mappa (caricata: %s)" % G.loaded)
 	if not G.loaded or G.tele == null or G.dyn.is_empty(): return
 	_frame += 1
 	if _frame == 2:
@@ -74,6 +78,7 @@ func _process(dt: float) -> void:
 		var n: int = maxi(1, G.prof[2])
 		if _args.has("atlante"): G.rit_atlas.get_texture().get_image().save_png(_args.atlante)
 		print("DebugShot: update %.1f ms · render %.1f ms per fotogramma · %d fotogrammi oltre 25 ms" % [G.prof[0] / 1000.0 / n, G.prof[1] / 1000.0 / n, _picchi])
+		print("DebugShot: stato boot=%s intro=%s (t=%.1f s, scena %d) menu=%s partita=%s" % [G.boot_open, G.intro_attiva, G.intro_t, G.IV.k, G.menu_aperto, G.started])
 		print("DebugShot: GPU %.1f ms · CPU del disegno (motore) %.1f ms" % [_gpu / maxi(1, _ng), _cpur / maxi(1, _ng)])
 		for k in G.pp: print("  %s %.2f ms" % [k, G.pp[k] / 1000.0 / n])
 		get_tree().quit()
