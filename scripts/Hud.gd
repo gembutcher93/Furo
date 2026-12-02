@@ -34,6 +34,9 @@ var stemma: Texture2D
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_it_mini = RenderingServer.canvas_item_create()
+	RenderingServer.canvas_item_set_parent(_it_mini, get_canvas_item())
+	xm = Ctx.new(_it_mini)
 	_it = RenderingServer.canvas_item_create()
 	RenderingServer.canvas_item_set_parent(_it, get_canvas_item())
 	x = Ctx.new(_it)
@@ -71,35 +74,55 @@ func _area() -> void:
 	ins = Vector4(maxf(0, sa.position.x) * k, maxf(0, sa.position.y) * k, maxf(0, ws.x - sa.end.x) * k, maxf(0, ws.y - sa.end.y) * k)
 	if not DisplayServer.is_touchscreen_available(): ins = Vector4.ZERO
 
+## L'HUD di gioco si ridisegna a 30 Hz: un fotogramma il resto dell'HUD, quello dopo la minimappa (su un suo elemento sotto).
+## Menu, intro e schermata iniziale restano a 60. Toccare funziona sempre: le zone restano quelle dell'ultimo disegno.
+var hud_us := 0
+var _fase := 0
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
-	_hud_process(dt)
-	G.pp["hud"] = G.pp.get("hud", 0) + Time.get_ticks_usec() - t0
-	hud_us = Time.get_ticks_usec() - t0
-var hud_us := 0
-func _hud_process(dt: float) -> void:
 	_t += dt
+	var lento: bool = G.loaded and G.started and not G.menu_on()
+	_fase = (_fase + 1) % 2 if lento else 0
+	if _fase == 0: _ridisegna()
+	else: _disegna_mini()
+	_alza_per_tastiera()
+	if dbg_on: _campiona()
+	hud_us = Time.get_ticks_usec() - t0
+	G.pp["hud"] = G.pp.get("hud", 0) + hud_us
+func _ridisegna() -> void:
 	W = size.x; H = size.y; _area()
 	G.bW = W; G.bH = H
 	RenderingServer.canvas_item_clear(_it); x.reset(); hits.clear()
-	_nome_vis = false
+	_nome_vis = false; _mini_on = false
 	_disegna()
-	var f0 := Time.get_ticks_usec(); x.flush(); G.pp["h_flush"] = G.pp.get("h_flush", 0) + Time.get_ticks_usec() - f0
+	x.flush()
+	if not _mini_on: RenderingServer.canvas_item_clear(_it_mini)
 	# il campo del nome si mostra/nasconde solo quando cambia: nasconderlo toglie il fuoco e Android chiude la tastiera
 	if nome_edit.visible != _nome_vis:
 		nome_edit.visible = _nome_vis
 		if not _nome_vis: nome_edit.release_focus()
-	_alza_per_tastiera()
 func _disegna() -> void:
 	if not G.loaded:
 		if G.boot_open: _menu()  # schermata iniziale mentre la mappa si carica
 		return
 	if G.menu_on(): _menu(); return
 	if G.started:
-		var a := Time.get_ticks_usec(); _schermo(); var b := Time.get_ticks_usec(); G.pp["h_schermo"] = G.pp.get("h_schermo", 0) + b - a
-		_hud(); a = Time.get_ticks_usec(); G.pp["h_hud"] = G.pp.get("h_hud", 0) + a - b
-	var c := Time.get_ticks_usec(); _sovrapposti(); G.pp["h_sovr"] = G.pp.get("h_sovr", 0) + Time.get_ticks_usec() - c
+		_schermo()
+		_hud()
+	_sovrapposti()
 	_versione()
+
+var _it_mini: RID
+var xm: Ctx
+var _mini_on := false
+var _mini_r := Rect2()
+func _disegna_mini() -> void:
+	RenderingServer.canvas_item_clear(_it_mini); xm.reset()
+	if not _mini_on: return
+	var mr := _mini_r
+	xm.save(); xm.begin_path(); xm.round_rect(mr.position.x, mr.position.y, mr.size.x, mr.size.y, 14); xm.clip()
+	xm.translate(mr.position.x, mr.position.y); G.draw_mini(xm, mr.size.x); xm.restore()
+	xm.flush()
 
 # ------------------------------------------------------------------ pannello di debug: 5 tocchi veloci sulla versione in basso a sinistra
 var dbg_on := false
@@ -117,8 +140,6 @@ func _versione() -> void:
 			RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), dbg_on))
 	if not dbg_on: return
 	var ora := Time.get_ticks_msec()
-	_campioni.append([ora, get_process_delta_time() * 1000.0, G.ultimo_us.x, G.ultimo_us.y, hud_us])
-	while _campioni.size() and ora - _campioni[0][0] > 2000: _campioni.pop_front()
 	var med := 0.0; var peg := 0.0; var up := 0.0; var re := 0.0; var hu := 0.0
 	for c in _campioni: med += c[1]; peg = maxf(peg, c[1]); up += c[2]; re += c[3]; hu += c[4]
 	var n := maxf(1, _campioni.size()); med /= n; up /= n * 1000.0; re /= n * 1000.0; hu /= n * 1000.0
@@ -134,6 +155,11 @@ func _versione() -> void:
 	var pr := Rect2(ins.x + 10, H - ins.w - 30 - righe.size() * 15 - 10, 230, righe.size() * 15 + 10)
 	rr(pr, 8, "rgba(0,0,0,.7)")
 	for i in righe.size(): t(righe[i], pr.position.x + 8, pr.position.y + 5 + i * 15 + 7, "600 11px Rubik", "#7be38f", 0, 1)
+
+func _campiona() -> void:
+	var ora := Time.get_ticks_msec()
+	_campioni.append([ora, get_process_delta_time() * 1000.0, G.ultimo_us.x, G.ultimo_us.y, hud_us])
+	while _campioni.size() and ora - _campioni[0][0] > 2000: _campioni.pop_front()
 
 var _nome_vis := false
 var _nome_rect := Rect2()
@@ -320,12 +346,11 @@ func _hud() -> void:
 		t(G.weapon_label(), px + 9, yy + 14, "700 12px Rubik", SUN, 0, 0)
 	hit(r, func(_p) -> void: tl_open = not tl_open; G.sfx("tick"))
 	# obiettivo
-	var o0 := Time.get_ticks_usec(); _obiettivo(px, py + (150.0 if tl_open else 84.0) - 10 + 10); G.pp["h_obiet"] = G.pp.get("h_obiet", 0) + Time.get_ticks_usec() - o0
+	_obiettivo(px, py + (150.0 if tl_open else 84.0) - 10 + 10)
 	# minimappa
 	if not inside:
 		var mr := Rect2(W - ins.z - 10 - 118, 10 + ins.y, 118, 118)
-		x.save(); x.begin_path(); x.round_rect(mr.position.x, mr.position.y, 118, 118, 14); x.clip()
-		var m0 := Time.get_ticks_usec(); x.translate(mr.position.x, mr.position.y); G.draw_mini(x, 118); x.restore(); G.pp["h_mini"] = G.pp.get("h_mini", 0) + Time.get_ticks_usec() - m0
+		_mini_on = true; _mini_r = mr  # la minimappa si disegna nel fotogramma dopo, sul suo elemento
 		rr(mr, 14, null, "rgba(255,255,255,.35)", 2)
 		hit(mr, func(_p) -> void: G.toggle_big())
 	# zaino, pausa, zoom

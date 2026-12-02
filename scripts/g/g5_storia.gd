@@ -337,6 +337,13 @@ func begin_game(step: int, pos = null) -> void:
 	go_step(step)
 	cur_district = district_at(player.x, player.y); show_district(cur_district)
 	if step == 0: banner(player.name, "Ozieri, Logudoro", 2600)
+## mentre intro e menu coprono lo schermo: prepara i blocchi dove si comincerà (nuova partita e partita salvata)
+func prepara_partenza() -> void:
+	var z: float = base_z * 1.3
+	if not prepara_intorno(SPAWN.x, SPAWN.y, z): return
+	var s = load_save()
+	if s and s.get("pos") is Dictionary and float(s.pos.get("x", 0)) > 0: prepara_intorno(float(s.pos.x), float(s.pos.y), z)
+	else: prepara_intorno(STUDIO.x + 40, STUDIO.y + 40, z)
 func set_pause(v: bool) -> void:
 	if not started: return
 	pause_open = v; pause_msg = ""

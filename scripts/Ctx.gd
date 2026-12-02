@@ -24,6 +24,7 @@ var _font_size := 10.0
 var _fill: Variant = Color.BLACK
 var _stroke: Variant = Color.BLACK
 var _clip: Array = []   # poligoni (spazio dell'elemento); vuoto = niente ritaglio
+var _clip_info := {}    # accelerazione del ritaglio (un solo poligono): rettangolo interno se convesso, griglia di celle interne se no
 var _stack: Array = []
 var _subs: Array = []    # [PackedVector2Array, chiuso]
 var _cur := PackedVector2Array()
@@ -46,8 +47,9 @@ func _init(target: RID = RID()) -> void:
 
 # ---------------------------------------------------------------- colori CSS
 static var _cols := {}
+static var _cols_m := Mutex.new()  # le aree dipinte si calcolano anche nei thread
 static func col(s: String) -> Color:
-	var c: Variant = _cols.get(s)
+	_cols_m.lock(); var c: Variant = _cols.get(s); _cols_m.unlock()
 	if c != null: return c
 	var r := Color.BLACK
 	var x := s.strip_edges()
@@ -63,7 +65,7 @@ static func col(s: String) -> Color:
 		r = _hsl(float(p[0]) / 360.0, float(p[1]) / 100.0, float(p[2]) / 100.0, float(p[3]) if p.size() > 3 else 1.0)
 	elif x == "transparent": r = Color(0, 0, 0, 0)
 	else: r = Color.from_string(x, Color.BLACK)
-	_cols[s] = r
+	_cols_m.lock(); _cols[s] = r; _cols_m.unlock()
 	return r
 
 static func _hsl(h: float, s: float, l: float, a: float) -> Color:
@@ -88,21 +90,21 @@ static func shade(hex: Variant, a: float) -> Color:
 ## stato iniziale di un canvas nuovo
 func reset() -> void:
 	t = Transform2D.IDENTITY; _fill = Color.BLACK; _stroke = Color.BLACK; line_width = 1.0; line_cap = 0; line_join = 0
-	global_alpha = 1.0; dash = PackedFloat32Array(); dash_offset = 0.0; text_align = 0; text_baseline = 0; _clip = []; _stack.clear(); lighter = false
+	global_alpha = 1.0; dash = PackedFloat32Array(); dash_offset = 0.0; text_align = 0; text_baseline = 0; _clip = []; _clip_info = {}; _stack.clear(); lighter = false
 	_keep.clear()
 	for c in _figli: RenderingServer.canvas_item_clear(c[0])
 	_fi = -1
 	begin_path()
 
 func save() -> void:
-	_stack.append([t, _fill, _stroke, line_width, line_cap, line_join, global_alpha, dash, dash_offset, _font, _font_size, text_align, text_baseline, _clip, lighter])
+	_stack.append([t, _fill, _stroke, line_width, line_cap, line_join, global_alpha, dash, dash_offset, _font, _font_size, text_align, text_baseline, _clip, lighter, _clip_info])
 
 func restore() -> void:
 	if _stack.is_empty(): return
 	var s: Array = _stack.pop_back()
 	t = s[0]; _fill = s[1]; _stroke = s[2]; line_width = s[3]; line_cap = s[4]; line_join = s[5]
 	global_alpha = s[6]; dash = s[7]; dash_offset = s[8]; _font = s[9]; _font_size = s[10]
-	text_align = s[11]; text_baseline = s[12]; _clip = s[13]; lighter = s[14]
+	text_align = s[11]; text_baseline = s[12]; _clip = s[13]; lighter = s[14]; _clip_info = s[15]
 
 func translate(x: float, y: float) -> void: t = t.translated_local(Vector2(x, y))
 func rotate(a: float) -> void: t = t * Transform2D(a, Vector2.ZERO)
@@ -266,9 +268,28 @@ func _tri(tgt: RID, pts: PackedVector2Array, idx: PackedInt32Array, c: Color, uv
 		_bu.append_array(uvs)
 	for i in idx: _bi.append(i + base)
 
+## registra = true: flush() non chiama il RenderingServer ma tiene i triangoli (per disegnare in un thread);
+## riproduci() li manda poi dal thread principale
+var registra := false
+var registrati: Array = []
+## off: trasformazione aggiunta davanti (per spostare il disegno in una cella dell'atlante); tgt: elemento dove mandarli
+func riproduci(off := Transform2D.IDENTITY, tgt := RID()) -> void:
+	for r in registrati:
+		var it: RID = tgt if tgt.is_valid() else r[0]
+		if off != Transform2D.IDENTITY: RenderingServer.canvas_item_add_set_transform(it, off)
+		if r.size() > 6:
+			var tx: Texture2D = (r[6] as Grad)._texture(); _keep.append(tx)
+			RenderingServer.canvas_item_add_triangle_array(it, r[1], r[2], r[3], r[4], PackedInt32Array(), PackedFloat32Array(), tx.get_rid())
+		elif r[5].is_valid(): RenderingServer.canvas_item_add_triangle_array(it, r[1], r[2], r[3], r[4], PackedInt32Array(), PackedFloat32Array(), r[5])
+		else: RenderingServer.canvas_item_add_triangle_array(it, r[1], r[2], r[3])
+		if off != Transform2D.IDENTITY: RenderingServer.canvas_item_add_set_transform(it, Transform2D.IDENTITY)
+	registrati.clear()
+
 ## manda al RenderingServer i triangoli accumulati
 func flush() -> void:
-	if _bi.size() > 0 and _btgt.is_valid():
+	if registra:
+		if _bi.size() > 0 and _btgt.is_valid(): registrati.append([_btgt, _bi, _bp, _bc, _bu, _btex])
+	elif _bi.size() > 0 and _btgt.is_valid():
 		if _btex.is_valid(): RenderingServer.canvas_item_add_triangle_array(_btgt, _bi, _bp, _bc, _bu, PackedInt32Array(), PackedFloat32Array(), _btex)
 		else: RenderingServer.canvas_item_add_triangle_array(_btgt, _bi, _bp, _bc)
 	_bp = PackedVector2Array(); _bc = PackedColorArray(); _bu = PackedVector2Array(); _bi = PackedInt32Array(); _btex = RID(); _buv = false
@@ -288,10 +309,11 @@ func _target() -> RID:
 
 func _fill_poly(p: PackedVector2Array, style: Variant, convex := false) -> void:
 	var polys: Array
-	if _clip.is_empty(): polys = [p]
+	var pb := Rect2() if _clip.is_empty() else _bbox(p)
+	var libero := _clip.is_empty() or _nel_clip(pb)
+	if libero: polys = [p]
 	else:
 		polys = []
-		var pb := _bbox(p)
 		for c: PackedVector2Array in _clip:
 			var cb := _bbox(c)
 			if not pb.intersects(cb): continue
@@ -299,7 +321,7 @@ func _fill_poly(p: PackedVector2Array, style: Variant, convex := false) -> void:
 			else: polys.append_array(Geometry2D.intersect_polygons(p, c))
 	for q: PackedVector2Array in polys:
 		var idx: PackedInt32Array
-		if convex and q.size() == 4 and _clip.is_empty(): idx = PackedInt32Array([0, 1, 2, 0, 2, 3])
+		if convex and q.size() == 4 and libero: idx = PackedInt32Array([0, 1, 2, 0, 2, 3])
 		else:
 			if q.size() > 2 and q[0].distance_squared_to(q[q.size() - 1]) < 0.0001: q = _dedup(q)
 			idx = _triangola(q)
@@ -350,6 +372,13 @@ func _emit(pts: PackedVector2Array, idx: PackedInt32Array, style: Variant) -> vo
 		return
 	var inv := t.affine_inverse()
 	var uvs := PackedVector2Array(); uvs.resize(pts.size())
+	if registra and style is Grad:
+		# nei thread le texture delle sfumature non si possono creare (vengono bianche): si crea al momento di riprodurre
+		(style as Grad).uv_coords(pts, inv, uvs)
+		flush()
+		var c2 := Color(tint.r, tint.g, tint.b, global_alpha); var cols := PackedColorArray(); cols.resize(pts.size()); cols.fill(c2)
+		registrati.append([tgt, idx, pts, cols, uvs, RID(), style])
+		return
 	var tex: Texture2D = style.uv(pts, inv, uvs)
 	if _keep.is_empty() or _keep[_keep.size() - 1] != style: _keep.append(style)  # la texture deve vivere finché il disegno resta
 	_tri(tgt, pts, idx, Color(tint.r, tint.g, tint.b, global_alpha), uvs, tex.get_rid())
@@ -384,7 +413,7 @@ func _stroke_poly(p: PackedVector2Array, closed: bool) -> void:
 		lines = _dashes(q, _scale())
 		closed = false
 	else: lines = [p]
-	if not _clip.is_empty():
+	if not _clip.is_empty() and not _nel_clip(_bbox(p).grow(w)):
 		var cl: Array = []
 		for l: PackedVector2Array in lines:
 			var l2 := l
@@ -547,7 +576,7 @@ func _dashes(p: PackedVector2Array, sc: float) -> Array:
 
 # ---------------------------------------------------------------- forme veloci
 func circle(x: float, y: float, r: float) -> void:
-	if not _clip.is_empty() or not (_fill is Color):
+	if (not _clip.is_empty() and not _nel_clip(Rect2(t * Vector2(x, y), Vector2.ZERO).grow(r * _scale() + 1))) or not (_fill is Color):
 		begin_path(); arc(x, y, r, 0, TAU); fill(); return
 	var c: Color = _fill; c.a *= global_alpha
 	if c.a <= 0.002 or r <= 0: return
@@ -572,6 +601,74 @@ func clip() -> void:
 			for b in polys: out.append_array(Geometry2D.intersect_polygons(a, b))
 		_clip = out
 	if _clip.is_empty(): _clip = [PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])]
+	_clip_info = {poly = _clip[0], q = 0} if _clip.size() == 1 else {}
+
+## r (spazio dell'elemento) sta tutto dentro il ritaglio? Se sì si disegna senza ritagliare: stesso risultato, molto meno lavoro.
+## Poligono convesso: rettangolo interno. Non convesso: dopo 48 domande si fa una griglia 48×48 di celle sicuramente interne
+## (centro dentro e nessun lato vicino); le celle toccate da un lato e le loro vicine restano "da ritagliare".
+func _nel_clip(r: Rect2) -> bool:
+	if _clip_info.is_empty(): return false
+	var I := _clip_info
+	if not I.has("in"): I.in = _dentro_rett(I.poly)
+	var ri: Rect2 = I.in
+	if ri.has_area(): return ri.encloses(r)
+	I.q += 1
+	if I.q < 48: return false
+	if not I.has("g"): _griglia_clip(I)
+	var g: PackedByteArray = I.g
+	if g.is_empty(): return false
+	var o: Vector2 = I.o; var c: float = I.c; var nx: int = I.nx; var ny: int = I.ny
+	var x0 := floori((r.position.x - o.x) / c); var x1 := floori((r.end.x - o.x) / c)
+	var y0 := floori((r.position.y - o.y) / c); var y1 := floori((r.end.y - o.y) / c)
+	if x0 < 0 or y0 < 0 or x1 >= nx or y1 >= ny: return false
+	if (x1 - x0 + 1) * (y1 - y0 + 1) > 16: return false
+	for yy in range(y0, y1 + 1):
+		for xx in range(x0, x1 + 1):
+			if g[yy * nx + xx] == 0: return false
+	return true
+static func _griglia_clip(I: Dictionary) -> void:
+	var p: PackedVector2Array = I.poly
+	var bb := _bbox(p)
+	var n := 48
+	var c := maxf(bb.size.x, bb.size.y) / n
+	if c <= 0: I.g = PackedByteArray(); return
+	var nx := ceili(bb.size.x / c) + 1; var ny := ceili(bb.size.y / c) + 1
+	var bordo := PackedByteArray(); bordo.resize(nx * ny)
+	var m := p.size()
+	for i in m:
+		var a := p[i]; var b := p[(i + 1) % m]
+		var passi := maxi(1, ceili(a.distance_to(b) / (c * 0.25)))
+		for k in passi + 1:
+			var q := a.lerp(b, float(k) / passi)
+			var cx := floori((q.x - bb.position.x) / c); var cy := floori((q.y - bb.position.y) / c)
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var xx := cx + dx; var yy := cy + dy
+					if xx >= 0 and yy >= 0 and xx < nx and yy < ny: bordo[yy * nx + xx] = 1
+	var g := PackedByteArray(); g.resize(nx * ny)
+	for yy in ny:
+		for xx in nx:
+			if bordo[yy * nx + xx] == 0 and Geometry2D.is_point_in_polygon(bb.position + Vector2((xx + .5) * c, (yy + .5) * c), p): g[yy * nx + xx] = 1
+	I.g = g; I.o = bb.position; I.c = c; I.nx = nx; I.ny = ny
+## il rettangolo più grande (centrato nel riquadro) tutto dentro un poligono convesso; vuoto se non è convesso
+static func _dentro_rett(c: PackedVector2Array) -> Rect2:
+	var n := c.size()
+	if n < 3: return Rect2()
+	var segno := 0.0
+	for i in n:
+		var a := c[i]; var b := c[(i + 1) % n]; var d := c[(i + 2) % n]
+		var cr := (b - a).cross(d - b)
+		if absf(cr) < 1e-9: continue
+		if segno == 0: segno = signf(cr)
+		elif signf(cr) != segno: return Rect2()
+	var bb := _bbox(c)
+	var k := 0.0; var passo := maxf(0.5, minf(bb.size.x, bb.size.y) / 64)
+	while k < minf(bb.size.x, bb.size.y) / 2:
+		var r := bb.grow(-k)
+		if Geometry2D.is_point_in_polygon(r.position, c) and Geometry2D.is_point_in_polygon(r.end, c) and Geometry2D.is_point_in_polygon(Vector2(r.end.x, r.position.y), c) and Geometry2D.is_point_in_polygon(Vector2(r.position.x, r.end.y), c):
+			return r.grow(-0.01)
+		k += passo
+	return Rect2()
 
 func clip_path(p: PackedVector2Array) -> void:
 	path(p, true); clip()
@@ -579,6 +676,7 @@ func clip_path(p: PackedVector2Array) -> void:
 # ---------------------------------------------------------------- immagini
 func draw_image(tex: Texture2D, dx: float, dy: float, dw := -1.0, dh := -1.0) -> void:
 	if tex == null: return
+	if registra: push_error("Ctx: draw_image in modo registra"); return
 	if dw < 0: dw = tex.get_width(); dh = tex.get_height()
 	flush()
 	RenderingServer.canvas_item_add_set_transform(_target(), t)
@@ -634,6 +732,7 @@ func measure_text(s: String) -> float:
 	return _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * _font_size / px
 
 func fill_text(s: String, x: float, y: float) -> void:
+	if registra: push_error("Ctx: fill_text in modo registra"); return
 	if _font == null: font("10px Rubik")
 	var c: Color = _fill if _fill is Color else Color.WHITE
 	c.a *= global_alpha
@@ -696,9 +795,12 @@ class Grad:
 		for s in stops: k += "|%.3f:%s" % [s[0], (s[1] as Color).to_html()]
 		return k
 
+	static var _tex_m := Mutex.new()  # le persone si dipingono anche nei thread
 	func _texture() -> Texture2D:
 		var k := _key()
+		_tex_m.lock()
 		var tx: Texture2D = _tex.get(k)
+		_tex_m.unlock()
 		if tx: return tx
 		var img: Image
 		if radial:
@@ -717,11 +819,14 @@ class Grad:
 		ct.diffuse_texture = ImageTexture.create_from_image(img)
 		ct.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		ct.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
-		_tex[k] = ct
+		_tex_m.lock(); _tex[k] = ct; _tex_m.unlock()
 		return ct
 
 	## coordinate di texture per i punti (spazio elemento); inv = da elemento a spazio utente
 	func uv(pts: PackedVector2Array, inv: Transform2D, uvs: PackedVector2Array) -> Texture2D:
+		uv_coords(pts, inv, uvs)
+		return _texture()
+	func uv_coords(pts: PackedVector2Array, inv: Transform2D, uvs: PackedVector2Array) -> void:
 		if radial:
 			for i in pts.size():
 				var u := (inv * pts[i] - a) / (4.0 * r1)
@@ -732,7 +837,6 @@ class Grad:
 			for i in pts.size():
 				var tt := (inv * pts[i] - a).dot(d) / l2
 				uvs[i] = Vector2((tt + 2.0) / 5.0, 0.5)
-		return _texture()
 
 
 class Pat:

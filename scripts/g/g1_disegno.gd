@@ -10,7 +10,7 @@ const SPR_M := 24.0
 const LW := "rgba(255,255,255,.88)"
 
 enum {Z_TERRENO = -100, Z_AREE = -90, Z_TE = -89, Z_ACQUE = -88, Z_MARC = -87, Z_CORDOLO = -86, Z_ASF = -85, Z_STRISCE = -76, Z_FERR = -75,
-	Z_SOTTO = -70, Z_PONTI = -69, Z_MEZZO = -68, Z_OMBRE = -60, Z_TETTI = -59, Z_TETTI_DIN = -58, Z_TAGLI = -57, Z_TETTOIE = -56,
+	Z_PAV = -71, Z_SOTTO = -70, Z_PONTI = -69, Z_MEZZO = -68, Z_OMBRE = -60, Z_TETTI = -59, Z_TETTI_DIN = -58, Z_TAGLI = -57, Z_TETTOIE = -56,
 	Z_ANIMALI = -55, Z_CHIOMA = -54, Z_TRONCHI = -53, Z_RILIEVO = -52, Z_GIOCATORE = -51, Z_ETICHETTE = -50}
 
 var mondo: Node2D
@@ -35,7 +35,7 @@ func attach_base(m: Node2D) -> void:
 	tele = Node.new(); tele.name = "Tele"; m.add_child(tele)
 func attach(m: Node2D) -> void:
 	if tele == null: attach_base(m)
-	for z in [Z_TERRENO, Z_AREE, Z_TE, Z_ACQUE, Z_MARC, Z_CORDOLO] + range(Z_ASF, Z_ASF + 8) + [Z_STRISCE, Z_FERR, Z_SOTTO, Z_PONTI, Z_MEZZO, Z_OMBRE, Z_TETTI, Z_TETTI_DIN, Z_TAGLI, Z_TETTOIE, Z_ANIMALI, Z_CHIOMA, Z_TRONCHI, Z_RILIEVO, Z_GIOCATORE, Z_ETICHETTE]:
+	for z in [Z_TERRENO, Z_AREE, Z_TE, Z_ACQUE, Z_MARC, Z_CORDOLO] + range(Z_ASF, Z_ASF + 8) + [Z_STRISCE, Z_FERR, Z_PAV, Z_SOTTO, Z_PONTI, Z_MEZZO, Z_OMBRE, Z_TETTI, Z_TETTI_DIN, Z_TAGLI, Z_TETTOIE, Z_ANIMALI, Z_CHIOMA, Z_TRONCHI, Z_RILIEVO, Z_GIOCATORE, Z_ETICHETTE]:
 		var n: Node2D
 		n = Node2D.new()
 		if z == Z_CHIOMA:
@@ -262,45 +262,84 @@ func _chiudi_ctx() -> void:
 	for x: Ctx in _ctx_aperti: x.flush()
 	_ctx_aperti.clear()
 
-func build_block(k: int) -> void:
-	var items: Array = []
+## un blocco diventa una lista di lavori piccoli (un'area, una strada, un tetto), eseguiti in ordine:
+## tutti subito se il blocco è già in vista, altrimenti pochi millisecondi per fotogramma (niente picchi)
+func lavori_blocco(k: int) -> Dictionary:
+	var items: Array = []; var J: Array = []
 	var B: Dictionary = blk_feats.get(k, {})
-	if B.is_empty(): blk_items[k] = items; return
+	if B.is_empty(): return {items = items, jobs = J, ctxs = [], i = 0, attese = []}
 	var aree: Array = B.aree.duplicate()
 	aree.sort_custom(func(a: F, b: F) -> bool:
 		if a.o != b.o: return a.o < b.o
 		return (a.bb[2] - a.bb[0]) * (a.bb[3] - a.bb[1]) > (b.bb[2] - b.bb[0]) * (b.bb[3] - b.bb[1]))
+	var attese: Array = []
 	if aree.size():
 		var x := _item(Z_AREE, items)
-		for f in aree: _draw_area_static(x, f)
+		for f: F in aree:
+			if _area_dipinta(f):
+				# elemento suo, calcolato in un thread; le aree dopo vanno su un elemento nuovo (l'ordine resta quello della web app)
+				var xd := _item(Z_AREE, items); var st := {f = f, x = xd, id = -1}
+				attese.append(st)
+				J.append(_avvia_area.bind(st))
+				x = _item(Z_AREE, items)
+			else: J.append(_draw_area_static.bind(x, f))
 	if B.te.size():
 		var x := _item(Z_TE, items)
 		for t: F in B.te:
-			if t.fuel: draw_fuel_floor(x, t)
-			elif t.tables.size():
-				for tb in t.tables: _draw_table(x, tb[0], tb[1])
+			J.append(func() -> void:
+				if t.fuel: draw_fuel_floor(x, t)
+				elif t.tables.size():
+					for tb in t.tables: _draw_table(x, tb[0], tb[1]))
 	if B.acque.size():
 		var x := _item(Z_ACQUE, items)
-		for f in B.acque: draw_water(x, f)
-	if B.strade.size(): _draw_roads(B.strade, items)
+		for f in B.acque: J.append(draw_water.bind(x, f))
+	if B.strade.size(): _draw_roads(B.strade, items, J)
 	if B.ferrovie.size():
 		var x := _item(Z_FERR, items)
-		for f in B.ferrovie: draw_rail(x, f)
+		for f in B.ferrovie: J.append(draw_rail.bind(x, f))
 	if B.edifici.size():
 		var xs := _item(Z_OMBRE, items); var xr := _item(Z_TETTI, items)
 		xs.fill_style = "rgba(0,0,0,.28)"; xs.translate(12, 16)
 		for f: F in B.edifici:
 			if f.por: continue
-			xs.fill_path(f.pv)
-			draw_roof(xr, f)
+			J.append(func() -> void: xs.fill_path(f.pv); draw_roof(xr, f))
 	var cuts: Array = []
 	for f: F in B.strade:
 		if f.cut: cuts.append(f)
 	if cuts.size():
 		var x := _item(Z_TAGLI, items)
-		for f: F in cuts: draw_cut(x, f)
-	_chiudi_ctx()
-	blk_items[k] = items
+		for f: F in cuts: J.append(draw_cut.bind(x, f))
+	var ctxs := _ctx_aperti; _ctx_aperti = []
+	return {items = items, jobs = J, ctxs = ctxs, i = 0, attese = attese}
+## esegue i lavori fino al limite di tempo (in µs, 0 = tutti); true quando il blocco è finito
+func _lavora(L: Dictionary, fino: int) -> bool:
+	var J: Array = L.jobs
+	while L.i < J.size():
+		(J[L.i] as Callable).call(); L.i += 1
+		if fino > 0 and Time.get_ticks_usec() > fino: break
+	if L.i < J.size(): return false
+	for st: Dictionary in L.attese:
+		if st.id < 0: continue
+		if fino > 0 and not WorkerThreadPool.is_task_completed(st.id): return false
+		WorkerThreadPool.wait_for_task_completion(st.id); st.id = -1
+		(st.c as Ctx).riproduci()
+	L.attese = []
+	for x: Ctx in L.ctxs: x.flush()
+	return true
+## aree con il disegno della web app (piazze, giardini, parcheggi, cimiteri, campi...): sono le più pesanti (fino a 150 ms
+## sul PC per un giardino grande), quindi si calcolano in un thread. La piscina usa una sfumatura (texture): resta qui.
+func _area_dipinta(f: F) -> bool:
+	if not f.obb_done: obb_of(f)
+	if f.kind == null: f.kind = area_kind(f)
+	if f.kind == null: f.kind = false
+	return f.kind is String and f.kind != "piscina"
+func _avvia_area(st: Dictionary) -> void:
+	var f: F = st.f
+	if f.pv.is_empty(): f.pv = to_v2(f.p)
+	var c := Ctx.new((st.x as Ctx).item); c.registra = true; st.c = c
+	st.id = WorkerThreadPool.add_task(func() -> void: _draw_area_static(c, f); c.flush(), false, "area")
+func build_block(k: int) -> void:
+	var L := lavori_blocco(k); _lavora(L, 0); blk_items[k] = L.items
 
 func _draw_area_static(x: Ctx, f: F) -> void:
 	if not draw_area(x, f):
@@ -320,28 +359,29 @@ func draw_water(x: Ctx, f: F) -> void:
 				d += 70
 		return
 	x.stroke_style = "#4a86ad"; x.line_width = 80.0 if f.t == 1 else 24.0; x.stroke_path(f.pv, false)
-func _draw_roads(RO: Array, items: Array) -> void:
+func _draw_roads(RO: Array, items: Array, J: Array) -> void:
 	RO.sort_custom(func(a: F, b: F) -> bool: return a.pr < b.pr)
 	var xm := _item(Z_MARC, items); var xc := _item(Z_CORDOLO, items)
 	for x in [xm, xc]: x.cap("round"); x.join("round")
 	xm.stroke_style = "#aaa69c"; xc.stroke_style = "#8d897f"
 	for f: F in RO:
 		if f.urb and f.pr >= 2 and f.cls != "pedestrian":
-			xm.line_width = f.w + 22; xm.stroke_path(f.pv, false)
-			xc.line_width = f.w + 6; xc.stroke_path(f.pv, false)
+			J.append(func() -> void:
+				xm.line_width = f.w + 22; xm.stroke_path(f.pv, false)
+				xc.line_width = f.w + 6; xc.stroke_path(f.pv, false))
 	var xa := {}
 	for f: F in RO:
 		if not xa.has(f.pr):
 			xa[f.pr] = _item(Z_ASF + f.pr, items); xa[f.pr].cap("round"); xa[f.pr].join("round")
 		var x: Ctx = xa[f.pr]
-		if f.cls == "steps": draw_steps(x, f); continue
-		x.stroke_style = ROADCOL[f.pr]; x.line_width = f.w; x.stroke_path(f.pv, false)
+		if f.cls == "steps": J.append(draw_steps.bind(x, f)); continue
+		J.append(func() -> void: x.stroke_style = ROADCOL[f.pr]; x.line_width = f.w; x.stroke_path(f.pv, false))
 	var xs: Ctx = null
 	for f: F in RO:
 		if f.pr >= 4 and not f.ow and f.w >= 60:
 			if not xs:
 				xs = _item(Z_STRISCE, items); xs.stroke_style = "rgba(240,232,200,.75)"; xs.line_width = 2.5; xs.set_line_dash([28, 36]); xs.cap("butt")
-			xs.stroke_path(f.pv, false)
+			J.append(xs.stroke_path.bind(f.pv, false))
 func draw_steps(x: Ctx, f: F) -> void:
 	var w := 2 * f.pw
 	x.cap("butt"); x.stroke_style = "rgba(0,0,0,.35)"; x.line_width = w + 4; x.stroke_path(f.pv, false)
@@ -389,12 +429,17 @@ func _blocchi(vx0: float, vy0: float, vx1: float, vy1: float) -> void:
 			var k := by * 100000 + bx
 			if blk_items.has(k):
 				blk_lru.erase(k); blk_lru.append(k)
-			else: need.append([Vector2((bx + .5) * BLK - cxm, (by + .5) * BLK - cym).length_squared(), k])
+			else: need.append([Vector2((bx + .5) * BLK - cxm, (by + .5) * BLK - cym).length_squared(), k, bx, by])
 	need.sort_custom(func(a, b) -> bool: return a[0] < b[0])
-	var t0 := Time.get_ticks_usec()
+	# quelli già in vista subito (succede solo dopo un salto: partenza, uscita da un interno); gli altri a pezzi
 	for n in need:
-		build_block(n[1]); blk_lru.append(n[1])
-		if Time.get_ticks_usec() - t0 > 6000 and started: break
+		var k: int = n[1]
+		var r := Rect2(n[2] * BLK, n[3] * BLK, BLK, BLK)
+		if r.intersects(Rect2(vx0, vy0, vx1 - vx0, vy1 - vy0)):
+			if _cantiere.has(k): _lavora(_cantiere[k], 0); blk_items[k] = _cantiere[k].items; _cantiere.erase(k)
+			else: build_block(k)
+			blk_lru.append(k)
+	_avanza_cantiere(need, BUDGET_BLOCCHI)
 	while blk_lru.size() > 40:
 		var old: int = blk_lru.pop_front()
 		for it in blk_items[old]: RenderingServer.free_rid(it)
@@ -413,6 +458,31 @@ func _blocchi(vx0: float, vy0: float, vx1: float, vy1: float) -> void:
 		elif not vis and grandi_items.has(f.id) and not _vicino(b, vx0, vy0, vx1, vy1):
 			for it in grandi_items[f.id]: RenderingServer.free_rid(it)
 			grandi_items.erase(f.id)
+## blocchi in preparazione (fuori vista): uno alla volta, il più vicino, per `budget` µs a fotogramma
+const BUDGET_BLOCCHI := 3000
+var _cantiere := {}  # chiave -> lavori
+func _avanza_cantiere(need: Array, budget: int) -> void:
+	var fino := Time.get_ticks_usec() + budget
+	for n in need:
+		var k: int = n[1]
+		if blk_items.has(k): continue
+		if not _cantiere.has(k): _cantiere[k] = lavori_blocco(k)
+		if _lavora(_cantiere[k], fino):
+			blk_items[k] = _cantiere[k].items; _cantiere.erase(k); blk_lru.append(k)
+		if Time.get_ticks_usec() > fino: return
+## prima di giocare (menu, intro): prepara i blocchi intorno a un punto, con lo stesso cantiere a pezzi
+func prepara_intorno(x: float, y: float, z: float, budget := 3000) -> bool:
+	if not blocchi_pronti or slot.is_empty(): return true
+	var hw := W / (2 * z); var hh := H / (2 * z)
+	var need: Array = []
+	for by in range(floori((y - hh - BLK) / BLK), floori((y + hh + BLK) / BLK) + 1):
+		for bx in range(floori((x - hw - BLK) / BLK), floori((x + hw + BLK) / BLK) + 1):
+			var k := by * 100000 + bx
+			if not blk_items.has(k): need.append([Vector2((bx + .5) * BLK - x, (by + .5) * BLK - y).length_squared(), k])
+	if need.is_empty(): return true
+	need.sort_custom(func(a, b) -> bool: return a[0] < b[0])
+	_avanza_cantiere(need, budget)
+	return false
 func _vicino(b: PackedFloat32Array, vx0: float, vy0: float, vx1: float, vy1: float) -> bool:
 	return not (b[2] < vx0 - 3 * BLK or b[0] > vx1 + 3 * BLK or b[3] < vy0 - 3 * BLK or b[1] > vy1 + 3 * BLK)
 
@@ -682,7 +752,7 @@ func PORTICO(x1: float, y1: float, x2: float, y2: float, din: float, dout: float
 	return P
 func draw_portico_slab(x: Ctx, P: Portico) -> void:
 	if P.blds.is_empty(): return
-	var f: F = P.blds[0]; var a := 1 - .86 * P.open; var sp := to_v2(P.slab)
+	var f: F = P.blds[0]; var a := 1.0; var sp := to_v2(P.slab)  # la trasparenza (1 - .86·open) è nel modulate
 	x.global_alpha = a * .9; x.fill_style = "rgba(0,0,0,.28)"; x.save(); x.translate(12, 16); x.fill_path(sp); x.restore()
 	x.global_alpha = a; var pat: Ctx.Pat = roofpat[f.ri]; pat.set_transform(Transform2D(f.ang, Vector2(f.cx, f.cy))); x.fill_style = pat; x.fill_path(sp)
 	x.fill_style = "rgba(0,0,0,.12)"; x.fill_path(sp); x.line_width = 3; x.stroke_style = "rgba(50,22,12,.6)"; x.stroke_path(sp, true); x.global_alpha = 1
@@ -702,7 +772,7 @@ func draw_portico_floor(x: Ctx, P: Portico) -> void:
 	x.restore()
 func draw_portico_top(x: Ctx, P: Portico) -> void:
 	var hl := P.hl; var hw := P.hw; var k := P.k; var vo := k * (hw - 3.5); var vb := k * hw
-	x.save(); x.translate(P.cx, P.cy); x.rotate(P.ang); x.global_alpha = P.open
+	x.save(); x.translate(P.cx, P.cy); x.rotate(P.ang)  # P.open è nel modulate
 	x.stroke_style = "rgba(120,100,75,.55)"; x.line_width = 2; x.begin_path()
 	var u := -hl + P.sp / 2
 	while u + P.sp <= hl + 1: x.move_to(u, vo); x.quadratic_curve_to(u + P.sp / 2, vo - k * hw * 1.1, u + P.sp, vo); u += P.sp
@@ -770,9 +840,11 @@ func render() -> void:
 	for P: Portico in PORTICI:
 		var dx := o.x - P.cx; var dy := o.y - P.cy; var u := dx * P.c + dy * P.s; var v := dx * P.ox + dy * P.oy
 		P.open += ((1.0 if absf(u) < P.hl + 40 and v > -P.hw and v < P.hw + 70 else 0.0) - P.open) * .12
-		if vis_r(P, P.r): draw_portico_floor(xs, P)
+		if vis_r(P, P.r) and not P.it_pav.is_valid(): P.it_pav = _fisso(Z_PAV, 0, draw_portico_floor.bind(P))
 	for d in DECOR:
-		if d.has("lo") and vis_r(d, d.r): d.lo.call(xs)
+		if d.has("lo") and vis_r(d, d.r):
+			if not d.get("fisso"): d.lo.call(xs)
+			elif not d.has("it"): d.it = _fisso(Z_PAV, 1, d.lo)
 	for p in peds:
 		if p.lv == 0 and vis(p): draw_ped(xs, p)
 	for c in cars:
@@ -800,17 +872,23 @@ func render() -> void:
 		if d.has("hi") and vis_r(d, d.r): d.hi.call(xm)
 	_pt("r_mezzo")
 	# palazzi dei portici (trasparenti quando ci passi sotto) e soletta
-	var xt: Ctx = dyn[Z_TETTI_DIN]
+	# palazzi, soletta e archi dei portici: disegnati una volta, la trasparenza è il modulate dell'elemento
+	# (moltiplica ogni forma come global_alpha: stesso risultato)
 	for P: Portico in PORTICI:
 		if not vis_r(P, P.r + 400): continue
-		for f: F in P.blds:
-			xt.global_alpha = 1 - .86 * P.open
-			xt.save(); xt.fill_style = "rgba(0,0,0,.28)"; xt.translate(12, 16); xt.fill_path(f.pv); xt.restore()
-			draw_roof(xt, f)
-		xt.global_alpha = 1
-	for P: Portico in PORTICI:
-		if vis_r(P, P.r): draw_portico_slab(xt, P)
-		if P.open > .02 and vis_r(P, P.r): draw_portico_top(xt, P)
+		if not P.it_bld.is_valid():
+			P.it_bld = _fisso(Z_TETTI_DIN, 0, func(xt: Ctx) -> void:
+				for f: F in P.blds:
+					xt.save(); xt.fill_style = "rgba(0,0,0,.28)"; xt.translate(12, 16); xt.fill_path(f.pv); xt.restore()
+					draw_roof(xt, f))
+			P.it_slab = _fisso(Z_TETTI_DIN, 1, func(xt: Ctx) -> void: draw_portico_slab(xt, P))
+			P.it_top = _fisso(Z_TETTI_DIN, 2, func(xt: Ctx) -> void: draw_portico_top(xt, P))
+			P.mod = -1.0
+		if P.mod != P.open:
+			P.mod = P.open
+			var a := 1 - .86 * P.open
+			RenderingServer.canvas_item_set_modulate(P.it_bld, Color(1, 1, 1, a)); RenderingServer.canvas_item_set_modulate(P.it_slab, Color(1, 1, 1, a))
+			RenderingServer.canvas_item_set_modulate(P.it_top, Color(1, 1, 1, P.open)); RenderingServer.canvas_item_set_visible(P.it_top, P.open > .02)
 	for t: F in TETTOIE:
 		if t.bb[2] > vx0 and t.bb[0] < vx1 and t.bb[3] > vy0 and t.bb[1] < vy1: draw_tettoia(dyn[Z_TETTOIE], t)
 	_pt("r_portici")
@@ -826,6 +904,16 @@ func render() -> void:
 	_pt("r_sopra")
 	for zz in dyn: (dyn[zz] as Ctx).flush()
 	_pt("r_flush")
+
+## elemento fisso nello strato z (disegnato una volta); ordine: indice di disegno tra i fissi dello stesso strato
+func _fisso(z: int, ordine: int, fn: Callable) -> RID:
+	var it := RenderingServer.canvas_item_create()
+	RenderingServer.canvas_item_set_parent(it, (slot[z] as Node2D).get_canvas_item())
+	RenderingServer.canvas_item_set_draw_index(it, ordine + 1)  # l'elemento dinamico dello strato resta sotto (indice 0)
+	var x := Ctx.new(it); fn.call(x); x.flush()
+	_fissi.append(x)  # tiene vive le texture usate (motivi, sfumature)
+	return it
+var _fissi: Array = []
 
 var _mondo_vis := true
 func mondo_visibile(v: bool) -> void:

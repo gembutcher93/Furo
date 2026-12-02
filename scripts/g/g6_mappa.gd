@@ -8,45 +8,65 @@ const PLBL := ["Bar e caffè", "Ristoranti", "Negozi", "Benzina", "Salute", "Car
 var map_tela: Tela
 var p_hide := {}
 
-## mapImg: si dipinge al primo bisogno (mezzo secondo circa)
+## mapImg: si dipinge una volta, a pezzi da 4 ms per fotogramma (parte appena la mappa è caricata, mentre si vedono
+## schermata iniziale, intro e menu); finché non è pronta la minimappa mostra solo il fondo.
+var _map_pronta := false
+var _map_in_corso := false
 func map_img() -> Texture2D:
-	if map_tela: return map_tela.get_texture()
-	var t0 := Time.get_ticks_msec()
+	if _map_pronta: return map_tela.get_texture()
+	if not _map_in_corso: prepara_mappa()
+	return null
+func prepara_mappa() -> void:
+	if _map_in_corso or _map_pronta: return
+	_map_in_corso = true
+	await get_tree().process_frame
+	var t0 := Time.get_ticks_msec(); var pezzi := 1
+	var lim := Time.get_ticks_usec() + 4000
 	var vt := Tela.nuova(tele, VG.w * 3, VG.h * 3, false)
 	var vm := ShaderMaterial.new(); vm.shader = load("res://shaders/vegmini.gdshader")
 	vm.set_shader_parameter("veg_tex", veg_img); vm.set_shader_parameter("veg_size", Vector2(VG.w, VG.h)); vm.set_shader_parameter("vcell", VCELL)
 	vt.shader_pieno(vm)
-	map_tela = Tela.nuova(tele, ceili(WX * MS), ceili(WY * MS), false)
-	map_tela.dipingi(func(m: Ctx) -> void:
-		m.fill_style = "#8f8c55"; m.fill_rect(0, 0, map_tela.size.x, map_tela.size.y)
-		m.draw_image(vt.get_texture(), -HCELL * MS / 2, -HCELL * MS / 2, VG.w * HCELL * MS, VG.h * HCELL * MS)
-		m.scale(MS, MS); m.cap("round"); m.join("round")
-		var fs: Array = []; var seen := {}
-		for c in grid.values():
-			for f: F in c:
-				if not seen.has(f.id): seen[f.id] = true; fs.append(f)
-		var ar: Array = []
-		for f: F in fs:
-			if f.L == 0 and f.t != 2 and f.t != 3 and f.t != 10 and f.t != 12 and f.t != 9: ar.append(f)
-		ar.sort_custom(func(a: F, b: F) -> bool: return a.o < b.o)
-		for f: F in ar: m.fill_style = AREA_COL[f.t]; m.fill_path(f.pv)
-		m.draw_image(ril.get_texture(), -HCELL / 2, -HCELL / 2, HG.w * HCELL, HG.h * HCELL)
-		for f: F in fs:
-			if f.L == 1 and f.t != 2: m.stroke_style = "#4a86ad"; m.line_width = maxf(80.0 if f.t == 1 else 24.0, 90); m.stroke_path(f.pv, false)
-		var ro: Array = []
-		for f: F in fs:
-			if f.L == 2: ro.append(f)
-		ro.sort_custom(func(a: F, b: F) -> bool: return a.pr < b.pr)
-		for f: F in ro:
-			if f.pv.is_empty(): f.pv = to_v2(f.p)
-			m.stroke_style = "#f4e2a6" if f.pr >= 5 else ("#c3a574" if f.pr == 1 else ("#cbbf9f" if f.pr == 0 else "#e4e0d4"))
-			m.line_width = maxf(f.w * 1.4, 200.0 if f.pr >= 5 else (120.0 if f.pr >= 2 else 70.0)); m.stroke_path(f.pv, false)
-		for f: F in fs:
-			if f.L == 3: m.stroke_style = "#6f675a" if f.t else "#3b332c"; m.line_width = 110; m.stroke_path(f.pv, false)
-		m.fill_style = "#8e5a45"
-		for f: F in BLDS: m.fill_path(f.pv))
-	print("G: mappa piccola dipinta in %d ms" % (Time.get_ticks_msec() - t0))
-	return map_tela.get_texture()
+	var mt := Tela.nuova(tele, ceili(WX * MS), ceili(WY * MS), false)
+	var m := mt.ctx
+	RenderingServer.canvas_item_clear(mt._item); m.reset()
+	m.fill_style = "#8f8c55"; m.fill_rect(0, 0, mt.size.x, mt.size.y)
+	m.draw_image(vt.get_texture(), -HCELL * MS / 2, -HCELL * MS / 2, VG.w * HCELL * MS, VG.h * HCELL * MS)
+	m.scale(MS, MS); m.cap("round"); m.join("round")
+	var fs: Array = []; var seen := {}
+	for c in grid.values():
+		for f: F in c:
+			if not seen.has(f.id): seen[f.id] = true; fs.append(f)
+		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + 4000; pezzi += 1
+	var ar: Array = []
+	for f: F in fs:
+		if f.L == 0 and f.t != 2 and f.t != 3 and f.t != 10 and f.t != 12 and f.t != 9: ar.append(f)
+	ar.sort_custom(func(a: F, b: F) -> bool: return a.o < b.o)
+	for f: F in ar:
+		m.fill_style = AREA_COL[f.t]; m.fill_path(f.pv)
+		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + 4000; pezzi += 1
+	m.draw_image(ril.get_texture(), -HCELL / 2, -HCELL / 2, HG.w * HCELL, HG.h * HCELL)
+	for f: F in fs:
+		if f.L == 1 and f.t != 2: m.stroke_style = "#4a86ad"; m.line_width = maxf(80.0 if f.t == 1 else 24.0, 90); m.stroke_path(f.pv, false)
+	var ro: Array = []
+	for f: F in fs:
+		if f.L == 2: ro.append(f)
+	ro.sort_custom(func(a: F, b: F) -> bool: return a.pr < b.pr)
+	for f: F in ro:
+		if f.pv.is_empty(): f.pv = to_v2(f.p)
+		m.stroke_style = "#f4e2a6" if f.pr >= 5 else ("#c3a574" if f.pr == 1 else ("#cbbf9f" if f.pr == 0 else "#e4e0d4"))
+		m.line_width = maxf(f.w * 1.4, 200.0 if f.pr >= 5 else (120.0 if f.pr >= 2 else 70.0)); m.stroke_path(f.pv, false)
+		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + 4000; pezzi += 1
+	for f: F in fs:
+		if f.L == 3: m.stroke_style = "#6f675a" if f.t else "#3b332c"; m.line_width = 110; m.stroke_path(f.pv, false)
+	m.fill_style = "#8e5a45"
+	for f: F in BLDS:
+		m.fill_path(f.pv)
+		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + 4000; pezzi += 1
+	m.flush()
+	mt.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	map_tela = mt; _map_pronta = true
+	print("G: mappa piccola dipinta in %d ms (%d pezzi)" % [Time.get_ticks_msec() - t0, pezzi])
 
 func dots(c: Ctx, ox: float, oy: float, sc: float) -> void:
 	for car in cars:
@@ -112,7 +132,7 @@ func draw_big(c: Ctx) -> void:
 	var s: float = bv.s; var ox: float = bW / 2 - s * bv.cx; var oy: float = bH / 2 - s * bv.cy
 	c.fill_style = "#8f8c55"; c.fill_rect(0, 0, bW, bH)
 	c.save(); c.transform(s, 0, 0, s, ox, oy)
-	c.draw_image(map_img(), 0, 0, map_tela.size.x / MS, map_tela.size.y / MS)
+	if map_img(): c.draw_image(map_img(), 0, 0, map_tela.size.x / MS, map_tela.size.y / MS)
 	var vx0_: float = bv.cx - bW / 2 / s; var vx1_: float = bv.cx + bW / 2 / s; var vy0_: float = bv.cy - bH / 2 / s; var vy1_: float = bv.cy + bH / 2 / s
 	if vx1_ - vx0_ < 45000:
 		stamp += 1; var RO: Array = []; var BL: Array = []

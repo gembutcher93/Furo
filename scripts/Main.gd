@@ -20,6 +20,7 @@ func _finisci_carico() -> void:
 	G.attach(mondo)
 	_resize()
 	G.avvio()
+	G.prepara_mappa()  # la mappa piccola si dipinge a pezzi mentre si vedono schermata iniziale, intro e menu
 	print("Main: mappa %d ms (in un thread) · attach e avvio %d ms · pronto a %d ms dall'apertura" % [t1 - _t0, Time.get_ticks_msec() - t1, Time.get_ticks_msec()])
 
 func _resize() -> void:
@@ -37,6 +38,7 @@ func _process(delta: float) -> void:
 	var coperto: bool = G.intro_on() or (G.menu_aperto and not G.started)  # intro e menu coprono tutto lo schermo
 	mondo.visible = not coperto
 	if not coperto: G.render()
+	elif G.loaded: G.prepara_partenza()
 	var t2 := Time.get_ticks_usec()
 	G.prof[0] += t1 - t0; G.prof[1] += t2 - t1; G.prof[2] += 1
 	G.ultimo_us = Vector2i(t1 - t0, t2 - t1)
@@ -47,7 +49,7 @@ func _process(delta: float) -> void:
 	var stretch := get_tree().root.get_final_transform().get_scale().x
 	for z in G.dyn: (G.dyn[z] as Ctx).oversample = stretch * G.cam_z
 	if G.xi: G.xi.oversample = stretch * G.cam_z
-	$HUD/Hud.x.oversample = stretch
+	$HUD/Hud.x.oversample = stretch; $HUD/Hud.xm.oversample = stretch
 	G.dopo_render(dt)
 	G.fine_render()
 

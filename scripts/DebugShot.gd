@@ -14,6 +14,10 @@ var _avvio := 0
 var _t := 0.0
 var _log_t := 0.0
 var _picchi := 0
+var _gpu := 0.0
+var _cpur := 0.0
+var _proc := 0.0
+var _ng := 0
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -23,7 +27,10 @@ func _ready() -> void:
 		set_process(false)
 		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var ws := DisplayServer.window_get_size()
+	if absf(float(ws.x) / ws.y - 915.0 / 412.0) > 0.02: push_warning("DebugShot: finestra %s, non in proporzione 915×412 (lo schermo è più piccolo di --resolution?)" % ws)
 	_attesa = int(_args.get("wait", "90"))
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 
 func _process(dt: float) -> void:
 	if not G.loaded or G.tele == null or G.dyn.is_empty(): return
@@ -35,6 +42,11 @@ func _process(dt: float) -> void:
 	if _frame == 2 + _attesa / 3:
 		G.pp.clear(); G.prof = [0, 0, 0]; _fps.clear()
 	if _frame > 10: _fps.append(dt)
+	if _frame > 2 + _attesa / 3:
+		var vp := get_viewport().get_viewport_rid()
+		_gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp); _cpur += RenderingServer.viewport_get_measured_render_time_cpu(vp)
+		_proc += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0; _ng += 1
+	_picco()
 	if _frame > 2 + _attesa / 3 and dt > 0.025: _picchi += 1
 	if _args.has("scrivi"): _prova_scrittura()
 	if _frame > 2:
@@ -62,6 +74,7 @@ func _process(dt: float) -> void:
 		var n: int = maxi(1, G.prof[2])
 		if _args.has("atlante"): G.rit_atlas.get_texture().get_image().save_png(_args.atlante)
 		print("DebugShot: update %.1f ms · render %.1f ms per fotogramma · %d fotogrammi oltre 25 ms" % [G.prof[0] / 1000.0 / n, G.prof[1] / 1000.0 / n, _picchi])
+		print("DebugShot: GPU %.1f ms · CPU del disegno (motore) %.1f ms" % [_gpu / maxi(1, _ng), _cpur / maxi(1, _ng)])
 		for k in G.pp: print("  %s %.2f ms" % [k, G.pp[k] / 1000.0 / n])
 		get_tree().quit()
 
@@ -89,3 +102,18 @@ func _prova_scrittura() -> void:
 		print("SCRIVI: testo='%s' fuoco=%s scrive=%s" % [hud.nome_edit.text, hud.nome_edit.has_focus(), hud.scrive()])
 		var e := InputEventKey.new(); e.pressed = true; e.keycode = KEY_ENTER; e.physical_keycode = KEY_ENTER; Input.parse_input_event(e)
 	if _frame == 70: print("SCRIVI: dopo Invio creatore=%s nome=%s" % [G.creator_open, G.player.name])
+
+## fotogrammi con più di 15 ms di lavoro: stampa le sezioni che hanno pesato di più
+var _pp_prima := {}
+func _picco() -> void:
+	var d := {}; var tot := 0
+	for k in G.pp:
+		var v: int = G.pp[k] - _pp_prima.get(k, 0)
+		if v > 0: d[k] = v
+	_pp_prima = G.pp.duplicate()
+	var u: int = G.ultimo_us.x + G.ultimo_us.y
+	if u < 15000 or _frame < 4: return
+	var ks := d.keys(); ks.sort_custom(func(a, b): return d[a] > d[b])
+	var out := []
+	for k in ks.slice(0, 4): out.append("%s %.1f" % [k, d[k] / 1000.0])
+	print("PICCO fotogramma %d: update+render %.1f ms · %s" % [_frame, u / 1000.0, ", ".join(out)])

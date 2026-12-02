@@ -134,7 +134,7 @@ func _piazza_garibaldi() -> void:
 	var segni: Array = []
 	var tt := 4.0
 	while tt <= 86: segni.append([at.call(tt, 4.2), at.call(tt, 6.4)]); tt += 5.6
-	DECOR.append({x = cx, y = cy, r = 520, lo = func(x: Ctx) -> void:
+	DECOR.append({x = cx, y = cy, r = 520, fisso = true, lo = func(x: Ctx) -> void:
 		x.fill_style = ROADCOL[4]; x.begin_path()
 		for q in band: x.line_to(q[0], q[1])
 		x.close_path(); x.fill()
@@ -153,7 +153,7 @@ func _piazza_garibaldi() -> void:
 			t2 += 13
 	for b in BEN:
 		var bx: float = b[0]; var by: float = b[1]; var ba: float = b[2]
-		DECOR.append({x = bx, y = by, r = 14, lo = func(x: Ctx) -> void:
+		DECOR.append({x = bx, y = by, r = 14, fisso = true, lo = func(x: Ctx) -> void:
 			x.save(); x.translate(bx, by); x.rotate(ba); x.fill_style = "rgba(0,0,0,.28)"; x.fill_rect(-8, -1, 18, 6)
 			x.fill_style = "#3a3a3e"; x.fill_rect(-8, -2.8, 2, 5.6); x.fill_rect(6, -2.8, 2, 5.6); x.fill_style = "#8a6a48"
 			var k := -2.4
@@ -166,7 +166,7 @@ func _piazza_garibaldi() -> void:
 		add_solid(box_poly(acx, acy, aa, L, 10))
 		var t3 := -L + 20
 		while t3 <= L - 20: _add_tree(acx + cos(aa) * t3, acy + sin(aa) * t3, 36); t3 += 42
-		DECOR.append({x = acx, y = acy, r = L + 30, lo = func(x: Ctx) -> void:
+		DECOR.append({x = acx, y = acy, r = L + 30, fisso = true, lo = func(x: Ctx) -> void:
 			x.save(); x.translate(acx, acy); x.rotate(aa); x.fill_style = "rgba(0,0,0,.25)"; x.fill_rect(-L + 2, -7, 2 * L, 20)
 			x.fill_style = "#b7ad99"; x.fill_rect(-L, -10, 2 * L, 20); x.fill_style = "#5b4330"; x.fill_rect(-L + 2.5, -7.5, 2 * L - 5, 15)
 			x.fill_style = "#4f7a3a"
@@ -186,7 +186,7 @@ func _piazza_garibaldi() -> void:
 		add_tettoia(box_poly(vcx, vcy, TOR_A, HU, HV), false, "#2e2c31")
 		for q in [[2.4, -5.7, HU, 1.5], [2.4, 5.7, HU, 1.5], [4.6, -3.4, 1.5, 23], [4.6, 3.4, 1.5, 23]]:
 			var p: Array = at2.call(q[0], q[1]); add_solid(box_poly(p[0], p[1], TOR_A, q[2], q[3]))
-		DECOR.append({x = vcx, y = vcy, r = 70, lo = func(x: Ctx) -> void:
+		DECOR.append({x = vcx, y = vcy, r = 70, fisso = true, lo = func(x: Ctx) -> void:
 			x.save(); x.translate(vcx, vcy); x.rotate(TOR_A); x.fill_style = "rgba(0,0,0,.28)"; x.fill_rect(-HU + 3, -HV + 4, 2 * HU + 9, 2 * HV)
 			for k in 3: x.fill_style = ["#a99e89", "#bcb29d", "#cfc5b0"][k]; x.fill_rect(HU + 5.4 - k * 2.7, -11, 2.7, 22); x.fill_style = "rgba(0,0,0,.2)"; x.fill_rect(HU + 5.4 - k * 2.7, -11, .7, 22)
 			x.fill_style = "#8f6c48"; x.fill_rect(-HU, -HV, 2 * HU, 2 * HV); x.fill_style = "rgba(0,0,0,.12)"
@@ -202,7 +202,7 @@ func _piazza_garibaldi() -> void:
 		for xx in [-24, 24]:
 			for yy in [-30, 0, 30]: g.tables.append([gcx + xx * c - yy * s, gcy + xx * s + yy * c])
 		var pp2: Array = at2.call(13.8, 0); add_solid(box_poly(pp2[0], pp2[1], TOR_A, 1.5, HV))
-		DECOR.append({x = gcx, y = gcy, r = 70, lo = func(x: Ctx) -> void:
+		DECOR.append({x = gcx, y = gcy, r = 70, fisso = true, lo = func(x: Ctx) -> void:
 			x.save(); x.translate(gcx, gcy); x.rotate(TOR_A); x.fill_style = "rgba(0,0,0,.08)"; x.fill_rect(-HU, -HV, 2 * HU, 2 * HV)
 			x.fill_style = "rgba(160,205,225,.55)"; x.fill_rect(HU - 2, -HV, 3, 2 * HV); x.stroke_style = "rgba(230,245,250,.9)"; x.line_width = 1; x.stroke_rect(HU - 2, -HV, 3, 2 * HV)
 			x.fill_style = "#5d5a55"
@@ -230,7 +230,7 @@ func _piazza_garibaldi() -> void:
 	if true:
 		var scx := 30343.7 * M; var scy := 25275.7 * M; var sa := 1.022; var c := cos(sa); var s := sin(sa); var R := 36.0; var I := 27.0
 		for q in [[0, -31.5, R, 4.5], [0, 31.5, R, 4.5], [-31.5, 0, 4.5, I], [31.5, 0, 4.5, I]]: add_solid(box_poly(scx + q[0] * c - q[1] * s, scy + q[0] * s + q[1] * c, sa, q[2], q[3]))
-		DECOR.append({x = scx, y = scy, r = 56, lo = func(x: Ctx) -> void:
+		DECOR.append({x = scx, y = scy, r = 56, fisso = true, lo = func(x: Ctx) -> void:
 			x.save(); x.translate(scx, scy); x.rotate(sa); x.fill_style = "rgba(0,0,0,.28)"; x.fill_rect(-R + 3, -R + 4, 2 * R, 2 * R)
 			x.fill_style = "#a8a296"; x.fill_rect(-R, -R, 2 * R, 2 * R); x.fill_style = "#cbc5b8"; x.fill_rect(-R + 1.5, -R + 1.5, 2 * R - 3, 2 * R - 3); x.fill_style = "#6f8a4e"; x.fill_rect(-I, -I, 2 * I, 2 * I)
 			x.fill_style = "rgba(255,255,255,.15)"
@@ -293,7 +293,7 @@ func _cantareddu() -> void:
 		var uv := _cant_loc(x, y); return uv[0] > -1 and uv[0] < 7 and absf(uv[1]) < 3.2})
 	var a := atan2(E_.uy, E_.ux); var cx: float = E_.x * M; var cy: float = E_.y * M
 	var px: float = cx + (-E_.ux * 4 + vx * 3.8) * M; var py: float = cy + (-E_.uy * 4 + vy * 3.8) * M
-	DECOR.append({x = cx, y = cy, r = 120, lo = func(x: Ctx) -> void:
+	DECOR.append({x = cx, y = cy, r = 120, fisso = true, lo = func(x: Ctx) -> void:
 		x.save(); x.translate(cx, cy); x.rotate(a)
 		var g := Ctx.linear(0, 0, 62, 0); g.add_color_stop(0, "#5a5b60"); g.add_color_stop(1, "#141417"); x.fill_style = g; x.fill_rect(0, -27, 62, 54)
 		x.fill_style = "#b9b3a6"; x.fill_rect(0, -31, 62, 4); x.fill_rect(0, 27, 62, 4); x.fill_style = "rgba(0,0,0,.35)"

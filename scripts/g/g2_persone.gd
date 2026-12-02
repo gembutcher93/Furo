@@ -35,9 +35,10 @@ func attach_moduli() -> void:
 		g.fill_style = gr; g.fill_rect(0, 0, 64, 64))
 	pshadow = t.get_texture()
 
-func person_budget() -> void: p_budget = 5
+func person_budget() -> void: p_budget = 2
 func fine_render_moduli() -> void:
 	super()
+	_persone_pronte(); p_budget = 2
 	p_atlas.fine_fotogramma()
 
 ## confronto alla JS: tipi diversi = diverso (in GDScript int == String dà errore)
@@ -83,7 +84,7 @@ func draw_person(c: Ctx, L, o: Dictionary) -> void:
 	if cell >= 0:
 		var r := p_atlas.rect_di(cell)
 		c.draw_image_region(p_atlas.get_texture(), r.position.x, r.position.y, r.size.x, r.size.y, -PBOX / 2, -PBOX / 2, PBOX, PBOX)
-	else: paint_person(c, L, f, band)
+	elif cell == -1: paint_person(c, L, f, band)
 	var atk: float = o.get("atk", 0.0); var wpn: int = o.get("weapon", 0)
 	if atk > 0 and wpn:
 		var e := sin(minf(1, atk) * PI); var sh := (6.3 if jeq(L, "sex", "f") else 6.7) * w; var hx := 2.5 + e * 7.5; var hy := sh * .75 - e * 2
@@ -93,13 +94,38 @@ func draw_person(c: Ctx, L, o: Dictionary) -> void:
 		c.restore()
 	if hh != 1: c.restore()
 
+## sprite della persona: se manca si dipinge in un thread (fino a 8 insieme) e intanto si usa un altro fotogramma
+## già pronto della stessa persona; se non ce n'è nessuno, al massimo p_budget pitture dirette per fotogramma.
+var p_lavori := {}  # chiave -> {id, c}
 func person_sprite(L: Dictionary, f: int, band: String) -> int:
-	var k := look_key(L) + "#" + str(f) + band
+	var lk := look_key(L)
+	var k := lk + "#" + str(f) + band
 	var i := p_atlas.trova(k)
 	if i >= 0: return i
-	if p_budget <= 0: return -1
+	if L.get("jersey"):  # numero sulla maglia: testo, si dipinge qui
+		if p_budget <= 0: return -1
+		p_budget -= 1
+		return p_atlas.aggiungi(k, func(g: Ctx) -> void: g.scale(PS, PS); g.translate(PBOX / 2, PBOX / 2); paint_person(g, L, f, band))
+	if not p_lavori.has(k) and p_lavori.size() < 8:
+		var c := Ctx.new(p_atlas._item); c.registra = true
+		var Ld := L.duplicate(true)
+		p_lavori[k] = {c = c, id = WorkerThreadPool.add_task(func() -> void:
+			c.scale(PS, PS); c.translate(PBOX / 2, PBOX / 2); paint_person(c, Ld, f, band); c.flush(), false, "persona")}
+	for g in [8, 0, 4, 2, 6, 1, 3, 5, 7]:  # un altro fotogramma già pronto della stessa persona
+		var j := p_atlas.trova(lk + "#" + str(g) + band)
+		if j >= 0: return j
+	if p_budget <= 0: return -2
 	p_budget -= 1
-	return p_atlas.aggiungi(k, func(g: Ctx) -> void: g.scale(PS, PS); g.translate(PBOX / 2, PBOX / 2); paint_person(g, L, f, band))
+	return -1
+## a ogni fotogramma: le persone dipinte nei thread entrano nell'atlante
+func _persone_pronte() -> void:
+	for k in p_lavori.keys():
+		var J: Dictionary = p_lavori[k]
+		if not WorkerThreadPool.is_task_completed(J.id): continue
+		WorkerThreadPool.wait_for_task_completion(J.id); p_lavori.erase(k)
+		if p_atlas.trova(k) >= 0: continue
+		var c: Ctx = J.c
+		p_atlas.aggiungi(k, func(g: Ctx) -> void: c.riproduci(g.t, p_atlas._item))
 
 # ------------------------------------------------------------------ pittura
 func p_vol(g: Ctx, cx: float, cy: float, r: float, k := 1.0) -> void:

@@ -361,6 +361,11 @@ class Portico:
 	var r := 0.0
 	var sp := 0.0
 	var open := 0.0
+	var it_pav := RID()   # elementi disegnati una volta (g1_disegno)
+	var it_bld := RID()
+	var it_slab := RID()
+	var it_top := RID()
+	var mod := -1.0
 	var ang := 0.0
 	var k := 1
 	var blds: Array = []
