@@ -349,5 +349,8 @@ func _ritratto(x: Ctx, a: Array, r: Rect2, rad: float, tint: Color) -> void:
 	x.tint = tint; x.fill_style = pat; x.begin_path(); x.round_rect(r.position.x, r.position.y, r.size.x, r.size.y, rad); x.fill(); x.tint = Color.WHITE
 func debug_moduli2(a: Dictionary) -> void:
 	super(a)
+	debug_moduli3(a)
 	if a.get("fai", "") == "dialogo":
 		say([["rai", "Ciao {nome}! Qui alla sbarra si passa solo col sorriso.", "ride"], ["gem", "Andiamo, che è tardi."]])
+func debug_moduli3(a: Dictionary) -> void:
+	if a.get("fai", "") == "ospedale": enter_interior(H0, {x = OSP_DOOR.x, y = OSP_DOOR.y + 30}); cam_x = INT.w / 2; cam_z = minf(W / (INT.w + 60), H / 170) * user_zoom

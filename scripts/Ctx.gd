@@ -29,7 +29,10 @@ var _subs: Array = []    # [PackedVector2Array, chiuso]
 var _cur := PackedVector2Array()
 var _cur_closed := false
 var _has_cur := false
-var _add_item: RID       # elemento additivo per 'lighter'
+## 'lighter': da quando serve, si disegna su elementi figli in sequenza (normale, additivo, normale…) così l'ordine resta giusto
+var _figli: Array = []   # [rid, additivo]
+var _fi := -1
+static var _mat_add: CanvasItemMaterial
 
 var fill_style: Variant:
 	get: return _fill
@@ -87,6 +90,8 @@ func reset() -> void:
 	t = Transform2D.IDENTITY; _fill = Color.BLACK; _stroke = Color.BLACK; line_width = 1.0; line_cap = 0; line_join = 0
 	global_alpha = 1.0; dash = PackedFloat32Array(); dash_offset = 0.0; text_align = 0; text_baseline = 0; _clip = []; _stack.clear(); lighter = false
 	_keep.clear()
+	for c in _figli: RenderingServer.canvas_item_clear(c[0])
+	_fi = -1
 	begin_path()
 
 func save() -> void:
@@ -231,7 +236,7 @@ func fill_rect(x: float, y: float, w: float, h: float) -> void:
 	if _clip.is_empty() and _fill is Color and not lighter:
 		var c: Color = _fill; c.a *= global_alpha
 		if c.a <= 0.002: return
-		_tri(item, p, PackedInt32Array([0, 1, 2, 0, 2, 3]), c)
+		_tri(_target(), p, PackedInt32Array([0, 1, 2, 0, 2, 3]), c)
 		return
 	_fill_poly(p, _fill, true)
 
@@ -269,15 +274,17 @@ func flush() -> void:
 	_bp = PackedVector2Array(); _bc = PackedColorArray(); _bu = PackedVector2Array(); _bi = PackedInt32Array(); _btex = RID(); _buv = false
 
 func _target() -> RID:
-	if not lighter: return item
-	if not _add_item.is_valid():
-		_add_item = RenderingServer.canvas_item_create()
-		RenderingServer.canvas_item_set_parent(_add_item, item)
-		var m := CanvasItemMaterial.new(); m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-		RenderingServer.canvas_item_set_material(_add_item, m.get_rid())
-		_mats.append(m)
-	return _add_item
-var _mats: Array = []
+	if _fi < 0 and not lighter: return item
+	if _fi >= 0 and _figli[_fi][1] == lighter: return _figli[_fi][0]
+	_fi += 1
+	if _fi >= _figli.size():
+		var it := RenderingServer.canvas_item_create(); RenderingServer.canvas_item_set_parent(it, item)
+		_figli.append([it, not lighter])
+	var f: Array = _figli[_fi]
+	if f[1] != lighter:
+		if _mat_add == null: _mat_add = CanvasItemMaterial.new(); _mat_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		RenderingServer.canvas_item_set_material(f[0], _mat_add.get_rid() if lighter else RID()); f[1] = lighter
+	return f[0]
 
 func _fill_poly(p: PackedVector2Array, style: Variant, convex := false) -> void:
 	var polys: Array

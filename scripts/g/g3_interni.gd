@@ -383,7 +383,7 @@ func render_interior() -> void:
 		x.fill_style = "rgba(0,0,0,.35)"; x.begin_path(); x.arc(c[0] + 1.5, c[1] + 2, 5, 0, PI2); x.fill(); x.fill_style = "#d6d1c4"; x.begin_path(); x.arc(c[0], c[1], 5, 0, PI2); x.fill()
 	x.fill_style = "#e7e2d6"
 	for w in I.walls: x.fill_rect(w[0], w[1], w[2], w[3])
-	x.stroke_style = "#e7e2d6"; x.line_width = 5; x.join("miter"); x.cap("butt")
+	x.stroke_style = "#e7e2d6"; x.line_width = 5; x.join("round"); x.cap("round")
 	x.begin_path(); x.move_to(0, I.h); x.line_to(0, 0); x.line_to(I.w, 0); x.line_to(I.w, I.h); x.stroke()
 	x.begin_path(); x.move_to(0, I.h); x.line_to(d.x - d.w / 2, I.h); x.move_to(d.x + d.w / 2, I.h); x.line_to(I.w, I.h); x.stroke()
 	if d.w == 0: x.begin_path(); x.move_to(0, I.h); x.line_to(I.w, I.h); x.stroke()

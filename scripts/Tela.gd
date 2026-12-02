@@ -50,6 +50,21 @@ func shader_pieno(mat: ShaderMaterial) -> void:
 	RenderingServer.canvas_item_add_rect(_item, Rect2(Vector2.ZERO, size), Color.WHITE)
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 
+## tint() dell'intro: una tela nuova con questa ridisegnata e il colore sopra solo dove è già dipinta (source-atop)
+var _src: Tela
+func tinta(col: Color, a: float) -> Tela:
+	var t := Tela.nuova(get_parent(), size.x, size.y)
+	t._src = self
+	RenderingServer.canvas_item_add_texture_rect(t._item, Rect2(Vector2.ZERO, size), get_texture().get_rid())
+	var it := RenderingServer.canvas_item_create(); RenderingServer.canvas_item_set_parent(it, t._item)
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/tinta.gdshader"); m.set_shader_parameter("tinta", Color(col.r, col.g, col.b, a))
+	RenderingServer.canvas_item_set_material(it, m.get_rid())
+	RenderingServer.canvas_item_add_texture_rect(it, Rect2(Vector2.ZERO, size), get_texture().get_rid())
+	t._mat = m
+	return t
+func _exit_tree() -> void:
+	if is_instance_valid(_src): _src.queue_free()
+
 # ------------------------------------------------------------------ atlante
 func come_atlante(cw: int, ch: int) -> void:
 	_nato = Engine.get_frames_drawn()

@@ -12,6 +12,21 @@ var drone_target := 0.0
 var drone_vel := 0.0
 var drone_ph := [0.0, 0.0, 0.0]
 var drone_lp := [0.0, 0.0, 0.0, 0.0]
+## suoni continui dell'intro (iaStart della web app): vento, tumbu (bordone) e melodia delle launeddas
+var intro_on := false
+var i_wind := 0.0
+var i_wind_t := 0.0
+var i_bord := 0.0
+var i_bord_t := 0.0
+var i_bord_k := .8
+var i_mel := 440.0
+var i_mel2 := 659.3
+var i_lp := 16000.0
+var _ph := [0.0, 0.0, 0.0, 0.0, 0.0]
+var _bp := [0.0, 0.0, 0.0, 0.0]
+var _lpb := [0.0, 0.0]
+var _lpm := 0.0
+var _t := 0.0
 
 func _ready() -> void:
 	var g := AudioStreamGenerator.new(); g.mix_rate = RATE; g.buffer_length = 0.12
@@ -55,6 +70,28 @@ func _process(_dt: float) -> void:
 			drone_lp[0] += (dsum - drone_lp[0]) * lpk
 			drone_lp[1] += (drone_lp[0] - drone_lp[1]) * lpk
 			s += drone_lp[1] * drone_g
+		if intro_on or i_wind > 0.0005 or i_bord > 0.0005:
+			_t += dt
+			i_wind += (i_wind_t - i_wind) * dt / .6; i_bord += (i_bord_t - i_bord) * dt / i_bord_k
+			# vento: rumore in un passa-banda che respira (LFO 0,17 Hz ± 230 Hz attorno a 420)
+			var f := 420.0 + 230.0 * sin(TAU * .17 * _t)
+			var w0 := TAU * f / RATE; var al := sin(w0) / (2 * .8); var a0 := 1 + al
+			var x0 := randf() * 2 - 1
+			var y = (al / a0) * x0 - (al / a0) * _bp[1] - (-2 * cos(w0) / a0) * _bp[2] - ((1 - al) / a0) * _bp[3]
+			_bp[1] = _bp[0]; _bp[0] = x0; _bp[3] = _bp[2]; _bp[2] = y
+			s += y * i_wind
+			# launeddas: tumbu 110 Hz quadra + 110,4 dente di sega, mancosa (melodia, vibrato 5,2 Hz) e mancosedda
+			var fr2 := [110.0, 110.4, i_mel + 3.0 * sin(TAU * 5.2 * _t), i_mel2]
+			var vv := [.16, .05, .07, .035]
+			var ss := 0.0
+			for k in 4:
+				_ph[k] = fmod(_ph[k] + fr2[k] * dt, 1.0)
+				ss += ((1.0 if _ph[k] < .5 else -1.0) if k != 1 else (2.0 * _ph[k] - 1.0)) * vv[k]
+			var lk := 1.0 - exp(-TAU * 2200.0 / RATE)
+			_lpb[0] += (ss - _lpb[0]) * lk; _lpb[1] += (_lpb[0] - _lpb[1]) * lk
+			s += _lpb[1] * i_bord
+			var lk2 := 1.0 - exp(-TAU * i_lp / RATE)
+			_lpm += (s - _lpm) * lk2; s = _lpm
 		buf[i] = Vector2(s, s)
 	var morte: Array = []
 	for v in voci:

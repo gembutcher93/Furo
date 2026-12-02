@@ -604,9 +604,11 @@ func _mappa_grande() -> void:
 
 # ------------------------------------------------------------------ menu, creazione del personaggio
 func _menu() -> void:
-	if G.intro_on(): G.intro_draw_screen(x, W, H, self); return
-	if G.creator_open: _creatore(); return
-	G.menu_bg(x, W, H)
+	if G.intro_on():
+		G.intro_draw_screen(x, W, H, self)
+		if not (G.intro_attiva and G.menu_aperto): return  # alla fine dell'intro il menu compare sopra l'alba
+	elif G.creator_open: _creatore(); return
+	else: G.menu_bg(x, W, H)
 	var g := Ctx.linear(0, 0, 0, H); g.add_color_stop(0, "rgba(8,4,4,.35)"); g.add_color_stop(.3, "rgba(8,4,4,0)"); g.add_color_stop(.55, "rgba(8,4,4,0)"); g.add_color_stop(1, "rgba(8,4,4,.55)")
 	x.fill_style = g; x.fill_rect(0, 0, W, H)
 	var dw := tw("DEMO · " + Furo.VERSIONE, "800 11px Rubik") + 18
