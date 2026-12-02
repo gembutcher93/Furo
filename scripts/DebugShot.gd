@@ -53,6 +53,7 @@ func _process(dt: float) -> void:
 			_fps.size() / maxf(somma, 0.0001), _fps.max() * 1000.0 if _fps.size() else 0.0,
 			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), _avvio])
 		var n: int = maxi(1, G.prof[2])
+		if _args.has("atlante"): G.rit_atlas.get_texture().get_image().save_png(_args.atlante)
 		print("DebugShot: update %.1f ms · render %.1f ms per fotogramma" % [G.prof[0] / 1000.0 / n, G.prof[1] / 1000.0 / n])
 		for k in G.pp: print("  %s %.2f ms" % [k, G.pp[k] / 1000.0 / n])
 		get_tree().quit()

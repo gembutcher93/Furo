@@ -24,7 +24,9 @@ func _process(delta: float) -> void:
 	var t2 := Time.get_ticks_usec()
 	G.prof[0] += t1 - t0; G.prof[1] += t2 - t1; G.prof[2] += 1
 	camera.position = Vector2(G.cam_x, G.cam_y)
-	camera.zoom = Vector2(G.cam_z, G.cam_z)
+	camera.zoom = Vector2(G.cam_z, G.cam_z) * G.camera_scala()
+	camera.ignore_rotation = false
+	camera.rotation = G.camera_rot()
 	var stretch := get_tree().root.get_final_transform().get_scale().x
 	for z in G.dyn: (G.dyn[z] as Ctx).oversample = stretch * G.cam_z
 	if G.xi: G.xi.oversample = stretch * G.cam_z

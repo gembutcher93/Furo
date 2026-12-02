@@ -735,7 +735,7 @@ var vy1 := 0.0
 func vis(o) -> bool: return o.x > vx0 - 60 and o.x < vx1 + 60 and o.y > vy0 - 60 and o.y < vy1 + 60
 func vis_r(o, r: float) -> bool: return o.x > vx0 - r and o.x < vx1 + r and o.y > vy0 - r and o.y < vy1 + r
 func render() -> void:
-	for z in dyn: RenderingServer.canvas_item_clear((dyn[z] as Ctx).item); (dyn[z] as Ctx).t = Transform2D.IDENTITY; (dyn[z] as Ctx).global_alpha = 1
+	for z in dyn: RenderingServer.canvas_item_clear((dyn[z] as Ctx).item); (dyn[z] as Ctx).reset()
 	if INT:
 		render_interior(); mondo_visibile(false)
 		for z in dyn: (dyn[z] as Ctx).flush()

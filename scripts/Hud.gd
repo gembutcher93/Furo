@@ -90,7 +90,7 @@ func rr(r: Rect2, rad: float, bg, border = null, bw := 1.0) -> void:
 func t(s: String, px: float, py: float, spec: String, col, al := 0, base := 0) -> void:
 	x.font(spec); x.fill_style = col; x.text_align = al; x.text_baseline = base; x.fill_text(s, px, py)
 func tw(s: String, spec: String) -> float: x.font(spec); return x.measure_text(s)
-func wrap(s: String, spec: String, w: float) -> Array:
+func a_capo(s: String, spec: String, w: float) -> Array:
 	x.font(spec); var out: Array = []
 	for par in s.split("\n"):
 		var line := ""
@@ -317,7 +317,7 @@ func _obiettivo(px: float, py: float) -> void:
 	if G.main_obj != "":
 		lines.append(["OBIETTIVO", "800 10px Rubik", DANGER, dist]); h += 13
 		if not mn:
-			for l in wrap(G.main_obj, "600 13px Rubik", cw): lines.append([l, "600 13px Rubik", FG, ""]); h += 17.5
+			for l in a_capo(G.main_obj, "600 13px Rubik", cw): lines.append([l, "600 13px Rubik", FG, ""]); h += 17.5
 	if side != "":
 		if G.main_obj != "": h += 5 + 4
 		var sd := ""
@@ -325,7 +325,7 @@ func _obiettivo(px: float, py: float) -> void:
 		if not G.INT: sd += " · " + _fmt_d(Vector2(G.SIDE.target.x - G.player.x, G.SIDE.target.y - G.player.y).length() / G.PXM)
 		lines.append(["💼 " + G.SIDE.t, "600 13px Rubik", "#7be38f", sd]); h += 17.5
 		if not mn:
-			for l in wrap(side, "600 13px Rubik", cw): lines.append([l, "600 13px Rubik", "#7be38f", ""]); h += 17.5
+			for l in a_capo(side, "600 13px Rubik", cw): lines.append([l, "600 13px Rubik", "#7be38f", ""]); h += 17.5
 	h += pady
 	var wmax := 0.0
 	for l in lines: wmax = maxf(wmax, tw(l[0], l[1]) + (tw(l[3], "800 12px Rubik") + 4 if l[3] != "" else 0.0))
@@ -354,7 +354,7 @@ func _sovrapposti() -> void:
 			rr(Rect2(r.position + Vector2(0, 3), r.size), 10, "#000"); rr(r, 10, "#f4f2ec", "#111", 2); t(ch.testo, W / 2, r.get_center().y, "800 15px Rubik", "#111", 1, 1)
 	if G.frag and now < G.frag.fino:
 		var i: int = G.frag.i; var w := minf(W * .86, 380.0)
-		var lines = wrap("«" + G.CODES[i].f + "»", "italic 600 17px Rubik", w - 32)
+		var lines = a_capo("«" + G.CODES[i].f + "»", "italic 600 17px Rubik", w - 32)
 		var h = 24 + 14 + lines.size() * 23.0; var r = Rect2(W / 2 - w / 2, H * .44, w, h)
 		x.global_alpha = clampf((G.frag.fino - now) / 500.0, 0, 1)
 		rr(r, 14, "rgba(12,8,6,.82)", "rgba(255,190,120,.35)")
@@ -435,7 +435,7 @@ func _aiuto() -> void:
 		"Tastiera: WASD o frecce per muoverti, E per salire e scendere, F per colpire, Spazio per il freno a mano e i dialoghi, M per la mappa."]
 	var righe: Array = []
 	for p in testo:
-		var ls = wrap(p, "14px Rubik", w - 36)
+		var ls = a_capo(p, "14px Rubik", w - 36)
 		righe.append({h = ls.size() * 21.0 + 14, draw = func(px: float, py: float, _cw: float) -> void:
 			for i in ls.size(): t(ls[i], px, py + 10 + i * 21, "14px Rubik", MUTED, 0, 1)})
 	righe.append({h = 52.0, draw = func(px: float, py: float, cw: float) -> void: bottone(Rect2(px, py, cw, 43), "Ho capito", func(_p) -> void: G.help_open = false, true)})
@@ -451,7 +451,7 @@ func _zaino() -> void:
 	for k in G.player.inv:
 		var it: Dictionary = G.ITEMS.get(k, {n = k, ic = "❔", d = ""})
 		var nn: int = G.player.inv[k]
-		var dl = wrap(it.d, "11px Rubik", w - 36 - 60 - (60 if it.get("use") else 0))
+		var dl = a_capo(it.d, "11px Rubik", w - 36 - 60 - (60 if it.get("use") else 0))
 		var hh := maxf(44, 20 + dl.size() * 14 + 10)
 		righe.append({h = hh + 8, draw = func(px: float, py: float, cw: float) -> void:
 			rr(Rect2(px, py, cw, hh), 10, "#0e0f11", LINE); _icona(it.ic, px + 25, py + hh / 2, 24)
@@ -490,8 +490,8 @@ func _codici() -> void:
 		var hh := 0.0; var celle: Array = []
 		for col in 2:
 			var i := row * 2 + col; var c: Dictionary = G.CODES[i]; var on: bool = G.cod_trovati.has(i)
-			var fl = wrap("«" + c.f + "»" if on else "???", "italic 11px Rubik", cw - 16)
-			var zl = wrap(c.z, "11px Rubik", cw - 16)
+			var fl = a_capo("«" + c.f + "»" if on else "???", "italic 11px Rubik", cw - 16)
+			var zl = a_capo(c.z, "11px Rubik", cw - 16)
 			var ch = 14 + 16 + zl.size() * 14 + fl.size() * 14
 			hh = maxf(hh, ch); celle.append([i, c, on, fl, zl])
 		righe.append({h = hh + 7, draw = func(px: float, py: float, _cw: float) -> void:
@@ -534,7 +534,7 @@ func _fine() -> void:
 		if stemma: var sw := minf(W * .78, 340.0) * .62; var sh := sw * stemma.get_height() / stemma.get_width(); x.draw_image(stemma, px + cw / 2 - sw / 2, py, sw, minf(sh, 150))})
 	righe.append({h = 50.0, draw = func(px: float, py: float, cw: float) -> void: ombra_testo("SEI UN VERO BALENTE" if bal else "FINE DELLA PROVA", px + cw / 2, py + 25, "%dpx Bungee" % clampi(roundi(W * .09), 28, 42), SUN, 3, 3)})
 	for p in ps:
-		var ls = wrap(p[0], p[1], w - 36)
+		var ls = a_capo(p[0], p[1], w - 36)
 		righe.append({h = ls.size() * 22.0 + 10, draw = func(px: float, py: float, cw: float) -> void:
 			if p[2] == "#111": var tw_ := tw(p[0], p[1]) + 24; rr(Rect2(px + cw / 2 - tw_ / 2, py - 2, tw_, 26), 8, "#f4f2ec")
 			for i in ls.size(): t(ls[i], px + cw / 2, py + 11 + i * 22, p[1], p[2], 1, 1)})
@@ -547,16 +547,19 @@ func _dialogo() -> void:
 	var w := minf(W * .94, 560.0)
 	var por: bool = G.por_on()
 	var padl := 104.0 if por else 16.0
-	var lines = wrap(G.dlg_full.substr(0, G.dlg_typing), "500 16px Rubik", w - padl - 16)
-	var full_lines = wrap(G.dlg_full, "500 16px Rubik", w - padl - 16)
-	var h := 14 + (21.0 if G.dlg_name != "" else 0.0) + maxf(46, full_lines.size() * 23.2) + 16
+	var lines = a_capo(G.dlg_full.substr(0, G.dlg_typing), "500 16px Rubik", w - padl - 16)
+	var full_lines = a_capo(G.dlg_full, "500 16px Rubik", w - padl - 16)
+	var con_nome: bool = G.dlg_name != "" and not por
+	var h := 14 + (21.0 if con_nome else 0.0) + maxf(46, full_lines.size() * 23.2) + 16
 	if por: h = maxf(h, 122)
 	var r := Rect2(W / 2 - w / 2, H - ins.w - 16 - h, w, h)
 	rr(r, 14, "rgba(14,12,10,.94)", "rgba(255,255,255,.14)", 2)
 	var y := r.position.y + 14
-	if G.dlg_name != "": t(G.dlg_name, r.position.x + padl, y + 9, "15px Bungee", G.dlg_col, 0, 1); y += 21
+	if con_nome: t(G.dlg_name, r.position.x + padl, y + 9, "15px Bungee", G.dlg_col, 0, 1); y += 21
 	for i in lines.size(): t(lines[i], r.position.x + padl, y + 11 + i * 23.2, "500 16px Rubik", FG, 0, 1)
-	if int(_t * 2) % 2 == 0: t("▶", r.end.x - 14, r.end.y - 14, "16px Rubik", SUN, 2, 1)
+	if int(_t * 2) % 2 == 0:
+		var ax := r.end.x - 14 - 11; var ay := r.end.y - 8 - 15
+		x.fill_style = SUN; x.begin_path(); x.move_to(ax, ay); x.line_to(ax + 11, ay + 6.5); x.line_to(ax, ay + 13); x.close_path(); x.fill()
 	if por: G.draw_portraits(x, r, self)
 	hit(r, func(_p) -> void: G.sfx("tick"); G.next_line())
 func _telefonata() -> void:

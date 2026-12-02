@@ -16,6 +16,7 @@ var dash := PackedFloat32Array()
 var dash_offset := 0.0
 var text_align := 0     # 0 left/start, 1 center, 2 right/end
 var text_baseline := 0  # 0 alphabetic, 1 middle, 2 top, 3 bottom
+var tint := Color.WHITE   # filtro di colore per le immagini (ritratto scurito)
 var oversample := 1.0   # pixel reali per unità (scala della finestra × zoom): il testo si rasterizza a questa risoluzione
 var lighter := false    # globalCompositeOperation 'lighter' (si disegna su un elemento a parte, additivo)
 var _font: Font
@@ -85,6 +86,7 @@ static func shade(hex: Variant, a: float) -> Color:
 func reset() -> void:
 	t = Transform2D.IDENTITY; _fill = Color.BLACK; _stroke = Color.BLACK; line_width = 1.0; line_cap = 0; line_join = 0
 	global_alpha = 1.0; dash = PackedFloat32Array(); dash_offset = 0.0; text_align = 0; text_baseline = 0; _clip = []; _stack.clear(); lighter = false
+	_keep.clear()
 	begin_path()
 
 func save() -> void:
@@ -243,6 +245,7 @@ var _bu := PackedVector2Array()
 var _bi := PackedInt32Array()
 var _btex := RID()
 var _btgt := RID()
+var _keep: Array = []
 var _buv := false
 
 func _tri(tgt: RID, pts: PackedVector2Array, idx: PackedInt32Array, c: Color, uvs := PackedVector2Array(), tex := RID()) -> void:
@@ -341,7 +344,8 @@ func _emit(pts: PackedVector2Array, idx: PackedInt32Array, style: Variant) -> vo
 	var inv := t.affine_inverse()
 	var uvs := PackedVector2Array(); uvs.resize(pts.size())
 	var tex: Texture2D = style.uv(pts, inv, uvs)
-	_tri(tgt, pts, idx, Color(1, 1, 1, global_alpha), uvs, tex.get_rid())
+	if _keep.is_empty() or _keep[_keep.size() - 1] != style: _keep.append(style)  # la texture deve vivere finché il disegno resta
+	_tri(tgt, pts, idx, Color(tint.r, tint.g, tint.b, global_alpha), uvs, tex.get_rid())
 
 # ---------------------------------------------------------------- contorni
 func stroke() -> void:
