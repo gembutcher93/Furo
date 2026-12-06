@@ -963,13 +963,11 @@ func drone_stop() -> void:
 ## Impostazioni (G0.7): schermo e ombre dei rilievi, salvate come l'audio
 const SCHERMI := ["Automatico", "Verticale", "Orizzontale"]
 var schermo := 0  # indice in SCHERMI
-var ombre := true
 func carica_impostazioni() -> void:
 	schermo = clampi(int(ls_get("furo_schermo", 0)), 0, 2); ombre = bool(ls_get("furo_ombre", true))
 	_applica_schermo()
 func set_schermo(v: int) -> void: schermo = v; ls_set("furo_schermo", v); _applica_schermo()
 func set_ombre(v: bool) -> void: ombre = v; ls_set("furo_ombre", v); ombre_cambiate()
-func ombre_cambiate() -> void: pass
 func _applica_schermo() -> void:
 	# sensore: segue la rotazione del telefono; verticale e orizzontale si girano anche di 180°
 	DisplayServer.screen_set_orientation([DisplayServer.SCREEN_SENSOR, DisplayServer.SCREEN_SENSOR_PORTRAIT, DisplayServer.SCREEN_SENSOR_LANDSCAPE][schermo])

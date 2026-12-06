@@ -1,11 +1,14 @@
 extends Node
 ## Costanti del progetto e font (Rubik e Bungee come nella web app).
 
-const VERSIONE := "0.6.0"
+const VERSIONE := "0.7.0"
 const GIOCO := "FURO"
 const CAPITOLO := "Othieri"
 ## Il rig a pezzi del Manichino (G0) resta nel progetto ma spento: si riaccende quando ci sono i disegni di Gem.
 const USA_RIG_MANICHINO := false
+## ombreggiatura dei rilievi (G0.7): 1 = come esce da tools/quote.py, 0 = niente. Si spegne anche nelle Impostazioni.
+const OMBRE_INTENSITA := 1.0
+const OMBRE_MAPPA := 0.55  # minimappa e mappa grande: più tenue
 
 var _rubik: FontFile
 var _bungee: FontFile

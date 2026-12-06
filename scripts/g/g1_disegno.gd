@@ -55,7 +55,7 @@ func attach_moduli() -> void: pass
 
 var roofpat: Array = []
 var veg_img: ImageTexture
-var ril: Tela
+var ombre_tex: ImageTexture
 var ground_mat: Shader
 func _prepara_texture() -> void:
 	# tegole (tilePat): un motivo da 36×16 per colore
@@ -65,15 +65,10 @@ func _prepara_texture() -> void:
 		roofpat.append(Ctx.pattern(t.get_texture()))
 	# vegetazione e altimetria come texture per gli shader
 	veg_img = ImageTexture.create_from_image(Image.create_from_data(VG.w, VG.h, false, Image.FORMAT_R8, VEG))
-	var hw: int = HG.w; var hh: int = HG.h
-	var hgb := ImageTexture.create_from_image(Image.create_from_data(hw, hh, false, Image.FORMAT_R8, HGB))
-	var vbytes := HGV.duplicate(); var rows := ceili(vbytes.size() / 1024.0); vbytes.resize(rows * 1024)
-	var hgv := ImageTexture.create_from_image(Image.create_from_data(1024, rows, false, Image.FORMAT_R8, vbytes))
-	ril = Tela.nuova(tele, hw, hh)
-	var rm := ShaderMaterial.new(); rm.shader = load("res://shaders/rilievo.gdshader")
-	rm.set_shader_parameter("hgb", hgb); rm.set_shader_parameter("hgv", hgv); rm.set_shader_parameter("hsize", Vector2(hw, hh))
-	rm.set_shader_parameter("mn", float(HG.mn)); rm.set_shader_parameter("st", float(HG.st)); rm.set_shader_parameter("hc", float(HG.c))
-	ril.shader_pieno(rm)
+	# ombreggiatura dei rilievi dalle quote vere (tools/quote.py); sostituisce shadeCv della web app, fatto sulle quote finte di HG
+	if ombre_img and not ombre_img.is_empty(): ombre_tex = ImageTexture.create_from_image(ombre_img); ombre_img = null
+	(slot[Z_RILIEVO] as Node2D).modulate.a = Furo.OMBRE_INTENSITA
+	(slot[Z_RILIEVO] as Node2D).visible = ombre
 	ground_mat = load("res://shaders/terreno.gdshader")
 	car_atlas = Tela.nuova(tele, 2048, 1024); car_atlas.come_atlante(192, 96)
 
@@ -267,8 +262,13 @@ func _chiudi_ctx() -> void:
 ## tutti subito se il blocco è già in vista, altrimenti pochi millisecondi per fotogramma (niente picchi)
 func lavori_blocco(k: int) -> Dictionary:
 	var items: Array = []; var J: Array = []
+	if ombre_tex:  # ombreggiatura dei rilievi cotta nel blocco (G0.7): un rettangolo dell'immagine a 20 m, niente lavoro per fotogramma
+		var xo := _item(Z_RILIEVO, items); var bx := k % 100000; var by := k / 100000
+		J.append(func() -> void: _ombre_blocco(xo.item, Rect2(bx * BLK, by * BLK, BLK, BLK)))
 	var B: Dictionary = blk_feats.get(k, {})
-	if B.is_empty(): return {items = items, jobs = J, ctxs = [], i = 0, attese = []}
+	if B.is_empty():
+		var c0 := _ctx_aperti; _ctx_aperti = []
+		return {items = items, jobs = J, ctxs = c0, i = 0, attese = []}
 	var aree: Array = B.aree.duplicate()
 	aree.sort_custom(func(a: F, b: F) -> bool:
 		if a.o != b.o: return a.o < b.o
@@ -339,6 +339,15 @@ func _avvia_area(st: Dictionary) -> void:
 	if f.pv.is_empty(): f.pv = to_v2(f.p)
 	var c := Ctx.new((st.x as Ctx).item); c.registra = true; st.c = c
 	st.id = WorkerThreadPool.add_task(func() -> void: _draw_area_static(c, f); c.flush(), false, "area")
+## ombre_tex: punto (i, j) dell'immagine a x = i*OC, y = j*OC (passo 20 m); texel i copre (i - .5, i + .5)*OC
+const OC := 200.0
+func _ombre_blocco(it: RID, r: Rect2) -> void:
+	# clip_uv spento: il filtro lineare legge anche i texel del blocco vicino, quindi niente giunture
+	RenderingServer.canvas_item_add_texture_rect_region(it, r, ombre_tex.get_rid(), Rect2(r.position / OC + Vector2(.5, .5), r.size / OC), Color.WHITE, false, false)
+func ombre_cambiate() -> void:
+	if slot.has(Z_RILIEVO): (slot[Z_RILIEVO] as Node2D).visible = ombre
+	mini_ombre_cambiate()
+func mini_ombre_cambiate() -> void: pass
 func build_block(k: int) -> void:
 	var L := lavori_blocco(k); _lavora(L, 0); blk_items[k] = L.items
 
@@ -906,8 +915,6 @@ func render() -> void:
 	draw_animals(dyn[Z_ANIMALI])
 	draw_canopy(cells)
 	_pt("r_alberi")
-	var hc := HCELL
-	(dyn[Z_RILIEVO] as Ctx).draw_image(ril.get_texture(), -hc / 2, -hc / 2, HG.w * hc, HG.h * hc)
 	var xg: Ctx = dyn[Z_GIOCATORE]
 	if not player.in_car and not p_under: draw_ped(xg, player, true)
 	story_draw_top(xg)

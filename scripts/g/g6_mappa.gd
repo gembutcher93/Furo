@@ -44,7 +44,8 @@ func prepara_mappa() -> void:
 	for f: F in ar:
 		m.fill_style = AREA_COL[f.t]; m.fill_path(f.pv)
 		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + (8000 if started else 4000); pezzi += 1
-	m.draw_image(ril.get_texture(), -HCELL / 2, -HCELL / 2, HG.w * HCELL, HG.h * HCELL)
+	if ombre_tex:  # ombreggiatura dei rilievi vera, più tenue che nel gioco (sotto acque e strade, che restano leggibili)
+		m.global_alpha = Furo.OMBRE_MAPPA; m.draw_image(ombre_tex, -OC / 2, -OC / 2, ombre_tex.get_width() * OC, ombre_tex.get_height() * OC); m.global_alpha = 1
 	for f: F in fs:
 		if f.L == 1 and f.t != 2: m.stroke_style = "#4a86ad"; m.line_width = maxf(80.0 if f.t == 1 else 24.0, 90); m.stroke_path(f.pv, false)
 	var ro: Array = []

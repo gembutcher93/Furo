@@ -225,6 +225,34 @@ func h_at(x: float, y: float) -> float:
 	var ix := int(gx); var iy := int(gy); var fx := gx - ix; var fy := gy - iy; var i := iy * w + ix
 	return HG.mn + HG.st * ((HGB[i] * (1 - fx) + HGB[i + 1] * fx) * (1 - fy) + (HGB[i + w] * (1 - fx) + HGB[i + w + 1] * fx) * fy)
 
+## Quote vere (G0.7): TINITALY 1.1 dell'INGV, griglia da tools/quote.py (data/quote.bin, passo 40 m, decimetri sopra QMN).
+## HG/h_at restano quelli della web app (guida e pedoni in salita identici a Resolza); quota() e pendenza() sono pronte
+## per quando la guida userà le pendenze vere.
+var QW := 0
+var QH := 0
+var QC := 400.0  # passo in unità del gioco (px)
+var QMN := 0.0
+var QB := PackedByteArray()
+var ombre := true  # interruttore nelle Impostazioni (g5)
+var ombre_img: Image  # ombreggiatura a 20 m (data/ombre.rilievo), letta nel thread della mappa
+func carica_quote() -> void:
+	var d := FileAccess.get_file_as_bytes("res://data/quote.bin").decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
+	if d.size() < 20 or d.slice(0, 4).get_string_from_ascii() != "FQ01": push_error("quote.bin non valido"); return
+	QW = d.decode_u32(4); QH = d.decode_u32(8); QC = d.decode_float(12) * PXM; QMN = d.decode_float(16)
+	QB = d.slice(20)
+	ombre_img = Image.new(); ombre_img.load_png_from_buffer(FileAccess.get_file_as_bytes("res://data/ombre.rilievo"))
+func _q(i: int, j: int) -> float: return QB.decode_u16((clampi(j, 0, QH - 1) * QW + clampi(i, 0, QW - 1)) * 2) * 0.1
+## quota in metri sul livello del mare nel punto (x, y) del gioco (px), interpolata
+func quota(x: float, y: float) -> float:
+	if QW == 0: return 0.0
+	var gx := clampf(x / QC, 0, QW - 1.001); var gy := clampf(y / QC, 0, QH - 1.001)
+	var i := int(gx); var j := int(gy); var fx := gx - i; var fy := gy - j
+	return QMN + (_q(i, j) * (1 - fx) + _q(i + 1, j) * fx) * (1 - fy) + (_q(i, j + 1) * (1 - fx) + _q(i + 1, j + 1) * fx) * fy
+## pendenza nel punto (x, y): Vector2 con la salita in metri per metro lungo x e lungo y (length() = pendenza, 0,1 = 10%)
+func pendenza(x: float, y: float) -> Vector2:
+	var e := QC * 0.5
+	return Vector2(quota(x + e, y) - quota(x - e, y), quota(x, y + e) - quota(x, y - e)) / (2 * e / PXM)
+
 # ------------------------------------------------------------------ griglie (sparse: chiave → array)
 var grid := {}
 var fid := 0
@@ -1296,7 +1324,7 @@ func update(dt: float) -> void:
 		info_t = 0.4
 		var dn := district_at(player.x, player.y)
 		if dn != cur_district: cur_district = dn; show_district(dn)
-		cur_street = street_at(player.x, player.y); cur_alt = roundi(h_at(player.x, player.y))
+		cur_street = street_at(player.x, player.y); cur_alt = roundi(quota(player.x, player.y))  # quota vera (la web app usava HG)
 
 func set_zoom(z: float) -> void:
 	user_zoom = clamp_(z, 0.5, 2.4)
@@ -1324,6 +1352,7 @@ func carica() -> void:
 	BGW = ceili(WX / BCS) + 1; BGH = ceili(WY / BCS) + 1
 	HG = D.HG; HGB = Marshalls.base64_to_raw(HG.b); HGV = Marshalls.base64_to_raw(HG.v); HCELL = HG.c * PXM
 	VG = D.VG; VEG = Marshalls.base64_to_raw(VG.b); VCELL = HG.c * PXM
+	carica_quote()
 	var AS: Dictionary = D.get("AS", {})
 	for i in (D.A as Array).size():
 		var a: Array = D.A[i]
