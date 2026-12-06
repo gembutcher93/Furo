@@ -937,8 +937,14 @@ func menu_bg_stop() -> void:
 	if MB.L: _libera_scena(MB.L)
 	MB.L = null; MB.tyS = -1.0; MB.bar0 = 0.0
 func hide_menu() -> void: super(); menu_bg_stop()
+var m3d: Node  # Menu3D (G0.7): la conca in 3D; finché non è pronta resta lo sfondo dipinto
 func menu_bg(x: Ctx, w: float, h: float) -> void:
 	ix = x
+	if m3d and m3d.pronto:
+		m3d.usato = Engine.get_process_frames(); m3d.misura(Vector2(w, h) * get_tree().root.get_final_transform().get_scale())
+		x.set_transform(1, 0, 0, 1, 0, 0); x.draw_image(m3d.texture(), 0, 0, w, h)
+		if MB.L: menu_bg_stop()
+		return
 	if MB.L == null or absf(IV.W - w) > 1 or absf(IV.H - h) > 1: menu_bg_start(w, h)
 	var dt := get_process_delta_time(); MB.t += dt
 	var W_: float = IV.W; var S: float = IV.SH; var U_: float = IV.U; var t: float = MB.t; var L: Array = MB.L
@@ -974,6 +980,7 @@ func prima_della_mappa(m: Node2D) -> void:
 ## a mappa caricata: avvio() della storia riapre il menu; qui si rimette dov'era il giocatore (schermata iniziale, intro o menu)
 func avvio() -> void:
 	var b := boot_open; var m := menu_aperto
+	if not m3d: m3d = load("res://scripts/Menu3D.gd").new(); m3d.name = "Menu3D"; add_child(m3d)  # mesh in un thread
 	super()
 	if b: menu_aperto = false; boot_open = true; paused = true; drone_stop()
 	elif intro_attiva: menu_aperto = m; drone_stop()

@@ -970,6 +970,7 @@ func set_schermo(v: int) -> void: schermo = v; ls_set("furo_schermo", v); _appli
 func set_ombre(v: bool) -> void: ombre = v; ls_set("furo_ombre", v); ombre_cambiate()
 func _applica_schermo() -> void:
 	# sensore: segue la rotazione del telefono; verticale e orizzontale si girano anche di 180°
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_ORIENTATION): return  # sul PC non si gira
 	DisplayServer.screen_set_orientation([DisplayServer.SCREEN_SENSOR, DisplayServer.SCREEN_SENSOR_PORTRAIT, DisplayServer.SCREEN_SENSOR_LANDSCAPE][schermo])
 func set_muto(v: bool) -> void:
 	muted = v; ls_set("furo_muto", v)

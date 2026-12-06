@@ -30,6 +30,7 @@ var big_last = null
 var slider_drag := false
 var _t := 0.0
 var stemma: Texture2D
+var _solo3d := "--solo3d" in OS.get_cmdline_user_args()
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -722,6 +723,7 @@ func _menu() -> void:
 		if not (G.intro_attiva and G.menu_aperto): return  # alla fine dell'intro il menu compare sopra l'alba
 	elif G.creator_open: _creatore(); return
 	else: G.menu_bg(x, W, H)
+	if _solo3d: return  # DebugShot --solo3d: lo sfondo del menu senza pulsanti
 	var g := Ctx.linear(0, 0, 0, H); g.add_color_stop(0, "rgba(8,4,4,.35)"); g.add_color_stop(.3, "rgba(8,4,4,0)"); g.add_color_stop(.55, "rgba(8,4,4,0)"); g.add_color_stop(1, "rgba(8,4,4,.55)")
 	x.fill_style = g; x.fill_rect(0, 0, W, H)
 	var dw := tw("DEMO · " + Furo.VERSIONE, "800 11px Rubik") + 18
