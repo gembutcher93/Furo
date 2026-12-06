@@ -1287,6 +1287,7 @@ func update(dt: float) -> void:
 	var tg: E = player.in_car if player.in_car else player
 	var sp := Vector2(tg.vx, tg.vy).length() if player.in_car else 0.0
 	var lx := tg.vx * 0.4 if player.in_car else 0.0; var ly := tg.vy * 0.4 if player.in_car else 0.0; var k := minf(1, dt * 4.5)
+	if H > W: ly *= minf(H / W, 2.2) * 0.8  # in verticale (G0.7): più strada davanti sull'asse lungo; in orizzontale come la web app
 	cam_x += (tg.x + lx - cam_x) * k; cam_y += (tg.y + ly - cam_y) * k
 	var zt: float = base_z * user_zoom * (((1.05 - 0.42 * player.in_car.alt) if player.in_car.heli else (1.05 - 0.4 * minf(1, sp / 370))) if player.in_car else 1.75)
 	cam_z += (zt - cam_z) * minf(1, dt * 1.8)

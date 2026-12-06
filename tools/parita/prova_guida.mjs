@@ -1,10 +1,10 @@
 // Prova automatica della Fase 1: in macchina, joystick tenuto a destra per 5 s, nella web app e in Godot.
 // Deve fare la stessa cosa: girarsi verso destra (est, angolo 0) e andare dritta, senza girare in tondo.
-// Uso: node tools/parita/prova_guida.mjs
+// Uso: node tools/parita/prova_guida.mjs   (VERT=1: tutte e due in verticale)
 import { execFileSync } from 'node:child_process';
 const AT = [27766, 22791], ANG = -1.5708;
 const web = JSON.parse(execFileSync('node', ['tools/parita/web.mjs', '-', JSON.stringify({ at: AT, ang: ANG, auto: true, joy: [1, 0], attesa: 5500, log: true })]).toString());
-const godot = execFileSync('C:/Godot/Godot.exe', ['--path', '.', '--resolution', '960x432', '--', '--at=' + AT, '--ang=' + ANG, '--fai=guida', '--joy=1,0', '--log=0.5', '--wait=330'], { encoding: 'utf8' })
+const godot = execFileSync('C:/Godot/Godot.exe', ['--path', '.', '--resolution', process.env.VERT === '1' ? '432x960' : '960x432', '--', '--at=' + AT, '--ang=' + ANG, '--fai=guida', '--joy=1,0', '--log=0.5', '--wait=330'], { encoding: 'utf8' })
   .split('\n').filter(l => l.startsWith('LOG')).map(l => { const m = l.match(/t=([\d.]+) x=([\d.-]+) y=([\d.-]+) a=([\d.-]+) v=([\d.-]+)/); return m.slice(1).map(Number); });
 const last = a => a[a.length - 1];
 const w = last(web.log), g = last(godot);

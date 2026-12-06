@@ -1,5 +1,6 @@
 #!/bin/sh
 # Rifà tutti i confronti di docs/parita/ (web app a sinistra, Godot a destra). Uso: sh tools/parita/tutti.sh [luogo]
+# VERT=1 sh tools/parita/tutti.sh: gli stessi con il telefono in verticale (<luogo>-verticale.png)
 C="sh tools/parita/confronta.sh"
 f() { if [ -z "$1" ] || [ "$1" = "$2" ]; then shift; $C "$@"; fi; }
 f "$1" piazza-garibaldi '{"at":[30342,25262]}' '--at=30342,25262 --wait=240'
@@ -11,3 +12,4 @@ f "$1" ospedale-dentro '{"js":"enterInterior(H0,{x:OSP_DOOR.x,y:OSP_DOOR.y+30});
 f "$1" studio-dentro '{"js":"enterInterior(STUDIO_INT,{x:STUDIO.x,y:STUDIO.y});cam.x=INT.w/2;","attesa":3000}' '--fai=studio --wait=180'
 f "$1" dialogo-ritratti '{"at":[30481,25750],"attesa":2500,"js":"say([[\"rai\",\"Ciao {nome}! Qui alla sbarra si passa solo col sorriso.\",\"ride\"],[\"gem\",\"Andiamo, che è tardi.\"]])"}' '--at=30481,25750 --fai=dialogo --wait=150'
 f "$1" menu '{"js":"showMenu()","attesa":3000}' '--menu --wait=200'
+

@@ -26,13 +26,13 @@ DebugShot="*res://scripts/DebugShot.gd"
 
 [display]
 
-window/size/viewport_width=915
+window/size/viewport_width=412
 window/size/viewport_height=412
 window/size/window_width_override=1830
 window/size/window_height_override=824
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/handheld/orientation=4
+window/handheld/orientation=6
 
 [importer_defaults]
 

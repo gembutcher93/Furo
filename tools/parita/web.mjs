@@ -1,4 +1,4 @@
-// Screenshot della web app (Resolza) con Playwright, telefono in orizzontale: 915×412 px CSS a densità 2,623 = 2400×1080.
+// Screenshot della web app (Resolza) con Playwright, telefono in orizzontale: 915×412 px CSS a densità 2,623 = 2400×1080 (VERT=1: in verticale).
 // Uso: node tools/parita/web.mjs <uscita.png> '<json>'
 //   json: { at:[x_m,y_m], ang, auto:true, vel:m/s, joy:[x,y], attesa:ms, js:"codice da eseguire dopo l'avvio" }
 // Usa il Playwright installato nel repo della web app (non lo modifica).
@@ -15,7 +15,8 @@ const srv = createServer(async (q, r) => { try { const p = decodeURIComponent(ne
   const body = await readFile(f); r.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }); r.end(body); } catch (e) { r.writeHead(404); r.end(); } });
 await new Promise(res => srv.listen(0, '127.0.0.1', res));
 const b = await chromium.launch();
-const pg = await b.newPage({ viewport: { width: 915, height: 412 }, deviceScaleFactor: 2400 / 915, hasTouch: true, isMobile: true });
+const VERT = process.env.VERT === '1';  // telefono in verticale: 412×915 px CSS = 1080×2400
+const pg = await b.newPage({ viewport: VERT ? { width: 412, height: 915 } : { width: 915, height: 412 }, deviceScaleFactor: VERT ? 1080 / 412 : 2400 / 915, hasTouch: true, isMobile: true });
 const errs = []; pg.on('pageerror', e => errs.push(e.message));
 await pg.goto('http://127.0.0.1:' + srv.address().port + '/'); await pg.waitForTimeout(1500);
 await pg.evaluate(() => { try { localStorage.clear(); localStorage.setItem('furo_demo_fine', '1'); localStorage.setItem('furo_intro_vista', '1'); } catch (e) {} document.getElementById('boot')?.click(); });

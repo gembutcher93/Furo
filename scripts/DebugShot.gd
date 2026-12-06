@@ -28,7 +28,8 @@ func _ready() -> void:
 		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var ws := DisplayServer.window_get_size()
-	if absf(float(ws.x) / ws.y - 915.0 / 412.0) > 0.02: push_warning("DebugShot: finestra %s, non in proporzione 915×412 (lo schermo è più piccolo di --resolution?)" % ws)
+	var r := float(maxi(ws.x, ws.y)) / mini(ws.x, ws.y)
+	if absf(r - 915.0 / 412.0) > 0.03: push_warning("DebugShot: finestra %s, non in proporzione 915×412 o 412×915 (lo schermo è più piccolo di --resolution?)" % ws)
 	_attesa = int(_args.get("wait", "90"))
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 
@@ -54,6 +55,10 @@ func _process(dt: float) -> void:
 	_picco()
 	if _frame > 2 + _attesa / 3 and dt > 0.025: _picchi += 1
 	if _args.has("scrivi"): _prova_scrittura()
+	# --ruota=N: al fotogramma N la finestra si gira come il telefono (larghezza e altezza scambiate)
+	if _args.has("ruota") and _frame == int(_args.ruota):
+		var ws := DisplayServer.window_get_size(); DisplayServer.window_set_size(Vector2i(ws.y, ws.x))
+		print("RUOTA: %s -> %s · pausa=%s scrive=%s testo='%s'" % [ws, Vector2i(ws.y, ws.x), G.pause_open, get_tree().root.get_node("Main/HUD/Hud").scrive(), get_tree().root.get_node("Main/HUD/Hud").nome_edit.text])
 	if _frame > 2:
 		_t += dt
 		if _args.has("joy"):
@@ -86,6 +91,7 @@ func _process(dt: float) -> void:
 
 func _prepara() -> void:
 	G.debug_prepara(_args)
+	if _args.has("impost"): get_tree().root.get_node("Main/HUD/Hud").impost_open = true
 	if _args.has("pannello"):  # come 5 tocchi sulla versione
 		var hud = get_tree().root.get_node("Main/HUD/Hud")
 		hud.dbg_on = true; RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)

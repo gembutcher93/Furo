@@ -481,6 +481,7 @@ func _sovrapposti() -> void:
 	if G.end_open != "": _fine()
 	if G.pause_open: _pausa()
 	if G.help_open: _aiuto()
+	if impost_open: _impostazioni()
 	if G.big_open: _mappa_grande()
 	if G.fade_txt != "":
 		x.fill_style = "#000"; x.fill_rect(0, 0, W, H); t(G.fade_txt, W / 2, H / 2, "700 18px Rubik", "#f1e6d2", 1, 1)
@@ -517,10 +518,29 @@ func _pausa() -> void:
 	var righe := [b.call("Riprendi", func(_p) -> void: G.set_pause(false), true), b.call("Codici", func(_p) -> void: G.set_pause(false); G.open_codes()),
 		b.call("La demo", func(_p) -> void: G.set_pause(false); G.open_end("balente" if G.code_count() >= 20 else "fine")),
 		b.call("Salva partita", func(_p) -> void: G.pause_msg = "Partita salvata." if G.write_save() else "Salvataggio non riuscito."),
-		b.call("Comandi", func(_p) -> void: G.help_open = true), b.call("Audio: " + ("no" if G.muted else "sì"), func(_p) -> void: G.set_muto(not G.muted)),
+		b.call("Comandi", func(_p) -> void: G.help_open = true), b.call("Impostazioni", func(_p) -> void: impost_open = true),
 		b.call("Salva ed esci al menu", func(_p) -> void: G.write_save(); G.esci_al_menu())]
 	righe.append({h = 22.0, draw = func(px: float, py: float, cw: float) -> void: t(G.pause_msg, px + cw / 2, py + 10, "14px Rubik", SUN, 1, 1)})
 	scheda("pausa", w, "Pausa", righe, Furo.GIOCO + " · " + Furo.CAPITOLO + " · " + Furo.VERSIONE)
+## Impostazioni: schermo, ombre dei rilievi, audio, e le fonti dei dati (la licenza chiede di citarle)
+var impost_open := false
+const FONTI := ["Mappa: © OpenStreetMap contributors (ODbL).",
+	"Quote del terreno: TINITALY 1.1, INGV – Tarquini S. et al. (2023), DOI 10.13127/tinitaly/1.1, licenza CC BY 4.0."]
+func _impostazioni() -> void:
+	_velo("rgba(8,8,8,.86)")
+	var w := minf(W * .92, 380.0)
+	var b := func(lab: String, fn: Callable, prim := false) -> Dictionary:
+		return {h = 52.0, draw = func(px: float, py: float, cw: float) -> void: bottone(Rect2(px, py, cw, 43), lab, fn, prim)}
+	var righe := [b.call("Schermo: " + G.SCHERMI[G.schermo], func(_p) -> void: G.set_schermo((G.schermo + 1) % 3)),
+		b.call("Ombre dei rilievi: " + ("sì" if G.ombre else "no"), func(_p) -> void: G.set_ombre(not G.ombre)),
+		b.call("Audio: " + ("no" if G.muted else "sì"), func(_p) -> void: G.set_muto(not G.muted))]
+	righe.append({h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("FONTI DEI DATI", px, py + 12, "800 11px Rubik", SUN, 0, 1)})
+	for f in FONTI:
+		var ll := a_capo(f, "12px Rubik", w - 36)
+		righe.append({h = ll.size() * 16.0 + 6, draw = func(px: float, py: float, _cw: float) -> void:
+			for k in ll.size(): t(ll[k], px, py + 8 + k * 16, "12px Rubik", Color(1, 1, 1, .7), 0, 1)})
+	righe.append(b.call("Chiudi", func(_p) -> void: impost_open = false, true))
+	scheda("impost", w, "Impostazioni", righe)
 func _aiuto() -> void:
 	_velo("rgba(8,8,8,.86)")
 	var w := minf(W * .92, 420.0)
@@ -712,7 +732,7 @@ func _menu() -> void:
 	if not G.loaded: labels = [["Caricamento della mappa…", func(_p) -> void: pass, true]]  # si gioca appena la mappa è pronta
 	labels.append(["Rivedi l'intro", func(_p) -> void: G.rivedi_intro(), false])
 	labels.append(["Comandi", func(_p) -> void: G.help_open = true, false])
-	labels.append(["Audio: " + ("no" if G.muted else "sì"), func(_p) -> void: G.set_muto(not G.muted), false])
+	labels.append(["Impostazioni", func(_p) -> void: impost_open = true, false])
 	var bh := 14 * 2 + labels.size() * 47 + (labels.size() - 1) * 10.0
 	var sp := 2.0 * H / 100
 	var stem_h := clampf(H - bh - 26 - sp * 3 - 20, 60, 400)
@@ -727,6 +747,7 @@ func _menu() -> void:
 		bottone(Rect2(pr.position.x + 14, pr.position.y + 14 + i * 57, bw - 28, 47), l[0], l[1], l[2])
 	t((Furo.GIOCO + " · " + Furo.CAPITOLO + " · versione " + Furo.VERSIONE).to_upper(), W / 2, H - ins.w - 7 - 6, "600 11px Rubik", "rgba(242,197,138,.6)", 1, 1)
 	if G.help_open: _aiuto()
+	if impost_open: _impostazioni()
 
 func _creatore() -> void:
 	x.fill_style = "rgba(8,8,8,.86)"; x.fill_rect(0, 0, W, H)
@@ -750,7 +771,7 @@ func _creatore() -> void:
 			for li in lines.size():
 				var cx := px + 100
 				for it in lines[li]:
-					var o: Array = it[0]; var r := Rect2(cx, py + li * 34, it[1], 30); var on: bool = get_.call() == o[1]
+					var o: Array = it[0]; var r := Rect2(cx, py + li * 34, it[1], 30); var on: bool = str(get_.call()) == str(o[1])
 					rr(r, 15, SUN if on else "#0e0f11", LINE); t(o[0], r.get_center().x, r.get_center().y, "700 12px Rubik", "#111" if on else FG, 1, 1)
 					hit(r, func(_p) -> void: set_.call(o[1]); G.look_changed(G.player.look); G.sfx("tick"))
 					cx += it[1] + 6}
