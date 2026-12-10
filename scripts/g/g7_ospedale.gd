@@ -915,7 +915,7 @@ func _tetto_eliporto() -> void:
 	for f: F in bgrid.get(gi, []):
 		if f.L == 4 and pip(f.p, PAD.x, PAD.y): ROOF_B = f; break
 	if not ROOF_B: return
-	var f := ROOF_B; var Rn := Rnd.new(17); var units: Array = []; var stains: Array = []
+	var f := ROOF_B; var Rn := Srnd.new(17); var units: Array = []; var stains: Array = []
 	for i in 14: stains.append([f.cx + (Rn.n() - .5) * f.hl * 1.6, f.cy + (Rn.n() - .5) * f.hw * 1.6, 10 + Rn.n() * 22])
 	for k in 40:
 		if units.size() >= 7: break

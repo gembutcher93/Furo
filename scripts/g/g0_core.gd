@@ -65,6 +65,13 @@ class F:
 	var vr = null  # raggio libero sui vertici (drive_core)
 
 ## giocatore, auto, pedoni, animali, nemici: oggetti come quelli della web app
+## srnd della web app (intro.js): generatore di Park-Miller
+class Srnd:
+	var s := 1
+	func _init(seed: int) -> void: s = absi(seed) % 2147483646 + 1
+	func n() -> float:
+		s = s * 16807 % 2147483647
+		return s / 2147483647.0
 class E:
 	var x := 0.0
 	var y := 0.0
