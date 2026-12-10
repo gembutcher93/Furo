@@ -96,6 +96,10 @@ func _accendi(on: bool) -> void:
 	if on: _luce()
 
 func _process(dt: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_lavora(dt)
+	if attiva: G.pp["c3d"] = G.pp.get("c3d", 0) + Time.get_ticks_usec() - t0  # nel profilo di DebugShot e nel pannello di debug
+func _lavora(dt: float) -> void:
 	_raccogli()
 	var coperto: bool = G.intro_on() or (G.menu_aperto and not G.started)
 	var on: bool = G.citta3d > 0 and G.loaded and not G.dyn.is_empty() and not coperto and not G.INT
@@ -119,14 +123,14 @@ func _process(dt: float) -> void:
 ## luce del giorno (calda, da nord-ovest, ombre lunghe) o del tramonto (bassa e arancione, come la foto di Gem)
 func _luce() -> void:
 	sera = G.citta3d == 2
-	var elev := deg_to_rad(13.0 if sera else 38.0)
+	var elev := deg_to_rad(19.0 if sera else 38.0)
 	var az := deg_to_rad(-135.0 if not sera else -112.0)  # da nord-ovest (in alto a sinistra); al tramonto più da ovest
 	var dir := Vector3(-cos(az), 0, -sin(az)) * cos(elev) + Vector3(0, -sin(elev), 0)  # verso dove va la luce
 	sole.basis = Basis.looking_at(dir, Vector3.UP if absf(dir.y) < .99 else Vector3.FORWARD)
-	sole.light_color = Color("#ffb46a") if sera else Color("#fff1d6")
-	sole.light_energy = 1.7 if sera else 1.45
-	env.ambient_light_color = Color("#8a7f9c") if sera else Color("#c9c3b8")
-	env.ambient_light_energy = 0.62 if sera else 0.78
+	sole.light_color = Color("#ffb877") if sera else Color("#fff1d6")
+	sole.light_energy = 2.3 if sera else 1.45
+	env.ambient_light_color = Color("#a39ab8") if sera else Color("#c9c3b8")
+	env.ambient_light_energy = 0.8 if sera else 0.78
 	env.background_color = Color("#c98a6a") if sera else Color("#b9c4c9")
 	env.fog_light_color = Color("#e0a07a") if sera else Color("#c8d2d6")
 	env.fog_density = 0.55 if sera else 0.35
@@ -163,7 +167,7 @@ func _camera() -> void:
 		var t := (T.y - o.y) / minf(n.y, -0.05)
 		var p := o + n * t
 		a = a.min(Vector2(p.x, p.z)); b = b.max(Vector2(p.x, p.z))
-	var m := (b - a) * 0.12 + Vector2(6, 6)
+	var m := (b - a) * 0.04 + Vector2(3, 3)
 	a -= m; b += m
 	# il SubViewport ha una misura fissa (cambia solo con lo schermo o l'inclinazione): il riquadro prende le sue proporzioni
 	var fis := get_tree().root.get_final_transform().get_scale().x * minf(vs.x, vs.y) / corto  # pixel per metro sullo schermo
@@ -178,7 +182,7 @@ func _camera() -> void:
 	rect_vista = rp
 	var s := vista.size.x / rp.size.x
 	vista.canvas_transform = Transform2D(Vector2(s, 0), Vector2(0, s), -rp.position * s)
-	G.vista3d = rp.grow(rp.size.x * 0.06)  # il 2D disegna un po' di più: il riquadro del prossimo fotogramma si sposta di poco
+	G.vista3d = rp.grow(rp.size.x * 0.03)  # il 2D disegna un po' di più: il riquadro del prossimo fotogramma si sposta di poco
 	M.suolo.set_shader_parameter("vista_rect", Vector4(a.x, a.y, sz.x, sz.y))
 	M.suolo.set_shader_parameter("vista_on", 1.0)
 	if not M.has("mappa") and G.m3d and G.m3d.mat_terra and G.m3d.mat_terra.albedo_texture:
@@ -207,6 +211,7 @@ func _raccogli() -> void:
 	var d = fatti.pop_front() if fatti.size() else null
 	mutex.unlock()
 	if d == null: return
+	var t0 := Time.get_ticks_usec()
 	var k: int = d.k
 	if compiti.has(k): WorkerThreadPool.wait_for_task_completion(compiti[k]); compiti.erase(k)
 	var n := Node3D.new(); n.name = "B%d" % k; add_child(n)
@@ -221,14 +226,13 @@ func _raccogli() -> void:
 		mm.mesh = mesh_ogg[nome]; mm.instance_count = tr.size()
 		for i in tr.size(): mm.set_instance_transform(i, tr[i][0]); mm.set_instance_color(i, tr[i][1])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = M.colore
-		if nome == "cespuglio" or nome == "cassonetto": mi.visibility_range_end = 260.0  # le cose piccole lontane si saltano
+		if nome != "albero": mi.visibility_range_end = 260.0  # LOD: le cose piccole lontane (camera molto alta) si saltano
 		n.add_child(mi)
 	for p in d.portici: _portico_mesh(n, p)
 	blocchi[k] = {n = n, t = Engine.get_process_frames()}
-	if _stat.size() >= 60 and not has_meta("st"):
-		set_meta("st", 1); var a := [0.0, 0.0, 0.0, 0.0]
-		for q in _stat: a[0] += q[0]; a[1] += q[1]; a[2] = maxf(a[2], q[1]); a[3] += q[2]
-		print("Città3D: %d edifici · piani medi %.1f · dislivello medio %.1f m (max %.1f) · area media %.0f m²" % [_stat.size(), a[0] / _stat.size(), a[1] / _stat.size(), a[2], a[3] / _stat.size()])
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	if ms > 4.0: print("Città3D: blocco %d messo in scena in %.1f ms" % [k, ms])
+
 
 func _mesh(n: Node3D, a: Array, m: Material, ombra := true) -> void:
 	if a.is_empty() or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty(): return
@@ -332,7 +336,6 @@ func _forma(f) -> Dictionary:
 	if not r.moderno and f.rect and f.hw / G.PXM < 9.0: r.tetto = "falde" if G.h2(f.id, 4) < 0.55 else "padiglione"
 	return r
 
-var _stat: Array = []
 func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 	var pts := PackedVector2Array()
 	for v: Vector2 in f.pv: pts.append(v / G.PXM - O)
@@ -348,7 +351,6 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 	var base := gmin - 0.6
 	var piani: int = fo.piani
 	var top := gmax + piani * PIANO + 0.05
-	if _stat.size() < 400: _stat.append([piani, gmax - gmin, f.area / 100.0])
 	var seme := G.h2(f.id, 11)
 	var lista: Array = INTONACI_MODERNI if fo.moderno else INTONACI
 	var col := Color(lista[int(G.h2(f.id, 7) * lista.size()) % lista.size()])
@@ -573,7 +575,7 @@ func _strade(strade: Array, ogg: Dictionary) -> void:
 				var x := ax + dx * t - dy * off * lato; var y := ay + dy * t + dx * off * lato
 				if not G.solid_at(x, y) and not G.on_road_at(x, y):
 					var a := atan2(dy, dx)
-					ogg.lampione.append([_tr(x, y, a + (PI / 2 if lato > 0 else -PI / 2), 1.0), Color(1, 1, 1, 0.98)])
+					ogg.lampione.append([_tr(x, y, a + (PI / 2 if lato > 0 else -PI / 2), 1.0), Color.WHITE])
 					if G.h2(int(x), int(y)) < 0.18:
 						var x2 := x + dx * 40; var y2 := y + dy * 40
 						if not G.solid_at(x2, y2) and not G.on_road_at(x2, y2): ogg.cassonetto.append([_tr(x2, y2, a, 1.0), Color.WHITE if G.h2(int(y), 3) < .5 else Color(0.7, 0.75, 0.7)])

@@ -55,6 +55,9 @@ func _process(dt: float) -> void:
 	_picco()
 	if _frame > 2 + _attesa / 3 and dt > 0.025: _picchi += 1
 	if _args.has("scrivi"): _prova_scrittura()
+	# --seq=N: un fotogramma ogni N salvato accanto a --shot (nome_000.png…): per vedere il parallasse della città 3D
+	if _args.has("seq") and _frame > 2 + _attesa / 3 and _frame % int(_args.seq) == 0:
+		get_viewport().get_texture().get_image().save_png(_args.shot.get_basename() + "_%03d.png" % (_frame / int(_args.seq)))
 	# --ruota=N: al fotogramma N la finestra si gira come il telefono (larghezza e altezza scambiate)
 	if _args.has("ruota") and _frame == int(_args.ruota):
 		var ws := DisplayServer.window_get_size(); DisplayServer.window_set_size(Vector2i(ws.y, ws.x))
