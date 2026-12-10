@@ -144,7 +144,7 @@ func update_foes(dt: float) -> void:
 		if f.atk > 1: f.atk = 0
 		var dx = player.x - f.x; var dy = player.y - f.y; var d := Vector2(dx, dy).length()
 		if d == 0: d = 0.01
-		if player.in_car:
+		if player.in_car and not aloft():
 			var s := Vector2(player.in_car.vx, player.in_car.vy).length()
 			if d < 26 and s > 65: f.state = "dead"; f.t = 999; sfx("down"); continue
 			if d < 160:
@@ -302,7 +302,10 @@ func avvio() -> void:
 	cod_trovati = ls_get(DEMO_COD, []); sq_fatte = ls_get(DEMO_SEC, {})
 	if not cod_trovati is Array: cod_trovati = []
 	if not sq_fatte is Dictionary: sq_fatte = {}
-	STATION_YARD = free_spot_near(49340 * U, 45300 * U)
+	_oggetti_demo()
+	var sv: Array = P("studio.porta"); STUDIO_DOOR = {x = sv[0] * PXM, y = sv[1] * PXM, a = sv[2]}
+	var stv: Array = P("mis.stazione_piazzale"); STATION = {x = stv[0][0] * PXM, y = stv[0][1] * PXM}
+	STATION_YARD = free_spot_near(stv[1][0] * PXM, stv[1][1] * PXM)
 	STUDIO = free_spot_near(STUDIO_DOOR.x + 14, STUDIO_DOOR.y + 3)
 	LBL.append({t = "Stazione di Ozieri-Chilivani", x = STATION.x, y = STATION.y - 40})
 	show_menu()
@@ -598,14 +601,35 @@ func bus_list(s: Dictionary) -> Array:
 	return out
 func open_bus(s: Dictionary) -> void: bus_open = s; paused = true; sfx("tick")
 func close_bus() -> void: bus_open = null; paused = false
-func bus_go(o: Dictionary) -> void:
-	bus_open = null; fade_txt = "🚌 In viaggio verso " + o.n + "…"; paused = true
+## la linea in comune tra la fermata aperta e quella scelta
+func bus_linea(o: Dictionary) -> String:
+	if bus_open == null or not bus_open.has("l"): return ""
+	for l in o.get("l", []):
+		if bus_open.l.has(l): return str(l)
+	return ""
+## treno Chilivani ↔ Oschiri (linea Chilivani – Olbia, 0.24): stesso viaggio rapido del bus
+var STAZ: Array = []
+func open_train(s: Dictionary) -> void: bus_open = {n = s.n, x = s.x, y = s.y, treno = true}; paused = true; sfx("tick")
+func bus_go(o: Dictionary, line := "", treno := false) -> void:
+	bus_open = null; fade_txt = ("🚆" if treno else "🚌") + " " + (line + " · " if line != "" else "") + "In viaggio verso " + o.n + "…"; paused = true
 	noise(1.4, .12, 260); tone(82, 1.4, "sawtooth", .05, 70)
 	dopo_timer(1.3, func() -> void:
 		var p := stop_spot(o); player.x = p.x; player.y = p.y; player.lv = -1; player.br = null; cam_x = p.x; cam_y = p.y; cur_district = district_at(p.x, p.y); show_district(cur_district)
 		for k in 25: manage_spawns()
-		dopo_timer(.5, func() -> void: fade_txt = ""; paused = false; banner(o.n, "Arrivato in bus", 2000)))
+		dopo_timer(.5, func() -> void: fade_txt = ""; paused = false; banner(o.n, "Arrivato in treno" if treno else "Arrivato in bus", 2000)))
 
+## 0.31: posizioni dei codici, dei personaggi delle secondarie, dei muri dei manifesti e del giro dell'Ape dagli oggetti della mappa
+func _oggetti_demo() -> void:
+	for i in CODES.size():
+		var c: Dictionary = CODES[i]
+		if c.has("int") or c.has("reward"): continue
+		var v := PXY("codice.%02d" % (i + 1), c.x, c.y); c.x = v.x; c.y = v.y
+	for n in NPCS: var v := PXY("npc." + n.who, n.x, n.y); n.x = v.x; n.y = v.y
+	for k in QDEST: var v := PXY("npc." + k, QDEST[k].x, QDEST[k].y); QDEST[k].x = v.x; QDEST[k].y = v.y
+	PPOS = P("mis.manifesti_muri"); CPM = P("mis.ape_checkpoint")
+	STAZ = []
+	for a in [["chilivani", "Stazione di Chilivani", 24660, 22608], ["oschiri", "Stazione di Oschiri", 39468, 11078]]:
+		var v := PXY("treno." + a[0], a[2], a[3]); STAZ.append({n = a[1], x = v.x * PXM, y = v.y * PXM})
 static func vecchio(o: Dictionary) -> Dictionary:
 	var r := {pants = 0, width = 1, h = .95}; r.merge(o, true); return r
 var NPCS := [
@@ -661,7 +685,7 @@ func pane_text() -> void: SIDE.text = "Porta la cesta a Tzia Annetta, vicino all
 var NIGHT := {on = 0.0, v = 0.0}
 var GUARDS: Array = []
 var POSTERS: Array = []
-const PPOS := [[30452, 25205], [30572, 25300], [30418, 25125], [30606, 25182], [30505, 25330]]
+var PPOS: Array = []
 const CORVO_LOOK := {sex = "m", skin = 2, hairHex = "#111", hs = "rasato", shirtHex = "#3a3d42", top = "giubbotto", pants = 0, width = 1.12, h = 1.02}
 func manifesti_start() -> void:
 	NIGHT.on = 1; POSTERS = []
@@ -739,7 +763,7 @@ func post_poster(p: Dictionary) -> void:
 		NIGHT.on = 0; GUARDS.clear(); sq_done("manifesti", 50, "Sos manifestos")
 		dopo_timer(1.8, func() -> void:
 			if not cod_trovati.has(19): code_found(19))
-const CPM := [[30738, 25656], [30348, 25700], [30338, 25615], [30269, 25368], [30325, 25238], [30395, 25052], [30527, 25243]]
+var CPM: Array = []
 func ape_start() -> void:
 	var q: Dictionary = QST; var pts: Array = []
 	for c in CPM:
@@ -762,7 +786,7 @@ func sq_update(dt: float) -> void:
 		SIDE.timer -= dt
 		if SIDE.timer <= 0:
 			if q.id == "pane": sq_fail("Troppo tardi", "Il pane si è freddato")
-			else: sq_fail("FUORI TEMPO", "Tziu Bachis scuote la testa: riprova")
+			else: sq_fail("FUORI TEMPO", QST.get("late", "Tziu Bachis scuote la testa: riprova"))
 			return
 	if INT: return
 	var tg = SIDE.target if SIDE else null
@@ -848,6 +872,10 @@ func demo_tick(dt: float) -> void:
 			if absf(s.x - player.x) > 300 or absf(s.y - player.y) > 300: continue
 			var p := stop_spot(s)
 			if Vector2(p.x - player.x, p.y - player.y).length() < 36: set_act("BUS", func() -> void: open_bus(s)); return
+		for s in STAZ:
+			if absf(s.x - player.x) > 300 or absf(s.y - player.y) > 300: continue
+			var p := stop_spot(s)
+			if Vector2(p.x - player.x, p.y - player.y).length() < 40: set_act("TRENO", func() -> void: open_train(s)); return
 	set_act("")
 
 # ------------------------------------------------------------------ disegno della demo
@@ -895,6 +923,11 @@ func demo_draw(x: Ctx) -> void:
 		if not vis(p): continue
 		x.fill_style = "rgba(0,0,0,.3)"; x.circle(p.x + 9, p.y + 2, 2.5); x.fill_style = "#7a7f86"; x.fill_rect(p.x + 7, p.y - 10, 2, 12)
 		x.fill_style = "#1d4fa8"; x.begin_path(); x.round_rect(p.x + 2, p.y - 17, 12, 8, 1.5); x.fill(); x.fill_style = "#fff"; x.font("800 4px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("ARST", p.x + 8, p.y - 13)
+	for s in STAZ:
+		if not s.has("s") or not vis(s.s): continue
+		var p: Dictionary = s.s
+		x.fill_style = "rgba(0,0,0,.3)"; x.circle(p.x + 9, p.y + 2, 2.5); x.fill_style = "#7a7f86"; x.fill_rect(p.x + 7, p.y - 12, 2, 14)
+		x.fill_style = "#2a2d33"; x.begin_path(); x.round_rect(p.x - 1, p.y - 20, 18, 9, 1.5); x.fill(); x.fill_style = "#fff"; x.font("800 4px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("STAZIONE", p.x + 8, p.y - 15.5)
 	if QST and QST.id == "manifesti":
 		for p in POSTERS:
 			if not vis(p): continue

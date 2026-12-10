@@ -122,6 +122,16 @@ func paint_rit(g: Ctx, d: Dictionary, ex: String) -> void:
 		elif t == "divisa":
 			g.fill_style = shc(vc, .1); g.begin_path(); g.move_to(cx - 12, nY); g.line_to(cx, nY + 22); g.line_to(cx + 12, nY); g.fill(); E.call(cx, nY + 1, 10, 5, skD)
 			g.fill_style = va; g.fill_rect(cx + 20 * S, nY + 12, 24, 14); g.fill_style = vc; g.font("800 4.6px sans-serif"); g.text_align = 1; g.text_baseline = 1; g.fill_text(v.get("scritta", ""), cx + 20 * S + 12, nY + 19.5)
+		elif t == "racing":
+			g.fill_style = "#111"; g.begin_path(); g.move_to(cx - 14, nY); g.line_to(cx, nY + 34); g.line_to(cx + 14, nY); g.fill(); E.call(cx, nY + 1, 10, 5, skD)
+			g.fill_style = va
+			for s: int in [-1, 1]: g.begin_path(); g.move_to(cx + s * 30 * S, 128); g.line_to(cx + s * 44 * S, 104); g.line_to(cx + s * 56 * S, 128); g.close_path(); g.fill()
+			g.fill_style = "#f3f1ec"
+			for s: int in [-1, 1]: g.begin_path(); g.move_to(cx + s * 14, nY); g.line_to(cx + s * 18, nY); g.line_to(cx + s * 8, 128); g.line_to(cx + s * 4, 128); g.close_path(); g.fill()
+			g.fill_style = shc(vc, .14)
+			for s: int in [-1, 1]: g.begin_path(); g.move_to(cx + s * 12, nY - 1); g.line_to(cx + s * 22, nY + 3); g.line_to(cx + s * 10, nY + 20); g.close_path(); g.fill()
+			if v.get("scritta"): g.fill_style = "#f3f1ec"; g.font("900 9px sans-serif"); g.text_align = 1; g.text_baseline = 1; g.fill_text(str(v.scritta), cx - 30 * S, 116)
+			g.stroke_style = "#2a221c"; g.line_width = 3.2; g.begin_path(); g.move_to(cx + 30 * S, nY + 4); g.line_to(cx - 26 * S, 128); g.stroke(); g.stroke_style = "rgba(255,255,255,.18)"; g.line_width = 1; g.stroke()
 		elif t == "camice":
 			g.fill_style = va; g.begin_path(); g.move_to(cx - 20, nY); g.line_to(cx, nY + 36); g.line_to(cx + 20, nY); g.fill(); g.fill_style = shc(va, -.15); g.begin_path(); g.move_to(cx - 10, nY); g.line_to(cx, nY + 14); g.line_to(cx + 10, nY); g.fill()
 			g.stroke_style = shc(vc, -.18); g.line_width = 1.2; g.begin_path(); g.move_to(cx - 20, nY); g.line_to(cx - 6, 128); g.move_to(cx + 20, nY); g.line_to(cx + 6, 128); g.stroke(); g.fill_style = "#2c5aa0"; g.fill_rect(cx + 22, nY + 16, 3, 12); g.fill_style = "#c0392b"; g.fill_rect(cx + 27, nY + 16, 3, 10)
@@ -263,7 +273,12 @@ func paint_rit(g: Ctx, d: Dictionary, ex: String) -> void:
 	var o = d.get("occhiali")
 	if o:
 		var oc := hex6(o.get("colore", "#111"))
-		if o.tipo == "fronte":
+		if o.tipo == "scuri":
+			g.fill_style = "rgba(12,12,16,.9)"; g.stroke_style = oc; g.line_width = 1.2
+			for s: int in [-1, 1]:
+				var x := cx + s * exo; g.begin_path(); g.rect(x - 9, ey - 4.5, 18, 9); g.fill(); g.stroke(); g.fill_style = "rgba(255,255,255,.28)"; g.fill_rect(x - 6, ey - 3, 5, 1.2); g.fill_style = "rgba(12,12,16,.9)"
+			g.begin_path(); g.move_to(cx - exo + 9, ey - 1); g.line_to(cx + exo - 9, ey - 1); g.move_to(cx - exo - 9, ey - 2); g.line_to(cx - rx, ey - 3); g.move_to(cx + exo + 9, ey - 2); g.line_to(cx + rx, ey - 3); g.stroke()
+		elif o.tipo == "fronte":
 			g.stroke_style = "rgba(255,255,255,.9)"; g.line_width = 1; g.fill_style = "rgba(200,230,245,.4)"
 			for s: int in [-1, 1]: g.begin_path(); g.ellipse(cx + s * 11, cy - ry * .62, 9, 6, 0, 0, 6.2832); g.fill(); g.stroke()
 			g.stroke_style = "#d0d3d8"; g.begin_path(); g.move_to(cx - 4, cy - ry * .62); g.line_to(cx + 4, cy - ry * .62); g.stroke()

@@ -299,9 +299,41 @@ func int_free(x: float, y: float, r: float, for_car := false) -> bool:
 		for n in I.npcs:
 			if not n.get("seated") and Vector2(x - n.x, y - n.y).length() < r + 6: return false
 	return true
+## punto di comparsa sicuro dentro un interno (0.27): il punto libero più vicino da cui si arriva a piedi all'uscita
+## (ricerca su una griglia di 6 px partendo dalla porta). Le stanze senza porta cercano solo un punto libero
+func int_safe_spot(x: float, y: float, r := 10.0) -> Vector2:
+	var I: Dictionary = INT; var g := 6; var nx := ceili(I.w / g); var ny := ceili(I.h / g) + 1
+	var seen := PackedByteArray(); seen.resize(nx * ny); var q: Array[int] = []
+	var ok := func(i: int, j: int) -> bool: return int_free(i * g + g / 2.0, j * g + g / 2.0, r)
+	if not I.get("garage") and I.get("door") and I.door.w > 0:
+		for i in nx:
+			if ok.call(i, ny - 1): seen[(ny - 1) * nx + i] = 1; q.append((ny - 1) * nx + i)
+	if q.is_empty():
+		if int_free(x, y, r): return Vector2(x, y)
+		var d := 6.0
+		while d < 400:
+			var a := 0.0
+			while a < 6.283:
+				var px := x + cos(a) * d; var py := y + sin(a) * d
+				if int_free(px, py, r): return Vector2(px, py)
+				a += .3
+			d += 6
+		return Vector2(x, y)
+	var best := q[0]; var bd := 1e18; var h := 0
+	while h < q.size():
+		var c := q[h]; var i := c % nx; var j := c / nx; var cx := i * g + g / 2.0; var cy := j * g + g / 2.0; var dd := (cx - x) ** 2 + (cy - y) ** 2
+		if dd < bd: bd = dd; best = c
+		for o in [[1, 0], [-1, 0], [0, 1], [0, -1]]:
+			var a: int = i + o[0]; var b: int = j + o[1]
+			if a < 0 or b < 0 or a >= nx or b >= ny: continue
+			var k := b * nx + a
+			if not seen[k] and ok.call(a, b): seen[k] = 1; q.append(k)
+		h += 1
+	if int_free(x, y, r) and bd < g * g: return Vector2(x, y)
+	return Vector2((best % nx) * g + g / 2.0, (best / nx) * g + g / 2.0)
 func enter_interior(I: Dictionary, out_pos: Dictionary) -> void:
 	if player.in_car: return
-	int_return = out_pos; INT = I; player.x = I.spawn[0]; player.y = I.spawn[1]; player.a = -PI / 2
+	int_return = out_pos; INT = I; var sp := int_safe_spot(I.spawn[0], I.spawn[1]); player.x = sp.x; player.y = sp.y; player.a = -PI / 2
 	cam_x = player.x; cam_y = player.y; sfx("door"); show_district(I.name)
 	if I.get("talk") and not I.get("talked"):
 		I.talked = true
@@ -330,8 +362,21 @@ func update_interior(dt: float) -> void:
 	if INT.get("garage"):
 		var tg: E = player.in_car if player.in_car else player; var k := minf(1, dt * 4.5); var zt := base_z * user_zoom * (1.1 if player.in_car else 1.6)
 		cam_x += (tg.x - cam_x) * k; cam_y += (tg.y - cam_y) * k; cam_z += (zt - cam_z) * minf(1, dt * 2); return
-	var fit_z := minf(W / (INT.w + 60), H / 170) * user_zoom; cam_z += (fit_z - cam_z) * minf(1, dt * 4)
-	cam_x += (INT.w / 2 - cam_x) * minf(1, dt * 5); cam_y += (clamp_(player.y, H / (2 * cam_z) - 30, INT.h - H / (2 * cam_z) + 40) - cam_y) * minf(1, dt * 5)
+	int_cam(dt)
+## la camera segue sempre il personaggio (0.27): stanza più piccola dello schermo → centrata, più grande → segue fermandosi ai bordi.
+## Appena entrati (o dopo un salto) parte già al suo posto
+var cam_int = null
+var cam_t := 0.0
+func int_cam(dt: float) -> void:
+	var fit_z := minf(W / (INT.w + 60), H / 170) * user_zoom; var snap: bool = cam_int != INT or time - cam_t > .5
+	cam_int = INT; cam_t = time
+	if snap: cam_z = fit_z
+	else: cam_z += (fit_z - cam_z) * minf(1, dt * 4)
+	var k := 1.0 if snap else minf(1, dt * 4.5)
+	cam_x += (int_cam_axis(player.x, INT.w, W, -30, 30) - cam_x) * k; cam_y += (int_cam_axis(player.y, INT.h, H, -30, 40) - cam_y) * k
+func int_cam_axis(p: float, lun: float, scr: float, m0: float, m1: float) -> float:
+	var h := scr / (2 * cam_z); var lo := h + m0; var hi := lun - h + m1
+	return (m0 + lun + m1) / 2 if lo >= hi else clampf(p, lo, hi)
 
 func attach_moduli() -> void:
 	super()
@@ -356,6 +401,7 @@ func _int_fissi_via() -> void:
 	for c: Ctx in [_ia, _ib, _ic]: RenderingServer.canvas_item_clear(c.item); c.reset()
 	_int_chiave = null
 func render_interior() -> void:
+	if cam_int != INT and not INT.get("garage"): int_cam(0)
 	var I: Dictionary = INT
 	var chiave := [I, I.solids.size(), I.walls.size(), I.chairs.size()]
 	if _int_chiave != chiave:

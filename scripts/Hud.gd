@@ -623,16 +623,18 @@ func _codici() -> void:
 func _bus() -> void:
 	_velo("rgba(8,8,8,.86)")
 	var s: Dictionary = G.bus_open; var w := minf(W * .92, 420.0)
-	var lst: Array = G.bus_list(s)
-	var righe: Array = [{h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("Bus ARST: scegli dove scendere.", px, py + 6, "12px Rubik", MUTED, 0, 1)}]
+	var treno: bool = s.get("treno", false)
+	var lst: Array = G.STAZ.filter(func(o) -> bool: return o.n != s.n) if treno else G.bus_list(s)
+	var sub := "Treno della linea Chilivani – Olbia: scegli dove scendere." if treno else "Bus ARST: scegli dove scendere."
+	var righe: Array = [{h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t(sub, px, py + 6, "12px Rubik", MUTED, 0, 1)}]
 	if lst.is_empty(): righe.append({h = 30.0, draw = func(px: float, py: float, _cw: float) -> void: t("Da qui non parte nessuna linea.", px, py + 12, "14px Rubik", MUTED, 0, 1)})
 	for o in lst:
 		righe.append({h = 46.0, draw = func(px: float, py: float, cw: float) -> void:
 			var r := Rect2(px, py, cw, 40); rr(r, 10, "#22252a", LINE)
 			t(o.n, px + 12, py + 20, "600 14px Rubik", FG, 0, 1); t(_fmt_d(Vector2(o.x - s.x, o.y - s.y).length() / G.PXM), px + cw - 12, py + 20, "14px Rubik", MUTED, 2, 1)
-			hit(r, func(_p) -> void: G.bus_go(o))})
+			hit(r, func(_p) -> void: G.bus_go(o, "Chilivani – Olbia" if treno else G.bus_linea(o), treno))})
 	righe.append({h = 52.0, draw = func(px: float, py: float, cw: float) -> void: bottone(Rect2(px, py + 6, cw, 43), "Resto qui", func(_p) -> void: G.close_bus())})
-	scheda("bus", w, "Fermata " + s.n, righe)
+	scheda("bus", w, s.n if treno else "Fermata " + s.n, righe)
 func _fine() -> void:
 	var g := Ctx.radial(W / 2, H * .18, 0, W / 2, H * .18, maxf(W, H) * .9)
 	g.add_color_stop(0, "rgba(168,80,28,.6)"); g.add_color_stop(.45, "rgba(42,15,8,.94)"); g.add_color_stop(.8, "rgba(8,4,4,.98)"); g.add_color_stop(1, "rgba(8,4,4,.98)")
@@ -644,7 +646,7 @@ func _fine() -> void:
 	else: ps = [["Hai chiuso la prima missione. Othieri è ancora tua: girala, esplorala, cerca quello che è nascosto.", "500 15px Rubik", "#f1e6d2"],
 		["Questa è la versione di prova di FURO. La grafica che vedi è quella dei primi test, fatta per mettere in piedi la città e la storia.", "500 15px Rubik", "#f1e6d2"],
 		["Il gioco vero lo stiamo ridisegnando da zero: personaggi disegnati a mano, animazioni vere, macchine, scontri, nuraghi. Sarà molto più esplosivo.", "500 15px Rubik", "#f1e6d2"],
-		["Capitolo I · Othieri — in arrivo.", "700 16px Rubik", SUN], ["Codici trovati: " + str(G.code_count()) + " / 20", "700 15px Rubik", "#111"]]
+		["Capitolo I · Othieri — in arrivo.", "700 16px Rubik", SUN], ["Codici trovati: " + str(G.code_count()) + " / 20", "700 15px Rubik", "#111"], ["Gioca e fai giocare: furo.gembutcher.com", "700 15px Rubik", "#111"]]
 	var righe: Array = []
 	righe.append({h = 160.0, draw = func(px: float, py: float, cw: float) -> void:
 		if stemma: var sw := minf(W * .78, 340.0) * .62; var sh := sw * stemma.get_height() / stemma.get_width(); x.draw_image(stemma, px + cw / 2 - sw / 2, py, sw, minf(sh, 150))})
@@ -654,7 +656,7 @@ func _fine() -> void:
 		righe.append({h = ls.size() * 22.0 + 10, draw = func(px: float, py: float, cw: float) -> void:
 			if p[2] == "#111": var tw_ := tw(p[0], p[1]) + 24; rr(Rect2(px + cw / 2 - tw_ / 2, py - 2, tw_, 26), 8, "#f4f2ec")
 			for i in ls.size(): t(ls[i], px + cw / 2, py + 11 + i * 22, p[1], p[2], 1, 1)})
-	for b in [["Continua a esplorare", func(_p) -> void: G.sfx("tick"); G.close_end(), true], ["Condividi", func(_p) -> void: DisplayServer.clipboard_set("https://resolza.pages.dev/"); G.banner("Link copiato", "https://resolza.pages.dev/", 1800), false], ["Menu", func(_p) -> void: G.write_save(); G.close_end(); G.esci_al_menu(), false]]:
+	for b in [["Continua a esplorare", func(_p) -> void: G.sfx("tick"); G.close_end(), true], ["Condividi", func(_p) -> void: DisplayServer.clipboard_set("https://furo.gembutcher.com/"); G.banner("Link copiato", "https://resolza.pages.dev/", 1800), false], ["Menu", func(_p) -> void: G.write_save(); G.close_end(); G.esci_al_menu(), false]]:
 		righe.append({h = 52.0, draw = func(px: float, py: float, cw: float) -> void: var bw := minf(W * .8, 300.0); bottone(Rect2(px + cw / 2 - bw / 2, py, bw, 44), b[0], b[1], b[2], "800 16px Rubik")})
 	scheda("fine", w, "", righe)
 

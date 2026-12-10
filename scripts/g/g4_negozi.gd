@@ -5,8 +5,8 @@ extends "res://scripts/g/g3_interni.gd"
 
 var CENTRALE: Dictionary
 var CARDINALE: Dictionary
-const TOR_D := [30330.8, 25269.0]
-const TOR_A := -0.549
+var TOR_D := [30330.8, 25269.0]
+var TOR_A := -0.549
 var CROWDS: Array = []
 var beat_t := 0.0
 var beat_k := 0
@@ -27,14 +27,26 @@ func road_tangent(x: float, y: float) -> Array:
 				if L == 0: L = 1
 				tang = [dx / L, dy / L]
 	return [-tang[0], -tang[1]] if tang[0] < 0 else tang
+## nome → chiave degli oggetti della mappa (0.31): minuscole, senza accenti, '_' al posto del resto
+static func slug_n(n: String) -> String:
+	var t := n.to_lower()
+	var A := "àáâäèéêëìíîïòóôöùúûüçñ"; var B := "aaaaeeeeiiiioooouuuucn"
+	for i in A.length(): t = t.replace(A[i], B[i])
+	t = RegEx.create_from_string("[^a-z0-9]+").sub(t, "_", true)
+	return t.trim_prefix("_").trim_suffix("_")
+static func r1m(v: float) -> float: return roundf(v / PXM * 10) / 10
+## 0.31: ogni locale messo a mano e ogni porta spostata è un oggetto della mappa con un nome: posizione e porta stanno nei dati
 func place_poi(o: Dictionary) -> Dictionary:
-	var p := {i = 9000 + POIS.size(), c = o.c, n = o.n, t = o.get("t", ""), custom = o.get("custom", ""), x = o.x * PXM, y = o.y * PXM, door = {x = o.dx * PXM, y = o.dy * PXM, a = o.a}}
+	var v: Dictionary = P("loc." + slug_n(o.n), {pos = [o.x, o.y], porta = [o.dx, o.dy], a = o.a})
+	var p := {i = 9000 + POIS.size(), c = o.c, n = o.n, t = o.get("t", ""), custom = o.get("custom", ""), x = v.pos[0] * PXM, y = v.pos[1] * PXM, door = {x = v.porta[0] * PXM, y = v.porta[1] * PXM, a = v.a}}
 	POIS.append(p); return p
 func fix_poi(re: String, o: Dictionary):
 	var rx := RegEx.create_from_string(re)
 	for p in POIS:
 		if rx.search(p.n):
-			if o.has("dx"): p.door = {x = o.dx * PXM, y = o.dy * PXM, a = o.a}
+			if o.has("dx"):
+				var v: Dictionary = P("porta." + slug_n(o.get("n", p.n)), {porta = [o.dx, o.dy], a = o.a})
+				p.door = {x = v.porta[0] * PXM, y = v.porta[1] * PXM, a = v.a}
 			if o.has("n"): p.n = o.n
 			return p
 	return null
@@ -51,24 +63,42 @@ func dopo_core() -> void:
 			var tang := road_tangent(d0.x, d0.y)
 			for a in [[15, 0, "Bar Il Cantaro", "cafe", "cantaro"], [24, 1, "Pizzeria Sanna", "restaurant", "pizzeria"], [33, 2, "Tabaccheria Il Mago di Oz", "tobacco", "tabacchi"]]:
 				var x: float = d0.x + tang[0] * a[0] * PXM; var y: float = d0.y + tang[1] * a[0] * PXM
-				var p := {i = 9000 + POIS.size(), c = a[1], n = a[2], t = a[3], custom = a[4], x = x + (idx.x - d0.x), y = y + (idx.y - d0.y)}
-				p.door = {x = x, y = y, a = d0.a}; POIS.append(p)
+				var v: Dictionary = P("loc." + slug_n(a[2]), {pos = [r1m(x + (idx.x - d0.x)), r1m(y + (idx.y - d0.y))], porta = [r1m(x), r1m(y)], a = d0.a})
+				var p := {i = 9000 + POIS.size(), c = a[1], n = a[2], t = a[3], custom = a[4], x = v.pos[0] * PXM, y = v.pos[1] * PXM}
+				p.door = {x = v.porta[0] * PXM, y = v.porta[1] * PXM, a = v.a}; POIS.append(p)
+	var tv: Array = P("garibaldi.torino"); TOR_D = [tv[0], tv[1]]; TOR_A = tv[2]
 	fix_poi("^Farmacia Bogliolo$", {dx = 30511.6, dy = 25394.6, a = PI / 2})
 	fix_poi("^Manunta Sport$", {n = "Manunta Sport Abbigliamento"})
 	place_poi({n = "Bar Nazionale", c = 0, t = "ice_cream", custom = "nazionale", x = 30487.5, y = 25386, dx = 30487.5, dy = 25390.3, a = 1.82})
 	CENTRALE = place_poi({n = "La Centrale", c = 0, t = "bar", custom = "centrale", x = 30310, y = 25371, dx = 30310, dy = 25366.4, a = -1.795})
 	fix_poi("^Torino$", {n = "Caffè Torino", dx = TOR_D[0] + .6 * cos(TOR_A), dy = TOR_D[1] + .6 * sin(TOR_A), a = TOR_A})
 	CARDINALE = place_poi({n = "Cardinale caffè", c = 0, t = "cafe", custom = "cardinale", x = 30357, y = 25302, dx = 30356.1, dy = 25298.7, a = -1.338})
+	# 0.26: Manunta Sport Calzature e l'Armeria stanno sotto i portici di piazza Garibaldi, poco più su del Caffè Torino,
+	# con le porte sul porticato (prima erano finite su via Trento, la via dietro)
+	PORT_V = P("garibaldi.portico")
 	for m in POIS:
 		if m.n == "Manunta" and str(m.t).contains("shoes"):
-			m.n = "Manunta Sport Calzature"; var d = door_of(m); var t := road_tangent(d.x, d.y)
-			POIS.append({i = 9000 + POIS.size(), c = 2, n = "Armeria", t = "weapons", custom = "armeria", x = m.x - t[0] * 90, y = m.y - t[1] * 90, door = {x = d.x - t[0] * 90, y = d.y - t[1] * 90, a = d.a}})
+			m.n = "Manunta Sport Calzature"; por_shop(m, 67)
+			POIS.append(por_shop({i = 9000 + POIS.size(), c = 2, n = "Armeria", t = "weapons", custom = "armeria"}, 77))
 			break
+	# Oschiri: bar pizzeria Rosso 27, viale Italia 24 (indirizzo da Gem). Lì lavoricchia Vicky (0.24)
+	ROSSO27 = place_poi({n = "Rosso 27", c = 0, t = "bar", x = 39047, y = 10451, dx = 39045, dy = 10445.5, a = -1.926})
 	place_poi({n = "L'Isola fiorita di Pietro Amati", c = 2, t = "florist", custom = "fioraio", x = 30283, y = 25381, dx = 30280.2, dy = 25381, a = PI})
 	CROWDS = [{x = CENTRALE.door.x, y = CENTRALE.door.y, a = CENTRALE.door.a, on = false}]
 	_piazza_garibaldi()
 	_cantareddu()
 
+var ROSSO27: Dictionary
+var PORT_V: Array = []
+const POR_U := [.477, .879]
+const POR_O := [.879, -.477]
+const POR_A := -0.497
+## porta sotto i portici a s metri dall'inizio della facciata
+func por_shop(p: Dictionary, s_: float) -> Dictionary:
+	var d0 := {x = (PORT_V[0][0] + POR_U[0] * s_ - POR_O[0] * 1.6) * PXM, y = (PORT_V[0][1] + POR_U[1] * s_ - POR_O[1] * 1.6) * PXM, a = POR_A}
+	var v: Dictionary = P("porta." + slug_n(p.n), {porta = [r1m(d0.x), r1m(d0.y)], a = d0.a})
+	var d := {x = v.porta[0] * PXM, y = v.porta[1] * PXM, a = v.a}
+	p.door = d; p.x = d.x - POR_O[0] * 80; p.y = d.y - POR_O[1] * 80; return p
 func locals_update(dt: float) -> void:
 	piazza_update(dt); cant_update()
 	for s in CROWDS:
@@ -122,9 +152,9 @@ func _piazza_garibaldi() -> void:
 	var M := PXM
 	for f: F in cell(gi(floori(30320 * M / CS), floori(25210 * M / CS))):
 		if f.L == 0 and f.t == 6 and absf(f.bb[0] / M - 30288) < 3 and absf(f.bb[3] / M - 25250) < 3: f.t = 13; f.o = AREA_ORDER[13]
-	PORTICO(30280, 25177.5, 30321, 25253, 3, 4, 4)
+	PORTICO(PORT_V[0][0], PORT_V[0][1], PORT_V[1][0], PORT_V[1][1], PORT_V[2], PORT_V[3], PORT_V[4])
 	# fascia tra i pilastri e l'anello: strada con i parcheggi in fila
-	var F0 := [30280.0, 25177.5]; var dd := [.4773, .8788]; var o := [.8788, -.4773]
+	var F0: Array = PORT_V[0]; var dd := [.4773, .8788]; var o := [.8788, -.4773]
 	var at := func(t: float, v: float) -> Array: return [(F0[0] + dd[0] * t + o[0] * v) * M, (F0[1] + dd[1] * t + o[1] * v) * M]
 	var a := atan2(dd[1], dd[0])
 	var t := 6.8
@@ -144,7 +174,7 @@ func _piazza_garibaldi() -> void:
 		x.stroke()})
 	# alberi e panchine lungo i due bracci dell'anello
 	var BEN: Array = []
-	for r in [[30289.5, 25169, .483, .875, .875, -.483, 58], [30308.5, 25165, .468, .884, -.884, .468, 50]]:
+	for r in P("garibaldi.alberi_panchine"):
 		var t2 := 12.0
 		while t2 <= r[6]:
 			_add_tree((r[0] + r[2] * t2 + r[4] * 5.5) * M, (r[1] + r[3] * t2 + r[5] * 5.5) * M, 26)
@@ -163,7 +193,7 @@ func _piazza_garibaldi() -> void:
 			x.restore()})
 	# aiuola lunga con alberi a bordo strada (lato est)
 	if true:
-		var ax := 30345.9; var ay := 25256.6; var bx := 30357.9; var by := 25276.0; var aa := atan2(by - ay, bx - ax); var L := Vector2(bx - ax, by - ay).length() * M / 2
+		var AI: Array = P("garibaldi.aiuola"); var ax: float = AI[0][0]; var ay: float = AI[0][1]; var bx: float = AI[1][0]; var by: float = AI[1][1]; var aa := atan2(by - ay, bx - ax); var L := Vector2(bx - ax, by - ay).length() * M / 2
 		var acx := (ax + bx) / 2 * M; var acy := (ay + by) / 2 * M
 		add_solid(box_poly(acx, acy, aa, L, 10))
 		var t3 := -L + 20
@@ -212,13 +242,15 @@ func _piazza_garibaldi() -> void:
 			x.restore()})
 	# gazebo del Cardinale
 	if true:
-		var p := PackedFloat32Array([30346, 25292.5, 30350.5, 25298, 30361, 25300.5, 30360.5, 25291.5])
+		var GC: Array = P("garibaldi.gazebo_cardinale"); var p := PackedFloat32Array()
+		var gx0 := 1e9; var gx1 := -1e9; var gy0 := 1e9; var gy1 := -1e9
+		for q in GC: p.append(q[0]); p.append(q[1]); gx0 = minf(gx0, q[0]); gx1 = maxf(gx1, q[0]); gy0 = minf(gy0, q[1]); gy1 = maxf(gy1, q[1])
 		for i in p.size(): p[i] *= M
 		var g := add_tettoia(p, false, "#f3f1ea"); var Dd: Dictionary = CARDINALE.door
-		var xx := 30347.0
-		while xx < 30362:
-			var yy := 25291.5
-			while yy < 25301:
+		var xx := gx0 + 1
+		while xx < gx1 + 1:
+			var yy := gy0
+			while yy < gy1 + .5:
 				var X := xx * M; var Y := yy * M
 				if pip(p, X, Y) and Vector2(X - Dd.x, Y - Dd.y).length() >= 20:
 					var ok := true
@@ -230,7 +262,7 @@ func _piazza_garibaldi() -> void:
 			xx += 2.6
 	# statua di Garibaldi sulla seduta quadrata
 	if true:
-		var scx := 30343.7 * M; var scy := 25275.7 * M; var sa := 1.022; var c := cos(sa); var s := sin(sa); var R := 36.0; var I := 27.0
+		var ST: Array = P("garibaldi.statua"); var scx: float = ST[0] * M; var scy: float = ST[1] * M; var sa: float = ST[2]; var c := cos(sa); var s := sin(sa); var R := 36.0; var I := 27.0
 		for q in [[0, -31.5, R, 4.5], [0, 31.5, R, 4.5], [-31.5, 0, 4.5, I], [31.5, 0, 4.5, I]]: add_solid(box_poly(scx + q[0] * c - q[1] * s, scy + q[0] * s + q[1] * c, sa, q[2], q[3]))
 		DECOR.append({x = scx, y = scy, r = 56, fisso = true, lo = func(x: Ctx) -> void:
 			x.save(); x.translate(scx, scy); x.rotate(sa); x.fill_style = "rgba(0,0,0,.28)"; x.fill_rect(-R + 3, -R + 4, 2 * R, 2 * R)
@@ -250,7 +282,7 @@ func _piazza_garibaldi() -> void:
 			x.fill_style = Bd; x.begin_path(); x.arc(.3, 0, 1.6, 0, PI2); x.fill(); x.fill_rect(1.4, -1.2, 1.6, 2.4); x.restore()})
 	# fontana a raso
 	if true:
-		var fcx := 30332 * M; var fcy := 25226 * M; var R := 32.0; var N := 12; var J: Array = []
+		var FG: Array = P("garibaldi.fontana"); var fcx: float = FG[0] * M; var fcy: float = FG[1] * M; var R := 32.0; var N := 12; var J: Array = []
 		var wet := Ctx.radial(fcx, fcy, 4, fcx, fcy, 46); wet.add_color_stop(0, "rgba(40,55,70,.55)"); wet.add_color_stop(.75, "rgba(40,55,70,.35)"); wet.add_color_stop(1, "rgba(40,55,70,0)")
 		for j in N:
 			var a0 := float(j) / N * 6.2832; var a1 := a0 + PI / 2
@@ -591,7 +623,7 @@ func check_stairs() -> void:
 	for s in INT.stairs:
 		var r: Array = s.trig
 		if player.x > r[0] and player.x < r[0] + r[2] and player.y > r[1] and player.y < r[1] + r[3]:
-			INT = s.to; player.x = s.spawn[0]; player.y = s.spawn[1]; cam_x = player.x; cam_y = player.y; sfx("door"); show_district(s.msg); return
+			INT = s.to; var sp := int_safe_spot(s.spawn[0], s.spawn[1]); player.x = sp.x; player.y = sp.y; cam_x = player.x; cam_y = player.y; sfx("door"); show_district(s.msg); return
 
 # ------------------------------------------------------------------ lavoretti: consegne e commissioni
 func random_dest(min_d: float, max_d: float):

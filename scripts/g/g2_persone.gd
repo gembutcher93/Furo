@@ -13,7 +13,7 @@ const CLOTHES := ["#1d1d1f", "#f2f0ea", "#b8312f", "#2c5aa0", "#2f7d4f", "#e0a52
 const PANTS := ["#24262b", "#2f3d5c", "#4a3f33", "#6b6b6b", "#1f3a2c"]
 const HAIRSTYLES := ["rasato", "corti", "lunghiLisci", "cresta", "coda", "pelato", "undercut", "tirati", "sfumati", "ricci", "afro", "chignon", "raccolti", "lunghiMossi", "caschetto", "dreadlock"]
 const LOOK_KEYS := ["sex", "skin", "skinHex", "hair", "hairHex", "hs", "style", "beard", "glasses", "septum", "plugs", "lip", "nose", "rings", "forehead", "tattoo",
-	"top", "shirt", "shirtHex", "print", "jersey", "trim", "bottom", "pants", "pantsHex", "gloves", "width", "arm", "mask", "badge", "sides", "cap", "capHex", "scrub"]
+	"top", "shirt", "shirtHex", "print", "jersey", "trim", "bottom", "pants", "pantsHex", "gloves", "width", "arm", "mask", "badge", "sides", "cap", "capHex", "scrub", "bag", "hood"]
 
 var p_atlas: Tela
 var p_budget := 0
@@ -182,7 +182,6 @@ func paint_person(g: Ctx, L: Dictionary, f: int, band: String) -> void:
 		g.begin_path(); g.ellipse(-1.3, 0, dp + 2, sh * .92, 0, 0, 6.2832); p_fill(g, dark.call(shirt), -1.3, 0, sh, .9)
 		g.stroke_style = "rgba(0,0,0,.25)"; g.line_width = .4; g.begin_path(); g.move_to(-dp - 2.6, 0); g.line_to(-1, 0); g.stroke()
 	elif skirt: g.begin_path(); g.ellipse(-.3, 0, dp + .9, sh * .8, 0, 0, 6.2832); p_fill(g, pants, -.3, 0, sh * .8, 1)
-	if not L.get("mask"): paint_hair_back(g, hs, hair, hx, hr, stride if f < 8 else 0.0)
 	var FA: Array = []
 	for s: int in [-1, 1]:
 		var shx := -.2; var shy: float = s * (sh - 1.9); var hx2: float; var hy2: float
@@ -198,6 +197,8 @@ func paint_person(g: Ctx, L: Dictionary, f: int, band: String) -> void:
 		p_torso(g, dp, sh); p_fill(g, skin, 0, 0, sh, .9); p_torso(g, dp * .92, sh * .72); p_fill(g, shirt, 0, 0, sh * .72, 1)
 	else: p_torso(g, dp, sh); p_fill(g, shirt, 0, 0, sh, 1.1)
 	p_back(g, dp, sh, "rgba(0,0,0,.18)" if top == "canotta" else Ctx.shade(shirt, -.35))
+	if L.get("bag"):
+		g.stroke_style = L.bag; g.line_width = .7; g.begin_path(); g.move_to(-dp * .6, -sh * .75); g.line_to(dp * .75, sh * .55); g.stroke(); g.fill_style = L.bag; g.fill_rect(dp * .45, sh * .35, 2.2, 2.6); g.stroke_style = OUTL; g.line_width = .3; g.stroke_rect(dp * .45, sh * .35, 2.2, 2.6)
 	if L.get("badge"):
 		g.fill_style = "#e2c35a"; g.fill_rect(-1.3, -sh + .9, 2.6, 1.7); g.stroke_style = OUTL; g.line_width = .3; g.stroke_rect(-1.3, -sh + .9, 2.6, 1.7); g.fill_style = "#1b2a44"; g.fill_rect(-.6, -sh + 1.4, 1.2, .7)
 	if L.get("scrub"):
@@ -235,7 +236,8 @@ func paint_person(g: Ctx, L: Dictionary, f: int, band: String) -> void:
 	if L.get("print"):
 		g.save(); g.translate(-dp * .45, 0); g.fill_style = L.print; g.begin_path(); g.arc(0, 0, 1.7, 0, 6.2832); g.fill(); g.fill_style = shirt; g.begin_path(); g.arc(.3, -.6, .45, 0, 6.2832); g.fill(); g.begin_path(); g.arc(.3, .6, .45, 0, 6.2832); g.fill()
 		g.fill_style = L.print; g.fill_rect(-2.6, -.35, 1.2, .7); g.restore()
-	if top == "felpa":
+	var hood: bool = L.get("hood", 0) and top == "felpa"
+	if top == "felpa" and not hood:
 		g.begin_path(); g.ellipse(-dp - .2, 0, 2.3, 3.7, 0, 0, 6.2832); p_fill(g, dark.call(shirt), -dp - .2, 0, 3.7, .9, .45); g.begin_path(); g.ellipse(-dp + .3, 0, 1.2, 2.6, 0, 0, 6.2832); g.fill_style = "rgba(0,0,0,.35)"; g.fill()
 		g.stroke_style = Ctx.shade(shirt, .5); g.line_width = .35
 		for s: int in [-1, 1]: g.begin_path(); g.move_to(dp * .55, s * 1.4); g.line_to(dp + .4, s * 1.5); g.stroke()
@@ -247,6 +249,10 @@ func paint_person(g: Ctx, L: Dictionary, f: int, band: String) -> void:
 	if top == "cappotto":
 		g.fill_style = dark.call(shirt)
 		for s: int in [-1, 1]: g.begin_path(); g.move_to(hx + 1, s * 1.2); g.line_to(dp + .4, s * .4); g.line_to(dp * .3, s * 3.6); g.close_path(); g.fill(); g.stroke_style = OUTL; g.line_width = .4; g.stroke()
+	# capelli lunghi sulla schiena (0.26): dopo busto e vestiti, ondeggiano col passo; col cappuccio alzato restano dentro
+	if not L.get("mask") and not hood:
+		var sw := sin((f / 8.0 - .15) * 6.2832) * 4.6 if f < 8 else 0.0; var k := sw * .035
+		g.save(); g.transform(1, k, 0, 1, 0, -k * hx); paint_hair_back(g, hs, hair, hx, hr, sw); g.restore()
 	if L.get("mask"): paint_mask(g, hx, hr); return
 	for s: int in [-1, 1]: g.begin_path(); g.ellipse(hx - .3, s * (hr - .05), .95, .8, 0, 0, 6.2832); p_fill(g, Ctx.shade(skin, -.05), hx - .3, s * hr, .95, .5, .35)
 	g.begin_path(); g.arc(hx, 0, hr, 0, 6.2832); p_fill(g, skin, hx, 0, hr, 1)
@@ -257,6 +263,13 @@ func paint_person(g: Ctx, L: Dictionary, f: int, band: String) -> void:
 	paint_hair(g, hs, hair, hx, hr, skin)
 	if L.get("sides"):
 		g.stroke_style = hair; g.cap("round"); g.line_width = 1.25; g.begin_path(); g.arc(hx - .1, 0, hr - .55, 1.15, 6.2832 - 1.15); g.stroke(); g.stroke_style = Ctx.shade(hair, -.25); g.line_width = .3; g.begin_path(); g.arc(hx - .1, 0, hr + .05, 1.2, 6.2832 - 1.2); g.stroke()
+	if hood:
+		var hc: String = shirt; g.begin_path(); g.ellipse(hx - .9, 0, hr + 1.35, hr + 1.15, 0, 0, 6.2832); p_fill(g, hc, hx - 1.4, 0, hr + 1.4, 1.1, .45)
+		g.stroke_style = Ctx.shade(hc, -.3); g.line_width = .3; g.begin_path(); g.move_to(hx - hr - 1.8, 0); g.line_to(hx + .2, 0); g.stroke()
+		if LONG_HS.has(hs):
+			g.fill_style = hair
+			for s: int in [-1, 1]: g.begin_path(); g.ellipse(hx + hr * .35, s * (hr * .78), 1.1, .55, s * .3, 0, 6.2832); g.fill()
+		g.begin_path(); g.ellipse(hx + .75, 0, hr * .72, hr * .78, 0, 0, 6.2832); g.fill_style = skin; g.fill(); g.stroke_style = Ctx.shade(hc, -.45); g.line_width = .45; g.begin_path(); g.ellipse(hx + .75, 0, hr * .78, hr * .84, 0, -1.9, 1.9); g.stroke()
 	if L.get("cap"):
 		var cc: String = jv(L, "capHex", "#2a2a30"); g.begin_path(); g.ellipse(hx - .75, 0, hr + .25, hr + .55, 0, 0, 6.2832); p_fill(g, cc, hx - 1, 0, hr + .6, 1, .45)
 		g.stroke_style = Ctx.shade(cc, -.35); g.line_width = .25
@@ -317,6 +330,7 @@ func strands(g: Ctx, hair: String, x0: float, x1: float, yw: float, n: int, wave
 		else: g.line_to(x1, y)
 		g.stroke()
 	g.global_alpha = 1
+const LONG_HS := {lunghiLisci = 1, lunghiMossi = 1, coda = 1, chignon = 1, raccolti = 1, afro = 1, dreadlock = 1}
 func paint_hair_back(g: Ctx, hs: String, hair: String, hx: float, hr: float, sw: float) -> void:
 	if hs == "lunghiLisci" or hs == "lunghiMossi":
 		var e := hs == "lunghiMossi"; var x1 := hx - hr - 5.6; var yw := hr + 1.7; g.begin_path(); g.move_to(hx + .6, -hr - .3)

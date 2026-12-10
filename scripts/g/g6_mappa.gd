@@ -194,6 +194,11 @@ func demo_big(c: Ctx, X: Callable, Y: Callable, s: float) -> void:
 			var x: float = X.call(st.x); var y: float = Y.call(st.y)
 			if x < -10 or y < -10 or x > bW + 10 or y > bH + 10: continue
 			c.fill_style = "#1d4fa8"; c.stroke_style = "#fff"; c.line_width = 1.5; c.fill_rect(x - 4, y - 4, 8, 8); c.stroke_rect(x - 4, y - 4, 8, 8)
+	for st in STAZ:
+		var x: float = X.call(st.x); var y: float = Y.call(st.y)
+		if x < -12 or y < -12 or x > bW + 12 or y > bH + 12: continue
+		c.fill_style = "#2a2d33"; c.stroke_style = "#fff"; c.line_width = 1.5; c.begin_path(); c.arc(x, y, 8, 0, PI2); c.fill(); c.stroke()
+		c.font("10px Rubik"); c.text_align = 1; c.text_baseline = 1; c.fill_style = "#fff"; c.fill_text("🚆", x, y + .5)
 	if sq_open():
 		var lst: Array = []
 		for n in NPCS:
