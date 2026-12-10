@@ -1,4 +1,4 @@
-extends "res://scripts/g/ge_cantaro.gd"
+extends "res://scripts/g/gf_carlo.gd"
 ## Ultimo anello della catena dei moduli: è l'autoload G.
 
 ## --fai per fotografare i pannelli (prove in verticale): pausa, mappa, codici, fine, zaino, parole, negozio
@@ -14,6 +14,10 @@ func debug_moduli(a: Dictionary) -> void:
 		"secondarie": M1_step = 6
 		"furgone": M1_step = 6; sq_fatte.vicky_visto = 1; talk_vicky(); dlg_open = false; dlg_queue = []
 		"fumo": fumo_start(); NT.fumo = 120.0; NT.hallT = .2
+		"carlo":
+			for p in POIS:
+				if p.get("n", "") == "Taras": p.door = door_of(p); player.x = p.x; player.y = p.y; enter_door({kind = "poi", p = p}); break
+			dopo_timer(1.0, func() -> void: if INT and INT.get("carlo"): player.x = INT.carlo.x; player.y = INT.carlo.y + 26; talk_carlo())
 		"hangar", "ballo":
 			for p in POIS:
 				if p.get("custom", "") == "hangar": enter_door({kind = "poi", p = p}); break
