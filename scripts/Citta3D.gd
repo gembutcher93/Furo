@@ -41,6 +41,7 @@ var _man := {}
 var portici: Array = []  # [P, MeshInstance3D, materiali]
 var rect_vista := Rect2()  # px del gioco
 var modelli := {}   # tabella data/modelli3d.json (modelli veri che sostituiscono quelli generati)
+var veri := {}      # nome -> scala, per gli oggetti che usano un modello vero (con i suoi materiali)
 
 func _ready() -> void:
 	process_priority = 10  # dopo Main: la camera segue la posizione di questo fotogramma
@@ -225,7 +226,9 @@ func _raccogli() -> void:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true
 		mm.mesh = mesh_ogg[nome]; mm.instance_count = tr.size()
 		for i in tr.size(): mm.set_instance_transform(i, tr[i][0]); mm.set_instance_color(i, tr[i][1])
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = M.colore
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = null if veri.has(nome) else M.colore
+		if veri.has(nome) and veri[nome] != 1.0:
+			for i in tr.size(): mm.set_instance_transform(i, (tr[i][0] as Transform3D).scaled_local(Vector3.ONE * veri[nome]))
 		if nome != "albero": mi.visibility_range_end = 260.0  # LOD: le cose piccole lontane (camera molto alta) si saltano
 		n.add_child(mi)
 	for p in d.portici: _portico_mesh(n, p)
@@ -626,7 +629,7 @@ func _crea_oggetti() -> void:
 	for k in gen:
 		var vero := _modello(k)
 		mesh_ogg[k] = vero if vero else gen[k]
-		if vero: print("Città3D: modello vero per %s" % k)
+		if vero: print("Città3D: modello vero per %s" % k); veri[k] = float(modelli[k].get("scala", 1.0))
 
 func _am(a: Arr) -> ArrayMesh:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a.arrays()); return m
@@ -700,7 +703,7 @@ func _m_auto(modello: String, colore: String) -> Mesh:
 	var key := modello + colore
 	if mesh_auto.has(key): return mesh_auto[key]
 	var vero := _modello(modello)
-	if vero: mesh_auto[key] = vero; return vero
+	if vero: mesh_auto[key] = vero; veri[modello] = float(modelli[modello].get("scala", 1.0)); return vero
 	var d: Array = AUTO.get(modello, AUTO.panda)
 	var L: float = d[0]; var Wd: float = d[1] * 0.92; var hb: float = d[2]; var c0: float = d[3]; var c1: float = d[4]; var hc: float = d[5]
 	var col := Color(colore) if colore != "" else Color("#c8c8c8")
@@ -752,7 +755,9 @@ func _auto() -> void:
 			mi = MeshInstance3D.new(); mi.material_override = M.lucido; add_child(mi); auto3d[c] = mi
 			mi.set_meta("k", "")
 		var k: String = (c.model if c.model != "" else "panda") + c.color
-		if mi.get_meta("k") != k: mi.mesh = _m_auto(c.model if c.model != "" else "panda", c.color); mi.set_meta("k", k)
+		if mi.get_meta("k") != k:
+			mi.mesh = _m_auto(c.model if c.model != "" else "panda", c.color); mi.set_meta("k", k)
+			mi.material_override = null if veri.has(c.model if c.model != "" else "panda") else M.lucido
 		var L: float = AUTO.get(c.model if c.model != "" else "panda", AUTO.panda)[0] * G.PXM / 2
 		var fx := cos(c.a); var fy := sin(c.a)
 		var hf := _alt(c.x + fx * L, c.y + fy * L); var hb := _alt(c.x - fx * L, c.y - fy * L)

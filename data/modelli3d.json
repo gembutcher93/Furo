@@ -1,15 +1,51 @@
 {
-  "_leggimi": "Città 3D (G0.8): quale modello vero usare per ogni oggetto. 'file' è un glTF in assets/modelli/ (alleggerito con tools/alleggerisci_modelli.py: metri, pivot al centro della base, asse lungo su +X). Vuoto o file mancante = modello generato in codice da scripts/Citta3D.gd.",
-  "albero": {"file": "", "note": "chioma di raggio 1 m, alto circa 2 m: il gioco lo scala con il raggio della chioma"},
-  "cespuglio": {"file": "", "note": "circa 1 m"},
-  "lampione": {"file": "", "note": "palo alto 4,5–5 m, braccio verso +Z (la strada)"},
-  "panchina": {"file": "", "note": "lunga 1,8 m lungo X"},
-  "tavolino": {"file": "", "note": "tavolino da bar con due sedie, 1,8 m"},
-  "cassonetto": {"file": "", "note": "1,5 × 0,9 × 1,2 m"},
-  "panda": {"file": "", "note": "3,8 × 1,9 m, muso verso +X"},
-  "berlina": {"file": "", "note": "4,6 × 2,1 m, muso verso +X"},
-  "pickup": {"file": "", "note": "4,8 × 2,2 m"},
-  "furgone": {"file": "", "note": "5,2 × 2,3 m"},
-  "ape": {"file": "", "note": "3,0 × 1,6 m"},
-  "carabinieri": {"file": "", "note": "4,6 × 2,1 m"}
+  "_leggimi": "Città 3D (G0.8): quale modello vero usare per ogni oggetto. 'file' è un glTF in assets/modelli/ (alleggerito con tools/alleggerisci_modelli.py: metri, pivot al centro della base, asse lungo su +X). Vuoto o file mancante = modello generato in codice da scripts/Citta3D.gd. 'scala' (facoltativa) moltiplica la misura del modello.",
+  "albero": {
+    "file": "",
+    "note": "chioma di raggio 1 m, alto circa 2 m: il gioco lo scala con il raggio della chioma"
+  },
+  "cespuglio": {
+    "file": "",
+    "note": "circa 1 m"
+  },
+  "lampione": {
+    "file": "",
+    "note": "palo alto 4,5–5 m, braccio verso +Z (la strada)"
+  },
+  "panchina": {
+    "file": "",
+    "note": "lunga 1,8 m lungo X"
+  },
+  "tavolino": {
+    "file": "",
+    "note": "tavolino da bar con due sedie, 1,8 m"
+  },
+  "cassonetto": {
+    "file": "",
+    "note": "1,5 × 0,9 × 1,2 m"
+  },
+  "panda": {
+    "file": "",
+    "note": "3,8 × 1,9 m, muso verso +X"
+  },
+  "berlina": {
+    "file": "",
+    "note": "4,6 × 2,1 m, muso verso +X"
+  },
+  "pickup": {
+    "file": "",
+    "note": "4,8 × 2,2 m"
+  },
+  "furgone": {
+    "file": "",
+    "note": "5,2 × 2,3 m"
+  },
+  "ape": {
+    "file": "",
+    "note": "3,0 × 1,6 m"
+  },
+  "carabinieri": {
+    "file": "",
+    "note": "4,6 × 2,1 m"
+  }
 }
