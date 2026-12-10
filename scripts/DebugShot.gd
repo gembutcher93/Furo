@@ -88,7 +88,7 @@ func _process(dt: float) -> void:
 		if _args.has("atlante"): G.rit_atlas.get_texture().get_image().save_png(_args.atlante)
 		print("DebugShot: update %.1f ms · render %.1f ms per fotogramma · %d fotogrammi oltre 25 ms" % [G.prof[0] / 1000.0 / n, G.prof[1] / 1000.0 / n, _picchi])
 		print("DebugShot: stato boot=%s intro=%s (t=%.1f s, scena %d) menu=%s partita=%s" % [G.boot_open, G.intro_attiva, G.intro_t, G.IV.k, G.menu_aperto, G.started])
-		print("DebugShot: GPU %.1f ms · CPU del disegno (motore) %.1f ms" % [_gpu / maxi(1, _ng), _cpur / maxi(1, _ng)])
+		print("DebugShot: GPU %.1f ms · CPU del disegno (motore) %.1f ms · %d triangoli" % [_gpu / maxi(1, _ng), _cpur / maxi(1, _ng), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
 		for k in G.pp: print("  %s %.2f ms" % [k, G.pp[k] / 1000.0 / n])
 		get_tree().quit()
 

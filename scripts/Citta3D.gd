@@ -635,8 +635,7 @@ func _am(a: Arr) -> ArrayMesh:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a.arrays()); return m
 
 ## sfera bassa (ciuffo di chioma), facce piatte
-func _palla(a: Arr, c: Vector3, r: Vector3, col: Color, seg := 7) -> void:
-	var anelli := 4
+func _palla(a: Arr, c: Vector3, r: Vector3, col: Color, seg := 7, anelli := 4) -> void:
 	var P := func(i: int, j: int) -> Vector3:
 		var th := PI * j / anelli; var ph := TAU * i / seg
 		return c + Vector3(sin(th) * cos(ph) * r.x, cos(th) * r.y, sin(th) * sin(ph) * r.z)
@@ -660,13 +659,13 @@ func _m_albero() -> ArrayMesh:
 	var a := Arr.new()
 	_cilindro(a, Vector3(0, -0.2, 0), 0.1, 1.3, Color("#5a4230"))
 	var v := Color("#4f7a34")
-	for q in [[0, 1.15, 0, .62], [.42, 1.0, .2, .5], [-.38, 1.0, .25, .5], [.1, 1.0, -.42, .5], [-.15, 1.4, -.1, .45]]:
-		_palla(a, Vector3(q[0], q[1], q[2]), Vector3(q[3], q[3] * 0.85, q[3]), v.lightened(q[1] * 0.08))
+	for q in [[0, 1.2, 0, .66], [.45, 1.0, .2, .52], [-.4, 1.0, .25, .52], [.05, 0.98, -.45, .52]]:  # 4 ciuffi da 30 triangoli: ~130 a albero
+		_palla(a, Vector3(q[0], q[1], q[2]), Vector3(q[3], q[3] * 0.85, q[3]), v.lightened(q[1] * 0.08), 6, 3)
 	return _am(a)
 func _m_cespuglio() -> ArrayMesh:
 	var a := Arr.new()
-	_palla(a, Vector3(0, 0.25, 0), Vector3(0.6, 0.45, 0.6), Color("#557d38"), 6)
-	_palla(a, Vector3(0.35, 0.2, 0.2), Vector3(0.4, 0.35, 0.4), Color("#4a7232"), 6)
+	_palla(a, Vector3(0, 0.25, 0), Vector3(0.6, 0.45, 0.6), Color("#557d38"), 6, 3)
+	_palla(a, Vector3(0.35, 0.2, 0.2), Vector3(0.4, 0.35, 0.4), Color("#4a7232"), 5, 3)
 	return _am(a)
 func _m_lampione() -> ArrayMesh:
 	var a := Arr.new(); var g := Color("#3a3d42")
