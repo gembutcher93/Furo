@@ -1,0 +1,65 @@
+{
+ "_nota": "Radio in macchina. Gem: qui si cambiano nomi, DJ, frasi e pubblicità (tutto inventato, niente marchi veri). 'stile' è la musica generata dal gioco (audio.js → STY); se in assets/radio/<id>/ ci sono mp3/ogg la stazione suona quelli. 'sblocca' = chiave di salvataggio che la fa comparire.",
+ "stazioni": [
+  {"id": "nuraghe", "nome": "Radio Nuraghe", "freq": "88.3", "stile": "nuraghe", "dj": "Tziu Bustianu",
+   "frasi": [
+    "Bona dies a totus! Qui Radio Nuraghe, la radio più antica del Logudoro: più vecchia di noi c'è solo il nuraghe.",
+    "Launeddas, organetto e tenores: se vi viene da ballare in macchina, fermatevi prima. Ajò!",
+    "Saluti a tzia Peppina che ci ascolta da Nughedu: s'abbrazzu de totu sa radio.",
+    "Il traffico su via Roma? Due macchine e un trattore. Tutto regolare.",
+    "Ancora un ballu tundu, che la serata è giovane e noi pure. Più o meno.",
+    "Mi scrivono da Chilivani: 'Bustià, metti qualcosa di allegro'. E io cosa metto da trent'anni?"
+   ]},
+  {"id": "bassa", "nome": "Bassa Frequenza", "freq": "91.7", "stile": "bassa", "dj": "MC Sub",
+   "frasi": [
+    "Bassa Frequenza, la radio che fa tremare gli specchietti. Alzate, alzate!",
+    "Drum and bass da Othieri al mondo. Il mondo ancora non lo sa, ma arriverà.",
+    "Se la macchina vibra non è il motore, siamo noi. Forse anche il motore.",
+    "Arriva il drop… aspettate… aspettate… eccolo!",
+    "Un saluto a chi sta in coda in via Roma: questo basso è per voi."
+   ]},
+  {"id": "strada", "nome": "Strada 07014", "freq": "94.2", "stile": "strada", "dj": "Pibiri Flow",
+   "frasi": [
+    "Strada 07014, hip hop dal CAP più bello dell'isola.",
+    "Le rime più dure del Logudoro, più dure del pane di tre giorni.",
+    "Freestyle del giorno: 'Othieri di notte, le strade sono strette, ma il flow è largo'. Lo so, è forte.",
+    "Saluto la crew del San Nicola: stasera si gira in Panda, come sempre.",
+    "Trap a basso volume per chi guida vicino all'ospedale. Rispetto."
+   ]},
+  {"id": "reggaeton", "nome": "Reggaeton Logudoro", "freq": "97.5", "stile": "reggaeton", "dj": "DJ Perreo Pecorino",
+   "frasi": [
+    "Reggaeton Logudoro: dal Caribe a Pattada senza scalo.",
+    "Mueve la cadera, ma attento alla curva della salitina.",
+    "Questa la dedico a tutte le sagre dell'estate. Pronti col ballo di gruppo!",
+    "Caliente come l'asfalto di agosto sulla 128 bis.",
+    "Messaggio d'amore da Ardara per Mores: 'Ti aspetto alla fermata del bus'. Che romantici."
+   ]},
+  {"id": "martello", "nome": "Martello", "freq": "101.1", "stile": "martello", "dj": "Teknotzu",
+   "frasi": [
+    "Martello. Techno e hardcore. Niente chiacchiere. …Ecco, già troppe.",
+    "Cassa dritta come la strada per Chilivani.",
+    "Centottanta battiti al minuto: più veloce di tziu Bachis con l'Ape.",
+    "Se state guidando a questo ritmo, rallentate. Il ritmo no, la macchina sì."
+   ]},
+  {"id": "hangar", "nome": "Radio Hangar", "freq": "107.0", "stile": "hangar", "dj": "Luciennn", "sblocca": "furo_radio_hangar",
+   "frasi": [
+    "Radio Hangar, ciao a tutti. Qui Luciennn: stasera si balla, Othieri.",
+    "Questa è per chi c'era all'apertura dell'Hangar 07014. Siete stati incredibili.",
+    "Musica nuova dal paese, fatta col cuore. Alzate il volume, piano piano.",
+    "Grazie a chi ha riportato la mia consolle in tempo. Lo sapete chi siete.",
+    "Ozieri ha la musica dentro. Io la metto solo in fila."
+   ]}
+ ],
+ "pubblicita": [
+  "Formaggio Su Callu Extra: così forte che ti risponde. Da tenere lontano dai bambini e dalla suocera.",
+  "Pane carasau Croccantissimo: si sente da Pattada. Disponibile anche in versione silenziosa per le chiese.",
+  "Autoscuola Curva a Gomito: patente in tre settimane, parcheggio in tre anni.",
+  "Assicurazioni Sa Tzerachia: se vi rubano l'Ape, vi diamo un asino. Usato, ma affidabile.",
+  "Liquore Nonnu Pinuccio: digestivo, disinfettante e sgrassatore. Leggere le avvertenze.",
+  "Agenzia Viaggi Isola Intera: Ozieri–Chilivani in pullman, andata e ritorno, con panorama incluso.",
+  "Pecore a noleggio Bee Bee Rent: tagliano l'erba, fanno compagnia, non parlano di politica.",
+  "Gomme Sa Tirada: per chi fa le curve del Cantaro a tutta. Noi lo sconsigliamo, le gomme pure.",
+  "Corso serale di launeddas: tre canne, una mano, zero vicini contenti.",
+  "Ristorante Sa Panza Piena: porzioni così grandi che vi diamo la carriola per tornare a casa."
+ ]
+}

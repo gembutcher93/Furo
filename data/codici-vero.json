@@ -1,0 +1,103 @@
+{
+ "_nota": "I 10 codici dal vero (QR da attaccare per Ozieri). Qui ci sono solo nome, frammento, ricompensa e l'impronta (h = SHA-256 con il sale): i codici in chiaro stanno solo in build/qr/codici.txt, che non va su GitHub. Le impronte le scrive node tools/qr.mjs.",
+ "codici": [
+  {
+   "n": "Il primo passo",
+   "f": "Chi trova un codice per strada ha già capito metà della storia.",
+   "r": {
+    "tipo": "panda",
+    "nome": "Panda verde Logudoro",
+    "colore": "#3f7d3a"
+   },
+   "h": "f5765783876e1647acf0b7bf7239fcaf78d658b9432778f00decb632981a1758"
+  },
+  {
+   "n": "Acqua del lago",
+   "f": "Il Coghinas tiene i segreti sul fondo. Basta saper nuotare.",
+   "r": {
+    "tipo": "panda",
+    "nome": "Panda blu Coghinas",
+    "colore": "#2f6fa8"
+   },
+   "h": "db31691a8ee7f0e884cf0e7adea2a418203af4a56c6cc36ff2bb5e7dd1a4861c"
+  },
+  {
+   "n": "Pietra rossa",
+   "f": "I nuraghi non hanno porte. Hanno solo pazienza.",
+   "r": {
+    "tipo": "panda",
+    "nome": "Panda rosso nuraghe",
+    "colore": "#a8452e"
+   },
+   "h": "c0710786837d82b979c4757916ff6a781d771b37b9f35bb481469303617643a7"
+  },
+  {
+   "n": "Calce bianca",
+   "f": "Ogni muro bianco di Othieri aspetta la sua storia.",
+   "r": {
+    "tipo": "panda",
+    "nome": "Panda bianco calce",
+    "colore": "#ece6d6"
+   },
+   "h": "82b26f8b982199697687613c733fff8ffb747fd2c970d3eb97be53703b9a4a4a"
+  },
+  {
+   "n": "Tetto a scacchi",
+   "f": "Chi corre per i vicoli impara a frenare prima delle curve.",
+   "r": {
+    "tipo": "scacchi",
+    "nome": "Tetto a scacchi sulla Panda"
+   },
+   "h": "f51925541163899422e08f4f6319c71faa7eaffbff36c6ebfe39e310c6199c8e"
+  },
+  {
+   "n": "Luce di sotto",
+   "f": "Di notte le strade del Logudoro si ricordano chi le illumina.",
+   "r": {
+    "tipo": "neon",
+    "nome": "Neon arancione sotto la Panda"
+   },
+   "h": "6414703edd26a76754c0742e085e75696de99160a9bb02ce37ca507a21bf004e"
+  },
+  {
+   "n": "Il furgone",
+   "f": "Una panada calda apre più porte di una chiave.",
+   "r": {
+    "tipo": "adesivo",
+    "nome": "Adesivo FURO sul furgone di Bachisia"
+   },
+   "h": "9c3823c4ac34231d55e1baf76ac60d412322a8f2f232ddb71b723a132aa13838"
+  },
+  {
+   "n": "Inchiostro",
+   "f": "Ogni tatuaggio comincia con un punto. Anche le rivolte.",
+   "r": {
+    "tipo": "maglia",
+    "nome": "Maglietta FURO per Gem"
+   },
+   "h": "d083cba774fe805e08a52ac07e7c54a963e7a81e6c38f82487bd37f3d8babdbb"
+  },
+  {
+   "n": "Sa berrita",
+   "f": "Sotto una coppola c'è sempre una testa dura.",
+   "r": {
+    "tipo": "coppola",
+    "nome": "Coppola sarda per il tuo personaggio"
+   },
+   "h": "992fef559a0390856eebc5b6282b49c20bdf01d6b373d3c1d54a21ab97c7a2b0"
+  },
+  {
+   "n": "Il muro",
+   "f": "Le parole scritte sui muri non si cancellano con l'acqua.",
+   "r": {
+    "tipo": "graffito",
+    "nome": "Graffito FURO su un muro di Ozieri"
+   },
+   "h": "f75414f39bfdfd12670988c191dc878b83642613aeaf93d8f71e87c3c22bd14c"
+  }
+ ],
+ "premio": {
+  "nome": "La Panda con la livrea FURO",
+  "f": "Dieci codici, una città. Othieri adesso ti conosce."
+ }
+}

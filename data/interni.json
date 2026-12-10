@@ -1,0 +1,14 @@
+{
+ "_nota": "Piante degli interni scritte a mano: la chiave è il nome del locale come nei dati (es. \"Caffè Torino\"). Vince sul generatore. Formato in docs/interni.md. Le chiavi che cominciano con _ non valgono.",
+ "_esempio": {
+  "w": 130, "h": 210, "porta": 65, "pavimento": "graniglia", "pareti": "#ece4d2", "legno": "#6b4a33",
+  "contorno": [[0, 0], [130, 12], [126, 210], [0, 210]],
+  "muri": [[0, 72, 52, 6], [76, 72, 54, 6]],
+  "stanze": [["Magazzino", 10, 14, 120, 66]],
+  "mobili": [["bottiglie", 8, 92, 8, 70], ["bancone", 34, 96, 12, 62, {"spina": true}], ["sgabello", 52, 110, 6, 6, {"nob": true}],
+             ["tavolo", 84, 104, 16, 16, {"tondo": true}], ["pianta", 108, 180, 13, 13], ["scatole", 14, 20, 40, 24]],
+  "persone": [[22, 128, 0], [92, 100, 1.57, true]],
+  "servizi": [[60, 128], [60, 168]],
+  "luci": [[60, 130, 40]]
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "_nota": "Crediti del gioco (Impostazioni → Crediti). Ringraziamenti: la lista la sistema Gem, un nome per riga. Fonti: ogni dato che il gioco usa davvero, con licenza e dicitura come la chiede la licenza.",
+ "titolo": "FURO",
+ "sottotitolo": "Frades Unidos pro sa Rinàschida de Othieri",
+ "autore": "Un gioco di Giuseppe Manunta – GemButcher Tattoo",
+ "ringraziamenti": ["Luca", "Vicky", "Aldo", "Rai", "il dottor Antonio Manunta", "Alessia", "lo studio Podere 173", "tutta Othieri"],
+ "fonti": [
+  {"cosa": "Mappa, strade, edifici, nomi delle vie, luoghi, uso del suolo e vegetazione", "dicitura": "© OpenStreetMap contributors", "licenza": "Open Database License (ODbL) 1.0 – openstreetmap.org/copyright"},
+  {"cosa": "Fermate e linee del bus", "dicitura": "ARST S.p.A. – Trasporti Regionali della Sardegna, dati GTFS", "licenza": "Dati aperti ARST. Le fermate di Oschiri e la linea Ozieri – Oschiri sono aggiunte a mano"},
+  {"cosa": "Altitudine e rilievo", "dicitura": "Rilievo: Tangram Heightmapper (Nextzen) – dati di altitudine Mapzen Terrain Tiles, fonti SRTM (NASA) e altre", "licenza": ""},
+  {"cosa": "Caratteri", "dicitura": "Rubik (Hubert & Fischer) e Bungee (David Jonathan Ross), da Google Fonts", "licenza": "SIL Open Font License 1.1"},
+  {"cosa": "Panorama di Ozieri all'alba (menu e fine dell'intro)", "dicitura": "Illustrazione disegnata a partire da una foto di Gem", "licenza": "Foto propria, usata con il suo permesso"}
+ ],
+ "collaborato_titolo": "Cumpanzos de traballu – Hanno collaborato",
+ "collaborato": ["Claude – storia, personaggi e progetto", "Claude Code – programmazione"],
+ "collaborato_nota": "(di Anthropic)",
+ "_musica": "Artisti della radio: un nome per riga, solo con il loro permesso (vedi docs/radio.md). Finché è vuota compare la riga 'musica_vuota'.",
+ "musica": [],
+ "musica_vuota": "Musica originale generata per FURO",
+ "link": "furo.gembutcher.com"
+}

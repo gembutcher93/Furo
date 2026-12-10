@@ -4,3 +4,6 @@
 build/
 tools/shots/
 *.tmp
+docs/stile/
+prompt-*.md
+LEGGIMI-prompt-*.md

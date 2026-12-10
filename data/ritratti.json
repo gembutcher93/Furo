@@ -1,6 +1,9 @@
 {
  "_nota": "Ritratti dei dialoghi. Ogni personaggio è descritto a parole-chiave e il gioco lo disegna in vettoriale. Se esiste assets/ritratti/<id>_<espressione>.png (512x512, sfondo trasparente) si usa quello. Elenco dei file in docs/ritratti.md. 'base' = parte da un altro personaggio e cambia solo quello che scrivi.",
  "personaggi": {
+  "luciennn": {"nome": "Luciennn", "sfondo": ["#4a0f2e", "#12060d"], "sesso": "m", "viso": "ovale", "pelle": "#e3b48e", "capelli": {"stile": "ricci", "colore": "#120c08"}, "occhiali": {"tipo": "scuri", "colore": "#050505"}, "vestiti": {"tipo": "racing", "colore": "#c4161c", "accento": "#121212", "scritta": "07"}, "spalle": 1.0, "bocca": "sorriso"},
+  "carlo": {"nome": "Carlo", "soprannome": "il re del Taras", "sfondo": ["#7a1418", "#1a1030"], "sesso": "m", "viso": "lungo", "pelle": "#e3b08c", "capelli": {"stile": "corti", "colore": "#9a7550"}, "sopracciglia": {"colore": "#7a5a3a"}, "segni": ["rughe"], "vestiti": {"tipo": "racing", "colore": "#d42a2a", "accento": "#1f2a7a"}, "spalle": 1.0, "bocca": "sorriso"},
+  "testarossa": {"nome": "Testarossa", "soprannome": "quello delle rosse veloci", "sfondo": ["#5a1010", "#1a0606"], "sesso": "m", "viso": "lungo", "pelle": "#e8c1a0", "capelli": {"stile": "corti", "colore": "#d8d6d0"}, "sopracciglia": {"colore": "#bdb9b0"}, "segni": ["rughe"], "vestiti": {"tipo": "giubbotto", "colore": "#b3261e"}, "spalle": 0.92, "bocca": "sorriso"},
   "gem": {"nome": "Gem", "soprannome": "GemButcher", "sfondo": ["#3a2f12", "#15110a"], "sesso": "m", "viso": "lungo", "pelle": "#ecc6a4",
    "capelli": {"stile": "tirati", "colore": "#0b0909"}, "barba": {"tipo": "corta", "colore": "#0b0909"}, "occhiali": {"tipo": "sottili", "colore": "#101010"},
    "segni": ["setto", "dilatatori", "collotattoo"], "vestiti": {"tipo": "jersey", "colore": "#f3f1ec", "accento": "#6d1a24", "scritta": "666"}, "spalle": 0.94},
@@ -60,12 +63,15 @@
   "antoni": {"base": "giovane_m", "nome": "Antoni", "capelli": {"stile": "sfumati", "colore": "#1a1410"}, "barba": {"tipo": "curata", "colore": "#1a1410"}, "pelle": "#b07a4f"},
   "furbu": {"base": "adulto_m", "nome": "Il furbo della sbarra", "occhiali": {"tipo": "squadrati", "colore": "#111"}, "vestiti": {"tipo": "camicia", "colore": "#c9a7ff"}},
   "agente": {"base": "adulta_f", "nome": "Agente allo sportello", "capelli": {"stile": "raccolti", "colore": "#2a1d14"}, "vestiti": {"tipo": "divisa", "colore": "#22324f", "accento": "#cfd6e0", "scritta": "POLIZIA"}, "bocca": "seria"},
-  "infermiera": {"base": "giovane_f", "nome": "Infermiera", "vestiti": {"tipo": "maglietta", "colore": "#86bfe0"}}
+  "infermiera": {"base": "giovane_f", "nome": "Infermiera", "vestiti": {"tipo": "maglietta", "colore": "#86bfe0"}},
+  "bachisia": {"base": "adulta_f", "nome": "Bachisia", "soprannome": "le panadas di Oschiri", "capelli": {"stile": "raccolti", "colore": "#3b2414"}, "vestiti": {"tipo": "camicia", "colore": "#f1ede4"}, "bocca": "sorriso"},
+  "gavinu": {"base": "anziano_coppola", "nome": "Tziu Gavinu", "vestiti": {"tipo": "giubbotto", "colore": "#4a4a3a"}},
+  "cliente": {"base": "adulta_f", "nome": "Cliente", "capelli": {"stile": "caschetto", "colore": "#5a3a22"}}
  },
  "parlanti": {
   "gem": "gem", "incognito": "gem_maschera", "luca": "luca", "vicky": "vicky", "aldo": "aldo", "rai": "rai", "manunta": "manunta", "radio": "manunta", "alessia": "alessia",
   "suppio": "supio", "marilena": "marilena", "timpanari": "timpanari", "corvo": "corvo", "commendatore": "commendatore", "sucorvu": "sucorvu",
   "bonaria": "bonaria", "annetta": "annetta", "peppina": "peppina", "bachis": "bachis", "larentu": "larentu", "antoni": "antoni",
-  "furbu": "furbu", "agente": "agente", "infermiera": "infermiera", "tu": "tu"
+  "furbu": "furbu", "agente": "agente", "infermiera": "infermiera", "bachisia": "bachisia", "gavinu": "gavinu", "cliente": "cliente", "luciennn": "luciennn", "testarossa": "testarossa", "carlo": "carlo", "tu": "tu"
  }
 }

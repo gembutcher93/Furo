@@ -27,6 +27,12 @@
    "Tranquillo, il pronto soccorso è a cento metri. Per la macchina invece non c'è niente da fare.",
    "Questa la metto a verbale: 'Il soggetto ha baciato il cordolo con passione.'"
   ],
+  "sbronza": [
+   "Guarda chi si rivede! Ti hanno portato su in barella cantando 'No potho reposare'. Stonato, tra l'altro.",
+   "Allora, campione? Ieri sera mirto a fiumi, stamattina flebo. Bilancio in pareggio.",
+   "Ti ho visto arrivare in ambulanza. Ho alzato la sbarra al volo: per gli ubriachi faccio il servizio completo.",
+   "Prossima volta bevi acqua. O almeno bevi con Rai, che ti riporta a casa."
+  ],
   "prontosoccorso": [
    "Eccolo! Uscito dal pronto soccorso con le sue gambe. Quasi un miracolo.",
    "Allora? Ti hanno messo i punti o ti hanno solo fatto la predica?",
@@ -98,6 +104,11 @@
   ],
   "porta": "Cosa c'è dietro quella porta? Il futuro. Chiuso a chiave, come tutti i futuri seri.",
   "forgia": "Quella è la mia forgia. Ci costruirò cose che nei negozi non trovi. Per ora ti basta sapere che esiste. E che scotta.",
+  "chiavi": [
+   "Quelle chiavi in tasca... sono del moscone? Le avevo appese dietro la porta apposta: chi le trova se le merita. Il pieno però lo fai tu.",
+   "Ah, hai trovato le chiavi. Ottimo spirito d'osservazione. Pessimo senso della proprietà. Vola basso, ma non troppo: ci sono i fili della luce.",
+   "Le chiavi del moscone! Regola numero uno: si atterra sulla H. Regola numero due: se non trovi la H, si atterra comunque. Possibilmente non sul tetto del Comune."
+  ],
   "moscone_inizio": [
    "Ho un prototipo sul tetto. Un elicottero. L'ho chiamato Su moscone, perché ronza e nessuno lo ama.",
    "Non è quello dell'elisoccorso, è mio: l'ho montato io, nei ritagli di tempo. Collaudalo.",
@@ -152,6 +163,19 @@
   "fine": [
    "Se ne vanno. Ajò, abbiamo sentito abbastanza.",
    "Corri da Gem e raccontagli tutto. Io finisco il mio bicchiere. Per la causa."
+  ],
+  "imbriagos_inizio": [
+   "{nome}, sai il ragazzo che fa le consegne per Supio? Stasera, mentre portava le pizze dalle parti di via Volta, due ubriachi gli hanno preso la borsa con l'incasso.",
+   "Non sono cattivi, sono solo sbronzi persi: barcollano su e giù per i vicoli cantando. Ma i soldi sono del ragazzo.",
+   "Trovali, falli ragionare con le buone... o con le mani, e riportami la borsa. Niente coltelli, eh."
+  ],
+  "imbriagos_fine": [
+   "La borsa! C'è tutto? C'è tutto. Sei un tesoro.",
+   "Il ragazzo ti offre una pizza a vita. Io ti offro un brindisi. Due. Tre, va'."
+  ],
+  "imbriagos_dopo": [
+   "Quei due stamattina sono passati a chiedere scusa. Con un mazzo di fiori e la faccia di chi ha dormito su una panchina.",
+   "Da quando c'eri tu, le consegne arrivano calde e con l'incasso dentro. Miracoli."
   ]
  },
  "gem_origas": {
@@ -413,5 +437,459 @@
     }
    ]
   }
- ]
+ ],
+ "oschiri": {
+  "_nota": "Vicky a Oschiri (la trovi al bar pizzeria Rosso 27, di un suo amico: è un locale vero, solo cose belle) e le missioni delle panadas di Bachisia (inventata). Ogni battuta: [chi parla, testo]. Davanti al testo puoi mettere [ride], [arrabbiato], [sorpreso]. {nome} = nome del giocatore.",
+  "vicky_saluto": [
+   [
+    "vicky",
+    "[ride] {nome}! Pure tu a Oschiri? Benvenuto al Rosso 27: il mio amico mi fa dare una mano qui, tra un disegno e l'altro."
+   ],
+   [
+    "vicky",
+    "Siediti, che qui la pizza è buona davvero. E se passa Bachisia con le panadas, sei a posto per una settimana."
+   ]
+  ],
+  "vicky_chiacchiere": [
+   "[ride] Oschiri è piccola, ma al Rosso 27 c'è sempre qualcuno con cui fare due chiacchiere.",
+   "Se passi da Bachisia dille che la sua amica preferita ha fame.",
+   "Il lago di sera è bellissimo. Ma non dirlo a nessuno, sennò si riempie.",
+   "Tra un tavolo e l'altro disegno sui tovaglioli. Il mio amico dice che prima o poi li incornicia."
+  ],
+  "vicky_dopo": [
+   "[ride] Ancora qui? Bachisia ti ha adottato, ormai. E pure il Rosso 27.",
+   "Quel foglio... ne parliamo con Gem. A voce bassa.",
+   "Grazie, {nome}. Sul serio. Il prossimo giro lo offro io."
+  ],
+  "furto": [
+   [
+    "vicky",
+    "[ride] {nome}! Che fortuna, cercavo proprio qualcuno con le mani buone. E non parlo di tatuaggi."
+   ],
+   [
+    "vicky",
+    "La mia amica Bachisia fa le panadas più buone di Oschiri. Stamattina le hanno rubato il furgone, con tutto il carico dentro."
+   ],
+   [
+    "tu",
+    "[sorpreso] Il furgone delle panadas? Ma chi ruba delle panadas?"
+   ],
+   [
+    "vicky",
+    "[arrabbiato] Gente brutta, con i giubbotti scuri. Gli stessi che a Ozieri fanno i prepotenti."
+   ],
+   [
+    "vicky",
+    "Tziu Gavinu era in piazza e ha visto tutto: lo trovi vicino alla chiesa. Io resto qui al Rosso 27 con Bachisia, che è disperata."
+   ],
+   [
+    "tu",
+    "Ci penso io. Tu tienile compagnia: il furgone lo riporto qui."
+   ]
+  ],
+  "gavinu": [
+   [
+    "gavinu",
+    "Il furgone bianco? L'ho visto, l'ho visto. Due con la faccia da galera, guidavano come matti."
+   ],
+   [
+    "gavinu",
+    "Sono scesi verso la campagna, a sud-est. Hanno pure preso la curva sul marciapiede, guarda tu."
+   ],
+   [
+    "tu",
+    "Grazie, tziu. Vado a riprenderlo."
+   ]
+  ],
+  "gomme": [
+   [
+    "tu",
+    "Segni di gomme freschi. Hanno frenato forte qui e sono andati giù verso la campagna."
+   ]
+  ],
+  "panada": [
+   [
+    "tu",
+    "[sorpreso] Una panada per terra. Intera. Questa gente non ha rispetto di niente."
+   ],
+   [
+    "tu",
+    "Il furgone è passato di qui. Non può essere lontano."
+   ]
+  ],
+  "casa": [
+   [
+    "corvo",
+    "[arrabbiato] Ehi! Questa è proprietà privata. Girati e sparisci."
+   ],
+   [
+    "tu",
+    "Il furgone. Le chiavi. Adesso."
+   ]
+  ],
+  "furgone_preso": [
+   [
+    "tu",
+    "Le panadas sono ancora dentro. Piano, adesso: si torna da Bachisia senza rompere niente."
+   ]
+  ],
+  "furto_fine": [
+   [
+    "bachisia",
+    "[ride] Il mio furgone! E le panadas... quasi tutte intere! {nome}, sei un angelo."
+   ],
+   [
+    "vicky",
+    "[ride] Te l'avevo detto, Bachisia. Questo non molla mai."
+   ],
+   [
+    "bachisia",
+    "Tieni, e non dire di no. Torna quando vuoi: ho un sacco di consegne e non mi fido più a mandare nessuno."
+   ]
+  ],
+  "consegne_inizio": [
+   [
+    "bachisia",
+    "Allora, {nome}: il furgone è qui davanti al Rosso 27. Quattro consegne, e le panadas devono arrivare calde."
+   ],
+   [
+    "bachisia",
+    "Tziu Gavinu a San Demetrio, la festa a Santo Stefano, Tzia Maddalena qui in paese e un signore che parte in treno dalla stazione."
+   ],
+   [
+    "vicky",
+    "Occhio che quelli sono tornati: girano con una macchina scura. Se ti seguono, seminali. E non sbattere! Ogni consegna ha il suo tempo."
+   ]
+  ],
+  "consegna_ok": [
+   "[ride] Calde calde! Grazie, saluta Bachisia.",
+   "[ride] Profumo di panadas... adesso la festa può cominciare!",
+   "Che bontà. Dille che la prossima volta ne voglio il doppio.",
+   "[ride] Giusto in tempo, il treno è quasi qui! Grazie, e saluta Bachisia."
+  ],
+  "consegne_fine": [
+   [
+    "bachisia",
+    "[ride] Tutte consegnate e pure calde! Sei meglio del corriere."
+   ],
+   [
+    "vicky",
+    "[ride] Corriere? Questo è un artista. Dai, entra che ti offro qualcosa."
+   ]
+  ],
+  "magasinu_inizio": [
+   [
+    "vicky",
+    "{nome}, ascolta. Ho seguito la macchina scura... da lontano, tranquillo."
+   ],
+   [
+    "vicky",
+    "Hanno un magazzino in campagna, verso ovest. Dentro ci sono le ultime casse di Bachisia, e chissà cos'altro."
+   ],
+   [
+    "tu",
+    "Vado io. Tu resta qui al Rosso 27."
+   ],
+   [
+    "vicky",
+    "[ride] Era quello che volevo sentirti dire."
+   ]
+  ],
+  "magasinu_dentro": [
+   [
+    "corvo",
+    "[arrabbiato] Ancora tu! Stavolta da qui non esci."
+   ]
+  ],
+  "foglio": [
+   [
+    "tu",
+    "[sorpreso] Un foglio con un timbro: «Il Commendatore ringrazia. La merce di Oschiri è solo l'inizio: il Logudoro si compra un pezzo alla volta.»"
+   ],
+   [
+    "tu",
+    "Il Commendatore... Le panadas erano solo una scusa. Qui sotto c'è qualcosa di grosso."
+   ]
+  ],
+  "magasinu_fine": [
+   [
+    "bachisia",
+    "Le mie casse! Proprio qui davanti al Rosso 27. {nome}, non so proprio come ringraziarti."
+   ],
+   [
+    "bachisia",
+    "[ride] Ecco: una scorta di panadas tutta per te. Quando sei a pezzi, una panada e torni come nuovo."
+   ],
+   [
+    "vicky",
+    "Il foglio però tienilo tu. Ne parliamo con Gem... a voce bassa."
+   ]
+  ]
+ },
+ "notte": {
+  "_nota": "0.25: vita notturna. Gente per strada, spacciatori (inventati), Hangar. 'il 46' = la strada della Finanza (SS128bis) col Bar 46.",
+  "aiuto": [
+   "Aiuto! Chiamate i carabinieri!",
+   "Oh! Ma sei matto?! Qualcuno chiami il 112!",
+   "Lascialo stare! Aiuto!",
+   "Vergogna! Ora chiamo i vigili!"
+  ],
+  "chiamati": "Qualcuno ha chiamato i carabinieri",
+  "provoca": [
+   "Che guardi, tu?",
+   "Ehi, mi hai spinto? Mi hai spinto!",
+   "Ma tu sei di Ozieri? Non mi pare.",
+   "Vieni qua, vieni, che ti spiego io come si cammina.",
+   "Sei sbronzo come una cuba. Levati di mezzo."
+  ],
+  "spinta": [
+   "Spostati!",
+   "Occhio a dove vai!",
+   "Ohi! Piano!"
+  ],
+  "vede_sbronzo": [
+   "Questo ha bevuto tutto il mirto del Logudoro.",
+   "Mi', come cammina storto... sembra la strada del 46.",
+   "Ajò, a casa, che è tardi.",
+   "Guarda che la strada non si muove: sei tu."
+  ],
+  "vede_fumo": [
+   "Tutto a posto? Hai gli occhi di un coniglio.",
+   "Questo sta guardando una pecora che non c'è.",
+   "Ehi, che ridi da solo?",
+   "Quello lì è in un altro mondo. Beato lui."
+  ],
+  "vede_tutti": [
+   "Ubriaco E fumato? Ma come fai a stare in piedi?",
+   "Mirto e fumo: la colazione dei campioni. No.",
+   "Questo stasera dorme sulla panchina, ve lo dico io.",
+   "Sbronzo e fatto. A Othieri non si era mai visto. Ah no, sì."
+  ],
+  "calmi": [
+   "Tranquillo, fratello.",
+   "Bella serata, eh?",
+   "Pace, amico, pace."
+  ],
+  "spaccio_saluto": [
+   "Ehi. Cerchi qualcosa? Dieci euro e non mi hai mai visto.",
+   "Psst. Roba buona, dieci euro. Non qui in mezzo: qui non c'è nessuno, appunto.",
+   "Tu non sei della Finanza, vero? Dieci euro.",
+   "Arrivi dal 46? Allora sai come funziona. Dieci euro."
+  ],
+  "spaccio_vendi": [
+   "Tieni. E non dire a nessuno dove l'hai preso.",
+   "Fatto. Ora sparisci, che io non esisto.",
+   "Ecco qua. Occhio alle pecore, poi."
+  ],
+  "spaccio_soldi": [
+   "Senza soldi? E allora cosa vuoi, l'autografo?",
+   "Dieci euro, fratello. Non faccio credito, nemmeno ai santi."
+  ],
+  "spaccio_sbirri": [
+   "Sbirri! Io non ti conosco!",
+   "Via, via, ci hanno visti!"
+  ],
+  "fumo_inizio": "Il mondo diventa morbido. Molto morbido.",
+  "fumo_fine": "Le pecore sono tornate al loro posto. Più o meno.",
+  "bar_livelli": [
+   "Lucido",
+   "Allegro",
+   "Brillo",
+   "Sbronzo",
+   "Ubriaco fradicio"
+  ],
+  "svenuto": "Il pavimento si avvicina. Buonanotte.",
+  "alt_guida": [
+   "Alt! Carabinieri! Patente e libretto... e fiato, prego.",
+   "Si fermi! Lei sta guidando a zig zag sulla strada del 46!"
+  ],
+  "hangar_fila": [
+   "Stasera all'Hangar suona uno bravo, dicono.",
+   "Fila lunga, ma ne vale la pena.",
+   "Hai visto chi c'è dentro? Mezza Ozieri e l'altra mezza sta arrivando.",
+   "Dopo l'Hangar si va a mangiare qualcosa sul 46. Tradizione."
+  ],
+  "hangar_entra": "Le luci, i bassi nello stomaco, la gente che balla: l'Hangar è pieno.",
+  "ballo_offre": [
+   "Ehi, balli da paura! Questo te lo offro io.",
+   "Mi', che movimenti! Barista, uno per lui!",
+   "Sei il re della pista stasera. Tieni, alla tua!"
+  ],
+  "ballo_male": [
+   "Ehm... hai tempo per migliorare.",
+   "Coraggio, nessuno ti ha visto. Quasi nessuno."
+  ]
+ },
+ "luciennn": {
+  "_nota": "Luciennn (persona vera, artista di Ozieri, il DJ dell'Hangar 07014): solo in positivo. Tranquillo, sicuro di sé, gentile con tutti, ama il paese. Gem le rivede con lui.",
+  "saluto": [
+   [
+    "luciennn",
+    "Ehi, {nome}. Benvenuto all'Hangar 07014. Stasera è una serata speciale, sai?"
+   ]
+  ],
+  "consolle_inizio": [
+   [
+    "luciennn",
+    "[sorpreso] {nome}, mi serve una mano. È la sera dell'apertura e la mia attrezzatura non è arrivata."
+   ],
+   [
+    "luciennn",
+    "Consolle, casse e la borsa dei vinili: sono in un furgone rimasto in panne dall'altra parte del paese."
+   ],
+   [
+    "luciennn",
+    "Qua fuori c'è il furgoncino di un amico, prendi quello. Carica tutto e torna prima che aprano le porte."
+   ],
+   [
+    "luciennn",
+    "[ride] Piano con le curve, eh. Quelle casse hanno fatto ballare mezza Sardegna."
+   ]
+  ],
+  "mezzo": [
+   [
+    "narr",
+    "Il furgoncino dell'amico di Luciennn: chiavi nel cruscotto e un adesivo «07014» sul vetro."
+   ]
+  ],
+  "furgone_trovato": [
+   [
+    "narr",
+    "Il furgone in panne, con le quattro frecce accese. Dentro c'è tutto: consolle, casse, la borsa dei vinili. Fermati accanto e carica."
+   ]
+  ],
+  "carico_ok": [
+   [
+    "luciennn",
+    "[radio] Hai tutto? Grande. Ora vieni piano ma deciso: la gente è già in fila."
+   ]
+  ],
+  "scagnozzi": [
+   [
+    "luciennn",
+    "[radio] Occhio, {nome}: due macchine scure ti stanno dietro. Vogliono il furgone. Non fermarti."
+   ]
+  ],
+  "fine": [
+   [
+    "luciennn",
+    "[ride] Eccola! Ce l'hai fatta, {nome}. Senza di te stasera si ballava con la radio della macchina."
+   ],
+   [
+    "luciennn",
+    "Monto tutto in due minuti. Tu stai qui davanti: questa serata è anche tua."
+   ],
+   [
+    "narr",
+    "Le luci si accendono, Luciennn alza il primo pezzo e l'Hangar si riempie in un attimo."
+   ],
+   [
+    "luciennn",
+    "Da stasera per te l'ingresso è sempre gratis. E in macchina cerca Radio Hangar: ci sono io."
+   ]
+  ],
+  "dopo": [
+   "Ozieri ha la musica dentro. Io la metto solo in fila.",
+   "Tutto bene, {nome}? Stasera la pista è tua.",
+   "Questo pezzo l'ho finito ieri notte. Dimmi tu se funziona.",
+   "Grazie ancora per la consolle. Te lo dico ogni volta, lo so.",
+   "Quando suono qui mi sembra di suonare per tutto il paese.",
+   "Se ti stanchi, divanetti a destra. Se non ti stanchi, pista al centro."
+  ],
+  "ingresso": [
+   "Ingresso 5 €. Stasera suona Luciennn!",
+   "Cinque euro e sei dentro. Musica fino a tardi."
+  ],
+  "ingresso_vip": [
+   "Tu sei quello della consolle! Entra, entra.",
+   "Per te è sempre gratis, ordine di Luciennn."
+  ]
+ },
+ "testarossa": {
+  "_nota": "Testarossa: un signore vero del paese, appassionato di macchine sportive. Con affetto e rispetto: fa sorridere, mai ridere di lui. Niente marchi né modelli veri: ama 'le rosse veloci'. Gem le rivede.",
+  "urla": [
+   "Vai, vai! Più giù quella marcia!",
+   "Questa sì che è una macchina!",
+   "Rossa doveva essere, rossa!",
+   "Che motore! Si sente da qui!",
+   "Piano, ragazzo, che le curve non scappano!",
+   "Ai miei tempi questa curva la facevamo in terza!",
+   "Bella, bella! Ma una rossa è un'altra cosa.",
+   "Ascolta che suono… musica!"
+  ],
+  "rossa": [
+   "UNA ROSSA! Hai visto che linea? Hai visto?",
+   "Rossa e veloce: il paradiso esiste.",
+   "Fermati, fammela guardare un attimo! …No, vai, vai, che è bella anche quando corre."
+  ],
+  "parla": [
+   [
+    "testarossa",
+    "[ride] Ehi, giovane! Lo sai qual è la macchina più bella del mondo? Quella rossa che passa veloce."
+   ],
+   [
+    "testarossa",
+    "Io qui sotto i portici le vedo passare tutte. Le sento da lontano, dal motore."
+   ],
+   [
+    "testarossa",
+    "Un giorno ne guido una anch'io. Intanto corro: le gambe vanno ancora come un motore buono!"
+   ]
+  ],
+  "dopo": [
+   "Oggi ne sono passate tre di rosse. Giornata buona!",
+   "Senti questo vento: è il vento delle macchine veloci.",
+   "Tienila bene la tua macchina, eh. Le macchine si vogliono bene."
+  ]
+ },
+ "carlo": {
+  "_nota": "Carlo al bar Taras, sotto i portici (persona vera, amico di Gem, d'accordo): sempre allegro, un bicchiere di troppo, ci prova con tutti. Simpatico e provocatorio, mai volgare né umiliante. {nome} = nome del giocatore.",
+  "sobrio": [
+   "Ehi, {nome}! Vieni qua, che oggi offri tu e io ti racconto come si vince un campionato.",
+   "Guarda chi c'è! Più bello di ieri. Non ci voleva molto, eh.",
+   "Al Taras si entra tristi e si esce campioni. Siediti, va'.",
+   "Io a quest'ora sono ancora in fase di riscaldamento. Tu invece sembri già in panchina."
+  ],
+  "brillo": [
+   "Tu hai una faccia che mi ricorda qualcuno... me da giovane! Bello come il sole.",
+   "Balla con me, {nome}! Tranquillo, guido io. Il ballo, non la macchina.",
+   "Ho allenato mezza Sardegna. L'altra metà non mi ha voluto: sbagliando.",
+   "Questo mirto è come la difesa a zona: se non stai attento, ti frega."
+  ],
+  "ubriaco": [
+   "Ti voglio bene, {nome}. Anche se mi hai pestato un piede tre volte.",
+   "Barista! Un altro giro per tutti! ...Paga {nome}.",
+   "Il mondo gira, ma io gioco in difesa. Fermo. Fermissimo.",
+   "Questa canzone è dedicata a te. Non so quale sia, ma è dedicata a te."
+  ],
+  "ci_prova": [
+   "Ma tu vieni spesso qui? Perché da oggi ci vengo spesso anch'io.",
+   "Hai degli occhi che... aspetta, quanti occhi hai? Mi sembravano quattro.",
+   "Se fossi un pallone ti terrei sempre tra i piedi.",
+   "Dammi il tuo numero. Quello di maglia, dai, non pensare male.",
+   "Con quel sorriso potresti vendere ghiaccio in Barbagia a gennaio.",
+   "Sei single? No, te lo chiedo per statistica. Statistica mia."
+  ],
+  "bicchiere": [
+   "Carlo ti prende il bicchiere dalle mani e lo finisce in un sorso.",
+   "Carlo brinda con il tuo bicchiere. Il tuo bicchiere, però, non c'è più.",
+   "Carlo ti fa l'occhiolino e intanto ti beve il mirto."
+  ],
+  "bolle": [
+   "Che ritmo!",
+   "Signora, lei balla da dio!",
+   "Barista, il solito!",
+   "Ozieri campione!",
+   "Balliamo?",
+   "Tu sì che hai stile!",
+   "Un mirto per tutti!",
+   "Ancora uno e vado...",
+   "Chi mi ama mi segua!",
+   "Ehi bello, ehi bella!",
+   "Ti offro un sorriso, il resto lo paghi tu",
+   "Oggi sono in formissima"
+  ],
+  "crollato": "Carlo dorme con la testa sul tavolo e russa come un trattore. Meglio lasciarlo stare.",
+  "risveglio": "Chi ha spento la luce?"
+ }
 }

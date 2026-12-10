@@ -13,10 +13,10 @@ config_version=5
 config/name="FURO"
 config/description="Frades Unidos pro sa Rinàschida de Othieri"
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.7", "Mobile")
-config/icon="res://assets/icon-512.png"
 config/quit_on_go_back=false
+config/features=PackedStringArray("4.7", "Mobile")
 run/max_fps=60
+config/icon="res://assets/icon-512.png"
 
 [autoload]
 
@@ -40,15 +40,10 @@ texture={
 "mipmaps/generate": true
 }
 
-[input_devices]
-
-pointing/emulate_mouse_from_touch=true
-
 [rendering]
 
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="mobile"
-textures/canvas_textures/default_texture_filter=1
 textures/vram_compression/import_etc2_astc=true
-environment/defaults/default_clear_color=Color(0.0784, 0.0941, 0.1137, 1)
 anti_aliasing/quality/msaa_2d=2
+environment/defaults/default_clear_color=Color(0.0784, 0.0941, 0.1137, 1)
