@@ -1,4 +1,4 @@
-extends "res://scripts/g/gb_notte.gd"
+extends "res://scripts/g/gc_oschiri.gd"
 ## Ultimo anello della catena dei moduli: è l'autoload G.
 
 ## --fai per fotografare i pannelli (prove in verticale): pausa, mappa, codici, fine, zaino, parole, negozio
@@ -11,6 +11,8 @@ func debug_moduli(a: Dictionary) -> void:
 		"fine": open_end("fine")
 		"zaino": bag_apri()
 		"sbronzo": NT.alc = .8
+		"secondarie": M1_step = 6
+		"furgone": M1_step = 6; sq_fatte.vicky_visto = 1; talk_vicky(); dlg_open = false; dlg_queue = []
 		"fumo": fumo_start(); NT.fumo = 120.0; NT.hallT = .2
 		"hangar", "ballo":
 			for p in POIS:
