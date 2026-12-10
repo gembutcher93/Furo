@@ -46,6 +46,12 @@ func _process(delta: float) -> void:
 	camera.zoom = Vector2(G.cam_z, G.cam_z) * G.camera_scala()
 	camera.ignore_rotation = false
 	camera.rotation = G.camera_rot()
+	# la camera inclinata in salita (0.31): il mondo si accorcia appena nel verso della pendenza (non negli interni né con la città 3D)
+	var tk: float = G.CAMT.k if G.CAMT.k > .003 and not G.INT and not G.vista3d.has_area() else 0.0
+	if tk:
+		var c := Vector2(G.cam_x, G.cam_y)
+		mondo.transform = Transform2D(0, c) * Transform2D(G.CAMT.a, Vector2.ZERO) * Transform2D.IDENTITY.scaled(Vector2(1 - tk, 1)) * Transform2D(-G.CAMT.a, Vector2.ZERO) * Transform2D(0, -c)
+	elif mondo.transform != Transform2D.IDENTITY: mondo.transform = Transform2D.IDENTITY
 	var stretch := get_tree().root.get_final_transform().get_scale().x
 	for z in G.dyn: (G.dyn[z] as Ctx).oversample = stretch * G.cam_z
 	if G.xi:

@@ -10,7 +10,7 @@ const SPR_M := 24.0
 const LW := "rgba(255,255,255,.88)"
 
 enum {Z_TERRENO = -100, Z_AREE = -90, Z_TE = -89, Z_ACQUE = -88, Z_MARC = -87, Z_CORDOLO = -86, Z_ASF = -85, Z_STRISCE = -76, Z_FERR = -75,
-	Z_PAV = -71, Z_SOTTO = -70, Z_PONTI = -69, Z_MEZZO = -68, Z_OMBRE = -60, Z_TETTI = -59, Z_TETTI_DIN = -58, Z_TAGLI = -57, Z_TETTOIE = -56,
+	Z_SALITE = -77, Z_PAV = -71, Z_SOTTO = -70, Z_PONTI = -69, Z_MEZZO = -68, Z_OMBRE = -62, Z_TETTI = -61, Z_TETTI_DIN = -60, Z_TAGLI = -59, Z_PEDSOPRA = -58, Z_TETTOIE = -56,
 	Z_ANIMALI = -55, Z_CHIOMA = -54, Z_TRONCHI = -53, Z_RILIEVO = -52, Z_GIOCATORE = -51, Z_ETICHETTE = -50}
 
 var mondo: Node2D
@@ -35,7 +35,7 @@ func attach_base(m: Node2D) -> void:
 	tele = Node.new(); tele.name = "Tele"; m.add_child(tele)
 func attach(m: Node2D) -> void:
 	if tele == null: attach_base(m)
-	for z in [Z_TERRENO, Z_AREE, Z_TE, Z_ACQUE, Z_MARC, Z_CORDOLO] + range(Z_ASF, Z_ASF + 8) + [Z_STRISCE, Z_FERR, Z_PAV, Z_SOTTO, Z_PONTI, Z_MEZZO, Z_OMBRE, Z_TETTI, Z_TETTI_DIN, Z_TAGLI, Z_TETTOIE, Z_ANIMALI, Z_CHIOMA, Z_TRONCHI, Z_RILIEVO, Z_GIOCATORE, Z_ETICHETTE]:
+	for z in [Z_TERRENO, Z_AREE, Z_TE, Z_ACQUE, Z_MARC, Z_CORDOLO] + range(Z_ASF, Z_ASF + 8) + [Z_SALITE, Z_STRISCE, Z_FERR, Z_PAV, Z_SOTTO, Z_PONTI, Z_MEZZO, Z_OMBRE, Z_TETTI, Z_TETTI_DIN, Z_TAGLI, Z_PEDSOPRA, Z_TETTOIE, Z_ANIMALI, Z_CHIOMA, Z_TRONCHI, Z_RILIEVO, Z_GIOCATORE, Z_ETICHETTE]:
 		var n: Node2D
 		n = Node2D.new()
 		if z == Z_CHIOMA:
@@ -54,6 +54,7 @@ func attach(m: Node2D) -> void:
 func attach_moduli() -> void: pass
 
 var roofpat: Array = []
+var pat_acqua
 var veg_img: ImageTexture
 var ombre_tex: ImageTexture
 var ground_mat: Shader
@@ -70,6 +71,14 @@ func _prepara_texture() -> void:
 	(slot[Z_RILIEVO] as Node2D).modulate.a = Furo.OMBRE_INTENSITA
 	(slot[Z_RILIEVO] as Node2D).visible = ombre
 	ground_mat = load("res://shaders/terreno.gdshader")
+	var ta := Tela.nuova(tele, 192, 192, false)
+	ta.dipingi(func(x: Ctx) -> void:
+		x.cap("round")
+		for i in 70:
+			var px := h2(i, 41) * 192; var py := h2(41, i) * 192; var l := 8 + h2(i, 7) * 22
+			x.stroke_style = "rgba(190,225,245,.22)" if i % 3 else "rgba(20,60,90,.18)"; x.line_width = 1.6
+			for o in [-192, 0, 192]: x.begin_path(); x.move_to(px + o, py); x.quadratic_curve_to(px + o + l / 2, py - 2, px + o + l, py); x.stroke())
+	pat_acqua = Ctx.pattern(ta.get_texture())
 	car_atlas = Tela.nuova(tele, 2048, 1024); car_atlas.come_atlante(192, 96)
 
 func _tile_pat(x: Ctx, base: String) -> void:
@@ -307,7 +316,10 @@ func lavori_blocco(k: int) -> Dictionary:
 		xs.fill_style = "rgba(0,0,0,.28)"; xs.translate(12, 16)
 		for f: F in B.edifici:
 			if f.por: continue
-			J.append(func() -> void: xs.fill_path(f.pv); draw_roof(xr, f))
+			J.append(func() -> void:
+				xs.fill_path(f.pv)
+				if f.flat: f.flat.call(xr, f)  # tetto piatto disegnato a parte (ospedale)
+				else: draw_roof(xr, f))
 	var cuts: Array = []
 	for f: F in B.strade:
 		if f.cut: cuts.append(f)
@@ -357,9 +369,13 @@ func build_block(k: int) -> void:
 
 func _draw_area_static(x: Ctx, f: F) -> void:
 	if not draw_area(x, f):
+		# acqua (0.23): riva di sabbia bagnata, poi l'acqua con un riflesso chiaro lungo il bordo e increspature leggere
+		if f.t == 0: x.stroke_style = "rgba(168,152,112,.9)"; x.line_width = 30; x.join("round"); x.cap("round"); x.stroke_path(f.pv, true)
 		x.fill_style = AREA_COL[f.t]; x.fill_path(f.pv)
 		if f.t == 0:
-			x.stroke_style = "rgba(20,50,80,.5)"; x.line_width = 6; x.join("round"); x.cap("round"); x.stroke_path(f.pv, true)
+			x.fill_style = pat_acqua; x.fill_path(f.pv)
+			x.stroke_style = "rgba(180,220,240,.3)"; x.line_width = 12; x.stroke_path(f.pv, true)
+			x.stroke_style = "rgba(20,50,80,.5)"; x.line_width = 4; x.join("round"); x.cap("round"); x.stroke_path(f.pv, true)
 func draw_water(x: Ctx, f: F) -> void:
 	x.cap("round"); x.join("round")
 	if f.t == 2:
@@ -372,7 +388,10 @@ func draw_water(x: Ctx, f: F) -> void:
 				x.circle(p[i - 2] + (p[i] - p[i - 2]) * d / L, p[i - 1] + (p[i + 1] - p[i - 1]) * d / L, 24)
 				d += 70
 		return
-	x.stroke_style = "#4a86ad"; x.line_width = 80.0 if f.t == 1 else 24.0; x.stroke_path(f.pv, false)
+	var lw := 80.0 if f.t == 1 else 24.0
+	x.stroke_style = "rgba(168,152,112,.9)"; x.line_width = lw + 20; x.stroke_path(f.pv, false)
+	x.stroke_style = "#4a86ad"; x.line_width = lw; x.stroke_path(f.pv, false)
+	x.stroke_style = "rgba(180,220,240,.28)"; x.line_width = lw * .3; x.stroke_path(f.pv, false)
 func _draw_roads(RO: Array, items: Array, J: Array) -> void:
 	RO.sort_custom(func(a: F, b: F) -> bool: return a.pr < b.pr)
 	var xm := _item(Z_MARC, items); var xc := _item(Z_CORDOLO, items)
@@ -390,6 +409,12 @@ func _draw_roads(RO: Array, items: Array, J: Array) -> void:
 		var x: Ctx = xa[f.pr]
 		if f.cls == "steps": J.append(draw_steps.bind(x, f)); continue
 		J.append(func() -> void: x.stroke_style = ROADCOL[f.pr]; x.line_width = f.w; x.stroke_path(f.pv, false))
+	if PENDENZA.vie:
+		var xl: Ctx = null
+		for f: F in RO:
+			if f.cls == "steps" or road_steep(f).is_empty(): continue
+			if not xl: xl = _item(Z_SALITE, items)
+			J.append(draw_salita.bind(xl, f))
 	var xs: Ctx = null
 	for f: F in RO:
 		if f.pr >= 4 and not f.ow and f.w >= 60:
@@ -400,7 +425,49 @@ func draw_steps(x: Ctx, f: F) -> void:
 	var w := 2 * f.pw
 	x.cap("butt"); x.stroke_style = "rgba(0,0,0,.35)"; x.line_width = w + 4; x.stroke_path(f.pv, false)
 	x.stroke_style = "#cfc4ad"; x.line_width = w; x.stroke_path(f.pv, false)
+	# 0.31: ogni gradino fa ombra sul gradino sotto (verso la discesa), così si capisce da che parte si sale
+	x.stroke_style = "rgba(30,22,14,.45)"; x.line_width = w; x.set_line_dash([4, 5])
+	for q in step_dir(f): x.begin_path(); x.move_to(q[0] + q[4], q[1] + q[5]); x.line_to(q[2] + q[4], q[3] + q[5]); x.stroke()
 	x.stroke_style = "rgba(70,55,40,.55)"; x.set_line_dash([3, 6]); x.stroke_path(f.pv, false); x.set_line_dash([]); x.cap("round")
+## per ogni tratto della scala: da dove a dove e lo spostamento dell'ombra verso il basso (calcolato una volta)
+func step_dir(f: F) -> Array:
+	if f.sd != null: return f.sd
+	var o: Array = []; var p := f.p
+	for i in range(2, p.size(), 2):
+		var ax := p[i - 2]; var ay := p[i - 1]; var bx := p[i]; var by := p[i + 1]; var L := Vector2(bx - ax, by - ay).length()
+		if L == 0: L = 1
+		var sg := 2.0 if h_at(bx, by) < h_at(ax, ay) else -2.0
+		o.append([ax, ay, bx, by, (bx - ax) / L * sg, (by - ay) / L * sg])
+	f.sd = o; return o
+## i tratti in salita di una via (calcolati una volta): [da x,y (in basso), a x,y (in alto), quanto scurire]
+func road_steep(f: F) -> Array:
+	if f.steep != null: return f.steep
+	var o: Array = []; var p := f.p
+	for i in range(2, p.size(), 2):
+		var ax := p[i - 2]; var ay := p[i - 1]; var bx := p[i]; var by := p[i + 1]; var L := Vector2(bx - ax, by - ay).length()
+		if L < 60: continue
+		var ha := h_at(ax, ay); var hb := h_at(bx, by); var sl := absf(hb - ha) / (L / PXM)
+		if sl < .05: continue
+		var al := minf(.22, (sl - .04) * 1.4) * PENDENZA.vie
+		o.append([ax, ay, bx, by, al] if ha < hb else [bx, by, ax, ay, al])
+	f.steep = o; return o
+## le vie in salita: più scure in basso e più chiare in alto, con le frecce leggere verso l'alto
+func draw_salita(x: Ctx, f: F) -> void:
+	var S := road_steep(f)
+	if S.is_empty(): return
+	x.cap("butt")
+	for q in S:
+		x.line_width = f.w
+		x.stroke_style = Color(10 / 255.0, 8 / 255.0, 6 / 255.0, q[4]); x.begin_path(); x.move_to(q[0], q[1]); x.line_to((q[0] + q[2]) / 2, (q[1] + q[3]) / 2); x.stroke()
+		x.stroke_style = Color(1, 250 / 255.0, 235 / 255.0, q[4] * .5); x.begin_path(); x.move_to((q[0] + q[2]) / 2, (q[1] + q[3]) / 2); x.line_to(q[2], q[3]); x.stroke()
+		x.stroke_style = Color(240 / 255.0, 236 / 255.0, 220 / 255.0, minf(.45, q[4] * 2)); x.line_width = 2
+		var L := Vector2(q[2] - q[0], q[3] - q[1]).length(); var ux: float = (q[2] - q[0]) / L; var uy: float = (q[3] - q[1]) / L; var a := minf(f.w * .25, 9)
+		var t := 70.0
+		while t < L - 30:
+			var px: float = q[0] + ux * t; var py: float = q[1] + uy * t
+			x.begin_path(); x.move_to(px - ux * a - uy * a, py - uy * a + ux * a); x.line_to(px, py); x.line_to(px - ux * a + uy * a, py - uy * a - ux * a); x.stroke()
+			t += 140
+	x.cap("round")
 func draw_rail(x: Ctx, f: F) -> void:
 	x.cap("butt"); x.join("round"); x.stroke_style = "#8a8270" if f.t else "#6c6158"; x.line_width = 34; x.stroke_path(f.pv, false)
 	if not f.t:
@@ -545,7 +612,7 @@ func draw_area(x: Ctx, f: F) -> bool:
 		"parcheggio": _parcheggio(x, L, Wd, R)
 		"piscina": _piscina(x, L, Wd, R)
 		"cimitero": _cimitero(x, L, Wd, R)
-		"piazza": _piazza(x, L, Wd, R)
+		"piazza": _piazza(x, L, Wd, R, f)
 		"giardino": _giardino(x, L, Wd, R)
 		_: x.restore(); return false
 	x.restore()
@@ -696,8 +763,11 @@ func _cimitero(g: Ctx, L: float, W_: float, R: Rnd) -> void:
 	g.fill_style = "#22402a"
 	u = -L / 2 + 20
 	while u < L / 2 - 10: circ(g, u, -av / 2 - 7, 7, true); circ(g, u, av / 2 + 7, 7, true); u += 48
-func _piazza(g: Ctx, L: float, W_: float, R: Rnd) -> void:
-	g.fill_style = "#c4b9a4"; g.fill_rect(-L / 2 - SPR_M, -W_ / 2 - SPR_M, L + 2 * SPR_M, W_ + 2 * SPR_M); var T := 15.0
+## pavimenti delle piazze (si sceglie nell'editor, 0.30): colore e lato della lastra
+const PAVIMENTI := {lastre = ["#c4b9a4", 15], cotto = ["#b8714e", 8], porfido = ["#7d766d", 5], asfalto = ["#4a4c51", 40], ghiaia = ["#b3ad9a", 4], granito = ["#a9a8a3", 22], erba = ["#86aa55", 30]}
+func _piazza(g: Ctx, L: float, W_: float, R: Rnd, f: F = null) -> void:
+	var pv: Array = PAVIMENTI.get(f.pav if f else "", PAVIMENTI.lastre)
+	g.fill_style = pv[0]; g.fill_rect(-L / 2 - SPR_M, -W_ / 2 - SPR_M, L + 2 * SPR_M, W_ + 2 * SPR_M); var T: float = pv[1]
 	var a := Ctx.col("rgba(255,255,255,.07)"); var b := Ctx.col("rgba(70,50,30,.07)")
 	var u := -L / 2 - SPR_M
 	while u < L / 2 + SPR_M:
@@ -850,7 +920,8 @@ func render() -> void:
 		return
 	mondo_visibile(true)
 	var z := cam_z
-	var hw := W / (2 * z); var hh := H / (2 * z)
+	var tk: float = CAMT.k if CAMT.k > .003 else 0.0
+	var hw := W / (2 * z) / (1 - tk); var hh := H / (2 * z) / (1 - tk)
 	vx0 = cam_x - hw; vy0 = cam_y - hh; vx1 = cam_x + hw; vy1 = cam_y + hh
 	var d3 := vista3d.has_area()  # città 3D (G0.8): si disegna il suolo di tutto quello che vede la camera 3D; tetti, alberi e auto sono in 3D
 	if d3: vx0 = vista3d.position.x; vy0 = vista3d.position.y; vx1 = vista3d.end.x; vy1 = vista3d.end.y
@@ -888,8 +959,14 @@ func render() -> void:
 	var xm: Ctx = dyn[Z_MEZZO]
 	for p in peds:
 		if (p.state == "dead" or p.state == "ko") and p.lv != 0 and vis(p): draw_ped(xm, p)
+	# i pedoni in piedi si disegnano come il giocatore (0.27): sopra tetti, scale e passaggi che tagliano le case;
+	# restano sotto solo dentro un portico chiuso (il giocatore lontano) e sotto le tettoie
+	var xps: Ctx = dyn[Z_PEDSOPRA]
 	for p in peds:
-		if p.state != "dead" and p.state != "ko" and p.lv != 0 and vis(p): draw_ped(xm, p)
+		if p.state == "dead" or p.state == "ko" or p.lv == 0 or not vis(p): p.top = false; continue
+		var Pp = portico_at(p.x, p.y) if PORTICI.size() else null
+		p.top = Pp.open > .5 if Pp else ped_on_top(p)
+		draw_ped(xps if p.top else xm, p)
 	story_draw(xm)
 	draw_doors(xm)
 	if not player.in_car:
@@ -1049,7 +1126,13 @@ func draw_car(x: Ctx, c: E) -> void:
 func draw_ped(x: Ctx, p: E, is_player := false) -> void:
 	x.save(); x.translate(p.x, p.y); x.rotate(p.a)
 	if is_player:
-		draw_person(x, player.look, {walk = player.walk, atk = player.atk, weapon = player.weapon, a = player.a}); x.restore(); return
+		var ln := player.lean
+		if ln > .05 and not player.in_car: x.translate(ln * 2.5, 0); x.scale(1 + ln * .06, 1 - ln * .04)
+		draw_person(x, player.look, {walk = player.walk, atk = player.atk, weapon = player.weapon, a = player.a})
+		if player.fiato > 4:  # il fiatone: nuvolette di fiato davanti alla faccia (0.31)
+			var ph := fmod(time * 1.6, 1.0); x.fill_style = Color(1, 1, 1, .55 * (1 - ph))
+			for k in 2: x.begin_path(); x.arc(9 + ph * 9 + k * 3, (-2 if k else 2) * (1 + ph), 1.6 + ph * 2.2, 0, PI2); x.fill()
+		x.restore(); return
 	if p.state == "ko":
 		x.fill_style = p.shirt; x.fill_rect(-8, -5, 14, 10); x.fill_style = p.hair; x.begin_path(); x.arc(9, 0, 4, 0, PI2); x.fill()
 		x.restore(); x.save(); x.translate(p.x, p.y - 14); x.rotate(time * 3); x.fill_style = "#ffe27a"
