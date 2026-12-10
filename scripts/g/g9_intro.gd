@@ -937,6 +937,7 @@ func menu_bg_stop() -> void:
 	if MB.L: _libera_scena(MB.L)
 	MB.L = null; MB.tyS = -1.0; MB.bar0 = 0.0
 func hide_menu() -> void: super(); menu_bg_stop()
+var c3d: Node  # Citta3D (G0.8)
 var m3d: Node  # Menu3D (G0.7): la conca in 3D; finché non è pronta resta lo sfondo dipinto
 func menu_bg(x: Ctx, w: float, h: float) -> void:
 	ix = x
@@ -981,6 +982,7 @@ func prima_della_mappa(m: Node2D) -> void:
 func avvio() -> void:
 	var b := boot_open; var m := menu_aperto
 	if not m3d: m3d = load("res://scripts/Menu3D.gd").new(); m3d.name = "Menu3D"; add_child(m3d)  # mesh in un thread
+	if not c3d: c3d = load("res://scripts/Citta3D.gd").new(); c3d.name = "Citta3D"; add_child(c3d)  # prova della città 3D (G0.8): accesa dalle Impostazioni
 	super()
 	if b: menu_aperto = false; boot_open = true; paused = true; drone_stop()
 	elif intro_attiva: menu_aperto = m; drone_stop()

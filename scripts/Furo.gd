@@ -9,6 +9,9 @@ const USA_RIG_MANICHINO := false
 ## ombreggiatura dei rilievi (G0.7): 1 = come esce da tools/quote.py, 0 = niente. Si spegne anche nelle Impostazioni.
 const OMBRE_INTENSITA := 1.0
 const OMBRE_MAPPA := 0.55  # minimappa e mappa grande: più tenue
+## città 3D di prova (G0.8): inclinazione della camera dalla verticale e campo visivo sul lato corto dello schermo, in gradi
+const C3D_INCL := 18.0
+const C3D_FOV := 38.0
 
 var _rubik: FontFile
 var _bungee: FontFile

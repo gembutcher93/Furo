@@ -150,7 +150,7 @@ func _versione() -> void:
 		"fotogramma %.1f ms · peggiore %.1f" % [med, peg],
 		"logica %.1f · mondo %.1f · HUD %.1f ms" % [up, re, hu],
 		"GPU %.1f ms · CPU render %.1f ms" % [RenderingServer.viewport_get_measured_render_time_gpu(vp), RenderingServer.viewport_get_measured_render_time_cpu(vp)],
-		"%d draw call" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		"%d draw call · %d triangoli" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)],
 		"auto %d · pedoni %d" % [G.cars.size(), G.peds.size()],
 		"%s · %s" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()]]
 	var pr := Rect2(ins.x + 10, H - ins.w - 30 - righe.size() * 15 - 10, 230, righe.size() * 15 + 10)
@@ -535,6 +535,8 @@ func _impostazioni() -> void:
 	var righe := [b.call("Schermo: " + G.SCHERMI[G.schermo], func(_p) -> void: G.set_schermo((G.schermo + 1) % 3)),
 		b.call("Ombre dei rilievi: " + ("sì" if G.ombre else "no"), func(_p) -> void: G.set_ombre(not G.ombre)),
 		b.call("Audio: " + ("no" if G.muted else "sì"), func(_p) -> void: G.set_muto(not G.muted))]
+	righe.append({h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("GRAFICA", px, py + 12, "800 11px Rubik", SUN, 0, 1)})
+	righe.append(b.call("Città 3D (prova): " + G.CITTA3D[G.citta3d], func(_p) -> void: G.set_citta3d((G.citta3d + 1) % 3)))
 	righe.append({h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("FONTI DEI DATI", px, py + 12, "800 11px Rubik", SUN, 0, 1)})
 	for f in FONTI:
 		var ll := a_capo(f, "12px Rubik", w - 36)

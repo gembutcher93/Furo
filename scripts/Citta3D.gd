@@ -1,0 +1,805 @@
+extends Node3D
+## Prova della città in 3D (G0.8), accanto al gioco 2D che non cambia: Impostazioni → Grafica → "Città 3D (prova)".
+## Il gioco gira identico; cambia solo come si vede il mondo:
+## - il suolo è il 2D del gioco (strade, piazze, aiuole, fontane, persone, animali) disegnato in un SubViewport che
+##   condivide il mondo 2D (`vista`) e appoggiato sulle quote vere (data/quote.bin) come texture;
+## - sopra, in 3D vero: edifici estrusi con facciate e tetti a coppi generati, portici con le colonne, tettoie, alberi,
+##   lampioni, panchine, tavolini, cassonetti, la statua di Garibaldi, le auto (con la fisica di sempre) e un manichino di prova;
+## - camera prospettica dall'alto, inclinata, che si allontana con lo zoom del 2D (cam_z): i palazzi si piegano verso i bordi.
+## Blocchi da 250 m come il 2D: calcolati in un thread quando la camera si avvicina, liberati quando si allontana.
+## Lo schermo principale non disegna il mondo 2D (canvas_cull_mask), solo il 3D e l'HUD.
+
+const O := Vector2(30320.0, 25230.0)  # origine del 3D in metri del gioco (piazza Garibaldi): i float restano precisi
+const PIANO := 3.1
+const BLK := 2500.0  # px del gioco, come g1_disegno
+const STORICO := 450.0  # m dalla piazza: centro storico (2–4 piani, tetti a coppi)
+const MAX_BLOCCHI := 16
+const STRATO_MONDO := 2  # visibility_layer del mondo 2D mentre il 3D è acceso (lo schermo principale lo salta)
+const INTONACI := ["#e8c77a", "#d9a55b", "#e3a99a", "#efe3c4", "#e9e4d8", "#d99a7c", "#eebf98", "#e6d3a3", "#f0d9b5"]
+const INTONACI_MODERNI := ["#ddd6c8", "#cfc6b5", "#e2dccf", "#d6c9ae"]
+
+var incl := 18.0  # gradi dalla verticale (Furo.C3D_INCL; --incl= per le prove)
+var fov := 38.0   # gradi sul lato corto dello schermo (Furo.C3D_FOV; --fov=)
+var cam: Camera3D
+var sole: DirectionalLight3D
+var env: Environment
+var vista: SubViewport
+var vignetta: MeshInstance3D
+var M := {}  # materiali: suolo, facciata, tetto, colore
+var q0 := 0.0
+var attiva := false
+var sera := false
+var blocchi := {}   # chiave -> {n: Node3D, t: ultimo fotogramma in cui serviva}
+var compiti := {}   # chiave -> id del compito
+var fatti: Array = []
+var mutex := Mutex.new()
+var mesh_ogg := {}  # albero, cespuglio, lampione, panchina, tavolino, cassonetto -> Mesh
+var auto3d := {}    # E -> MeshInstance3D
+var mesh_auto := {} # modello+colore -> Mesh
+var manichino: Node3D
+var _man := {}
+var portici: Array = []  # [P, MeshInstance3D, materiali]
+var rect_vista := Rect2()  # px del gioco
+var modelli := {}   # tabella data/modelli3d.json (modelli veri che sostituiscono quelli generati)
+
+func _ready() -> void:
+	process_priority = 10  # dopo Main: la camera segue la posizione di questo fotogramma
+	visible = false
+	incl = Furo.C3D_INCL; fov = Furo.C3D_FOV
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--incl="): incl = float(a.split("=")[1])
+		if a.begins_with("--fov="): fov = float(a.split("=")[1])
+	_leggi_modelli()
+	cam = Camera3D.new(); cam.current = false; add_child(cam)
+	sole = DirectionalLight3D.new(); sole.shadow_enabled = true; sole.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sole.shadow_bias = 0.04; sole.shadow_normal_bias = 1.2; sole.shadow_blur = 1.5
+	add_child(sole)
+	env = Environment.new(); env.background_mode = Environment.BG_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 6.0
+	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_sky_affect = 0.0
+	env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_hdr_threshold = 1.1
+	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+	# il suolo: il 2D del gioco in un SubViewport che condivide il mondo 2D (solo suolo e persone: gli strati alti sono spenti)
+	vista = SubViewport.new(); vista.size = Vector2i(1024, 1024); vista.world_2d = get_tree().root.world_2d
+	vista.render_target_update_mode = SubViewport.UPDATE_DISABLED; vista.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
+	vista.msaa_2d = Viewport.MSAA_2X
+	add_child(vista)
+	M.suolo = ShaderMaterial.new(); M.suolo.shader = load("res://shaders/c3d_suolo.gdshader")
+	M.suolo.set_shader_parameter("vista", vista.get_texture())
+	M.facciata = ShaderMaterial.new(); M.facciata.shader = load("res://shaders/c3d_facciata.gdshader")
+	M.tetto = ShaderMaterial.new(); M.tetto.shader = load("res://shaders/c3d_tetto.gdshader")
+	M.colore = ShaderMaterial.new(); M.colore.shader = load("res://shaders/c3d_colore.gdshader")
+	M.lucido = ShaderMaterial.new(); M.lucido.shader = M.colore.shader; M.lucido.set_shader_parameter("lucido", 1.0)
+	vignetta = MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(1, 1); vignetta.mesh = qm
+	var mv := ShaderMaterial.new(); mv.shader = load("res://shaders/c3d_vignetta.gdshader"); vignetta.material_override = mv
+	vignetta.extra_cull_margin = 16384.0; vignetta.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cam.add_child(vignetta); vignetta.position = Vector3(0, 0, -1)
+	_crea_oggetti()
+	_crea_manichino()
+
+func _exit_tree() -> void:
+	for k in compiti: WorkerThreadPool.wait_for_task_completion(compiti[k])
+	compiti.clear()
+
+# ------------------------------------------------------------------ accensione
+func _accendi(on: bool) -> void:
+	attiva = on; visible = on; cam.current = on
+	var root := get_tree().root
+	root.set_canvas_cull_mask_bit(STRATO_MONDO - 1, not on)
+	if G.mondo: G.mondo.visibility_layer = (1 << (STRATO_MONDO - 1)) if on else 1
+	root.msaa_3d = Viewport.MSAA_2X if on else Viewport.MSAA_DISABLED
+	vista.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	G.vista3d = Rect2()
+	for z in G.Z_SOLO_2D: (G.slot[z] as Node2D).visible = not on
+	if not on: G.ombre_cambiate()
+	if on: _luce()
+
+func _process(dt: float) -> void:
+	_raccogli()
+	var coperto: bool = G.intro_on() or (G.menu_aperto and not G.started)
+	var on: bool = G.citta3d > 0 and G.loaded and not G.dyn.is_empty() and not coperto and not G.INT
+	if on != attiva: _accendi(on)
+	if not attiva: return
+	if sera != (G.citta3d == 2): _luce()
+	for z in G.Z_SOLO_2D: (G.slot[z] as Node2D).visible = false  # mondo_visibile() li riaccende uscendo dagli interni
+	_camera()
+	_blocchi()
+	_auto()
+	_muovi_manichino(dt)
+	_portici()
+	var o = G.player.in_car if G.player.in_car else G.player
+	var testa := _p3(o.x, o.y, 1.2)
+	for k in ["facciata", "tetto", "colore", "lucido"]:
+		var m: ShaderMaterial = M[k]
+		m.set_shader_parameter("occhio", cam.global_position); m.set_shader_parameter("bersaglio", testa); m.set_shader_parameter("buco_on", 1.0)
+	for p in portici:
+		for m: ShaderMaterial in p[2]: m.set_shader_parameter("occhio", cam.global_position); m.set_shader_parameter("bersaglio", testa); m.set_shader_parameter("buco_on", 1.0)
+
+## luce del giorno (calda, da nord-ovest, ombre lunghe) o del tramonto (bassa e arancione, come la foto di Gem)
+func _luce() -> void:
+	sera = G.citta3d == 2
+	var elev := deg_to_rad(13.0 if sera else 38.0)
+	var az := deg_to_rad(-135.0 if not sera else -112.0)  # da nord-ovest (in alto a sinistra); al tramonto più da ovest
+	var dir := Vector3(-cos(az), 0, -sin(az)) * cos(elev) + Vector3(0, -sin(elev), 0)  # verso dove va la luce
+	sole.basis = Basis.looking_at(dir, Vector3.UP if absf(dir.y) < .99 else Vector3.FORWARD)
+	sole.light_color = Color("#ffb46a") if sera else Color("#fff1d6")
+	sole.light_energy = 1.7 if sera else 1.45
+	env.ambient_light_color = Color("#8a7f9c") if sera else Color("#c9c3b8")
+	env.ambient_light_energy = 0.62 if sera else 0.78
+	env.background_color = Color("#c98a6a") if sera else Color("#b9c4c9")
+	env.fog_light_color = Color("#e0a07a") if sera else Color("#c8d2d6")
+	env.fog_density = 0.55 if sera else 0.35
+	for k in ["facciata", "tetto", "colore", "lucido"]: (M[k] as ShaderMaterial).set_shader_parameter("sera", 1.0 if sera else 0.0)
+	(vignetta.material_override as ShaderMaterial).set_shader_parameter("forza", 0.6 if sera else 0.42)
+
+# ------------------------------------------------------------------ coordinate
+func _alt(xpx: float, ypx: float) -> float: return G.quota(xpx, ypx) - q0
+func _p3(xpx: float, ypx: float, su := 0.0) -> Vector3: return Vector3(xpx / G.PXM - O.x, _alt(xpx, ypx) + su, ypx / G.PXM - O.y)
+
+# ------------------------------------------------------------------ camera e riquadro del suolo
+func _camera() -> void:
+	if q0 == 0.0: q0 = G.quota(O.x * G.PXM, O.y * G.PXM)
+	var vs := get_viewport().get_visible_rect().size
+	var vert := vs.y > vs.x
+	cam.keep_aspect = Camera3D.KEEP_WIDTH if vert else Camera3D.KEEP_HEIGHT
+	cam.fov = fov
+	# stessa scala del 2D sul bersaglio: il lato corto dello schermo copre gli stessi metri
+	var corto := minf(G.W, G.H) / (G.cam_z * G.camera_scala()) / G.PXM
+	var d := corto / 2.0 / tan(deg_to_rad(fov) / 2.0)
+	var T := _p3(G.cam_x, G.cam_y)
+	var i := deg_to_rad(incl)
+	cam.near = maxf(0.5, d * 0.08); cam.far = d * 5.0
+	cam.position = T + Vector3(0, cos(i), sin(i)) * d
+	cam.look_at(T, Vector3(0, 0, -1))
+	var r := G.camera_rot()
+	if r != 0.0: cam.rotate_object_local(Vector3(0, 0, 1), -r)
+	env.fog_depth_begin = d * 1.15; env.fog_depth_end = d * 3.2
+	sole.directional_shadow_max_distance = d * 2.6
+	# riquadro del suolo: dove i raggi degli angoli dello schermo toccano il piano del bersaglio, più un margine
+	var a := Vector2(INF, INF); var b := Vector2(-INF, -INF)
+	for c in [Vector2.ZERO, Vector2(vs.x, 0), vs, Vector2(0, vs.y)]:
+		var o := cam.project_ray_origin(c); var n := cam.project_ray_normal(c)
+		var t := (T.y - o.y) / minf(n.y, -0.05)
+		var p := o + n * t
+		a = a.min(Vector2(p.x, p.z)); b = b.max(Vector2(p.x, p.z))
+	var m := (b - a) * 0.12 + Vector2(6, 6)
+	a -= m; b += m
+	# il SubViewport ha una misura fissa (cambia solo con lo schermo o l'inclinazione): il riquadro prende le sue proporzioni
+	var fis := get_tree().root.get_final_transform().get_scale().x * minf(vs.x, vs.y) / corto  # pixel per metro sullo schermo
+	var voluto := Vector2i(clampi(int((b.x - a.x) * fis * 0.85), 256, 2048), clampi(int((b.y - a.y) * fis * 0.85), 256, 2048))
+	if absf(voluto.x - vista.size.x) > vista.size.x * 0.2 or absf(voluto.y - vista.size.y) > vista.size.y * 0.2: vista.size = voluto
+	var asp := float(vista.size.x) / vista.size.y
+	var cen := (a + b) / 2; var sz := b - a
+	if sz.x / sz.y < asp: sz.x = sz.y * asp
+	else: sz.y = sz.x / asp
+	a = cen - sz / 2
+	var rp := Rect2((a + O) * G.PXM, sz * G.PXM)  # px del gioco
+	rect_vista = rp
+	var s := vista.size.x / rp.size.x
+	vista.canvas_transform = Transform2D(Vector2(s, 0), Vector2(0, s), -rp.position * s)
+	G.vista3d = rp.grow(rp.size.x * 0.06)  # il 2D disegna un po' di più: il riquadro del prossimo fotogramma si sposta di poco
+	M.suolo.set_shader_parameter("vista_rect", Vector4(a.x, a.y, sz.x, sz.y))
+	M.suolo.set_shader_parameter("vista_on", 1.0)
+	if not M.has("mappa") and G.m3d and G.m3d.mat_terra and G.m3d.mat_terra.albedo_texture:
+		M.mappa = true
+		M.suolo.set_shader_parameter("mappa", G.m3d.mat_terra.albedo_texture)
+		M.suolo.set_shader_parameter("mappa_rect", Vector4(-O.x, -O.y, G.WX / G.PXM, G.WY / G.PXM))
+
+# ------------------------------------------------------------------ blocchi da 250 m
+func _blocchi() -> void:
+	var f := Engine.get_process_frames()
+	var r := rect_vista.grow(400.0)
+	for by in range(floori(r.position.y / BLK), floori(r.end.y / BLK) + 1):
+		for bx in range(floori(r.position.x / BLK), floori(r.end.x / BLK) + 1):
+			var k := by * 100000 + bx
+			if blocchi.has(k): blocchi[k].t = f
+			elif not compiti.has(k) and compiti.size() < 3:
+				compiti[k] = WorkerThreadPool.add_task(_calcola_blocco.bind(k), false, "città 3D")
+	if blocchi.size() > MAX_BLOCCHI:
+		var ks := blocchi.keys(); ks.sort_custom(func(x, y) -> bool: return blocchi[x].t < blocchi[y].t)
+		for k in ks.slice(0, blocchi.size() - MAX_BLOCCHI):
+			if blocchi[k].t < f - 2: (blocchi[k].n as Node).queue_free(); blocchi.erase(k)
+
+## dal thread: un blocco pronto per fotogramma (la creazione delle mesh sta sotto i 2–3 ms)
+func _raccogli() -> void:
+	mutex.lock()
+	var d = fatti.pop_front() if fatti.size() else null
+	mutex.unlock()
+	if d == null: return
+	var k: int = d.k
+	if compiti.has(k): WorkerThreadPool.wait_for_task_completion(compiti[k]); compiti.erase(k)
+	var n := Node3D.new(); n.name = "B%d" % k; add_child(n)
+	_mesh(n, d.terra, M.suolo, false)
+	_mesh(n, d.muri, M.facciata)
+	_mesh(n, d.tetti, M.tetto)
+	_mesh(n, d.piatti, M.colore)
+	for nome in d.ogg:
+		var tr: Array = d.ogg[nome]
+		if tr.is_empty(): continue
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true
+		mm.mesh = mesh_ogg[nome]; mm.instance_count = tr.size()
+		for i in tr.size(): mm.set_instance_transform(i, tr[i][0]); mm.set_instance_color(i, tr[i][1])
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = M.colore
+		if nome == "cespuglio" or nome == "cassonetto": mi.visibility_range_end = 260.0  # le cose piccole lontane si saltano
+		n.add_child(mi)
+	for p in d.portici: _portico_mesh(n, p)
+	blocchi[k] = {n = n, t = Engine.get_process_frames()}
+	if _stat.size() >= 60 and not has_meta("st"):
+		set_meta("st", 1); var a := [0.0, 0.0, 0.0, 0.0]
+		for q in _stat: a[0] += q[0]; a[1] += q[1]; a[2] = maxf(a[2], q[1]); a[3] += q[2]
+		print("Città3D: %d edifici · piani medi %.1f · dislivello medio %.1f m (max %.1f) · area media %.0f m²" % [_stat.size(), a[0] / _stat.size(), a[1] / _stat.size(), a[2], a[3] / _stat.size()])
+
+func _mesh(n: Node3D, a: Array, m: Material, ombra := true) -> void:
+	if a.is_empty() or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty(): return
+	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); am.surface_set_material(0, m)
+	var mi := MeshInstance3D.new(); mi.mesh = am
+	if not ombra: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(mi)
+
+# ------------------------------------------------------------------ nel thread: un blocco
+class Arr:
+	var V := PackedVector3Array()
+	var N := PackedVector3Array()
+	var UV := PackedVector2Array()
+	var UV2 := PackedVector2Array()
+	var C := PackedColorArray()
+	var uv := false
+	var uv2 := false
+	## triangolo con la faccia davanti verso n (Godot: davanti in senso orario)
+	func tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color, ua := Vector2.ZERO, ub := Vector2.ZERO, uc := Vector2.ZERO, u2 := Vector2.ZERO) -> void:
+		if (b - a).cross(c - a).dot(n) > 0: var t := b; b = c; c = t; var tu := ub; ub = uc; uc = tu
+		V.append(a); V.append(b); V.append(c)
+		for i in 3: N.append(n); C.append(col)
+		if uv: UV.append(ua); UV.append(ub); UV.append(uc)
+		if uv2: UV2.append(u2); UV2.append(u2); UV2.append(u2)
+	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, col: Color, ua := Vector2.ZERO, ub := Vector2.ZERO, uc := Vector2.ZERO, ud := Vector2.ZERO, u2 := Vector2.ZERO) -> void:
+		tri(a, b, c, n, col, ua, ub, uc, u2); tri(a, c, d, n, col, ua, uc, ud, u2)
+	## scatola orientata: centro della base, mezze misure, angolo
+	func scatola(c: Vector3, hx: float, hz: float, h: float, ang: float, col: Color) -> void:
+		var u := Vector3(cos(ang), 0, sin(ang)); var w := Vector3(-sin(ang), 0, cos(ang))
+		var P := func(sx: float, sz: float, y: float) -> Vector3: return c + u * sx * hx + w * sz * hz + Vector3(0, y, 0)
+		var top := [P.call(-1, -1, h), P.call(1, -1, h), P.call(1, 1, h), P.call(-1, 1, h)]
+		var bot := [P.call(-1, -1, 0), P.call(1, -1, 0), P.call(1, 1, 0), P.call(-1, 1, 0)]
+		quad(top[0], top[1], top[2], top[3], Vector3.UP, col)
+		for i in 4:
+			var j := (i + 1) % 4
+			var n: Vector3 = ((bot[i] + bot[j]) / 2 - c); n.y = 0; n = n.normalized()
+			quad(bot[i], bot[j], top[j], top[i], n, col.darkened(0.08))
+	func arrays() -> Array:
+		var a := []; a.resize(Mesh.ARRAY_MAX)
+		if V.is_empty(): return []
+		a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_COLOR] = C
+		if uv: a[Mesh.ARRAY_TEX_UV] = UV
+		if uv2: a[Mesh.ARRAY_TEX_UV2] = UV2
+		return a
+
+func _calcola_blocco(k: int) -> void:
+	var bx := k % 100000; var by := k / 100000
+	var d := {k = k, ogg = {albero = [], cespuglio = [], lampione = [], panchina = [], tavolino = [], cassonetto = []}, portici = []}
+	d.terra = _terreno(bx * BLK, by * BLK)
+	var muri := Arr.new(); muri.uv = true; muri.uv2 = true
+	var tetti := Arr.new(); tetti.uv = true
+	var piatti := Arr.new()
+	var B: Dictionary = G.blk_feats.get(k, {})
+	for f in B.get("edifici", []):
+		if f.por: continue
+		_edificio(f, muri, tetti, piatti)
+	for t in B.get("te", []): _tettoia(t, piatti, d.ogg)
+	for P in G.PORTICI:
+		if floori(P.cx / BLK) == bx and floori(P.cy / BLK) == by: d.portici.append(_portico(P))
+	_alberi(bx, by, d.ogg)
+	_strade(B.get("strade", []), d.ogg)
+	_piazza(bx, by, piatti, d.ogg)
+	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays()
+	mutex.lock(); fatti.append(d); mutex.unlock()
+
+## terreno del blocco: griglia a 5 m sulle quote vere (il colore lo dà il suolo 2D)
+func _terreno(x0: float, y0: float) -> Array:
+	var n := 51; var st := BLK / (n - 1)
+	var V := PackedVector3Array(); var N := PackedVector3Array(); var I := PackedInt32Array()
+	V.resize(n * n); N.resize(n * n)
+	for j in n:
+		for i in n:
+			var x := x0 + i * st; var y := y0 + j * st
+			V[j * n + i] = _p3(x, y)
+			var e := 40.0
+			N[j * n + i] = Vector3(_alt(x - e, y) - _alt(x + e, y), 2 * e / G.PXM, _alt(x, y - e) - _alt(x, y + e)).normalized()
+	for j in n - 1:
+		for i in n - 1:
+			var a := j * n + i
+			I.append_array([a, a + 1, a + n, a + 1, a + n + 1, a + n])
+	# senso: la faccia davanti guarda in su (stessa regola di Arr.tri)
+	if (V[1] - V[0]).cross(V[n] - V[0]).y > 0:
+		for t in range(0, I.size(), 3): var s := I[t + 1]; I[t + 1] = I[t + 2]; I[t + 2] = s
+	var a := []; a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_INDEX] = I
+	return a
+
+## piani e tetto: OpenStreetMap a Ozieri non ha altezze né piani, quindi si stimano (sempre uguali per ogni casa)
+func _forma(f) -> Dictionary:
+	var dist := (Vector2(f.cx, f.cy) / G.PXM - O).length()
+	var area: float = f.area / (G.PXM * G.PXM)
+	var h := G.h2(f.id, 3)
+	var r := {piani = 2, tetto = "coppi", moderno = false}
+	if f.k == 1: r.piani = 5 + int(h * 2); r.tetto = "falde" if f.rect else "coppi"; return r
+	if dist < STORICO:
+		r.piani = 2 + int(h * 3) + (1 if area > 500 else 0)
+	elif area > 260 and G.h2(f.id, 9) < 0.65:
+		r.piani = 4 + int(h * 3); r.moderno = true; r.tetto = "terrazza"
+	elif area < 90: r.piani = 1 + int(h * 2)
+	else: r.piani = 2 + int(h * 2)
+	if not r.moderno and f.rect and f.hw / G.PXM < 9.0: r.tetto = "falde" if G.h2(f.id, 4) < 0.55 else "padiglione"
+	return r
+
+var _stat: Array = []
+func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
+	var pts := PackedVector2Array()
+	for v: Vector2 in f.pv: pts.append(v / G.PXM - O)
+	if pts.size() < 3 or f.area < 600: return 0.0
+	var ar := 0.0
+	for i in pts.size(): var j := (i + 1) % pts.size(); ar += pts[i].x * pts[j].y - pts[j].x * pts[i].y
+	if ar < 0: pts.reverse()
+	var fo := _forma(f)
+	var gmin := INF; var gmax := -INF
+	for q in pts:
+		var g := G.quota((q.x + O.x) * G.PXM, (q.y + O.y) * G.PXM) - q0
+		gmin = minf(gmin, g); gmax = maxf(gmax, g)
+	var base := gmin - 0.6
+	var piani: int = fo.piani
+	var top := gmax + piani * PIANO + 0.05
+	if _stat.size() < 400: _stat.append([piani, gmax - gmin, f.area / 100.0])
+	var seme := G.h2(f.id, 11)
+	var lista: Array = INTONACI_MODERNI if fo.moderno else INTONACI
+	var col := Color(lista[int(G.h2(f.id, 7) * lista.size()) % lista.size()])
+	if f.k == 1: col = Color("#efe6d2")
+	if not fo.moderno and f.k != 1: col.a = 1.0  # case vecchie: la facciata sceglie l'intonaco casa per casa (lo shader)
+	else: col.a = 0.5
+	var para := 1.0 if fo.tetto == "terrazza" else 0.0
+	var u0 := 0.0
+	for i in pts.size():
+		var a := pts[i]; var b := pts[(i + 1) % pts.size()]
+		var e := b - a; var L := e.length()
+		if L < 0.05: continue
+		var n := Vector3(e.y, 0, -e.x) / L
+		# campate intere per lato: le finestre stanno al centro e non tagliano gli spigoli
+		var nb := roundi(L / (2.9 + 0.6 * seme)) if L > 1.8 else 0
+		var u1 := u0 + nb
+		var A := Vector3(a.x, base, a.y); var Bv := Vector3(b.x, base, b.y)
+		var A2 := Vector3(a.x, top + para, a.y); var B2 := Vector3(b.x, top + para, b.y)
+		muri.quad(A, Bv, B2, A2, n, col, Vector2(u0, base - gmax), Vector2(u1, base - gmax), Vector2(u1, top + para - gmax), Vector2(u0, top + para - gmax), Vector2(seme, piani))
+		if para > 0: piatti.quad(Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), B2, A2, -n, Color("#c9c2b4"))
+		u0 = u1 + 0.5
+	var tcol := Color(G.ROOFS[f.ri]) if f.ri < G.ROOFS.size() else Color("#c79a72")
+	match fo.tetto:
+		"falde": _falde(f, top, tcol, tetti, muri, col, gmax, seme, piani)
+		"padiglione": _padiglione(f, top, tcol, tetti)
+		"terrazza":
+			_piano(pts, top, Color("#bdb6a8"), piatti)
+			# serbatoi e cassoni sul tetto
+			for q in 1 + int(G.h2(f.id, 13) * 2):
+				var c := Vector2(f.cx, f.cy) / G.PXM - O + Vector2(G.h2(f.id, 20 + q) - .5, G.h2(f.id, 30 + q) - .5) * minf(f.hw / G.PXM, 6.0)
+				piatti.scatola(Vector3(c.x, top, c.y), 0.7, 0.6, 1.1, f.ang, Color("#9a978f"))
+		_: _tetto_contorno(pts, top, tcol, tetti)
+	return top
+
+## tetto per qualsiasi contorno (le case a schiera di OpenStreetMap sono poligoni unici e irregolari): falde tutto intorno
+## dal contorno verso un contorno rientrato e più alto, piano in mezzo. Triangoli di Delaunay tenuti se stanno dentro la casa.
+func _tetto_contorno(pts: PackedVector2Array, top: float, col: Color, tetti: Arr) -> void:
+	var dentro: Array = []; var ins := 0.0
+	for d in [4.5, 3.2, 2.2, 1.4]:
+		var r := Geometry2D.offset_polygon(pts, -d)
+		var ok := r.size() > 0
+		for q in r: ok = ok and q.size() >= 3
+		if ok: dentro = r; ins = d; break
+	var tutti := PackedVector2Array(pts)
+	var no := pts.size()
+	for q in dentro: tutti.append_array(q)
+	var rise := ins * 0.5
+	var tri := Geometry2D.triangulate_delaunay(tutti) if dentro.size() else Geometry2D.triangulate_polygon(pts)
+	for t in range(0, tri.size(), 3):
+		var ii := [tri[t], tri[t + 1], tri[t + 2]]
+		var c2: Vector2 = (tutti[ii[0]] + tutti[ii[1]] + tutti[ii[2]]) / 3.0
+		if dentro.size() and not Geometry2D.is_point_in_polygon(c2, pts): continue
+		var v := []
+		for i in ii: v.append(Vector3(tutti[i].x, top + (rise if i >= no else 0.0), tutti[i].y))
+		var n: Vector3 = (v[1] - v[0]).cross(v[2] - v[0])
+		if n.length() < 1e-5: continue
+		n = n.normalized()
+		if n.y < 0: n = -n
+		var su := Vector2(-n.x, -n.z)  # verso il colmo
+		if su.length() < 0.05: su = Vector2(0, 1)
+		su = su.normalized(); var lungo := Vector2(-su.y, su.x); var k := 1.0 / maxf(n.y, 0.3)
+		var uv := func(p: Vector3) -> Vector2: return Vector2(Vector2(p.x, p.z).dot(lungo), Vector2(p.x, p.z).dot(su) * k)
+		tetti.tri(v[0], v[1], v[2], n, col, uv.call(v[0]), uv.call(v[1]), uv.call(v[2]))
+
+func _piano(pts: PackedVector2Array, y: float, col: Color, arr: Arr) -> void:
+	var tri := Geometry2D.triangulate_polygon(pts)
+	for t in range(0, tri.size(), 3):
+		arr.tri(Vector3(pts[tri[t]].x, y, pts[tri[t]].y), Vector3(pts[tri[t + 1]].x, y, pts[tri[t + 1]].y), Vector3(pts[tri[t + 2]].x, y, pts[tri[t + 2]].y), Vector3.UP, col)
+
+## falda: quattro punti (gronda a, gronda b, colmo b, colmo a); UV in metri lungo la gronda e su per la falda
+func _falda(arr: Arr, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	var e := (b - a).normalized(); var s := (d - a) - e * (d - a).dot(e); s = s.normalized()
+	var n := e.cross(s).normalized()
+	if n.y < 0: n = -n
+	var uv := func(p: Vector3) -> Vector2: return Vector2((p - a).dot(e), (p - a).dot(s))
+	if (c - d).length() < 0.01: arr.tri(a, b, c, n, col, uv.call(a), uv.call(b), uv.call(c))
+	else: arr.quad(a, b, c, d, n, col, uv.call(a), uv.call(b), uv.call(c), uv.call(d))
+
+## due falde, colmo lungo il lato lungo, timpani in muratura
+func _falde(f, top: float, col: Color, tetti: Arr, muri: Arr, mcol: Color, gmax: float, seme: float, piani: int) -> void:
+	var hl: float = f.hl / G.PXM; var hw: float = f.hw / G.PXM; var ov := 0.4
+	var ux := Vector2(cos(f.ang), sin(f.ang)); var uy := Vector2(-ux.y, ux.x)
+	var c0 := Vector2(f.cx, f.cy) / G.PXM - O
+	var hr := hw * 0.48
+	var P := func(a: float, b: float, h: float) -> Vector3: var q: Vector2 = c0 + ux * a + uy * b; return Vector3(q.x, h, q.y)
+	var tg := top - ov * 0.48
+	for s in [-1.0, 1.0]:
+		_falda(tetti, P.call(-hl - ov, s * (hw + ov), tg), P.call(hl + ov, s * (hw + ov), tg), P.call(hl + ov, 0, top + hr), P.call(-hl - ov, 0, top + hr), col)
+		# timpano
+		var n3: Vector3 = Vector3(ux.x, 0, ux.y) * s
+		muri.tri(P.call(s * hl, -hw, top), P.call(s * hl, hw, top), P.call(s * hl, 0, top + hr), n3, mcol, Vector2(0, top - gmax), Vector2(0, top - gmax), Vector2(0, top + hr - gmax), Vector2(seme, piani))
+
+## padiglione (quattro falde) sul rettangolo orientato, come draw_roof del 2D
+func _padiglione(f, top: float, col: Color, tetti: Arr) -> void:
+	var hl: float = f.hl / G.PXM + 0.4; var hw: float = f.hw / G.PXM + 0.4
+	var ux := Vector2(cos(f.ang), sin(f.ang)); var uy := Vector2(-ux.y, ux.x)
+	var c0 := Vector2(f.cx, f.cy) / G.PXM - O
+	var rl := maxf(0, hl - hw); var hr := hw * 0.45; var tg := top - 0.2
+	var P := func(a: float, b: float, h: float) -> Vector3: var q: Vector2 = c0 + ux * a + uy * b; return Vector3(q.x, h, q.y)
+	var k1: Vector3 = P.call(-hl, -hw, tg); var k2: Vector3 = P.call(hl, -hw, tg); var k3: Vector3 = P.call(hl, hw, tg); var k4: Vector3 = P.call(-hl, hw, tg)
+	var r1: Vector3 = P.call(-rl, 0, top + hr); var r2: Vector3 = P.call(rl, 0, top + hr)
+	_falda(tetti, k1, k2, r2, r1, col); _falda(tetti, k3, k4, r1, r2, col)
+	_falda(tetti, k2, k3, r2, r2, col); _falda(tetti, k4, k1, r1, r1, col)
+
+## portico: case sopra (diradate quando ci passi sotto), la soletta sopra il passaggio e i pilastri sul bordo
+func _portico(P) -> Dictionary:
+	var muri := Arr.new(); muri.uv = true; muri.uv2 = true
+	var tetti := Arr.new(); tetti.uv = true
+	var piatti := Arr.new()
+	var top := 0.0
+	for f in P.blds: top = maxf(top, _edificio(f, muri, tetti, piatti))
+	var sl: PackedFloat32Array = P.slab
+	var q := [Vector2(sl[0], sl[1]), Vector2(sl[2], sl[3]), Vector2(sl[4], sl[5]), Vector2(sl[6], sl[7])]
+	var gt := -INF
+	for p in q: gt = maxf(gt, _alt(p.x, p.y))
+	if top == 0.0: top = gt + 3 * PIANO
+	var y0 := gt + 3.6
+	var pts := PackedVector2Array()
+	for p in q: pts.append(p / G.PXM - O)
+	var ar := 0.0
+	for i in 4: var j := (i + 1) % 4; ar += pts[i].x * pts[j].y - pts[j].x * pts[i].y
+	if ar < 0: pts.reverse()
+	var seme := G.h2(int(P.cx), 5); var col := Color("#ecd9b0")
+	for i in 4:
+		var a := pts[i]; var b := pts[(i + 1) % 4]; var e := b - a; var L := e.length()
+		if L < 0.05: continue
+		var n := Vector3(e.y, 0, -e.x) / L
+		var nb := roundi(L / 4.0) if L > 3 else 0
+		muri.quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, top, b.y), Vector3(a.x, top, a.y), n, col,
+			Vector2(0, y0 - gt), Vector2(nb, y0 - gt), Vector2(nb, top - gt), Vector2(0, top - gt), Vector2(seme, floor((top - gt) / PIANO)))
+	var rc := Color(G.ROOFS[P.blds[0].ri]) if P.blds.size() else Color("#b5583a")
+	var tri := Geometry2D.triangulate_polygon(pts)
+	for t in range(0, tri.size(), 3):
+		var p := [pts[tri[t]], pts[tri[t + 1]], pts[tri[t + 2]]]
+		tetti.tri(Vector3(p[0].x, top, p[0].y), Vector3(p[1].x, top, p[1].y), Vector3(p[2].x, top, p[2].y), Vector3.UP, rc, p[0], p[1], p[2])
+		piatti.tri(Vector3(p[0].x, y0, p[0].y), Vector3(p[1].x, y0, p[1].y), Vector3(p[2].x, y0, p[2].y), Vector3.DOWN, Color("#d8cbb0"))
+	# pilastri sul bordo esterno, dove li mette pillar_hit()
+	var u: float = -P.hl + P.sp / 2
+	while u <= P.hl:
+		var x: float = P.cx + u * P.c + (P.hw - 3.5) * P.ox; var y: float = P.cy + u * P.s + (P.hw - 3.5) * P.oy
+		var g := _alt(x, y)
+		piatti.scatola(Vector3(x / G.PXM - O.x, g - 0.3, y / G.PXM - O.y), 0.35, 0.35, y0 - g + 0.3, P.ang, Color("#e6dac0"))
+		u += P.sp
+	return {P = P, muri = muri.arrays(), tetti = tetti.arrays(), piatti = piatti.arrays()}
+
+func _portico_mesh(n: Node3D, p: Dictionary) -> void:
+	var mats := [M.facciata.duplicate(), M.tetto.duplicate(), M.colore.duplicate()]
+	var nn := Node3D.new(); n.add_child(nn)
+	_mesh(nn, p.muri, mats[0]); _mesh(nn, p.tetti, mats[1]); _mesh(nn, p.piatti, mats[2])
+	for m: ShaderMaterial in mats: m.set_shader_parameter("sera", 1.0 if sera else 0.0)
+	portici.append([p.P, nn, mats])
+
+func _portici() -> void:
+	for i in range(portici.size() - 1, -1, -1):
+		if not is_instance_valid(portici[i][1]): portici.remove_at(i); continue
+		var a: float = 1.0 - 0.86 * portici[i][0].open
+		for m: ShaderMaterial in portici[i][2]: m.set_shader_parameter("opaco", a)
+
+## tettoie (distributori, veranda e gazebo del Caffè Torino, gazebo del Cardinale): pali e copertura; tavolini sotto
+func _tettoia(t, piatti: Arr, ogg: Dictionary) -> void:
+	var pts := PackedVector2Array()
+	for v: Vector2 in t.pv: pts.append(v / G.PXM - O)
+	if pts.size() < 3: return
+	var g := _alt(t.cx, t.cy)
+	var h := 5.2 if t.fuel else 2.9
+	var col := Color(t.col) if t.col != "" else Color("#8a8f96")
+	_piano(pts, g + h, col, piatti)
+	var giu := Arr.new()
+	_piano(pts, g + h - 0.15, col.darkened(0.3), giu)  # sotto (si vede di sbieco)
+	for i in range(0, giu.V.size(), 3): piatti.tri(giu.V[i], giu.V[i + 1], giu.V[i + 2], Vector3.DOWN, col.darkened(0.3))
+	for p in pts: piatti.scatola(Vector3(p.x, g - 0.2, p.y), 0.08, 0.08, h + 0.2, 0, Color("#4a4a4e"))
+	for tb in t.tables: ogg.tavolino.append([_tr(tb[0], tb[1], G.h2(int(tb[0]), int(tb[1])) * TAU, 1.0), Color.WHITE])
+
+## trasformazione di un oggetto appoggiato a terra (px del gioco)
+func _tr(x: float, y: float, ang: float, s: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, -ang).scaled(Vector3(s, s, s)), _p3(x, y))
+
+func _alberi(bx: int, by: int, ogg: Dictionary) -> void:
+	var cs: float = G.CS
+	var x0 := bx * BLK; var y0 := by * BLK
+	for cy in range(floori(y0 / cs), floori((y0 + BLK - 1) / cs) + 1):
+		for cx in range(floori(x0 / cs), floori((x0 + BLK - 1) / cs) + 1):
+			if cx < 0 or cy < 0: continue
+			var l: PackedFloat32Array = G.alberi_cella(G.gi(cx, cy), cx, cy)
+			for i in range(0, l.size(), 4):
+				var x := l[i]; var y := l[i + 1]
+				if x < x0 or x >= x0 + BLK or y < y0 or y >= y0 + BLK: continue
+				var r := l[i + 2] / G.PXM; var tipo := int(l[i + 3]); var hh := G.h2(int(x), int(y))
+				if tipo == 1:
+					ogg.cespuglio.append([_tr(x, y, hh * TAU, clampf(r * 0.7, 0.8, 2.5)), Color(0.85 + hh * 0.2, 0.95, 0.8)])
+				else:
+					var c := Color(0.75 + hh * 0.3, 0.85 + hh * 0.2, 0.7 + hh * 0.2) if tipo == 2 else Color(0.62, 0.72 + hh * 0.15, 0.62)
+					ogg.albero.append([_tr(x, y, hh * TAU, clampf(r, 1.4, 6.5)), c])
+	# cespugli nelle aiuole e nei giardini
+	var st := 70.0
+	var y := y0 + st / 2
+	while y < y0 + BLK:
+		var x := x0 + st / 2
+		while x < x0 + BLK:
+			var xx := x + (G.h2(int(x), int(y) + 3) - .5) * st; var yy := y + (G.h2(int(y), int(x) + 7) - .5) * st
+			if G.h2(int(xx), int(yy)) < 0.22:
+				var a: int = G.area_at(xx, yy)
+				if (a == 1 or a == 5 or a == 12) and not G.on_road_at(xx, yy) and not G.solid_at(xx, yy):
+					ogg.cespuglio.append([_tr(xx, yy, G.h2(int(yy), 1) * TAU, 0.6 + G.h2(int(xx), 2) * 0.7), Color(0.9, 1, 0.85)])
+			x += st
+		y += st
+
+## lampioni sui marciapiedi delle strade di paese, cassonetti ogni tanto
+func _strade(strade: Array, ogg: Dictionary) -> void:
+	for f in strade:
+		if f.cls in ["footway", "path", "steps", "track", "cycleway", "motorway", "trunk"]: continue
+		var p: PackedFloat32Array = f.p
+		var off: float = f.w / 2 + 14
+		var acc := 0.0; var lato := 1.0
+		for i in range(2, p.size(), 2):
+			var ax := p[i - 2]; var ay := p[i - 1]; var bx := p[i]; var by := p[i + 1]
+			var L := Vector2(bx - ax, by - ay).length()
+			if L < 1: continue
+			var dx := (bx - ax) / L; var dy := (by - ay) / L
+			var t := fmod(300.0 - acc, 300.0)
+			while t < L:
+				var x := ax + dx * t - dy * off * lato; var y := ay + dy * t + dx * off * lato
+				if not G.solid_at(x, y) and not G.on_road_at(x, y):
+					var a := atan2(dy, dx)
+					ogg.lampione.append([_tr(x, y, a + (PI / 2 if lato > 0 else -PI / 2), 1.0), Color(1, 1, 1, 0.98)])
+					if G.h2(int(x), int(y)) < 0.18:
+						var x2 := x + dx * 40; var y2 := y + dy * 40
+						if not G.solid_at(x2, y2) and not G.on_road_at(x2, y2): ogg.cassonetto.append([_tr(x2, y2, a, 1.0), Color.WHITE if G.h2(int(y), 3) < .5 else Color(0.7, 0.75, 0.7)])
+				lato = -lato; t += 300.0
+			acc = fmod(acc + L, 300.0)
+
+## piazza Garibaldi: statua sulla seduta quadrata e panchine (dagli stessi dati del 2D)
+func _piazza(bx: int, by: int, piatti: Arr, ogg: Dictionary) -> void:
+	var dentro := func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by
+	for b in G.PANCHINE:
+		if dentro.call(b[0], b[1]): ogg.panchina.append([_tr(b[0], b[1], b[2], 1.0), Color.WHITE])
+	var sx := 30343.7 * G.PXM; var sy := 25275.7 * G.PXM
+	if not dentro.call(sx, sy): return
+	var sa := 1.022; var g := _alt(sx, sy); var c := _p3(sx, sy) - Vector3(0, 0.3, 0)
+	var u := Vector3(cos(sa), 0, sin(sa)); var w := Vector3(-sin(sa), 0, cos(sa))
+	var pietra := Color("#cbc5b8")
+	for q in [[0, -3.15, 3.6, .45], [0, 3.15, 3.6, .45], [-3.15, 0, .45, 2.7], [3.15, 0, .45, 2.7]]:
+		piatti.scatola(c + u * q[0] + w * q[1], q[2], q[3], 0.75, sa, pietra)
+	piatti.scatola(c, 1.0, 1.0, 0.9, sa, Color("#8f897c"))
+	piatti.scatola(c + Vector3(0, 0.9, 0), 0.75, 0.75, 1.9, sa, Color("#b4ada0"))
+	piatti.scatola(c + Vector3(0, 2.8, 0), 0.85, 0.85, 0.25, sa, Color("#a39d90"))
+	var br := Color("#4f5f44"); var y1 := 3.05
+	piatti.scatola(c + Vector3(0, y1, 0), 0.22, 0.16, 0.95, sa, br.darkened(0.2))  # gambe
+	piatti.scatola(c + Vector3(0, y1 + 0.95, 0), 0.26, 0.2, 0.75, sa, br)          # busto
+	piatti.scatola(c + Vector3(0, y1 + 0.95, 0) + u * 0.3, 0.07, 0.07, 0.65, sa, br) # braccio
+	piatti.scatola(c + Vector3(0, y1 + 1.7, 0), 0.13, 0.13, 0.28, sa, Color("#6b7d5c"))  # testa
+
+# ------------------------------------------------------------------ oggetti generati (o modelli veri da data/modelli3d.json)
+func _leggi_modelli() -> void:
+	var t := FileAccess.get_file_as_string("res://data/modelli3d.json")
+	var j = JSON.parse_string(t) if t != "" else null
+	if j is Dictionary: modelli = j
+
+## mesh di un modello vero (glTF importato) se c'è nella tabella e nel progetto, altrimenti null
+func _modello(nome: String) -> Mesh:
+	var p: String = modelli.get(nome, {}).get("file", "") if modelli.get(nome) is Dictionary else ""
+	if p == "" or not ResourceLoader.exists(p): return null
+	var sc = load(p)
+	if not sc is PackedScene: return null
+	var n: Node = sc.instantiate()
+	var mi := n.find_children("*", "MeshInstance3D", true, false)
+	var m: Mesh = (mi[0] as MeshInstance3D).mesh if mi.size() else null
+	n.free()
+	return m
+
+func _crea_oggetti() -> void:
+	var gen := {albero = _m_albero(), cespuglio = _m_cespuglio(), lampione = _m_lampione(), panchina = _m_panchina(), tavolino = _m_tavolino(), cassonetto = _m_cassonetto()}
+	for k in gen:
+		var vero := _modello(k)
+		mesh_ogg[k] = vero if vero else gen[k]
+		if vero: print("Città3D: modello vero per %s" % k)
+
+func _am(a: Arr) -> ArrayMesh:
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a.arrays()); return m
+
+## sfera bassa (ciuffo di chioma), facce piatte
+func _palla(a: Arr, c: Vector3, r: Vector3, col: Color, seg := 7) -> void:
+	var anelli := 4
+	var P := func(i: int, j: int) -> Vector3:
+		var th := PI * j / anelli; var ph := TAU * i / seg
+		return c + Vector3(sin(th) * cos(ph) * r.x, cos(th) * r.y, sin(th) * sin(ph) * r.z)
+	for j in anelli:
+		for i in seg:
+			var p1: Vector3 = P.call(i, j); var p2: Vector3 = P.call(i + 1, j); var p3: Vector3 = P.call(i + 1, j + 1); var p4: Vector3 = P.call(i, j + 1)
+			var n := ((p1 + p2 + p3 + p4) / 4 - c).normalized()
+			var k := col.darkened(0.25 * (1.0 - (n.y * 0.5 + 0.5)))
+			if j == 0: a.tri(p1, p3, p4, n, k)
+			elif j == anelli - 1: a.tri(p1, p2, p3, n, k)
+			else: a.quad(p1, p2, p3, p4, n, k)
+func _cilindro(a: Arr, c: Vector3, r: float, h: float, col: Color, seg := 6) -> void:
+	for i in seg:
+		var a0 := TAU * i / seg; var a1 := TAU * (i + 1) / seg
+		var p0 := c + Vector3(cos(a0) * r, 0, sin(a0) * r); var p1 := c + Vector3(cos(a1) * r, 0, sin(a1) * r)
+		var n := Vector3(cos((a0 + a1) / 2), 0, sin((a0 + a1) / 2))
+		a.quad(p0, p1, p1 + Vector3(0, h, 0), p0 + Vector3(0, h, 0), n, col)
+		a.tri(c + Vector3(0, h, 0), p0 + Vector3(0, h, 0), p1 + Vector3(0, h, 0), Vector3.UP, col)
+
+func _m_albero() -> ArrayMesh:
+	var a := Arr.new()
+	_cilindro(a, Vector3(0, -0.2, 0), 0.1, 1.3, Color("#5a4230"))
+	var v := Color("#4f7a34")
+	for q in [[0, 1.15, 0, .62], [.42, 1.0, .2, .5], [-.38, 1.0, .25, .5], [.1, 1.0, -.42, .5], [-.15, 1.4, -.1, .45]]:
+		_palla(a, Vector3(q[0], q[1], q[2]), Vector3(q[3], q[3] * 0.85, q[3]), v.lightened(q[1] * 0.08))
+	return _am(a)
+func _m_cespuglio() -> ArrayMesh:
+	var a := Arr.new()
+	_palla(a, Vector3(0, 0.25, 0), Vector3(0.6, 0.45, 0.6), Color("#557d38"), 6)
+	_palla(a, Vector3(0.35, 0.2, 0.2), Vector3(0.4, 0.35, 0.4), Color("#4a7232"), 6)
+	return _am(a)
+func _m_lampione() -> ArrayMesh:
+	var a := Arr.new(); var g := Color("#3a3d42")
+	a.scatola(Vector3(0, -0.2, 0), 0.07, 0.07, 4.9, 0, g)
+	a.scatola(Vector3(0, 4.6, 0.45), 0.05, 0.45, 0.08, 0, g)
+	a.scatola(Vector3(0, 4.4, 0.9), 0.16, 0.22, 0.25, 0, g)
+	a.scatola(Vector3(0, 4.38, 0.9), 0.13, 0.18, 0.03, 0, Color(1.0, 0.86, 0.6, 0.9))  # lampada: si accende al tramonto
+	return _am(a)
+func _m_panchina() -> ArrayMesh:
+	var a := Arr.new(); var l := Color("#8a6a48"); var f := Color("#3a3a3e")
+	for x in [-0.8, 0.8]: a.scatola(Vector3(x, 0, 0), 0.05, 0.25, 0.45, 0, f)
+	a.scatola(Vector3(0, 0.42, 0), 0.9, 0.22, 0.06, 0, l)
+	a.scatola(Vector3(0, 0.5, -0.24), 0.9, 0.03, 0.4, 0, l)
+	return _am(a)
+func _m_tavolino() -> ArrayMesh:
+	var a := Arr.new()
+	_cilindro(a, Vector3(0, 0.72, 0), 0.38, 0.04, Color("#f4f1ea"), 10)
+	a.scatola(Vector3.ZERO, 0.03, 0.03, 0.72, 0, Color("#5d5a55"))
+	for s in [-1.0, 1.0]:
+		a.scatola(Vector3(s * 0.7, 0, 0), 0.2, 0.2, 0.45, 0, Color("#d6d1c4"))
+		a.scatola(Vector3(s * 0.88, 0.45, 0), 0.03, 0.2, 0.42, 0, Color("#d6d1c4"))
+	return _am(a)
+func _m_cassonetto() -> ArrayMesh:
+	var a := Arr.new()
+	a.scatola(Vector3(0, 0, 0), 0.75, 0.45, 1.15, 0, Color("#3f6b45"))
+	a.scatola(Vector3(0, 1.15, 0), 0.78, 0.48, 0.08, 0, Color("#2f5034"))
+	return _am(a)
+
+# ------------------------------------------------------------------ auto: la Panda e le altre in 3D, mosse dalla fisica di sempre
+const AUTO := {  # lunghezza e larghezza da MODELS (px = dm), altezza, cabina (inizio, fine in frazioni della lunghezza da dietro), tetto
+	panda = [3.8, 1.9, 0.75, .12, .7, .62], berlina = [4.6, 2.1, 0.7, .22, .7, .55], pickup = [4.8, 2.2, 0.8, .5, .78, .65],
+	furgone = [5.2, 2.3, 1.0, .0, .86, 1.0], ape = [3.0, 1.6, 0.7, .62, .95, .75], carabinieri = [4.6, 2.1, 0.7, .22, .7, .55]}
+func _m_auto(modello: String, colore: String) -> Mesh:
+	var key := modello + colore
+	if mesh_auto.has(key): return mesh_auto[key]
+	var vero := _modello(modello)
+	if vero: mesh_auto[key] = vero; return vero
+	var d: Array = AUTO.get(modello, AUTO.panda)
+	var L: float = d[0]; var Wd: float = d[1] * 0.92; var hb: float = d[2]; var c0: float = d[3]; var c1: float = d[4]; var hc: float = d[5]
+	var col := Color(colore) if colore != "" else Color("#c8c8c8")
+	var a := Arr.new(); var vetro := Color("#1b2430")
+	# scocca
+	a.scatola(Vector3(0, 0.28, 0), L / 2, Wd / 2, hb, 0, col)
+	if modello == "ape":
+		a.scatola(Vector3(-L * 0.18, 0.28 + hb, 0), L * 0.3, Wd / 2 * 0.95, 0.45, 0, Color("#5b4a38"))
+	if modello == "pickup":
+		for s in [-1.0, 1.0]: a.scatola(Vector3(-L * 0.25, 0.28 + hb, s * (Wd / 2 - 0.06)), L * 0.25, 0.05, 0.3, 0, col.darkened(0.2))
+	# cabina rastremata: vetri sui lati, tetto del colore della scocca
+	var xa := -L / 2 + L * c0; var xb := -L / 2 + L * c1; var y0 := 0.28 + hb; var y1 := y0 + hc
+	var rs := 0.12 if modello != "furgone" else 0.03
+	var w0 := Wd / 2 * 0.96; var w1 := Wd / 2 * (0.78 if modello != "furgone" else 0.95)
+	var b := [Vector3(xa, y0, -w0), Vector3(xb, y0, -w0), Vector3(xb, y0, w0), Vector3(xa, y0, w0)]
+	var t := [Vector3(xa + rs, y1, -w1), Vector3(xb - rs * 2.5, y1, -w1), Vector3(xb - rs * 2.5, y1, w1), Vector3(xa + rs, y1, w1)]
+	a.quad(t[0], t[1], t[2], t[3], Vector3.UP, col.lightened(0.05))
+	for i in 4:
+		var j := (i + 1) % 4
+		var n: Vector3 = (b[i] + b[j] + t[i] + t[j]) / 4; n.y = 0; n = n.normalized()
+		a.quad(b[i], b[j], t[j], t[i], n, vetro)
+	# ruote
+	var r := 0.3; var wx := L * 0.32
+	var ruote := [[wx, 1], [-wx, 1], [wx, -1], [-wx, -1]] if modello != "ape" else [[L * 0.38, 0], [-wx, 1], [-wx, -1]]
+	for q in ruote:
+		var c := Vector3(q[0], r, q[1] * (Wd / 2 - 0.05))
+		for i in 8:
+			var a0 := TAU * i / 8; var a1 := TAU * (i + 1) / 8
+			var p0 := c + Vector3(cos(a0) * r, sin(a0) * r, 0); var p1 := c + Vector3(cos(a1) * r, sin(a1) * r, 0)
+			var dz := Vector3(0, 0, 0.11)
+			a.quad(p0 - dz, p1 - dz, p1 + dz, p0 + dz, Vector3(cos((a0 + a1) / 2), sin((a0 + a1) / 2), 0), Color("#151515"))
+			a.tri(c + dz * signf(q[1] + 0.01), p0 + dz * signf(q[1] + 0.01), p1 + dz * signf(q[1] + 0.01), Vector3(0, 0, signf(q[1] + 0.01)), Color("#2a2a2a"))
+	# fari e luci di dietro
+	for s in [-1.0, 1.0]:
+		a.scatola(Vector3(L / 2 - 0.02, 0.6, s * (Wd / 2 - 0.3)), 0.04, 0.18, 0.12, 0, Color(1, 0.97, 0.8, 0.95))
+		a.scatola(Vector3(-L / 2 + 0.02, 0.62, s * (Wd / 2 - 0.25)), 0.04, 0.16, 0.12, 0, Color(0.85, 0.12, 0.1, 0.95))
+	if modello == "carabinieri": a.scatola(Vector3((xa + xb) / 2, y1, 0), 0.15, 0.5, 0.12, 0, Color("#2d7bff"))
+	var m := _am(a); mesh_auto[key] = m
+	return m
+
+func _auto() -> void:
+	var vis := rect_vista.grow(300.0)
+	var visti := {}
+	for c in G.cars:
+		if not vis.has_point(Vector2(c.x, c.y)): continue
+		visti[c] = true
+		var mi: MeshInstance3D = auto3d.get(c)
+		if mi == null:
+			mi = MeshInstance3D.new(); mi.material_override = M.lucido; add_child(mi); auto3d[c] = mi
+			mi.set_meta("k", "")
+		var k: String = (c.model if c.model != "" else "panda") + c.color
+		if mi.get_meta("k") != k: mi.mesh = _m_auto(c.model if c.model != "" else "panda", c.color); mi.set_meta("k", k)
+		var L: float = AUTO.get(c.model if c.model != "" else "panda", AUTO.panda)[0] * G.PXM / 2
+		var fx := cos(c.a); var fy := sin(c.a)
+		var hf := _alt(c.x + fx * L, c.y + fy * L); var hb := _alt(c.x - fx * L, c.y - fy * L)
+		var x := Vector3(fx, (hf - hb) / (2 * L / G.PXM), fy).normalized()
+		var z := x.cross(Vector3.UP).normalized(); var y := z.cross(x)
+		mi.transform = Transform3D(Basis(x, y, z), _p3(c.x, c.y) + Vector3(0, -0.05, 0))
+	for c in auto3d.keys():
+		if not visti.has(c): (auto3d[c] as Node).queue_free(); auto3d.erase(c)
+
+# ------------------------------------------------------------------ manichino 3D di prova: segue il giocatore e cammina con lui
+func _crea_manichino() -> void:
+	manichino = Node3D.new(); add_child(manichino)
+	var pelle := StandardMaterial3D.new(); pelle.albedo_color = Color("#d9b48f"); pelle.roughness = 0.8
+	var maglia := StandardMaterial3D.new(); maglia.albedo_color = Color("#f2b632"); maglia.roughness = 0.9
+	var jeans := StandardMaterial3D.new(); jeans.albedo_color = Color("#34405a"); jeans.roughness = 0.9
+	var pezzo := func(m: Mesh, mat: Material, par: Node3D, pos: Vector3) -> MeshInstance3D:
+		var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat; mi.position = pos; par.add_child(mi); return mi
+	var busto := CapsuleMesh.new(); busto.radius = 0.2; busto.height = 0.7
+	pezzo.call(busto, maglia, manichino, Vector3(0, 1.2, 0))
+	var testa := SphereMesh.new(); testa.radius = 0.13; testa.height = 0.28
+	pezzo.call(testa, pelle, manichino, Vector3(0, 1.68, 0))
+	var arto := CapsuleMesh.new(); arto.radius = 0.065; arto.height = 0.62
+	var gamba := CapsuleMesh.new(); gamba.radius = 0.085; gamba.height = 0.85
+	for s in [-1.0, 1.0]:
+		var spalla := Node3D.new(); spalla.position = Vector3(0, 1.45, s * 0.25); manichino.add_child(spalla)
+		pezzo.call(arto, maglia, spalla, Vector3(0, -0.28, 0))
+		var anca := Node3D.new(); anca.position = Vector3(0, 0.88, s * 0.11); manichino.add_child(anca)
+		pezzo.call(gamba, jeans, anca, Vector3(0, -0.42, 0))
+		_man["spalla%d" % s] = spalla; _man["anca%d" % s] = anca
+	_man.pos = Vector3.ZERO; _man.passo = 0.0; _man.ang = 0.0
+
+func _muovi_manichino(dt: float) -> void:
+	var p = G.player
+	if p.in_car: manichino.visible = false; _man.pos = Vector3.ZERO; return
+	manichino.visible = true
+	# un passo dietro e a destra del giocatore
+	var dx := cos(p.a); var dy := sin(p.a)
+	var vx: float = p.x - dx * 14 - dy * 12; var vy: float = p.y - dy * 14 + dx * 12
+	var voluto := _p3(vx, vy)
+	if _man.pos == Vector3.ZERO or (_man.pos - voluto).length() > 15: _man.pos = voluto
+	var prima: Vector3 = _man.pos
+	_man.pos = prima.lerp(voluto, minf(1.0, dt * 6.0))
+	var mosso: Vector3 = _man.pos - prima; mosso.y = 0
+	var v := mosso.length() / maxf(dt, 0.001)
+	if v > 0.3: _man.ang = lerp_angle(_man.ang, atan2(mosso.z, mosso.x), minf(1.0, dt * 10))
+	_man.passo += mosso.length() * 2.6
+	var sw := sin(_man.passo) * clampf(v / 3.0, 0, 1) * 0.7
+	for s in [-1.0, 1.0]:
+		(_man["spalla%d" % s] as Node3D).rotation = Vector3(0, 0, sw * s)
+		(_man["anca%d" % s] as Node3D).rotation = Vector3(0, 0, -sw * s)
+	manichino.position = _man.pos
+	manichino.rotation = Vector3(0, -_man.ang, 0)

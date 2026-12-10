@@ -117,6 +117,7 @@ func _add_tree(x: float, y: float, r: float) -> void:
 	var k := gi(floori(x / CS), floori(y / CS))
 	if not REALT.has(k): REALT[k] = []
 	REALT[k].append([x, y, r])
+var PANCHINE: Array = []  # [x, y, angolo] delle panchine della piazza: le usa la città 3D (G0.8)
 func _piazza_garibaldi() -> void:
 	var M := PXM
 	for f: F in cell(gi(floori(30320 * M / CS), floori(25210 * M / CS))):
@@ -151,6 +152,7 @@ func _piazza_garibaldi() -> void:
 				var x: float = (r[0] + r[2] * (t2 + 6.5) + r[4] * 5.5) * M; var y: float = (r[1] + r[3] * (t2 + 6.5) + r[5] * 5.5) * M; var aa := atan2(r[3], r[2])
 				BEN.append([x, y, aa]); add_solid(box_poly(x, y, aa, 9, 2.6))
 			t2 += 13
+	PANCHINE = BEN
 	for b in BEN:
 		var bx: float = b[0]; var by: float = b[1]; var ba: float = b[2]
 		DECOR.append({x = bx, y = by, r = 14, fisso = true, lo = func(x: Ctx) -> void:

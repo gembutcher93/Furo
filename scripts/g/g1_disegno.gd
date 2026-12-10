@@ -128,6 +128,15 @@ var tree_mutex := Mutex.new()
 func _tree_ok(x: float, y: float) -> bool:
 	return not on_road_at(x, y) and not solid_at(x, y) and area_at(x, y) != 0 and not paved_at(x, y)
 func make_trees(ci: int, cx: int, cy: int) -> void:
+	var list := alberi_cella(ci, cx, cy)
+	var trunks := PackedFloat32Array()
+	for i in range(0, list.size(), 4):
+		if list[i + 3] != 1: trunks.append_array([list[i], list[i + 1], maxf(3.5, list[i + 2] * 0.11)])
+	tree_mutex.lock()
+	tree_done.append([ci, list, trunks])
+	tree_mutex.unlock()
+## alberi di una cella da 100 m: [x, y, raggio, tipo] (0 bosco, 1 macchia, 2 albero); solo letture, va bene nei thread (anche la città 3D)
+func alberi_cella(ci: int, cx: int, cy: int) -> PackedFloat32Array:
 	var list := PackedFloat32Array()
 	var gy := 0
 	while gy < CS:
@@ -145,12 +154,7 @@ func make_trees(ci: int, cx: int, cy: int) -> void:
 			gx += 52
 		gy += 52
 	for t in REALT.get(ci, []): list.append_array([t[0], t[1], t[2], 2])
-	var trunks := PackedFloat32Array()
-	for i in range(0, list.size(), 4):
-		if list[i + 3] != 1: trunks.append_array([list[i], list[i + 1], maxf(3.5, list[i + 2] * 0.11)])
-	tree_mutex.lock()
-	tree_done.append([ci, list, trunks])
-	tree_mutex.unlock()
+	return list
 func _trees_pump(cells: Array) -> void:
 	tree_mutex.lock()
 	var done := tree_done; tree_done = []
@@ -824,6 +828,9 @@ func draw_bridge(x: Ctx, B: Bridge) -> void:
 var DECOR: Array = []
 
 # ------------------------------------------------------------------ render()
+var vista3d := Rect2()  # città 3D (G0.8): rettangolo del suolo da disegnare (px del gioco); vuoto = gioco 2D normale
+## strati che con la città 3D non vanno nel suolo (sono in 3D o non servono): ombre e tetti degli edifici, tettoie, alberi, rilievo, etichette
+const Z_SOLO_2D := [Z_OMBRE, Z_TETTI, Z_TETTI_DIN, Z_TETTOIE, Z_CHIOMA, Z_TRONCHI, Z_RILIEVO, Z_ETICHETTE]
 var vx0 := 0.0
 var vy0 := 0.0
 var vx1 := 0.0
@@ -845,6 +852,8 @@ func render() -> void:
 	var z := cam_z
 	var hw := W / (2 * z); var hh := H / (2 * z)
 	vx0 = cam_x - hw; vy0 = cam_y - hh; vx1 = cam_x + hw; vy1 = cam_y + hh
+	var d3 := vista3d.has_area()  # città 3D (G0.8): si disegna il suolo di tutto quello che vede la camera 3D; tetti, alberi e auto sono in 3D
+	if d3: vx0 = vista3d.position.x; vy0 = vista3d.position.y; vx1 = vista3d.end.x; vy1 = vista3d.end.y
 	vista = Rect2(vx0, vy0, vx1 - vx0, vy1 - vy0)
 	draw_ground(dyn[Z_TERRENO], vx0, vy0, vx1, vy1)
 	_pt("r_terreno")
@@ -867,8 +876,9 @@ func render() -> void:
 			elif not d.has("it"): d.it = _fisso(Z_PAV, 1, d.lo)
 	for p in peds:
 		if p.lv == 0 and vis(p): draw_ped(xs, p)
-	for c in cars:
-		if c.lv == 0 and vis(c): draw_car(xs, c)
+	if not d3:
+		for c in cars:
+			if c.lv == 0 and vis(c): draw_car(xs, c)
 	var p_under: bool = not player.in_car and player.lv == 0
 	if p_under: draw_ped(xs, player, true)
 	_pt("r_sotto")
@@ -886,8 +896,9 @@ func render() -> void:
 		var c = nearest_car()
 		if c:
 			xm.stroke_style = Color(242 / 255.0, 182 / 255.0, 50 / 255.0, 0.5 + 0.4 * sin(time * 6)); xm.line_width = 2; xm.begin_path(); xm.arc(c.x, c.y, 30, 0, PI2); xm.stroke()
-	for c in cars:
-		if c.lv != 0 and vis(c): draw_car(xm, c)
+	if not d3:
+		for c in cars:
+			if c.lv != 0 and vis(c): draw_car(xm, c)
 	for d in DECOR:
 		if d.has("hi") and vis_r(d, d.r): d.hi.call(xm)
 	_pt("r_mezzo")
@@ -895,7 +906,7 @@ func render() -> void:
 	# palazzi, soletta e archi dei portici: disegnati una volta, la trasparenza è il modulate dell'elemento
 	# (moltiplica ogni forma come global_alpha: stesso risultato)
 	for P: Portico in PORTICI:
-		if not vis_r(P, P.r + 400): continue
+		if d3 or not vis_r(P, P.r + 400): continue
 		if not P.it_bld.is_valid():
 			P.it_bld = _fisso(Z_TETTI_DIN, 0, func(xt: Ctx) -> void:
 				for f: F in P.blds:
@@ -910,15 +921,17 @@ func render() -> void:
 			RenderingServer.canvas_item_set_modulate(P.it_bld, Color(1, 1, 1, a)); RenderingServer.canvas_item_set_modulate(P.it_slab, Color(1, 1, 1, a))
 			RenderingServer.canvas_item_set_modulate(P.it_top, Color(1, 1, 1, P.open)); RenderingServer.canvas_item_set_visible(P.it_top, P.open > .02)
 	for t: F in TETTOIE:
+		if d3: break
 		if t.bb[2] > vx0 and t.bb[0] < vx1 and t.bb[3] > vy0 and t.bb[1] < vy1: draw_tettoia(dyn[Z_TETTOIE], t)
 	_pt("r_portici")
 	draw_animals(dyn[Z_ANIMALI])
-	draw_canopy(cells)
+	if d3: _trees_pump(cells)  # le celle servono ai tronchi (urti); chiome e tronchi sono in 3D
+	else: draw_canopy(cells)
 	_pt("r_alberi")
 	var xg: Ctx = dyn[Z_GIOCATORE]
 	if not player.in_car and not p_under: draw_ped(xg, player, true)
 	story_draw_top(xg)
-	draw_labels(dyn[Z_ETICHETTE])
+	if not d3: draw_labels(dyn[Z_ETICHETTE])
 	_pt("r_sopra")
 	for zz in dyn: (dyn[zz] as Ctx).flush()
 	_pt("r_flush")

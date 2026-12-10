@@ -965,9 +965,14 @@ const SCHERMI := ["Automatico", "Verticale", "Orizzontale"]
 var schermo := 0  # indice in SCHERMI
 func carica_impostazioni() -> void:
 	schermo = clampi(int(ls_get("furo_schermo", 0)), 0, 2); ombre = bool(ls_get("furo_ombre", true))
+	citta3d = clampi(int(ls_get("furo_citta3d", 0)), 0, 2)
 	_applica_schermo()
 func set_schermo(v: int) -> void: schermo = v; ls_set("furo_schermo", v); _applica_schermo()
 func set_ombre(v: bool) -> void: ombre = v; ls_set("furo_ombre", v); ombre_cambiate()
+## città 3D di prova (G0.8): 0 spenta, 1 di giorno, 2 al tramonto
+const CITTA3D := ["no", "di giorno", "al tramonto"]
+var citta3d := 0
+func set_citta3d(v: int) -> void: citta3d = v; ls_set("furo_citta3d", v)
 func _applica_schermo() -> void:
 	# sensore: segue la rotazione del telefono; verticale e orizzontale si girano anche di 180°
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_ORIENTATION): return  # sul PC non si gira

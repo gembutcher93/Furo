@@ -91,6 +91,7 @@ func _process(dt: float) -> void:
 
 func _prepara() -> void:
 	G.debug_prepara(_args)
+	if _args.has("citta3d"): G.citta3d = int(_args.citta3d)  # 1 giorno, 2 tramonto (non si salva)
 	if _args.has("impost"): get_tree().root.get_node("Main/HUD/Hud").impost_open = true
 	if _args.has("pannello"):  # come 5 tocchi sulla versione
 		var hud = get_tree().root.get_node("Main/HUD/Hud")
