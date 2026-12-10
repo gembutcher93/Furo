@@ -11,7 +11,7 @@ M.paste(A, (0, 70)); M.paste(B, (A.width + 24, 70))
 d = ImageDraw.Draw(M)
 try: f = ImageFont.truetype('assets/fonts/Rubik.ttf', 30)
 except Exception: f = ImageFont.load_default()
-d.text((10, 18), 'Web app (Resolza 0.22)', fill=(242, 182, 50), font=f)
+d.text((10, 18), 'Web app (Resolza 0.31)', fill=(242, 182, 50), font=f)
 import re
 ver = re.search(r'VERSIONE := "([^"]+)"', open('scripts/Furo.gd', encoding='utf-8').read()).group(1)
 lab = 'Godot (FURO ' + ver + ')'
