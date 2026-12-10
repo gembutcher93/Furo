@@ -1249,7 +1249,12 @@ var joy_x := 0.0
 var joy_y := 0.0
 var joy_mag := 0.0
 var hand_btn := false
+var kd_over = null  # tasti di qualche decimo di secondo fa (sbronza, notte.js): se c'è, kd() legge questi
 func kd(keys: Array) -> bool:
+	if kd_over != null:
+		for k in keys:
+			if kd_over.has(k): return true
+		return false
 	for k in keys:
 		if Input.is_physical_key_pressed(k): return true
 	return false
@@ -1961,6 +1966,7 @@ func avvio() -> void:
 	player.look = {sex = "m", skin = 1, hair = 1, style = 1, shirt = 0, pants = 0, top = "maglietta", width = 1}
 func puo_aggiornare() -> bool: return not paused and not dlg_open
 func dopo_render(_dt: float) -> void: pass
+func camera_off() -> Vector2: return Vector2.ZERO  # spostamento dello schermo in px (fumo, notte.js)
 func tasto(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.physical_keycode == KEY_E or e.physical_keycode == KEY_ENTER: toggle_car()

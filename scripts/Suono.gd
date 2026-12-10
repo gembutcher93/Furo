@@ -44,6 +44,13 @@ func noise(d: float, vol := .3, freq := 1200.0) -> void:
 	var a0 := 1 + al
 	voci.append({k = 1, d = d, v = vol, t = 0.0, b0 = al / a0, b2 = -al / a0, a1 = -2 * cos(w0) / a0, a2 = (1 - al) / a0, x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0})
 
+## musica e suoni ovattati (fumo, notte.js): passa-basso a 650 Hz sull'uscita
+func ovattato(on: bool) -> void:
+	var b := AudioServer.get_bus_index("Master")
+	if on and AudioServer.get_bus_effect_count(b) == 0:
+		var lp := AudioEffectLowPassFilter.new(); lp.cutoff_hz = 650; AudioServer.add_bus_effect(b, lp)
+	elif not on:
+		while AudioServer.get_bus_effect_count(b) > 0: AudioServer.remove_bus_effect(b, 0)
 func drone(on: bool) -> void:
 	if on and not muto: drone_target = .16; drone_vel = .16 / 3.0
 	else: drone_target = 0.0; drone_vel = drone_g / 1.5 if drone_g > 0 else 1.0

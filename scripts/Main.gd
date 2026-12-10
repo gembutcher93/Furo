@@ -4,8 +4,14 @@ extends Node2D
 @onready var camera: Camera2D = $Camera
 @onready var mondo: Node2D = $Mondo
 
+var fx_rect: ColorRect
 func _ready() -> void:
 	get_viewport().size_changed.connect(_resize)
+	# effetti di sbronza e fumo sopra il mondo, sotto l'HUD
+	$HUD.layer = 2
+	var cl := CanvasLayer.new(); cl.layer = 1; add_child(cl)
+	fx_rect = ColorRect.new(); fx_rect.set_anchors_preset(Control.PRESET_FULL_RECT); fx_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE; fx_rect.visible = false
+	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/fx_schermo.gdshader"); fx_rect.material = sm; cl.add_child(fx_rect)
 	# la mappa si legge in un thread mentre si vede la schermata iniziale (sul telefono ci vogliono secondi)
 	G.attach_base(mondo)
 	G.prima_della_mappa(mondo)  # salvataggi, audio e intro: la schermata iniziale è subito toccabile
@@ -46,6 +52,12 @@ func _process(delta: float) -> void:
 	camera.zoom = Vector2(G.cam_z, G.cam_z) * G.camera_scala()
 	camera.ignore_rotation = false
 	camera.rotation = G.camera_rot()
+	camera.offset = -G.camera_off() / (G.cam_z * G.camera_scala())
+	var fx: Dictionary = G.fx
+	fx_rect.visible = fx.on and not G.menu_aperto
+	if fx_rect.visible:
+		var m: ShaderMaterial = fx_rect.material
+		m.set_shader_parameter("sfoca", fx.blur * get_tree().root.get_final_transform().get_scale().x); m.set_shader_parameter("sat", fx.sat); m.set_shader_parameter("tinta", fx.hue); m.set_shader_parameter("luce", fx.bright)
 	# la camera inclinata in salita (0.31): il mondo si accorcia appena nel verso della pendenza (non negli interni né con la città 3D)
 	var tk: float = G.CAMT.k if G.CAMT.k > .003 and not G.INT and not G.vista3d.has_area() else 0.0
 	if tk:
