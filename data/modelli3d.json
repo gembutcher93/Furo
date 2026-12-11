@@ -47,5 +47,13 @@
   "carabinieri": {
     "file": "",
     "note": "4,6 × 2,1 m"
+  },
+  "elicottero": {
+    "file": "",
+    "note": "corpo lungo circa 7 m con la coda, muso verso +X, senza rotore (il rotore da 5 m di raggio gira a parte)"
+  },
+  "aereo": {
+    "file": "",
+    "note": "aereo leggero ad ala alta, 7 m di lunghezza, apertura alare 9,6 m, muso verso +X, elica a parte"
   }
 }

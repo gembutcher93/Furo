@@ -622,6 +622,7 @@ func draw_heli(g: Ctx, x: float, y: float, a: float, s: float, rot: float) -> vo
 func draw_heli_world(x: Ctx) -> void:
 	for h in HELIS: draw_heli_one(x, h)
 func draw_heli_one(x: Ctx, h: E) -> void:
+	if vista3d.has_area(): return  # città 3D: elicotteri in 3D
 	if h == HELI and h.x_.where == "tetto" and ROOF_B and not INT and Vector2(PAD.x - cam_x, PAD.y - cam_y).length() < 2500:
 		x.fill_style = "rgba(0,0,0,.28)"; x.begin_path(); x.ellipse(PAD.x + 6, PAD.y + 8, 34, 18, -PI / 2, 0, PI2); x.fill(); draw_heli(x, PAD.x, PAD.y, -PI / 2, 1.3, h.x_.rot); return
 	var where: String = h.x_.where

@@ -195,11 +195,11 @@ func osp_draw(x: Ctx) -> void:
 	var k: Dictionary = AVIO_KEY; x.fill_style = "#8a8f96"; x.fill_rect(k.x - 6, k.y - 2, 12, 3)
 	if not has_item("chiavi_avio"):
 		x.fill_style = "#f2c230"; x.circle(k.x, k.y + 5, 3.2); x.stroke_style = Color(242 / 255.0, 194 / 255.0, 48 / 255.0, .4 + .4 * sin(time * 3)); x.line_width = 1.5; x.begin_path(); x.arc(k.x, k.y + 5, 9, 0, 6.283); x.stroke()
-	for Pl in PLANES:  # aerei fermi a terra (quello in volo si disegna sopra a tutto)
+	for Pl in PLANES if not vista3d.has_area() else []:  # aerei fermi a terra (quello in volo si disegna sopra a tutto)
 		if not (Pl.alt > 0): draw_plane(x, Pl.x + 4, Pl.y + 6, Pl.a, 1.55, Pl, true); draw_plane(x, Pl.x, Pl.y, Pl.a, 1.55, Pl)
 func osp_draw_top(x: Ctx) -> void:
 	super(x)
 	if INT: return
-	for Pl in PLANES:
+	for Pl in PLANES if not vista3d.has_area() else []:
 		if Pl.alt > 0:
 			var al := Pl.alt; draw_plane(x, Pl.x + al * 160, Pl.y + al * 220, Pl.a, 1.55 - al * .45, Pl, true); draw_plane(x, Pl.x, Pl.y, Pl.a, 1.55 + al * .7, Pl)

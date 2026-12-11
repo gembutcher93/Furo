@@ -42,6 +42,8 @@ var portici: Array = []  # [P, MeshInstance3D, materiali]
 var rect_vista := Rect2()  # px del gioco
 var modelli := {}   # tabella data/modelli3d.json (modelli veri che sostituiscono quelli generati)
 var veri := {}      # nome -> scala, per gli oggetti che usano un modello vero (con i suoi materiali)
+var tetto_osp := -1.0  # quota del tetto dell'ospedale (eliporto), dal blocco che lo costruisce
+var veliv := {}        # E -> Node3D (elicotteri e aerei)
 
 func _ready() -> void:
 	process_priority = 10  # dopo Main: la camera segue la posizione di questo fotogramma
@@ -111,6 +113,7 @@ func _lavora(dt: float) -> void:
 	_camera()
 	_blocchi()
 	_auto()
+	_velivoli()
 	_muovi_manichino(dt)
 	_portici()
 	var o = G.player.in_car if G.player.in_car else G.player
@@ -330,6 +333,7 @@ func _forma(f) -> Dictionary:
 	var h := G.h2(f.id, 3)
 	var r := {piani = 2, tetto = "coppi", moderno = false}
 	if f.k == 1: r.piani = 5 + int(h * 2); r.tetto = "falde" if f.rect else "coppi"; return r
+	if f == G.ROOF_B: r.piani = 4; r.tetto = "eliporto"; r.moderno = true; return r  # padiglione dell'ospedale col tetto piatto (0.25)
 	if dist < STORICO:
 		r.piani = 2 + int(h * 3) + (1 if area > 500 else 0)
 	elif area > 260 and G.h2(f.id, 9) < 0.65:
@@ -360,7 +364,7 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 	if f.k == 1: col = Color("#efe6d2")
 	if not fo.moderno and f.k != 1: col.a = 1.0  # case vecchie: la facciata sceglie l'intonaco casa per casa (lo shader)
 	else: col.a = 0.5
-	var para := 1.0 if fo.tetto == "terrazza" else 0.0
+	var para := 1.0 if fo.tetto == "terrazza" or fo.tetto == "eliporto" else 0.0
 	var u0 := 0.0
 	for i in pts.size():
 		var a := pts[i]; var b := pts[(i + 1) % pts.size()]
@@ -385,8 +389,18 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 			for q in 1 + int(G.h2(f.id, 13) * 2):
 				var c := Vector2(f.cx, f.cy) / G.PXM - O + Vector2(G.h2(f.id, 20 + q) - .5, G.h2(f.id, 30 + q) - .5) * minf(f.hw / G.PXM, 6.0)
 				piatti.scatola(Vector3(c.x, top, c.y), 0.7, 0.6, 1.1, f.ang, Color("#9a978f"))
+		"eliporto":
+			_piano(pts, top, Color("#9c9d99"), piatti); tetto_osp = top
+			var c := Vector2(G.PAD.x, G.PAD.y) / G.PXM - O
+			_disco(piatti, Vector3(c.x, top + .03, c.y), 7.0, Color("#7b7d7a")); _disco(piatti, Vector3(c.x, top + .04, c.y), 6.2, Color("#f2f2ee")); _disco(piatti, Vector3(c.x, top + .05, c.y), 5.8, Color("#7b7d7a"))
+			for q in [[0.0, -1.6, .35, 2.4], [0.0, 1.6, .35, 2.4], [0.0, 0.0, 1.3, .3]]:  # la H
+				piatti.scatola(Vector3(c.x + q[1], top + .05, c.y + q[0]), q[3] if q[2] < 1 else q[2], q[2] if q[2] < 1 else q[3], .03, PI / 2, Color("#f2f2ee"))
 		_: _tetto_contorno(pts, top, tcol, tetti)
 	return top
+func _disco(a: Arr, c: Vector3, r: float, col: Color) -> void:
+	for i in 24:
+		var a0 := TAU * i / 24; var a1 := TAU * (i + 1) / 24
+		a.tri(c, c + Vector3(cos(a0), 0, sin(a0)) * r, c + Vector3(cos(a1), 0, sin(a1)) * r, Vector3.UP, col)
 
 ## tetto per qualsiasi contorno (le case a schiera di OpenStreetMap sono poligoni unici e irregolari): falde tutto intorno
 ## dal contorno verso un contorno rientrato e più alto, piano in mezzo. Triangoli di Delaunay tenuti se stanno dentro la casa.
@@ -765,6 +779,73 @@ func _auto() -> void:
 		mi.transform = Transform3D(Basis(x, y, z), _p3(c.x, c.y) + Vector3(0, -0.05, 0))
 	for c in auto3d.keys():
 		if not visti.has(c): (auto3d[c] as Node).queue_free(); auto3d.erase(c)
+
+# ------------------------------------------------------------------ elicotteri (ospedale e Chilivani) e aerei leggeri (aerei.js)
+## generati in codice; in data/modelli3d.json "elicottero" e "aereo" per i modelli veri (muso verso +X, rotore a parte)
+## ponytail: quota stilizzata (elicottero fino a ~25 m, aereo ~30 m): più in alto uscirebbero dalla camera che guarda il suolo
+func _m_elicottero() -> Mesh:
+	var vero := _modello("elicottero")
+	if vero: return vero
+	var a := Arr.new(); var verde := Color("#6d8a3a"); var aranc := Color("#e8762c"); var nero := Color("#2c2c2c")
+	_palla(a, Vector3(0.3, 1.5, 0), Vector3(2.4, 1.1, 1.25), verde, 10, 6)
+	_palla(a, Vector3(1.6, 1.55, 0), Vector3(1.2, 0.85, 1.0), Color(0.63, 0.82, 0.92, 0.9), 8, 5)  # vetri davanti
+	a.scatola(Vector3(-0.9, 0.9, 0), 0.25, 1.28, 1.2, 0, aranc)
+	a.scatola(Vector3(-4.2, 1.55, 0), 2.4, 0.18, 0.4, 0, Color("#3d4a3a"))  # trave di coda
+	a.scatola(Vector3(-6.3, 1.4, 0), 0.25, 0.08, 1.3, 0, aranc)
+	for s in [-1.0, 1.0]:
+		a.scatola(Vector3(0.2, 0.05, s * 1.15), 1.9, 0.07, 0.1, 0, nero)  # pattini
+		for x in [-0.8, 1.1]: a.scatola(Vector3(x, 0.1, s * 1.0), 0.05, 0.05, 0.6, 0, nero)
+	_cilindro(a, Vector3(0.3, 2.55, 0), 0.18, 0.4, nero)
+	return _am(a)
+func _m_rotore(r: float, largo: float) -> Mesh:
+	var a := Arr.new()
+	a.scatola(Vector3.ZERO, r, largo, 0.05, 0, Color("#262626")); a.scatola(Vector3.ZERO, largo, r, 0.05, 0, Color("#262626"))
+	return _am(a)
+func _m_aereo(c1: String, c2: String) -> Mesh:
+	var vero := _modello("aereo")
+	if vero: return vero
+	var a := Arr.new(); var k1 := Color(c1); var k2 := Color(c2)
+	_palla(a, Vector3(0.2, 1.3, 0), Vector3(3.6, 0.75, 0.7), k1, 10, 6)  # fusoliera
+	_palla(a, Vector3(1.2, 1.75, 0), Vector3(0.9, 0.45, 0.6), Color(0.6, 0.78, 0.9, 0.9), 8, 4)
+	a.scatola(Vector3(0.5, 2.0, 0), 0.95, 4.8, 0.12, 0, k1)  # ala alta
+	for s in [-1.0, 1.0]: a.scatola(Vector3(0.5, 2.03, s * 4.55), 0.97, 0.3, 0.12, 0, k2)
+	a.scatola(Vector3(-3.4, 1.35, 0), 0.45, 1.7, 0.1, 0, k1)  # piano di coda
+	a.scatola(Vector3(-3.4, 1.4, 0), 0.5, 0.06, 1.3, 0, k2)
+	for s in [-1.0, 1.0]: a.scatola(Vector3(0.6, 0, s * 1.0), 0.1, 0.06, 0.9, 0, Color("#333"))  # carrello
+	return _am(a)
+func _velivoli() -> void:
+	var vis := rect_vista.grow(800.0); var visti := {}
+	var lista: Array = []
+	for h in G.HELIS: lista.append([h, true])
+	for p in G.PLANES: lista.append([p, false])
+	for e in lista:
+		var o = e[0]; var heli: bool = e[1]
+		var x: float = o.x; var y: float = o.y; var a: float = o.a
+		if heli and o.x_.get("where", "world") == "tetto":
+			if o != G.HELI: continue
+			x = G.PAD.x; y = G.PAD.y; a = -PI / 2
+		if not vis.has_point(Vector2(x, y)): continue
+		visti[o] = true
+		var n: Node3D = veliv.get(o)
+		if n == null:
+			n = Node3D.new(); add_child(n); veliv[o] = n
+			var mi := MeshInstance3D.new(); n.add_child(mi)
+			mi.mesh = _m_elicottero() if heli else _m_aereo(o.x_.c1, o.x_.c2)
+			if not (veri.has("elicottero") if heli else veri.has("aereo")): mi.material_override = M.lucido
+			var r := MeshInstance3D.new(); r.name = "rotore"; n.add_child(r); r.material_override = M.colore
+			if heli: r.mesh = _m_rotore(5.0, 0.12); r.position = Vector3(0.3, 2.95, 0)
+			else: r.mesh = _m_rotore(0.9, 0.06); r.position = Vector3(3.85, 1.3, 0); r.rotation.z = PI / 2
+		var al: float = o.alt if o.alt else 0.0
+		var suolo := _alt(x, y)
+		var h := suolo + al * (30.0 if not heli else 60.0) * (1.0 if not heli else .42)
+		if heli and tetto_osp >= 0 and (o.x_.get("where") == "tetto" or G.on_pad(x, y)): h = tetto_osp + maxf(0, al - .3) * 25
+		n.transform = Transform3D(Basis(Vector3.UP, -a), Vector3(x / G.PXM - O.x, h, y / G.PXM - O.y))
+		var rot: float = o.x_.get("rot", 0.0)
+		var r3: Node3D = n.get_node("rotore")
+		if heli: r3.rotation.y = rot * 1.0
+		else: r3.rotation = Vector3(rot, 0, PI / 2)
+	for o in veliv.keys():
+		if not visti.has(o): (veliv[o] as Node).queue_free(); veliv.erase(o)
 
 # ------------------------------------------------------------------ manichino 3D di prova: segue il giocatore e cammina con lui
 func _crea_manichino() -> void:
