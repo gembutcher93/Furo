@@ -45,6 +45,17 @@ var veri := {}      # nome -> scala, per gli oggetti che usano un modello vero (
 var tetto_osp := -1.0  # quota del tetto dell'ospedale (eliporto), dal blocco che lo costruisce
 var veliv := {}        # E -> Node3D (elicotteri e aerei)
 var dbg_manichino := false  # G0.9: il manichino della G0.8 solo dal pannello di debug
+## personaggi 3D (G0.9): GemButcher al posto del giocatore e i passanti più vicini; gli altri restano disegnati in 2D sul suolo
+const P3D := preload("res://scripts/Personaggio3D.gd")
+const PERS_MAX := 12        # passanti 3D visibili al massimo
+const PERS_SCALA := 1.8     # più grandi del vero come le persone del 2D (larghe 1,5 m): leggibili dalla camera alta della G0.8
+const PERS_LONTANO := 28.0  # m dal giocatore: oltre, niente contorno e animazione a 10 Hz
+var gem: Node3D
+var gem_ricetta := {}
+var passanti := {}  # E -> Personaggio3D
+var _pool: Array = []
+var _stato := {}    # E -> {x, y, atk, hurt, auto}
+var n_pers := 0     # quanti personaggi 3D si vedono (pannello di debug)
 
 func _ready() -> void:
 	process_priority = 10  # dopo Main: la camera segue la posizione di questo fotogramma
@@ -96,6 +107,10 @@ func _accendi(on: bool) -> void:
 	vista.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	G.vista3d = Rect2()
 	for z in G.Z_SOLO_2D: (G.slot[z] as Node2D).visible = not on
+	if not on:
+		G.nascosti_3d.clear()
+		for o in passanti.keys(): _libera(o)
+		if gem: gem.visible = false
 	if not on: G.ombre_cambiate()
 	if on: _luce()
 
@@ -116,6 +131,7 @@ func _lavora(dt: float) -> void:
 	_auto()
 	_velivoli()
 	_muovi_manichino(dt)
+	_personaggi(dt)
 	_portici()
 	var o = G.player.in_car if G.player.in_car else G.player
 	var testa := _p3(o.x, o.y, 1.2)
@@ -847,6 +863,73 @@ func _velivoli() -> void:
 		else: r3.rotation = Vector3(rot, 0, PI / 2)
 	for o in veliv.keys():
 		if not visti.has(o): (veliv[o] as Node).queue_free(); veliv.erase(o)
+
+# ------------------------------------------------------------------ personaggi 3D
+func contorno(on: bool) -> void:
+	if gem: gem.contorno(on)
+	for p in passanti.values(): p.contorno(on)
+	for p in _pool: p.contorno(on)
+func gem_casuale() -> void:  # tasto di debug: un aspetto a caso per GemButcher (non si salva)
+	gem_ricetta = P3D.casuale(randi(), false)
+	if gem: gem.imposta(gem_ricetta)
+func gem_vero() -> void:
+	gem_ricetta = P3D.gembutcher()
+	if gem: gem.imposta(gem_ricetta)
+func _nuovo() -> Node3D:
+	var p: Node3D = _pool.pop_back() if _pool.size() else P3D.new()
+	if not p.get_parent(): add_child(p)
+	p.visible = true; p.scale = Vector3.ONE * PERS_SCALA; p.scala = PERS_SCALA; p.contorno(bool(G.ls_get("furo_contorno", true)))
+	return p
+func _libera(o) -> void:
+	var p: Node3D = passanti[o]; p.visible = false; _pool.append(p); passanti.erase(o); _stato.erase(o); G.nascosti_3d.erase(o)
+## stato del personaggio dal 2D: velocità dal movimento, pugno quando parte l'attacco, colpito quando parte il dolore, a terra se KO
+func _anima(p: Node3D, o, dt: float, lont: bool) -> void:
+	var st: Dictionary = _stato.get(o, {x = o.x, y = o.y, atk = 0.0, hurt = 0.0, v = 0.0})
+	var v := Vector2(o.x - st.x, o.y - st.y).length() / G.PXM / maxf(dt, .001)
+	st.v = lerpf(st.v, minf(v, 14.0), .3)
+	if o.atk > st.atk + .01: p.pugno()
+	if o.hurt > st.hurt + .01: p.colpito()
+	p.a_terra(o.state == "ko" or o.state == "dead" or o.lying or o.hp <= 0)
+	p.muovi(st.v)
+	st.x = o.x; st.y = o.y; st.atk = o.atk; st.hurt = o.hurt; _stato[o] = st
+	p.position = _p3(o.x, o.y); p.rotation.y = PI / 2 - o.a
+	p.lontano(lont)
+	if lont: p.avanza_lontano(dt)
+func _personaggi(dt: float) -> void:
+	var pl = G.player
+	if not gem:
+		gem = P3D.new(); add_child(gem); gem.scale = Vector3.ONE * PERS_SCALA; gem.scala = PERS_SCALA
+		gem.con_contorno = bool(G.ls_get("furo_contorno", true))
+		if gem_ricetta.is_empty(): gem_ricetta = P3D.gembutcher()
+		gem.imposta(gem_ricetta)
+	# GemButcher: sale e scende dall'auto con l'animazione, poi sparisce dentro
+	var st: Dictionary = _stato.get(pl, {x = pl.x, y = pl.y, atk = 0.0, hurt = 0.0, v = 0.0, auto = null, t_auto = 0.0})
+	if pl.in_car != st.get("auto"):
+		if pl.in_car: gem.auto(true); st.t_auto = .45
+		else: gem.auto(false); st.x = pl.x; st.y = pl.y
+		st.auto = pl.in_car; _stato[pl] = st
+	st.t_auto = maxf(0, st.get("t_auto", 0.0) - dt)
+	if pl.in_car and st.t_auto <= 0: gem.visible = false; G.nascosti_3d.erase(pl)
+	else:
+		gem.visible = true; G.nascosti_3d[pl] = true
+		if not pl.in_car: _anima(gem, pl, dt, false)
+	n_pers = 1 if gem.visible else 0
+	# passanti: i più vicini dentro la vista, al massimo PERS_MAX
+	var vis := rect_vista.grow(60.0); var c: Array = []
+	for o in G.peds:
+		if vis.has_point(Vector2(o.x, o.y)): c.append([Vector2(o.x - pl.x, o.y - pl.y).length_squared(), o])
+	c.sort_custom(func(a, b): return a[0] < b[0])
+	var tenuti := {}
+	for i in mini(PERS_MAX, c.size()):
+		var o = c[i][1]; tenuti[o] = true
+		if not passanti.has(o):
+			var p := _nuovo(); passanti[o] = p
+			p.imposta(P3D.da_look(o.look if o.look else {}, int(o.seed * 1000) + i, G.SKINS) if o.look is Dictionary else P3D.casuale(int(o.seed * 1000)))
+		G.nascosti_3d[o] = true
+		_anima(passanti[o], o, dt, sqrt(c[i][0]) / G.PXM > PERS_LONTANO)
+	for o in passanti.keys():
+		if not tenuti.has(o): _libera(o)
+	n_pers += passanti.size()
 
 # ------------------------------------------------------------------ manichino 3D di prova: segue il giocatore e cammina con lui
 func _crea_manichino() -> void:

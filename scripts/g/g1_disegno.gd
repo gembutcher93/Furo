@@ -898,6 +898,7 @@ func draw_bridge(x: Ctx, B: Bridge) -> void:
 var DECOR: Array = []
 
 # ------------------------------------------------------------------ render()
+var nascosti_3d := {}  # città 3D (G0.9): persone disegnate in 3D, il 2D le salta
 var vista3d := Rect2()  # città 3D (G0.8): rettangolo del suolo da disegnare (px del gioco); vuoto = gioco 2D normale
 ## strati che con la città 3D non vanno nel suolo (sono in 3D o non servono): ombre e tetti degli edifici, tettoie, alberi, rilievo, etichette
 const Z_SOLO_2D := [Z_OMBRE, Z_TETTI, Z_TETTI_DIN, Z_TETTOIE, Z_CHIOMA, Z_TRONCHI, Z_RILIEVO, Z_ETICHETTE]
@@ -1124,6 +1125,7 @@ func draw_car(x: Ctx, c: E) -> void:
 
 # ------------------------------------------------------------------ pedoni e animali
 func draw_ped(x: Ctx, p: E, is_player := false) -> void:
+	if nascosti_3d.has(p): return  # città 3D (G0.9): questa persona è in 3D
 	x.save(); x.translate(p.x, p.y); x.rotate(p.a)
 	if is_player:
 		var ln := player.lean

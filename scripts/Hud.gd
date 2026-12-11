@@ -156,7 +156,7 @@ func _versione() -> void:
 		"logica %.1f · mondo %.1f · HUD %.1f ms" % [up, re, hu],
 		"GPU %.1f ms · CPU render %.1f ms" % [RenderingServer.viewport_get_measured_render_time_gpu(vp), RenderingServer.viewport_get_measured_render_time_cpu(vp)],
 		"%d draw call · %d triangoli" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)],
-		"auto %d · pedoni %d" % [G.cars.size(), G.peds.size()],
+		"auto %d · pedoni %d · personaggi 3D %d" % [G.cars.size(), G.peds.size(), G.c3d.n_pers if G.c3d and G.c3d.attiva else 0],
 		"%s · %s" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()]]
 	var pr := Rect2(ins.x + 10, H - ins.w - 30 - righe.size() * 15 - 10, 230, righe.size() * 15 + 10)
 	rr(pr, 8, "rgba(0,0,0,.7)")
@@ -165,7 +165,8 @@ func _versione() -> void:
 ## tasti del pannello di debug (dal basso verso l'alto, sopra il pannello)
 func _debug_tasti(p: Vector2) -> void:
 	if not G.c3d: return
-	var L := [["Manichino 3D: " + ("sì" if G.c3d.dbg_manichino else "no"), func(_q) -> void: G.c3d.dbg_manichino = not G.c3d.dbg_manichino]]
+	var L := [["Manichino 3D: " + ("sì" if G.c3d.dbg_manichino else "no"), func(_q) -> void: G.c3d.dbg_manichino = not G.c3d.dbg_manichino],
+		["GemButcher a caso", func(_q) -> void: G.c3d.gem_casuale()], ["GemButcher vero", func(_q) -> void: G.c3d.gem_vero()]]
 	for i in L.size():
 		var r := Rect2(p.x, p.y - (i + 1) * 30, 230, 26)
 		rr(r, 8, "rgba(0,0,0,.7)", "#7be38f"); t(L[i][0], r.get_center().x, r.get_center().y, "700 11px Rubik", "#7be38f", 1, 1); hit(r, L[i][1])
@@ -568,6 +569,9 @@ func _impostazioni() -> void:
 			bottone(Rect2(px + cw - 44, py, 44, 43), "+", func(_p) -> void: G.aud_cambia(k, .1))})
 	righe.append({h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("GRAFICA", px, py + 12, "800 11px Rubik", SUN, 0, 1)})
 	righe.append(b.call("Città 3D (prova): " + G.CITTA3D[G.citta3d], func(_p) -> void: G.set_citta3d((G.citta3d + 1) % 3)))
+	righe.append(b.call("Contorno fumetto: " + ("sì" if G.ls_get("furo_contorno", true) else "no"), func(_p) -> void:
+		var on := not bool(G.ls_get("furo_contorno", true)); G.ls_set("furo_contorno", on)
+		if G.c3d: G.c3d.contorno(on)))
 	righe.append({h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("FONTI DEI DATI", px, py + 12, "800 11px Rubik", SUN, 0, 1)})
 	for f in FONTI:
 		var ll := a_capo(f, "12px Rubik", w - 36)

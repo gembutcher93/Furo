@@ -1,0 +1,72 @@
+extends SceneTree
+## Vetrina dei personaggi 3D (G0.9): foto di prova senza il gioco.
+##   C:\Godot\Godot.exe --path . --resolution 1600x900 --script res://scripts/Vetrina3D.gd -- --vetrina=fronte --foto=C:/.../x.png [--senza-contorno]
+## --vetrina=fronte (GemButcher da vicino, davanti e di tre quarti) | pezzi (tutti i pezzi, uno per manichino) |
+##   passanti (10 passanti a caso) | anim (fotogrammi di cammina, corre e pugno in --foto=cartella)
+const P3D := preload("res://scripts/Personaggio3D.gd")
+var args := {}
+var cam: Camera3D
+var mondo: Node3D
+var gente: Array = []
+var fot := 0
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=", true, 1); args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	mondo = Node3D.new(); root.add_child(mondo)
+	var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color("#d8d2c4")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("#fff4e4"); env.ambient_light_energy = .55
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var we := WorldEnvironment.new(); we.environment = env; mondo.add_child(we)
+	var sole := DirectionalLight3D.new(); sole.rotation_degrees = Vector3(-50, -35, 0); sole.shadow_enabled = true; sole.light_energy = 1.2; mondo.add_child(sole)
+	var pav := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(40, 40); pav.mesh = pm
+	var sm := StandardMaterial3D.new(); sm.albedo_color = Color("#bdb5a4"); pav.material_override = sm; mondo.add_child(pav)
+	cam = Camera3D.new(); mondo.add_child(cam); cam.current = true
+	var v: String = args.get("vetrina", "fronte"); var cont := not args.has("senza-contorno")
+	match v:
+		"fronte":
+			for i in 2:
+				var p := _pers(P3D.gembutcher(), Vector3(-.55 + i * 1.1, 0, 0), 0.0 if i == 0 else .7, cont)
+			cam.look_at_from_position(Vector3(0, 1.25, 3.4), Vector3(0, 1.0, 0)); cam.fov = 40
+		"pezzi":
+			var D: Dictionary = P3D.dati()
+			var pezzi := ["capelli_rasati", "capelli_lunghi", "capelli_coda", "capelli_ricci", "barba_corta", "barba_lunga", "cappello_coppola", "cappello_visiera", "cappello_lana",
+				"occhiali_vista", "occhiali_sole", "dilatatori", "maglietta", "maglia_calcio", "felpa", "camicia", "giubbotto", "canotta",
+				"pantaloni", "cargo", "gonna", "tuta", "calzini_alti", "scarpe_ginnastica", "scarpe_stivali", "scarpe_eleganti"]
+			var col := {pelle = "#d9b08c", capelli = "#3b2414", maglia1 = "#2c5aa0", maglia2 = "#e0a526", pantaloni = "#4a3f33", scarpe = "#1b1b1b", suola = "#f0eee8", accessori = "#111", calzini = "#f2f2ee", cappello = "#b8312f"}
+			for i in pezzi.size():
+				var pz: Array = ["corpo", pezzi[i]]
+				if not pezzi[i].begins_with("capelli") and not pezzi[i].begins_with("cappello"): pz.append("capelli_rasati")
+				var donna: bool = pezzi[i] in ["gonna", "capelli_lunghi", "capelli_coda"]
+				_pers({corpo = "donna" if donna else "uomo", pezzi = pz, colori = col}, Vector3((i % 9 - 4) * .8, 0, int(i / 9) * 2.2), 0.0, cont)
+				_etichetta(pezzi[i], Vector3((i % 9 - 4) * .8, 2.05, int(i / 9) * 2.2))
+			cam.look_at_from_position(Vector3(0, 6, 9.2), Vector3(0, .6, 2.2)); cam.fov = 45
+		"passanti":
+			for i in 10:
+				_pers(P3D.casuale(1000 + i * 7919), Vector3((i % 5 - 2) * .95, 0, int(i / 5) * 1.6), (i % 3 - 1) * .3, cont)
+			cam.look_at_from_position(Vector3(0, 2.8, 5.8), Vector3(0, .9, .8)); cam.fov = 42
+		"anim":
+			var p := _pers(P3D.gembutcher(), Vector3.ZERO, -.6, cont)
+			cam.look_at_from_position(Vector3(0, 1.6, 4), Vector3(0, .95, 0)); cam.fov = 38
+
+func _pers(R: Dictionary, pos: Vector3, ang: float, cont: bool) -> Node3D:
+	var p: Node3D = P3D.new(); mondo.add_child(p); p.imposta(R); p.contorno(cont); p.position = pos; p.rotation.y = ang; gente.append(p); return p
+func _etichetta(t: String, pos: Vector3) -> void:
+	var l := Label3D.new(); l.text = t; l.position = pos; l.pixel_size = .004; l.modulate = Color("#222"); l.outline_size = 0; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; mondo.add_child(l)
+
+func _process(dt: float) -> bool:
+	fot += 1
+	var shot: String = args.get("foto", "")
+	if args.get("vetrina") == "anim":
+		# 0–2 s cammina, 2–4 corre, 4–6 pugni; un fotogramma ogni 3 (20 al secondo)
+		var t := fot / 60.0; var p: Node3D = gente[0]
+		p.muovi(1.37 if t < 2 else (3.3 if t < 4 else 0.0))
+		if t >= 4 and fot % 36 == 0: p.pugno()
+		if fot % 3 == 0 and shot != "": root.get_texture().get_image().save_png(shot.path_join("f%03d.png" % (fot / 3)))
+		if t > 6: quit()
+		return false
+	for p in gente: p.muovi(0.0)
+	if fot == 40:
+		if shot != "": root.get_texture().get_image().save_png(shot)
+		quit()
+	return false
