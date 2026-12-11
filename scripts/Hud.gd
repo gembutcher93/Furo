@@ -47,7 +47,11 @@ func _ready() -> void:
 	var sb := StyleBoxFlat.new(); sb.bg_color = Ctx.col("#0e0f11"); sb.border_color = Ctx.col(LINE); sb.set_border_width_all(1); sb.set_corner_radius_all(10); sb.content_margin_left = 12; sb.content_margin_right = 12
 	nome_edit.add_theme_stylebox_override("normal", sb); nome_edit.add_theme_stylebox_override("focus", sb)
 	nome_edit.virtual_keyboard_enabled = true; nome_edit.virtual_keyboard_show_on_focus = true
-	nome_edit.text_submitted.connect(func(tx: String) -> void: nome_edit.release_focus(); G.creator_start(tx))
+	nome_edit.text_submitted.connect(func(tx: String) -> void:
+		nome_edit.release_focus()
+		if campo_scopo == "codice":
+			if G.cv_submit(tx): nome_edit.text = ""
+		else: G.creator_start(tx))
 	nome_edit.focus_exited.connect(func() -> void: DisplayServer.virtual_keyboard_hide())
 	add_child(nome_edit)
 	stemma = load("res://assets/logo/furo-stemma-menu.png")  # già senza fondo grigio (tools: preparato con PIL)
@@ -164,6 +168,11 @@ func _campiona() -> void:
 
 var _nome_vis := false
 var _nome_rect := Rect2()
+## l'unico campo di testo serve al nome (creatore) e ai codici dal vero: cambiando scopo si svuota
+var campo_scopo := "nome"
+func _campo(r: Rect2, scopo: String, ph: String, maxl: int) -> void:
+	if campo_scopo != scopo: campo_scopo = scopo; nome_edit.text = ""; nome_edit.placeholder_text = ph; nome_edit.max_length = maxl
+	_nome_vis = true; _nome_rect = r; nome_edit.position = r.position; nome_edit.size = r.size
 ## true mentre si scrive: joystick, pulsanti e tasti del gioco stanno fermi
 func scrive() -> bool: return nome_edit.visible and nome_edit.has_focus()
 ## con la tastiera aperta la scheda scorre finché il campo resta sopra la tastiera
@@ -173,7 +182,8 @@ func _alza_per_tastiera() -> void:
 	if kh <= 0: return
 	kh *= size.y / maxf(1.0, float(DisplayServer.window_get_size().y))
 	var serve := _nome_rect.end.y + 8 - (H - kh)
-	if serve > 0.5: scroll["creatore"] = scroll.get("creatore", 0.0) + serve
+	var k := "creatore" if campo_scopo == "nome" else "codici"
+	if serve > 0.5: scroll[k] = scroll.get(k, 0.0) + serve
 
 # ------------------------------------------------------------------ disegno di base
 func hit(r: Rect2, fn: Callable) -> void: hits.append([r, fn])
@@ -477,6 +487,7 @@ func _sovrapposti() -> void:
 	if G.wheel_open: _ruota()
 	if G.bag_open: _zaino()
 	if G.codes_open: _codici()
+	if not G.cv_found.is_empty(): _cv_trovato()
 	if G.bus_open: _bus()
 	G.osp_overlay(self)
 	if G.end_open != "": _fine()
@@ -598,10 +609,18 @@ func _ruota() -> void:
 		x.global_alpha = 1
 		hit(Rect2(p - Vector2(38, 38), Vector2(76, 76)), func(_p) -> void:
 			if G.set_weapon(i): G.wheel_close())
+var cod_tab := 0
 func _codici() -> void:
 	_velo("rgba(8,8,8,.86)")
 	var w := minf(W * .92, 420.0); var cw := (w - 36 - 7) / 2
 	var righe: Array = []
+	righe.append({h = 46.0, draw = func(px: float, py: float, cw2: float) -> void:
+		var bw := (cw2 - 8) / 2
+		for k in 2:
+			var r := Rect2(px + k * (bw + 8), py, bw, 36); var on := cod_tab == k
+			rr(r, 10, SUN if on else "#22252a", null if on else LINE); t(["In gioco · " + str(G.code_count()) + "/20", "Dal vero · " + str(G.cv_trovati.size()) + "/" + str(G.CV.size())][k], r.get_center().x, r.get_center().y, "700 14px Rubik", "#111" if on else FG, 1, 1)
+			hit(r, func(_p) -> void: G.sfx("tick"); cod_tab = k; G.cv_msg = "")})
+	if cod_tab == 1: _codici_vero(righe, w, cw); return
 	for row in 10:
 		var hh := 0.0; var celle: Array = []
 		for col in 2:
@@ -619,7 +638,69 @@ func _codici() -> void:
 				for l in ce[4]: t(l, cx + 8, yy + 6, "11px Rubik", "#555" if on else MUTED, 0, 1); yy += 14
 				for l in ce[3]: t(l, cx + 8, yy + 6, "italic 11px Rubik", "#111" if on else "#8d8a82", 0, 1); yy += 14})
 	righe.append({h = 56.0, draw = func(px: float, py: float, cw2: float) -> void: bottone(Rect2(px, py + 8, cw2, 43), "Chiudi", func(_p) -> void: G.close_codes())})
-	scheda("codici", w, "Codici " + str(G.code_count()) + " / 20", righe)
+	scheda("codici", w, "Codici", righe)
+## Dal vero: il campo per scrivere il codice, poi le 10 caselle e il premio
+func _codici_vero(righe: Array, w: float, cw: float) -> void:
+	righe.append({h = 40.0, draw = func(px: float, py: float, cw2: float) -> void:
+		for i in a_capo("Hai trovato un QR di FURO per Ozieri? Scrivi qui il codice di 8 lettere.", "12px Rubik", cw2).size(): t(a_capo("Hai trovato un QR di FURO per Ozieri? Scrivi qui il codice di 8 lettere.", "12px Rubik", cw2)[i], px, py + 6 + i * 15, "12px Rubik", MUTED, 0, 1)})
+	righe.append({h = 54.0, draw = func(px: float, py: float, cw2: float) -> void:
+		var bw := 110.0
+		if G.cv_found.is_empty() and py + 4 > H * .04 + 40: _campo(Rect2(px, py + 4, cw2 - bw - 8, 42), "codice", "Codice", 12)
+		else: rr(Rect2(px, py + 4, cw2 - bw - 8, 42), 10, "#0e0f11", LINE)
+		bottone(Rect2(px + cw2 - bw, py + 4, bw, 42), "Sblocca", func(_p) -> void:
+			if G.cv_submit(nome_edit.text): nome_edit.text = "", true, "800 15px Rubik")})
+	if G.cv_msg != "":
+		righe.append({h = 24.0, draw = func(px: float, py: float, _cw: float) -> void: t(G.cv_msg, px, py + 8, "600 13px Rubik", "#7be38f" if G.cv_msg_ok else DANGER, 0, 1)})
+	var sel = G.ls_get(G.LS_CVPANDA, null)
+	var celle: Array = []
+	for i in G.CV.size(): celle.append(i)
+	celle.append(-1)  # il premio
+	for row in range(0, celle.size(), 2):
+		var cc: Array = celle.slice(row, row + 2); var hh := 0.0; var info: Array = []
+		for i: int in cc:
+			var on: bool = G.cv_all() if i < 0 else G.cv_trovati.has(i)
+			var c: Dictionary = G.CODVERO.premio if i < 0 else G.CV[i]
+			var tit: String = ("🏆 " + str(c.nome) if on else "🏆 Tutti e 10") if i < 0 else ("#" + str(i + 1) + (" · " + str(c.n) if on else ""))
+			var fl: Array = a_capo("«" + str(c.f) + "»" if on else ("Premio speciale: ???" if i < 0 else "Dal vero · ???"), "italic 11px Rubik", cw - 16)
+			var tl: Array = a_capo(tit, "800 12px Rubik", cw - 16)
+			var rw: Array = a_capo("🎁 " + str(c.r.nome), "11px Rubik", cw - 16) if on and i >= 0 else []
+			var bt := ""
+			if on and (i < 0 or c.r.tipo == "panda"): bt = "Sulla Panda" if ((sel is String and sel == "furo") if i < 0 else (sel != null and not sel is String and int(sel) == i)) else "Usa"
+			elif on and c.r.tipo == "coppola": bt = "Indossata" if G.player.look.get("cap") else "Indossa"
+			var ch := 14.0 + (tl.size() + fl.size() + rw.size()) * 14 + (34 if bt != "" else 0)
+			hh = maxf(hh, ch); info.append([i, on, tl, fl, rw, bt, c])
+		righe.append({h = hh + 7, draw = func(px: float, py: float, _cw: float) -> void:
+			for k in info.size():
+				var ce: Array = info[k]; var on: bool = ce[1]; var cx := px + k * (cw + 7)
+				rr(Rect2(cx, py, cw, hh), 10, "#f4f2ec" if on else "#22252a", SUN if ce[0] < 0 else ("#111" if on else LINE))
+				var yy := py + 7
+				for l in ce[2]: t(l, cx + 8, yy + 7, "800 12px Rubik", "#c0392b" if on else MUTED, 0, 1); yy += 14
+				for l in ce[3]: t(l, cx + 8, yy + 7, "italic 11px Rubik", "#111" if on else "#8d8a82", 0, 1); yy += 14
+				for l in ce[4]: t(l, cx + 8, yy + 7, "11px Rubik", "#555", 0, 1); yy += 14
+				if ce[5] != "":
+					var att: bool = ce[5] == "Sulla Panda" or ce[5] == "Indossata"; var br := Rect2(cx + 8, py + hh - 36, cw - 16, 28)
+					rr(br, 8, SUN if att else "#22252a", null if att else LINE); t(ce[5], br.get_center().x, br.get_center().y, "700 12px Rubik", "#111" if att else FG, 1, 1)
+					var i: int = ce[0]
+					hit(br, func(_p) -> void:
+						if i >= 0 and ce[6].r.tipo == "coppola": G.cv_coppola()
+						else: G.cv_usa_panda("furo" if i < 0 else i))})
+	righe.append({h = 56.0, draw = func(px: float, py: float, cw2: float) -> void: bottone(Rect2(px, py + 8, cw2, 43), "Chiudi", func(_p) -> void: G.close_codes())})
+	scheda("codici", w, "Codici", righe)
+func _cv_trovato() -> void:
+	_velo("rgba(8,8,8,.86)")
+	var r: Dictionary = G.cv_found; var w := minf(W * .9, 380.0); var righe: Array = []
+	var tit := "Codice non valido"; var lines: Array = []
+	if r.get("ok"):
+		var c: Dictionary = G.CV[r.i]; tit = "Codice già trovato" if r.get("old") else "Hai trovato un codice dal vero!"
+		lines = [["«" + str(c.f) + "»", "italic 14px Rubik", FG], ["🎁 " + str(c.r.nome), "700 14px Rubik", SUN], ["Codici dal vero: " + str(G.cv_trovati.size()) + " / " + str(G.CV.size()), "13px Rubik", MUTED]]
+		if G.cv_all() and not r.get("old"): lines.append(["🏆 Li hai trovati tutti: " + str(G.CODVERO.premio.nome) + "!", "700 14px Rubik", SUN])
+	else: lines = [[str(r.get("msg", "")), "13px Rubik", MUTED]]
+	for l in lines:
+		var ll: Array = a_capo(l[0], l[1], w - 36)
+		righe.append({h = ll.size() * 19.0 + 6, draw = func(px: float, py: float, _cw: float) -> void:
+			for k in ll.size(): t(ll[k], px, py + 9 + k * 19, l[1], l[2], 0, 1)})
+	righe.append({h = 56.0, draw = func(px: float, py: float, cw2: float) -> void: bottone(Rect2(px, py + 8, cw2, 43), "OK", func(_p) -> void: G.cv_close(), true)})
+	scheda("cvfound", w, "Codice", righe, tit)
 func _bus() -> void:
 	_velo("rgba(8,8,8,.86)")
 	var s: Dictionary = G.bus_open; var w := minf(W * .92, 420.0)
@@ -765,7 +846,7 @@ func _creatore() -> void:
 	righe.append({h = 70.0, draw = func(px: float, py: float, cw: float) -> void:
 		t("Nome", px, py + 8, "700 13px Rubik", MUTED, 0, 1)
 		var r := Rect2(px, py + 22, cw, 42)
-		_nome_vis = true; _nome_rect = r; nome_edit.position = r.position; nome_edit.size = r.size})
+		_campo(r, "nome", "Il tuo nome", 18)})
 	var riga_chips := func(lab: String, opts: Array, get_: Callable, set_: Callable) -> Dictionary:
 		var lines: Array = [[]]; var lw := 0.0; var maxw := w - 36 - 100
 		for o in opts:
