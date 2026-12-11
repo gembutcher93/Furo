@@ -14,6 +14,9 @@
  "collaborato_titolo": "Cumpanzos de traballu – Hanno collaborato",
  "collaborato": ["Claude – storia, personaggi e progetto", "Claude Code – programmazione"],
  "collaborato_nota": "(di Anthropic)",
+ "risorse": [
+  {"cosa": "Personaggi 3D e animazioni", "dicitura": "Quaternius – Universal Base Characters, Universal Animation Library 1 e 2 (quaternius.com)", "licenza": "CC0 1.0 – dominio pubblico. Vestiti, capelli e accessori ricavati dai corpi con uno script"}
+ ],
  "_musica": "Artisti della radio: un nome per riga, solo con il loro permesso (vedi docs/radio.md). Finché è vuota compare la riga 'musica_vuota'.",
  "musica": [],
  "musica_vuota": "Musica originale generata per FURO",

@@ -1,0 +1,416 @@
+{
+ "uomo": {
+  "nasconde": {
+   "v_maglietta": [
+    "pelle_petto",
+    "pelle_pancia",
+    "pelle_spalle"
+   ],
+   "v_maglia_calcio": [
+    "pelle_pancia",
+    "pelle_spalle"
+   ],
+   "v_felpa": [
+    "pelle_petto",
+    "pelle_pancia",
+    "pelle_spalle",
+    "pelle_braccia",
+    "pelle_avambracci"
+   ],
+   "v_camicia": [
+    "pelle_pancia",
+    "pelle_spalle",
+    "pelle_braccia",
+    "pelle_avambracci"
+   ],
+   "v_camicia_corta": [
+    "pelle_pancia",
+    "pelle_spalle"
+   ],
+   "v_giacca": [
+    "pelle_pancia",
+    "pelle_spalle",
+    "pelle_braccia",
+    "pelle_avambracci"
+   ],
+   "v_canotta": [
+    "pelle_pancia"
+   ],
+   "v_camice": [
+    "pelle_pancia",
+    "pelle_spalle",
+    "pelle_braccia",
+    "pelle_avambracci"
+   ],
+   "v_camice_falde": [],
+   "v_grembiule": [],
+   "v_divisa_spalline": [],
+   "v_divisa_distintivo": [],
+   "v_pantaloni": [
+    "pelle_bacino",
+    "pelle_cosce_su",
+    "pelle_cosce_giu",
+    "pelle_stinchi_su",
+    "pelle_stinchi_giu"
+   ],
+   "v_jeans": [
+    "pelle_bacino",
+    "pelle_cosce_su",
+    "pelle_cosce_giu",
+    "pelle_stinchi_su",
+    "pelle_stinchi_giu"
+   ],
+   "v_cargo": [
+    "pelle_bacino",
+    "pelle_cosce_su"
+   ],
+   "v_cargo_tasche": [],
+   "v_tuta": [
+    "pelle_bacino",
+    "pelle_cosce_su",
+    "pelle_cosce_giu",
+    "pelle_stinchi_su",
+    "pelle_stinchi_giu"
+   ],
+   "v_gonna": [],
+   "v_sotto_gonna": [
+    "pelle_bacino"
+   ],
+   "v_calzini_alti": [
+    "pelle_stinchi_giu"
+   ],
+   "v_calzini": [],
+   "v_scarpe_ginnastica": [
+    "pelle_piedi"
+   ],
+   "v_scarponcini": [
+    "pelle_piedi"
+   ],
+   "v_scarpe_eleganti": [
+    "pelle_piedi"
+   ],
+   "v_felpa_cappuccio": [],
+   "a_cappello_lana": [],
+   "a_cappello_visiera": [],
+   "a_coppola": [],
+   "a_cappello_visiera_v": [],
+   "a_coppola_v": [],
+   "a_occhiali_vista": [],
+   "a_occhiali_sole": [],
+   "a_occhiali_sole_lenti": [],
+   "a_occhiali_goccia": [],
+   "a_occhiali_goccia_lenti": [],
+   "a_dilatatori": []
+  },
+  "triangoli": {
+   "a_cappello_lana": 448,
+   "a_cappello_visiera": 396,
+   "a_cappello_visiera_v": 10,
+   "a_coppola": 346,
+   "a_coppola_v": 10,
+   "a_dilatatori": 48,
+   "a_occhiali_goccia": 516,
+   "a_occhiali_goccia_lenti": 40,
+   "a_occhiali_sole": 516,
+   "a_occhiali_sole_lenti": 40,
+   "a_occhiali_vista": 516,
+   "c_baffi": 428,
+   "c_baffi_1": 80,
+   "c_barba_corta": 1034,
+   "c_barba_corta_1": 80,
+   "c_basettoni": 996,
+   "c_basettoni_1": 80,
+   "c_capelli_caschetto": 3583,
+   "c_capelli_caschetto_1": 80,
+   "c_capelli_chignon": 3284,
+   "c_capelli_chignon_1": 80,
+   "c_capelli_coda": 2274,
+   "c_capelli_coda_1": 80,
+   "c_capelli_codino": 1589,
+   "c_capelli_codino_1": 80,
+   "c_capelli_corti": 830,
+   "c_capelli_corti_1": 80,
+   "c_capelli_cresta": 1404,
+   "c_capelli_cresta_1": 80,
+   "c_capelli_indietro": 872,
+   "c_capelli_indietro_1": 80,
+   "c_capelli_lunghi": 2906,
+   "c_capelli_lunghi_1": 80,
+   "c_capelli_rasati": 830,
+   "c_capelli_rasati_1": 80,
+   "c_capelli_riga": 1301,
+   "c_capelli_riga_1": 80,
+   "c_capelli_stempiati": 1669,
+   "c_capelli_stempiati_1": 80,
+   "c_capelli_treccine": 4970,
+   "c_capelli_treccine_1": 80,
+   "c_pizzetto": 306,
+   "c_sopracciglia": 984,
+   "occhi": 768,
+   "pelle_avambracci": 684,
+   "pelle_bacino": 688,
+   "pelle_braccia": 470,
+   "pelle_cosce_giu": 510,
+   "pelle_cosce_su": 232,
+   "pelle_mani": 3456,
+   "pelle_pancia": 380,
+   "pelle_petto": 864,
+   "pelle_piedi": 1416,
+   "pelle_spalle": 492,
+   "pelle_stinchi_giu": 796,
+   "pelle_stinchi_su": 672,
+   "pelle_testa": 3076,
+   "v_calzini": 768,
+   "v_calzini_alti": 1128,
+   "v_camice": 2916,
+   "v_camice_falde": 384,
+   "v_camicia": 2750,
+   "v_camicia_corta": 2018,
+   "v_canotta": 1318,
+   "v_cargo": 1226,
+   "v_cargo_tasche": 48,
+   "v_divisa_distintivo": 12,
+   "v_divisa_spalline": 24,
+   "v_felpa": 2850,
+   "v_felpa_cappuccio": 116,
+   "v_giacca": 2914,
+   "v_gonna": 384,
+   "v_grembiule": 224,
+   "v_jeans": 2204,
+   "v_maglia_calcio": 1952,
+   "v_maglietta": 1884,
+   "v_pantaloni": 2200,
+   "v_scarpe_eleganti": 1502,
+   "v_scarpe_ginnastica": 1552,
+   "v_scarponcini": 1704,
+   "v_sotto_gonna": 722,
+   "v_tuta": 2188
+  },
+  "misure": {
+   "altezza": 1.8100767135620117
+  }
+ },
+ "donna": {
+  "nasconde": {
+   "v_maglietta": [
+    "pelle_petto",
+    "pelle_pancia",
+    "pelle_spalle"
+   ],
+   "v_maglia_calcio": [
+    "pelle_pancia",
+    "pelle_spalle"
+   ],
+   "v_felpa": [
+    "pelle_petto",
+    "pelle_pancia",
+    "pelle_spalle",
+    "pelle_braccia",
+    "pelle_avambracci"
+   ],
+   "v_camicia": [
+    "pelle_pancia",
+    "pelle_spalle",
+    "pelle_braccia",
+    "pelle_avambracci"
+   ],
+   "v_camicia_corta": [
+    "pelle_pancia",
+    "pelle_spalle"
+   ],
+   "v_giacca": [
+    "pelle_pancia",
+    "pelle_spalle",
+    "pelle_braccia",
+    "pelle_avambracci"
+   ],
+   "v_canotta": [
+    "pelle_pancia"
+   ],
+   "v_camice": [
+    "pelle_pancia",
+    "pelle_spalle",
+    "pelle_braccia",
+    "pelle_avambracci"
+   ],
+   "v_camice_falde": [],
+   "v_grembiule": [],
+   "v_divisa_spalline": [],
+   "v_divisa_distintivo": [],
+   "v_pantaloni": [
+    "pelle_bacino",
+    "pelle_cosce_su",
+    "pelle_cosce_giu",
+    "pelle_stinchi_su",
+    "pelle_stinchi_giu"
+   ],
+   "v_jeans": [
+    "pelle_bacino",
+    "pelle_cosce_su",
+    "pelle_cosce_giu",
+    "pelle_stinchi_su",
+    "pelle_stinchi_giu"
+   ],
+   "v_cargo": [
+    "pelle_bacino",
+    "pelle_cosce_su"
+   ],
+   "v_cargo_tasche": [],
+   "v_tuta": [
+    "pelle_bacino",
+    "pelle_cosce_su",
+    "pelle_cosce_giu",
+    "pelle_stinchi_su",
+    "pelle_stinchi_giu"
+   ],
+   "v_gonna": [],
+   "v_sotto_gonna": [
+    "pelle_bacino"
+   ],
+   "v_calzini_alti": [
+    "pelle_stinchi_giu"
+   ],
+   "v_calzini": [],
+   "v_scarpe_ginnastica": [
+    "pelle_piedi"
+   ],
+   "v_scarponcini": [
+    "pelle_piedi"
+   ],
+   "v_scarpe_eleganti": [
+    "pelle_piedi"
+   ],
+   "v_felpa_cappuccio": [],
+   "a_cappello_lana": [],
+   "a_cappello_visiera": [],
+   "a_coppola": [],
+   "a_cappello_visiera_v": [],
+   "a_coppola_v": [],
+   "a_occhiali_vista": [],
+   "a_occhiali_sole": [],
+   "a_occhiali_sole_lenti": [],
+   "a_occhiali_goccia": [],
+   "a_occhiali_goccia_lenti": [],
+   "a_dilatatori": []
+  },
+  "triangoli": {
+   "a_cappello_lana": 492,
+   "a_cappello_visiera": 416,
+   "a_cappello_visiera_v": 10,
+   "a_coppola": 364,
+   "a_coppola_v": 10,
+   "a_dilatatori": 48,
+   "a_occhiali_goccia": 516,
+   "a_occhiali_goccia_lenti": 40,
+   "a_occhiali_sole": 516,
+   "a_occhiali_sole_lenti": 40,
+   "a_occhiali_vista": 516,
+   "c_baffi": 428,
+   "c_baffi_1": 80,
+   "c_barba_corta": 1034,
+   "c_barba_corta_1": 80,
+   "c_basettoni": 996,
+   "c_basettoni_1": 80,
+   "c_capelli_caschetto": 3583,
+   "c_capelli_caschetto_1": 80,
+   "c_capelli_chignon": 3284,
+   "c_capelli_chignon_1": 80,
+   "c_capelli_coda": 2274,
+   "c_capelli_coda_1": 80,
+   "c_capelli_codino": 1589,
+   "c_capelli_codino_1": 80,
+   "c_capelli_corti": 830,
+   "c_capelli_corti_1": 80,
+   "c_capelli_cresta": 1404,
+   "c_capelli_cresta_1": 80,
+   "c_capelli_indietro": 872,
+   "c_capelli_indietro_1": 80,
+   "c_capelli_lunghi": 2906,
+   "c_capelli_lunghi_1": 80,
+   "c_capelli_rasati": 830,
+   "c_capelli_rasati_1": 80,
+   "c_capelli_riga": 1301,
+   "c_capelli_riga_1": 80,
+   "c_capelli_stempiati": 1669,
+   "c_capelli_stempiati_1": 80,
+   "c_capelli_treccine": 4970,
+   "c_capelli_treccine_1": 80,
+   "c_pizzetto": 306,
+   "c_sopracciglia": 1480,
+   "occhi": 768,
+   "pelle_avambracci": 962,
+   "pelle_bacino": 774,
+   "pelle_braccia": 420,
+   "pelle_cosce_giu": 586,
+   "pelle_cosce_su": 250,
+   "pelle_mani": 3032,
+   "pelle_pancia": 390,
+   "pelle_petto": 1214,
+   "pelle_piedi": 1344,
+   "pelle_spalle": 684,
+   "pelle_stinchi_giu": 874,
+   "pelle_stinchi_su": 670,
+   "pelle_testa": 3146,
+   "v_calzini": 826,
+   "v_calzini_alti": 1202,
+   "v_camice": 3672,
+   "v_camice_falde": 384,
+   "v_camicia": 3520,
+   "v_camicia_corta": 2596,
+   "v_canotta": 1720,
+   "v_cargo": 1380,
+   "v_cargo_tasche": 48,
+   "v_divisa_distintivo": 12,
+   "v_divisa_spalline": 24,
+   "v_felpa": 3632,
+   "v_felpa_cappuccio": 116,
+   "v_giacca": 3626,
+   "v_gonna": 384,
+   "v_grembiule": 224,
+   "v_jeans": 2430,
+   "v_maglia_calcio": 2514,
+   "v_maglietta": 2516,
+   "v_pantaloni": 2418,
+   "v_scarpe_eleganti": 1464,
+   "v_scarpe_ginnastica": 1512,
+   "v_scarponcini": 1704,
+   "v_sotto_gonna": 796,
+   "v_tuta": 2400
+  },
+  "misure": {
+   "altezza": 1.7664152383804321
+  }
+ },
+ "animazioni": [
+  "accovacciato",
+  "balla",
+  "beve",
+  "braccia_conserte",
+  "cammina",
+  "colpito",
+  "colpito_testa",
+  "corre",
+  "diretto",
+  "fermo",
+  "gancio",
+  "guida",
+  "jab",
+  "morte",
+  "no",
+  "parla",
+  "porta",
+  "prende",
+  "rialzati",
+  "ripara",
+  "seduto",
+  "seduto_parla",
+  "si",
+  "si_alza",
+  "siede",
+  "spinge",
+  "spinto_via",
+  "sprint",
+  "telefono",
+  "tocca"
+ ]
+}

@@ -1,40 +1,74 @@
 {
-  "_leggimi": "Personaggi 3D a pezzi (G0.9). I pezzi sono le mesh di assets/personaggi/uomo.glb e donna.glb (tools/genera_personaggi.py). Una ricetta dice il corpo, i pezzi accesi e i colori dei posti della tavolozza (shaders/personaggio.gdshader). 'casuale' dà le scelte per i passanti; 'da_look' traduce l'aspetto 2D del pedone (stessi colori di people.js).",
-  "posti": ["pelle", "capelli", "maglia1", "maglia2", "pantaloni", "scarpe", "suola", "accessori", "calzini", "occhi", "labbra", "rasati", "cappello", "barba"],
-  "gembutcher": {
-    "corpo": "uomo",
-    "pezzi": ["corpo", "capelli_rasati", "barba_corta", "occhiali_vista", "dilatatori", "maglia_calcio", "cargo", "calzini_alti", "scarpe_ginnastica"],
-    "colori": {"pelle": "#d6a07c", "capelli": "#2a1c13", "barba": "#2f2016", "maglia1": "#f1eee6", "maglia2": "#6b1426", "pantaloni": "#1b1b1c", "scarpe": "#34322e", "suola": "#e9e4d8", "accessori": "#0c0c0c", "calzini": "#f3f2ee", "occhi": "#15110f", "labbra": "#a8665a", "cappello": "#1b1b1c"},
-    "stampa": "res://assets/personaggi/stampa_gem.png",
-    "tatuaggi": "res://assets/personaggi/tatuaggi_gem.png"
+  "_leggimi": "Personaggi 3D (G0.10). Corpi Quaternius 'Regular' (uomo/donna) con i pezzi di tools/genera_vestiti.py (assets/personaggi/uomo.glb, donna.glb, pezzi.json). Una ricetta dice il corpo, i pezzi accesi, i colori dei posti della tavolozza (shaders/personaggio.gdshader), la stampa della maglia e i tatuaggi (PNG sulla mappa UV del corpo, vedi docs/modelli-uv/). 'insieme': pezzi che si accendono con un altro. La pelle coperta dai vestiti si nasconde da sola (pezzi.json). 'casuale' dà le scelte per i passanti; 'da_look' traduce l'aspetto 2D del pedone (stessi colori di people.js).",
+  "posti": ["pelle", "capelli", "maglia1", "maglia2", "pantaloni", "scarpe", "suola", "accessori", "calzini", "cappello", "occhi", "bianco", "cuciture", "lenti", "metallo"],
+  "colori_base": {"pelle": "#d9a982", "capelli": "#2a1c13", "maglia1": "#f1eee6", "maglia2": "#6b1426", "pantaloni": "#2f3d5c", "scarpe": "#2a2a2a", "suola": "#e9e4d8",
+    "accessori": "#111111", "calzini": "#f2f2ee", "cappello": "#2a2a2a", "occhi": "#ffffff", "bianco": "#f4f4f2", "lenti": "#2b3a3a", "metallo": "#c9b26a"},
+  "insieme": {
+    "felpa": ["felpa_cappuccio"], "cargo": ["cargo_tasche"], "camice": ["camice_falde"], "gonna": ["sotto_gonna"],
+    "occhiali_sole": ["occhiali_sole_lenti"], "occhiali_goccia": ["occhiali_goccia_lenti"],
+    "cappello_visiera": ["cappello_visiera_v"], "coppola": ["coppola_v"],
+    "divisa": ["camicia_corta", "divisa_spalline", "divisa_distintivo"]
+  },
+  "personaggi": {
+    "gembutcher": {
+      "corpo": "uomo",
+      "pezzi": ["capelli_rasati", "barba_corta", "occhiali_vista", "dilatatori", "maglia_calcio", "cargo", "calzini_alti", "scarpe_ginnastica"],
+      "colori": {"pelle": "#d6a07c", "capelli": "#2a1c13", "maglia1": "#f1eee6", "maglia2": "#6b1426", "pantaloni": "#1b1b1c", "scarpe": "#34322e", "suola": "#e9e4d8",
+        "accessori": "#0c0c0c", "calzini": "#f3f2ee", "cuciture": "#141415"},
+      "stampa": "res://assets/personaggi/stampa_gem.png",
+      "tatuaggi": "res://assets/personaggi/tatuaggi_gem.png"
+    }
   },
   "casuale": {
-    "pelle": ["#f3d2b3", "#e6b893", "#cf9a6c", "#b07a4f", "#8a5a36", "#5e3b22"],
-    "capelli": ["#121010", "#3b2414", "#6b4325", "#a8753e", "#d8c08a", "#8c8c8c", "#7a1f1f"],
-    "vestiti": ["#1d1d1f", "#f2f0ea", "#b8312f", "#2c5aa0", "#2f7d4f", "#e0a526", "#6e4aa8", "#5a5048"],
-    "pantaloni": ["#24262b", "#2f3d5c", "#4a3f33", "#6b6b6b", "#1f3a2c"],
-    "scarpe": ["#1b1b1b", "#f0eee8", "#4a3524", "#2c3a5a", "#7a2a22"],
-    "uomo": {
-      "capelli": [["capelli_rasati", 5], ["capelli_ricci", 2], ["capelli_coda", 1], ["capelli_lunghi", 1], ["", 2]],
-      "barba": [["", 5], ["barba_corta", 4], ["barba_lunga", 1]],
-      "sopra": [["maglietta", 5], ["felpa", 3], ["camicia", 2], ["giubbotto", 2], ["canotta", 1], ["maglia_calcio", 1]],
-      "sotto": [["pantaloni", 6], ["cargo", 2], ["tuta", 2]]
+    "colori": {
+      "pelle": ["#f3d2b3", "#e6b893", "#d9a982", "#cf9a6c", "#b07a4f", "#8a5a36"],
+      "capelli": ["#121010", "#2a1c13", "#3b2414", "#6b4325", "#a8753e", "#d8c08a"],
+      "capelli_anziani": ["#8c8c8c", "#b5b5b0", "#d8d8d2", "#5e5a55", "#e8e6e0"],
+      "vestiti": ["#1d1d1f", "#f2f0ea", "#b8312f", "#2c5aa0", "#2f7d4f", "#e0a526", "#6e4aa8", "#5a5048", "#7a8a99", "#8c3b2a"],
+      "pantaloni": ["#24262b", "#2f3d5c", "#4a3f33", "#6b6b6b", "#1f3a2c", "#3b4a63"],
+      "scarpe": ["#1b1b1b", "#f0eee8", "#4a3524", "#2c3a5a", "#6b4a2e"],
+      "cappelli": ["#2a2a2a", "#4a3f33", "#5a5a5a", "#2c3346", "#6b5a45"]
+    },
+    "capelli": [["capelli_rasati", 3], ["capelli_riga", 3], ["capelli_indietro", 2], ["capelli_cresta", 1], ["capelli_codino", 1], ["capelli_treccine", 1]],
+    "barba": [["", 6], ["barba_corta", 4], ["baffi", 1], ["pizzetto", 1], ["basettoni", 1]],
+    "sopra": [["maglietta", 5], ["felpa", 3], ["camicia", 2], ["camicia_corta", 2], ["giacca", 2], ["canotta", 1], ["maglia_calcio", 1]],
+    "sotto": [["pantaloni", 5], ["jeans", 5], ["cargo", 2], ["tuta", 2]],
+    "cappello": [["", 12], ["coppola", 1], ["cappello_visiera", 2], ["cappello_lana", 1]],
+    "occhiali": [["", 10], ["occhiali_vista", 3], ["occhiali_sole", 2]],
+    "scarpe": [["scarpe_ginnastica", 6], ["scarpe_eleganti", 2], ["scarponcini", 2]],
+    "uomo": {},
+    "uomo_anziano": {
+      "capelli": [["capelli_stempiati", 5], ["capelli_indietro", 2], ["capelli_riga", 2], ["", 3]],
+      "barba": [["", 6], ["baffi", 3], ["barba_corta", 2]],
+      "sopra": [["camicia", 5], ["camicia_corta", 3], ["giacca", 4], ["maglietta", 1]],
+      "sotto": [["pantaloni", 8], ["jeans", 1]],
+      "cappello": [["", 5], ["coppola", 5], ["cappello_visiera", 1]],
+      "occhiali": [["", 4], ["occhiali_vista", 5], ["occhiali_sole", 1]],
+      "scarpe": [["scarpe_eleganti", 5], ["scarponcini", 3], ["scarpe_ginnastica", 1]]
     },
     "donna": {
-      "capelli": [["capelli_lunghi", 5], ["capelli_coda", 3], ["capelli_ricci", 2], ["capelli_rasati", 1]],
+      "capelli": [["capelli_lunghi", 5], ["capelli_coda", 3], ["capelli_caschetto", 3], ["capelli_chignon", 2], ["capelli_corti", 1]],
       "barba": [["", 1]],
-      "sopra": [["maglietta", 5], ["felpa", 3], ["camicia", 2], ["giubbotto", 2], ["canotta", 2]],
-      "sotto": [["pantaloni", 5], ["gonna", 3], ["tuta", 2], ["cargo", 1]]
+      "sopra": [["maglietta", 5], ["felpa", 3], ["camicia", 2], ["camicia_corta", 2], ["giacca", 2], ["canotta", 2]],
+      "sotto": [["pantaloni", 4], ["jeans", 5], ["gonna", 3], ["tuta", 2]],
+      "cappello": [["", 1]]
     },
-    "cappello": [["", 12], ["cappello_coppola", 2], ["cappello_visiera", 2], ["cappello_lana", 1]],
-    "occhiali": [["", 10], ["occhiali_vista", 3], ["occhiali_sole", 2]],
-    "scarpe_pezzo": [["scarpe_ginnastica", 6], ["scarpe_eleganti", 2], ["scarpe_stivali", 2]]
+    "donna_anziano": {
+      "capelli": [["capelli_caschetto", 4], ["capelli_chignon", 4], ["capelli_corti", 3]],
+      "barba": [["", 1]],
+      "sopra": [["camicia", 4], ["giacca", 4], ["camicia_corta", 2]],
+      "sotto": [["gonna", 5], ["pantaloni", 4]],
+      "cappello": [["", 1]],
+      "occhiali": [["", 4], ["occhiali_vista", 5]],
+      "scarpe": [["scarpe_eleganti", 6], ["scarpe_ginnastica", 2]]
+    }
   },
   "da_look": {
-    "capelli": {"rasato": "capelli_rasati", "sfumati": "capelli_rasati", "undercut": "capelli_rasati", "corti": "capelli_rasati", "cresta": "capelli_rasati", "tirati": "capelli_rasati",
-      "lunghiLisci": "capelli_lunghi", "lunghiMossi": "capelli_lunghi", "caschetto": "capelli_lunghi", "dreadlock": "capelli_lunghi",
-      "coda": "capelli_coda", "chignon": "capelli_coda", "raccolti": "capelli_coda", "ricci": "capelli_ricci", "afro": "capelli_ricci", "pelato": ""},
-    "sopra": {"maglietta": "maglietta", "felpa": "felpa", "camicia": "camicia", "giubbotto": "giubbotto", "cappotto": "giubbotto", "canotta": "canotta", "maglia": "maglia_calcio"},
-    "cappello": {"lana": "cappello_lana", "visiera": "cappello_visiera", "coppola": "cappello_coppola"}
+    "capelli": {"rasato": "capelli_rasati", "sfumati": "capelli_rasati", "undercut": "capelli_rasati", "corti": "capelli_riga", "cresta": "capelli_cresta", "tirati": "capelli_indietro",
+      "lunghiLisci": "capelli_lunghi", "lunghiMossi": "capelli_lunghi", "caschetto": "capelli_caschetto", "dreadlock": "capelli_treccine",
+      "coda": "capelli_coda", "chignon": "capelli_chignon", "raccolti": "capelli_chignon", "ricci": "capelli_corti", "afro": "capelli_corti", "pelato": ""},
+    "tutti_sopra": ["maglietta", "maglia_calcio", "felpa", "camicia", "giacca", "canotta"],
+    "sopra": {"maglietta": "maglietta", "felpa": "felpa", "camicia": "camicia", "giubbotto": "giacca", "cappotto": "giacca", "canotta": "canotta", "maglia": "maglia_calcio"},
+    "cappello": {"lana": "cappello_lana", "visiera": "cappello_visiera", "coppola": "coppola"}
   }
 }

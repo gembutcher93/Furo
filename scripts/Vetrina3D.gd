@@ -1,5 +1,5 @@
 extends SceneTree
-## Vetrina dei personaggi 3D (G0.9): foto di prova senza il gioco.
+## Vetrina dei personaggi 3D (G0.10): foto di prova senza il gioco.
 ##   C:\Godot\Godot.exe --path . --resolution 1600x900 --script res://scripts/Vetrina3D.gd -- --vetrina=fronte --foto=C:/.../x.png [--senza-contorno]
 ## --vetrina=fronte (GemButcher da vicino, davanti e di tre quarti) | pezzi (tutti i pezzi, uno per manichino) |
 ##   passanti (10 passanti a caso) | anim (fotogrammi di cammina, corre e pugno in --foto=cartella)
@@ -30,17 +30,23 @@ func _initialize() -> void:
 			cam.look_at_from_position(Vector3(0, 1.25, 3.4), Vector3(0, 1.0, 0)); cam.fov = 40
 		"pezzi":
 			var D: Dictionary = P3D.dati()
-			var pezzi := ["capelli_rasati", "capelli_lunghi", "capelli_coda", "capelli_ricci", "barba_corta", "barba_lunga", "cappello_coppola", "cappello_visiera", "cappello_lana",
-				"occhiali_vista", "occhiali_sole", "dilatatori", "maglietta", "maglia_calcio", "felpa", "camicia", "giubbotto", "canotta",
-				"pantaloni", "cargo", "gonna", "tuta", "calzini_alti", "scarpe_ginnastica", "scarpe_stivali", "scarpe_eleganti"]
+			var pezzi := ["capelli_rasati", "capelli_riga", "capelli_indietro", "capelli_stempiati", "capelli_cresta", "capelli_codino", "capelli_treccine",
+				"capelli_lunghi", "capelli_caschetto", "capelli_chignon", "capelli_coda", "capelli_corti", "barba_corta", "baffi", "basettoni", "pizzetto",
+				"coppola", "cappello_visiera", "cappello_lana", "occhiali_vista", "occhiali_sole", "occhiali_goccia", "dilatatori",
+				"maglietta", "maglia_calcio", "felpa", "camicia", "camicia_corta", "giacca", "canotta", "camice", "divisa", "grembiule",
+				"pantaloni", "jeans", "cargo", "tuta", "gonna", "calzini_alti", "scarpe_ginnastica", "scarponcini", "scarpe_eleganti"]
 			var col := {pelle = "#d9b08c", capelli = "#3b2414", maglia1 = "#2c5aa0", maglia2 = "#e0a526", pantaloni = "#4a3f33", scarpe = "#1b1b1b", suola = "#f0eee8", accessori = "#111", calzini = "#f2f2ee", cappello = "#b8312f"}
 			for i in pezzi.size():
-				var pz: Array = ["corpo", pezzi[i]]
-				if not pezzi[i].begins_with("capelli") and not pezzi[i].begins_with("cappello"): pz.append("capelli_rasati")
-				var donna: bool = pezzi[i] in ["gonna", "capelli_lunghi", "capelli_coda"]
-				_pers({corpo = "donna" if donna else "uomo", pezzi = pz, colori = col}, Vector3((i % 9 - 4) * .8, 0, int(i / 9) * 2.2), 0.0, cont)
-				_etichetta(pezzi[i], Vector3((i % 9 - 4) * .8, 2.05, int(i / 9) * 2.2))
-			cam.look_at_from_position(Vector3(0, 6, 9.2), Vector3(0, .6, 2.2)); cam.fov = 45
+				var pz: Array = [pezzi[i]]
+				if not pezzi[i].begins_with("capelli") and not pezzi[i].begins_with("cappello") and pezzi[i] != "coppola": pz.append("capelli_rasati")
+				var donna: bool = pezzi[i] in ["gonna", "capelli_lunghi", "capelli_coda", "capelli_caschetto", "capelli_chignon", "capelli_corti"]
+				_pers({corpo = "donna" if donna else "uomo", pezzi = pz, colori = col}, Vector3((i % 11 - 5) * .8, 0, int(i / 11) * 2.4), 0.0, cont)
+				_etichetta(pezzi[i], Vector3((i % 11 - 5) * .8, 2.05, int(i / 11) * 2.4))
+			cam.look_at_from_position(Vector3(0, 7.5, 12.5), Vector3(0, .6, 3.6)); cam.fov = 45
+		"nudo":
+			_pers({corpo = "uomo", pezzi = [], colori = {}}, Vector3(-.5, 0, 0), 0.0, cont)
+			_pers({corpo = "donna", pezzi = [], colori = {}}, Vector3(.5, 0, 0), 0.0, cont)
+			cam.look_at_from_position(Vector3(0, 1.25, 3.4), Vector3(0, 1.0, 0)); cam.fov = 40
 		"passanti":
 			for i in 10:
 				_pers(P3D.casuale(1000 + i * 7919), Vector3((i % 5 - 2) * .95, 0, int(i / 5) * 1.6), (i % 3 - 1) * .3, cont)
@@ -48,6 +54,13 @@ func _initialize() -> void:
 		"anim":
 			var p := _pers(P3D.gembutcher(), Vector3.ZERO, -.6, cont)
 			cam.look_at_from_position(Vector3(0, 1.6, 4), Vector3(0, .95, 0)); cam.fov = 38
+
+## --cam=x,y,z,tx,ty,tz sposta la camera (primi piani)
+func _cam() -> void:
+	if not args.has("cam"): return
+	var v: PackedFloat64Array = PackedFloat64Array(Array(args.cam.split(",")).map(func(x): return float(x)))
+	cam.look_at_from_position(Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5]))
+	if args.has("fov"): cam.fov = float(args.fov)
 
 func _pers(R: Dictionary, pos: Vector3, ang: float, cont: bool) -> Node3D:
 	var p: Node3D = P3D.new(); mondo.add_child(p); p.imposta(R); p.contorno(cont); p.position = pos; p.rotation.y = ang; gente.append(p); return p
@@ -60,12 +73,13 @@ func _process(dt: float) -> bool:
 	if args.get("vetrina") == "anim":
 		# 0–2 s cammina, 2–4 corre, 4–6 pugni; un fotogramma ogni 3 (20 al secondo)
 		var t := fot / 60.0; var p: Node3D = gente[0]
-		p.muovi(1.37 if t < 2 else (3.3 if t < 4 else 0.0))
+		p.muovi(1.2 if t < 2 else (4.5 if t < 4 else 0.0))
 		if t >= 4 and fot % 36 == 0: p.pugno()
 		if fot % 3 == 0 and shot != "": root.get_texture().get_image().save_png(shot.path_join("f%03d.png" % (fot / 3)))
 		if t > 6: quit()
 		return false
 	for p in gente: p.muovi(0.0)
+	if fot == 1: _cam()
 	if fot == 40:
 		if shot != "": root.get_texture().get_image().save_png(shot)
 		quit()

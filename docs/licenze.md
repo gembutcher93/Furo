@@ -1,0 +1,16 @@
+# Licenze delle risorse di terzi (G0.10)
+
+Tutto quello che il gioco usa e non abbiamo fatto noi. Le licenze originali stanno accanto ai file, in `assets/terzi/<autore>/<pacchetto>/License.txt`.
+I pacchetti interi (zip, progetti Unity/Unreal/Godot, file .blend) restano in `scaricati/` sul PC di Gem e **non vanno su git**.
+
+| Pacchetto | Autore | Licenza | Cosa usiamo | Dove |
+|---|---|---|---|---|
+| Universal Base Characters (Source) | Quaternius | CC0 1.0 | corpi Regular uomo e donna, capelli, barbe, sopracciglia, texture di pelle, occhi e capelli | `assets/terzi/quaternius/universal_base_characters/` (texture); i corpi sono dentro `assets/personaggi/uomo.glb` e `donna.glb` |
+| Universal Animation Library | Quaternius | CC0 1.0 | 20 animazioni (fermo, cammina, corsa, pugni, colpito, morte, seduto, spinge, guida, parla…) | dentro `assets/personaggi/animazioni.glb` |
+| Universal Animation Library 2 | Quaternius | CC0 1.0 | gancio, spinto via, rialzati, braccia conserte, telefono, no, sì, beve… | dentro `assets/personaggi/animazioni.glb` |
+
+CC0 vuol dire dominio pubblico: niente obbligo di citare, ma Quaternius sta comunque nei crediti (Impostazioni → Crediti → Risorse).
+
+Come si rifanno i file del gioco dai pacchetti: `docs/personaggi-3d.md`.
+
+Pacchetti scaricati e **non usati** (scelta di Gem): Modular Men/Women, Fantasy Races, Bestiary (stile vecchio a facce piatte e un altro scheletro).

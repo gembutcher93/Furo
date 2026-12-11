@@ -638,6 +638,10 @@ func _crediti() -> void:
 	h4.call(C.collaborato_titolo)
 	for n in C.collaborato: p.call(n, "15px Rubik", chiaro, 4.0)
 	p.call(C.collaborato_nota, "italic 15px Rubik", chiaro, 4.0)
+	h4.call("Risorse")
+	for f in C.get("risorse", []):
+		p.call(f.cosa, "700 15px Rubik", chiaro, 4.0); p.call(f.dicitura, "15px Rubik", chiaro, 4.0)
+		if f.get("licenza", "") != "": p.call(f.licenza, "12px Rubik", Color(chiaro, .6), 0.0)
 	h4.call("Musica")
 	for n in (C.musica if C.musica.size() else [C.musica_vuota]): p.call(n, "15px Rubik", chiaro, 4.0)
 	h4.call("Gioca e fai giocare"); p.call(C.link, "700 15px Rubik", chiaro, 4.0)

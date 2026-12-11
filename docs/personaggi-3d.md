@@ -1,73 +1,129 @@
-# Personaggi 3D (G0.9)
+# Personaggi 3D (G0.10)
 
-Fatti tutti in Blender 5.2 da uno script, **senza Meshy** e senza modelli scaricati.
+Corpi **Regular** (uomo e donna) dei *Universal Base Characters* di Quaternius, animazioni delle *Universal Animation Library* 1 e 2 (tutto CC0, vedi `docs/licenze.md`). Vestiti, scarpe, cappelli, occhiali e dilatatori li fa uno script di Blender a partire dal corpo. **Niente Meshy.**
 
 ## Come si rifanno
 
+I pacchetti scompattati stanno in `scaricati/estratti/` (fuori da git).
+
 ```
-"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b -P tools/genera_personaggi.py
-python tools/texture_personaggi.py          # stampa della maglia e tatuaggi di GemButcher
+"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b -P tools/genera_vestiti.py   # 1 minuto circa
+python tools/texture_personaggi.py                                                              # stampa, tatuaggi, mappe UV
 C:\Godot\Godot.exe --headless --path . --import
 ```
-Escono `assets/personaggi/uomo.glb` (1,75 m) e `donna.glb` (1,65 m): corpo da 1900–2000 triangoli, scheletro di 23 ossa con i nomi di Mixamo (`mixamorig:Hips`… in Godot `mixamorig_Hips`), quindi le animazioni di Mixamo si possono provare più avanti senza rifare niente.
+
+Escono:
+- `assets/personaggi/uomo.glb` (1,81 m) e `donna.glb` (1,77 m): scheletro di Quaternius (65 ossa, nomi tipo Unreal: `pelvis`, `spine_01`, `upperarm_l`…), 82 pezzi ciascuno;
+- `assets/personaggi/animazioni.glb`: 30 animazioni con i nomi del gioco;
+- `assets/personaggi/pezzi.json`: triangoli di ogni pezzo e i pezzi di pelle che ogni vestito nasconde;
+- `scaricati/uv_uomo.json` e `uv_donna.json`: servono solo a `texture_personaggi.py`.
+
+## Come sono fatti i vestiti
+
+1. Si copia la superficie del corpo nella zona del vestito: busto tra due altezze, braccia e gambe tra due punti lungo l'osso.
+2. Si taglia con piani dritti (orli puliti: maniche, pantaloncini, calzini, scollo a V).
+3. Si liscia, così i muscoli dipinti nel corpo non si vedono sotto la stoffa.
+4. Si gonfia verso fuori di 1–4 cm (di più dove la stoffa cade: fondo della maglia, gambe larghe dei cargo).
+
+I pesi dello scheletro restano quelli del corpo, quindi il vestito segue ogni movimento senza bucarlo. Niente spessore: il materiale si disegna dai due lati (con il Solidify il contorno da fumetto copriva il vestito). Sotto i vestiti si spengono i pezzi di pelle coperti: la pelle è divisa in 13 pezzi, da `pelle_testa` a `pelle_piedi`.
+
+Fatti a parte:
+- gonna e falde del camice: un tubo largo quanto il corpo a ogni altezza;
+- grembiule: una tela appoggiata davanti;
+- tasche dei cargo, spalline e distintivo della divisa;
+- cappuccio della felpa;
+- cappelli dalla forma della testa: berretto di lana, con visiera, coppola;
+- occhiali a bastoncini: da vista, da sole, a goccia grandi;
+- dilatatori neri nei lobi;
+- pizzetto: la barba corta tagliata al centro.
+
+Capelli, barba, baffi, basettoni e sopracciglia sono quelli di Quaternius, attaccati all'osso della testa.
 
 ## Pezzi
 
-Ogni pezzo è una mesh dello stesso scheletro, accesa o spenta dalla ricetta:
+- capelli: `capelli_rasati`, `capelli_riga`, `capelli_indietro`, `capelli_stempiati`, `capelli_cresta`, `capelli_codino`, `capelli_treccine`, `capelli_lunghi`, `capelli_caschetto`, `capelli_chignon`, `capelli_coda`, `capelli_corti`; calvo = nessuno
+- barba: `barba_corta`, `baffi`, `basettoni`, `pizzetto`
+- testa: `coppola`, `cappello_visiera`, `cappello_lana`, `occhiali_vista`, `occhiali_sole`, `occhiali_goccia`, `dilatatori`
+- sopra: `maglietta`, `maglia_calcio` (scollo a V), `felpa` (con cappuccio), `camicia`, `camicia_corta`, `giacca`, `canotta`, `camice` (medico, con le falde), `divisa` (guardia giurata: camicia corta, spalline, distintivo), `grembiule`
+- sotto: `pantaloni`, `jeans`, `cargo` (corti, con tasche), `tuta` (con la riga), `gonna`
+- piedi: `calzini`, `calzini_alti`, `scarpe_ginnastica`, `scarponcini`, `scarpe_eleganti`
 
-- corpo
-- capelli: `capelli_rasati` (corti coi lati rasati), `capelli_lunghi`, `capelli_coda`, `capelli_ricci`; calvo = nessuno
-- barba: `barba_corta`, `barba_lunga`
-- cappello: `cappello_coppola`, `cappello_visiera`, `cappello_lana`
-- occhiali: `occhiali_vista`, `occhiali_sole`; `dilatatori`
-- sopra: `maglietta`, `maglia_calcio` (scollo a V), `felpa`, `camicia`, `giubbotto`, `canotta`
-- sotto: `pantaloni`, `cargo`, `gonna`, `tuta`; `calzini_alti`
-- scarpe: `scarpe_ginnastica`, `scarpe_stivali`, `scarpe_eleganti`
+Niente marchi: su scarpe e vestiti non c'è nessun logo. `insieme` in `data/personaggi.json` accende i pezzi che vanno insieme (felpa e cappuccio, divisa e spalline…). I pezzi si cambiano anche mentre il personaggio si muove: `imposta(ricetta)`.
 
-Niente marchi: sulle scarpe e sulle maglie non c'è nessun logo.
+## Colori
 
-## Colori, stampa e tatuaggi
+Il colore del vertice dice il **posto** nella tavolozza (R = posto/16):
 
-Il colore del vertice dice il **posto** nella tavolozza (R = posto/16): pelle, capelli, maglia1, maglia2, pantaloni, scarpe, suola, accessori, calzini, cappello… Lo shader `shaders/personaggio.gdshader` (luce a gradini) prende il colore da `tav[16]`, quindi una ricetta cambia tutti i colori senza nuove texture. Dove G > 0,5 va la **stampa** (texture sul petto), sulla pelle i **tatuaggi** (texture con alfa). Coordinate: u = 0,5 + x, v = altezza/1,8.
+| posto | | posto | |
+|---|---|---|---|
+| 0 | pelle | 8 | calzini |
+| 1 | capelli | 9 | cappello |
+| 2 | maglia1 | 10 | occhi |
+| 3 | maglia2 | 11 | bianco |
+| 4 | pantaloni | 12 | cuciture |
+| 5 | scarpe | 13 | lenti |
+| 6 | suola | 14 | metallo |
+| 7 | accessori | | |
 
-`shaders/personaggio_contorno.gdshader`: contorno fumetto (spinge i vertici lungo la normale, spessore costante in pixel). Impostazioni → Grafica → "Contorno fumetto" (`furo_contorno`, acceso).
+Lo shader `shaders/personaggio.gdshader` (luce a gradini) prende il colore da `tav[16]`:
+- la pelle usa la texture di Quaternius tinta col colore della ricetta (tiene faccia, labbra e dettagli);
+- i capelli usano la texture dei capelli tinta;
+- gli occhi usano la texture degli occhi.
 
-## Ricette (`data/personaggi.json`)
+Il canale G = 1 segna dove va la **stampa**.
 
-- `gembutcher`: capelli rasati ai lati, barba corta, occhiali neri grandi, dilatatori neri, maglia da calcio bianca e bordeaux con disegno rosso **inventato** (rombo sardo, coltelli incrociati, "07014"), cargo nero corto, calzini bianchi alti, scarpe scure senza marchio, tatuaggi scuri sulle braccia e una gamba.
-- `casuale`: pesi per uomo/donna, colori di pelle, capelli, vestiti; probabilità di cappello e occhiali.
-- `da_look`: traduce il `look` dei pedoni del 2D (camicia, capelli, pelle) nei pezzi 3D, così un passante ha in 3D gli stessi colori che ha in 2D.
+## Stampa e tatuaggi: le mappe UV
 
-## Animazioni
+Vestiti e pelle hanno **le UV del corpo**, quindi stampa e tatuaggi si disegnano sulla stessa mappa 2048×2048. Le mappe piatte per disegnare (trasparenti, con contorni e nomi delle zone) sono in `docs/modelli-uv/`:
+- `pelle_uomo.png`, `pelle_donna.png`: per i tatuaggi;
+- `maglietta.png`, `maglia_a_V.png`, `felpa.png`, `pantaloncini_cargo.png`: per le stampe.
 
-Fatte in Blender a 24 fps: `idle`, `cammina`, `corre`, `pugno`, `colpito`, `a_terra`, `sali_auto`, `scendi_auto`.
-In Godot (`scripts/Personaggio3D.gd`) un AnimationTree: BlendSpace1D idle/cammina/corre con la velocità vera (1,37 m/s cammina, 3,3 corre: la velocità del giro si adatta, i piedi non scivolano), poi a terra (Transition) e i colpi una volta sola (OneShot con dissolvenza).
+"Sinistro" e "destro" sono del personaggio. Le isole del retro della maglia sono capovolte: va bene così.
 
-## Nel gioco
+- `assets/personaggi/stampa_gem.png`: la maglia di GemButcher ritagliata dal disegno `docs/riferimenti/personaggi/gembutcher-fronte.jpg`, davanti e dietro (il dietro si legge da dietro, non a specchio). Le maniche bordeaux sono il colore `maglia2`.
+- `assets/personaggi/tatuaggi_gem.png`: **provvisori**, linee nere pulite:
+  - manica intera sull'avambraccio sinistro;
+  - motivi sparsi sul braccio destro;
+  - un mandala sul ginocchio destro.
 
-Con la città 3D accesa (`scripts/Citta3D.gd`, `_personaggi`):
-- il giocatore è GemButcher 3D; sale e scende dall'auto con l'animazione;
-- i **12 passanti più vicini** in vista sono in 3D (aspetto dal loro look 2D); gli altri restano disegnati in 2D sul suolo;
-- quelli oltre 28 m: niente contorno e animazione a 10 Hz;
-- le persone in 3D non si disegnano in 2D (`G.nascosti_3d`);
-- scala 1,8: le persone del 2D sono larghe 1,5 m, e a misura vera dalla camera alta non si leggevano;
-- 2D, collisioni e fisica non cambiano: il 3D legge solo posizione, angolo, attacco, dolore e KO.
+### Come rimettere i disegni veri di Gem
 
-Pannello di debug: "personaggi 3D N", "GemButcher a caso" (non si salva), "GemButcher vero".
+1. Apri `docs/modelli-uv/pelle_uomo.png` (o la mappa della maglia) come livello sotto, in un programma con i livelli (Procreate, Photoshop, Krita…), a 2048×2048.
+2. Disegna i tatuaggi in nero (o a colori) su un livello trasparente sopra le zone giuste. Il livello della mappa poi va nascosto.
+3. Esporta solo il tuo livello come PNG trasparente 2048×2048 e salvalo **con lo stesso nome**: `assets/personaggi/tatuaggi_gem.png` (o `stampa_gem.png`).
+4. Riapri il gioco: Godot lo reimporta da solo. Non serve toccare il codice.
+
+Attenzione: se rigiri `python tools/texture_personaggi.py`, i due PNG vengono riscritti con quelli provvisori. Dopo aver messo i tuoi, quello script non va più girato (oppure togli le due righe che li scrivono).
+
+## Animazioni (`scripts/Personaggio3D.gd`)
+
+AnimationTree con passaggi morbidi:
+- fermo / cammina / corre in un BlendSpace1D sincronizzato. La velocità dei piedi è uguale a quella vera: passo 0,97 m/s e corsa 5,36 m/s, misurati dal root motion delle versioni `_RM`.
+- pose ferme (`posa(nome)`): parla, braccia conserte, telefono, seduto, seduto che parla, guida, accovacciato, ripara, spinge, balla, no.
+- pugni in combinazione jab → diretto → gancio, se arrivano entro 0,9 s;
+- colpito (petto o testa);
+- a terra (morte) e rialzati;
+- gesti una volta (`azione(nome)`): tocca, prende, sì, beve…
+
+Nel pacchetto non c'è "salire in auto": il personaggio allunga la mano alla portiera e la città 3D fa la dissolvenza.
+
+Solo rotazioni, più la posizione del bacino: le stesse animazioni vanno bene su uomo e donna.
+
+## Distanza (LOD)
+
+Godot fa da solo i livelli di dettaglio all'importazione.
+- Vicino (un personaggio alto 70 pixel): circa 5,3 mila triangoli.
+- Oltre 28 m dal giocatore (`lontano()`):
+  - niente contorno;
+  - animazione a 10 Hz;
+  - `lod_bias` 0,1;
+  - spenti occhi, sopracciglia e accessori piccoli.
+
+  Risultato: circa 2,3 mila triangoli. Sotto non scende, perché i bordi tra i pezzi di pelle bloccano la semplificazione.
+- Al massimo 12 passanti in 3D (i personaggi fissi e quelli delle missioni non contano).
 
 ## Vetrina
 
 ```
-C:\Godot\Godot.exe --path . --resolution 1600x900 --script res://scripts/Vetrina3D.gd -- --vetrina=fronte|pezzi|passanti|anim --foto=PERCORSO [--senza-contorno]
+C:\Godot\Godot.exe --path . --resolution 1600x900 --script res://scripts/Vetrina3D.gd -- --vetrina=fronte|nudo|pezzi|passanti|anim --foto=C:/.../x.png [--senza-contorno] [--cam=x,y,z,tx,ty,tz] [--fov=40]
 ```
-(`--foto`, non `--shot`: quello lo prende DebugShot.) Foto in `docs/prova09/`.
-
-## Misure sul PC (GTX 1060, piazza Garibaldi, 1920×864)
-
-| | fps | update + render | GPU | draw call | triangoli |
-|---|---|---|---|---|---|
-| 2D | 45 | 6,0 + 8,4 ms | 0,8 ms | 177 | 34 mila |
-| 3D a piedi | 40 | 7,8 + 7,5 ms | 1,9 ms | 148 | 173 mila |
-| 3D in auto | 34 | 10,4 + 6,0 ms | 1,8 ms | 325 | 155 mila |
-
-Città 3D con i personaggi: 0,5 ms a piedi, 0,8 in auto. Durante le misure sul PC c'erano anche Firefox, VS Code e altro, e i numeri cambiano parecchio da una prova all'altra (il 2D è andato da 32 a 46 fps): pesa il gioco 2D (update e `r_mezzo`), non il 3D. Il sintetizzatore dell'ambiente è passato da 2 a 0,7–1 ms (un campione su quattro).
