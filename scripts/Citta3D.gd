@@ -44,6 +44,7 @@ var modelli := {}   # tabella data/modelli3d.json (modelli veri che sostituiscon
 var veri := {}      # nome -> scala, per gli oggetti che usano un modello vero (con i suoi materiali)
 var tetto_osp := -1.0  # quota del tetto dell'ospedale (eliporto), dal blocco che lo costruisce
 var veliv := {}        # E -> Node3D (elicotteri e aerei)
+var dbg_manichino := false  # G0.9: il manichino della G0.8 solo dal pannello di debug
 
 func _ready() -> void:
 	process_priority = 10  # dopo Main: la camera segue la posizione di questo fotogramma
@@ -871,7 +872,7 @@ func _crea_manichino() -> void:
 
 func _muovi_manichino(dt: float) -> void:
 	var p = G.player
-	if p.in_car: manichino.visible = false; _man.pos = Vector3.ZERO; return
+	if p.in_car or not dbg_manichino: manichino.visible = false; _man.pos = Vector3.ZERO; return
 	manichino.visible = true
 	# un passo dietro e a destra del giocatore
 	var dx := cos(p.a); var dy := sin(p.a)

@@ -161,6 +161,14 @@ func _versione() -> void:
 	var pr := Rect2(ins.x + 10, H - ins.w - 30 - righe.size() * 15 - 10, 230, righe.size() * 15 + 10)
 	rr(pr, 8, "rgba(0,0,0,.7)")
 	for i in righe.size(): t(righe[i], pr.position.x + 8, pr.position.y + 5 + i * 15 + 7, "600 11px Rubik", "#7be38f", 0, 1)
+	_debug_tasti(Vector2(pr.position.x, pr.position.y - 6))
+## tasti del pannello di debug (dal basso verso l'alto, sopra il pannello)
+func _debug_tasti(p: Vector2) -> void:
+	if not G.c3d: return
+	var L := [["Manichino 3D: " + ("sì" if G.c3d.dbg_manichino else "no"), func(_q) -> void: G.c3d.dbg_manichino = not G.c3d.dbg_manichino]]
+	for i in L.size():
+		var r := Rect2(p.x, p.y - (i + 1) * 30, 230, 26)
+		rr(r, 8, "rgba(0,0,0,.7)", "#7be38f"); t(L[i][0], r.get_center().x, r.get_center().y, "700 11px Rubik", "#7be38f", 1, 1); hit(r, L[i][1])
 
 func _campiona() -> void:
 	var ora := Time.get_ticks_msec()
