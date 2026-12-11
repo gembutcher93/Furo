@@ -1,4 +1,4 @@
-extends "res://scripts/g/gf_interni.gd"
+extends "res://scripts/g/gg_stazione.gd"
 ## carlo.js (0.30): Carlo al bar Taras, sotto i portici. Persona vera, amico di Gem e d'accordo: in chiave affettuosa.
 ## Sempre un bicchiere di troppo e ci prova con tutti: battute simpatiche, mai volgari (battute.json → carlo).
 ## La barra dell'alcol sale piano da sola e di colpo quando gli parli; piena = crolla sul tavolo, poi si risveglia.

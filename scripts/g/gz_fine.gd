@@ -28,6 +28,9 @@ func debug_moduli(a: Dictionary) -> void:
 				var pr: Array = gen_check(I) if PL else I.probs
 				if pr.size(): bad += 1; print("INTERNO ", p.n, " (", I.kind, "): ", pr)
 			print("INTERNI: %d generati, %d con problemi, %d ms" % [n, bad, Time.get_ticks_msec() - t0])
+		"stazione":  # missione 1 al passo 2, dentro la stazione, verso il deposito bagagli
+			go_step(2); player.x = pStaz.x; player.y = pStaz.y; cam_x = player.x; cam_y = player.y
+			dopo_timer(2.0, func() -> void: enter_door({kind = "poi", p = pStaz}); player.x = 200; player.y = 150)
 		"hangar", "ballo":
 			for p in POIS:
 				if p.get("custom", "") == "hangar": enter_door({kind = "poi", p = p}); break

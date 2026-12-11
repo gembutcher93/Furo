@@ -12,7 +12,7 @@ const IKM := 1.7
 const IWALL := 7.0
 const IDOOR := 28.0
 const GEN_SKIP := ["pizzeria", "cardinale", "gelateria", "centrale"]
-const GEN_REQ := {bar = ["bancone", "bottiglie"], farmacia = ["vetrinaBanco", "scaffale", "croce", "espositore"], forno = ["vetrinaBanco"], tabacchi = ["vetrinaBanco", "scaffale"], ristorante = ["tavolo", "cassa"],
+var GEN_REQ := {bar = ["bancone", "bottiglie"], farmacia = ["vetrinaBanco", "scaffale", "croce", "espositore"], forno = ["vetrinaBanco"], tabacchi = ["vetrinaBanco", "scaffale"], ristorante = ["tavolo", "cassa"],
 	ufficio = ["sportello", "scrivania"], funebre = ["scrivania", "poltrona"], armeria = ["vetrinaBanco", "rastrelliera"], abiti = ["scaffale", "cassa", "stender"], scarpe = ["scaffale", "cassa", "tavoloScarpe"],
 	market = ["gondola", "cassa"], ferramenta = ["scaffale", "cassa"], fioraio = ["vasoFiori", "cassa"], parrucchiere = ["poltrona", "specchio", "cassa"], negozio = ["scaffale", "cassa"]}
 var GEN_BANCO := ["bancone", "vetrinaBanco", "cassa", "sportello"]
@@ -798,6 +798,16 @@ func _poly_path(g: Ctx, poly: Array) -> void:
 	g.begin_path()
 	for q: Vector2 in poly: g.line_to(q.x, q.y)
 	g.close_path()
+## contorno spesso ritagliato alla stanza (il canvas ritaglia i pixel, Ctx solo la linea di centro): una fascia piena per lato
+## (che si ritaglia bene) e un disco per angolo (giunti tondi)
+func _band(g: Ctx, poly: Array, w: float, col: Variant, giunti := true) -> void:
+	g.fill_style = col; var n := poly.size()
+	for i in n:
+		var a: Vector2 = poly[i]; var b: Vector2 = poly[(i + 1) % n]; var d := b - a
+		if d.length() < .01: continue
+		var o := Vector2(-d.y, d.x).normalized() * (w / 2)
+		g.begin_path(); g.move_to(a.x + o.x, a.y + o.y); g.line_to(b.x + o.x, b.y + o.y); g.line_to(b.x - o.x, b.y - o.y); g.line_to(a.x - o.x, a.y - o.y); g.close_path(); g.fill()
+		if giunti: g.circle(a.x, a.y, w / 2)
 func paint_interior(g: Ctx, I: Dictionary) -> void:
 	var R := Rnd.new(int(I.w * 31 + I.h * 17)); var PAD := 14.0; var poly: Array = I.poly
 	g.fill_style = "#0d0e10"; g.fill_rect(-4000, -4000, I.w + 8000, I.h + 8000)
@@ -824,10 +834,10 @@ func paint_interior(g: Ctx, I: Dictionary) -> void:
 		gr.add_color_stop(0, "rgba(255,230,180,.07)" if L.size() > 3 and L[3] else ("rgba(255,190,110,.2)" if I.get("calm") else "rgba(255,225,160,.16)")); gr.add_color_stop(1, "rgba(255,225,160,0)"); g.fill_style = gr; g.fill_rect(L[0] - r, L[1] - r, 2 * r, 2 * r)
 	g.composite("source-over")
 	# ombra dei muri sul pavimento (luce da in alto a sinistra)
-	g.join("round"); g.stroke_style = "rgba(0,0,0,.22)"; g.line_width = IWALL * 2 + 8; g.save(); g.translate(2.5, 3.5); _poly_path(g, poly); g.stroke(); g.restore(); g.restore()
+	g.save(); g.translate(2.5, 3.5); _band(g, poly, IWALL * 2 + 8, "rgba(0,0,0,.22)", false); g.restore(); g.restore()
 	# muri spessi: fuori il bordo scuro, dentro l'intonaco; muri interni
-	g.save(); _poly_path(g, poly); g.clip(); g.stroke_style = Ctx.shade(I.pareti, -.25); g.line_width = IWALL * 2 + 2; _poly_path(g, poly); g.stroke(); g.stroke_style = I.pareti; g.line_width = IWALL * 2 - 1.5; g.stroke(); g.restore()
-	g.stroke_style = "rgba(30,22,16,.9)"; g.line_width = 1.6; _poly_path(g, poly); g.stroke(); g.join("miter")
+	g.save(); _poly_path(g, poly); g.clip(); _band(g, poly, IWALL * 2 + 2, Ctx.shade(I.pareti, -.25)); _band(g, poly, IWALL * 2 - 1.5, I.pareti); g.restore()
+	g.join("round"); g.stroke_style = "rgba(30,22,16,.9)"; g.line_width = 1.6; _poly_path(g, poly); g.stroke(); g.join("miter")
 	g.save(); _poly_path(g, poly); g.clip()
 	for w in I.walls: g.fill_style = "rgba(0,0,0,.25)"; g.fill_rect(w[0] + 2, w[1] + 3, w[2], w[3])
 	for w in I.walls: g.fill_style = I.pareti; g.fill_rect(w[0], w[1], w[2], w[3]); g.stroke_style = Ctx.shade(I.pareti, -.3); g.line_width = .6; g.stroke_rect(w[0], w[1], w[2], w[3])

@@ -200,6 +200,8 @@ func _m1(n: int) -> void:
 func go_step(n: int) -> void:
 	M1_step = n; _m1(n)
 	if n != 3 and n != 4: write_save()
+## dove scatta lo scontro della missione 1 (0.29: nel deposito bagagli della stazione, vedi gg_stazione)
+func m1_arrivato() -> bool: return Vector2(player.x - STATION_YARD.x, player.y - STATION_YARD.y).length() < 420
 func spawn_fight() -> void:
 	foes.clear(); var c := free_spot_near(STATION_YARD.x + 25, STATION_YARD.y + 10); crate = {x = c.x, y = c.y}
 	for i in 3:
@@ -218,7 +220,7 @@ func story_update(dt: float) -> void:
 			["tu", "Tutto qui? Vado e torno."], ["gem", "Aspetta. Prendi questa. Non si sa mai, di questi tempi."],
 			["narr", "Hai ricevuto la LEPPA. Tocca COLPISCI per usarla."], ["gem", "Prendi una macchina, a piedi non arrivi più. Esci dalla porta in basso."]],
 			func() -> void: player.weapon = 1; add_item("leppa"); go_step(2))
-	if M1_step == 2 and near.call(STATION_YARD, 420):
+	if M1_step == 2 and m1_arrivato():
 		spawn_fight(); go_step(3)
 		say([["corvo", "Ehi tu! Quel pacco non è roba tua.", "arrabbiato"], ["tu", "È di un amico. Me lo prendo e me ne vado."],
 			["corvo", "Il tuo amico tatuatore ha già fatto abbastanza casino. Su Corvu manda i saluti.", "arrabbiato"]])
