@@ -41,6 +41,8 @@ func _process(dt: float) -> void:
 	if not G.loaded or G.tele == null or G.dyn.is_empty(): return
 	if not G._map_pronta and not _args.has("boot"): return  # come sul telefono: la mappa piccola si dipinge dietro intro e menu
 	_frame += 1
+	if _args.has("missione") and G.dlg_open and _frame % 3 == 0: G.next_line()  # salta i dialoghi
+	if _args.has("missione") and _frame % 60 == 0: print("MISSIONE f%d QST=%s SIDE=%s" % [_frame, G.QST.id if G.QST else "-", (G.SIDE.t + " · " + G.SIDE.text) if G.SIDE else "-"])
 	if _frame == 2:
 		_avvio = Time.get_ticks_msec()
 		_prepara()
@@ -96,6 +98,7 @@ func _prepara() -> void:
 	G.debug_prepara(_args)
 	if _args.has("citta3d"): G.citta3d = int(_args.citta3d)  # 1 giorno, 2 tramonto (non si salva)
 	if _args.has("impost"): get_tree().root.get_node("Main/HUD/Hud").impost_open = true
+	if _args.has("missione"): _missione(_args.missione)
 	if _args.get("fai", "") == "crediti": var h = get_tree().root.get_node("Main/HUD/Hud"); h.cr_open = true; h.cr_auto = true; h.cr_t0 = Time.get_ticks_msec()
 	if _args.has("pannello"):  # come 5 tocchi sulla versione
 		var hud = get_tree().root.get_node("Main/HUD/Hud")
@@ -134,3 +137,16 @@ func _picco() -> void:
 	var out := []
 	for k in ks.slice(0, 4): out.append("%s %.1f" % [k, d[k] / 1000.0])
 	print("PICCO fotogramma %d: update+render %.1f ms · %s" % [_frame, u / 1000.0, ", ".join(out)])
+
+## --missione=furgone|consegnas|magasinu|imbriagos|consolle: prova veloce delle secondarie della G0.9 (missione 1 data per fatta)
+func _missione(id: String) -> void:
+	G.M1_step = maxi(G.M1_step, 6)
+	match id:
+		"furgone", "consegnas", "magasinu":
+			G.sq_fatte.vicky_visto = 1
+			for k in G.OSC_IDS:
+				if k == id: break
+				G.sq_fatte[k] = 1
+			G.talk_vicky()
+		"imbriagos": G.sq_fatte.origas = 1; G.start_imbriagos()
+		"consolle": G.talk_luciennn()
