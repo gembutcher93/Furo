@@ -1,11 +1,14 @@
 {
   "_leggimi": "Città 3D (G0.8): quale modello vero usare per ogni oggetto. 'file' è un glTF in assets/modelli/ (alleggerito con tools/alleggerisci_modelli.py: metri, pivot al centro della base, asse lungo su +X). Vuoto o file mancante = modello generato in codice da scripts/Citta3D.gd. 'scala' (facoltativa) moltiplica la misura del modello.",
   "albero": {
-    "file": "",
+    "file": "res://assets/modelli/albero.glb",
+    "scala": 1.4,
+    "kit": "Stylized Nature MegaKit (Quaternius, CC0): CommonTree_1, 1200 triangoli",
     "note": "chioma di raggio 1 m, alto circa 2 m: il gioco lo scala con il raggio della chioma"
   },
   "cespuglio": {
-    "file": "",
+    "file": "res://assets/modelli/cespuglio.glb",
+    "kit": "Stylized Nature MegaKit (Quaternius, CC0): Bush_Common, 600 triangoli",
     "note": "circa 1 m"
   },
   "lampione": {

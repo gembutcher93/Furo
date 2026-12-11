@@ -17,3 +17,10 @@ I modelli veri usano i loro materiali (niente colori per istanza). Un modello pe
 
 Budget indicativi per il GT2 Pro: alberi 800–1500 triangoli, lampioni e panchine 200–500, auto 2000–4000, personaggi 5000–8000;
 texture 512 per gli oggetti piccoli, 1024 per auto e personaggi.
+
+## G0.10: dai kit di Quaternius
+
+- `albero.glb`: Stylized Nature MegaKit, CommonTree_1 (6265 → 1200 triangoli, texture 512, alto 2,6 m, scala 1,4 nella tabella).
+- `cespuglio.glb`: Stylized Nature MegaKit, Bush_Common (900 → 600 triangoli, 1 m).
+- Lampioni, panchine, cassonetti, pozzi e fontane **non** ci sono nelle versioni Standard dei kit Downtown City e Medieval Village:
+  restano quelli generati. Il catalogo di tutti i pezzi è in `docs/catalogo/` (tavole) e `data/catalogo_pezzi.json`.

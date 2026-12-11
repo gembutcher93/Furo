@@ -8,6 +8,9 @@ I pacchetti interi (zip, progetti Unity/Unreal/Godot, file .blend) restano in `s
 | Universal Base Characters (Source) | Quaternius | CC0 1.0 | corpi Regular uomo e donna, capelli, barbe, sopracciglia, texture di pelle, occhi e capelli | `assets/terzi/quaternius/universal_base_characters/` (texture); i corpi sono dentro `assets/personaggi/uomo.glb` e `donna.glb` |
 | Universal Animation Library | Quaternius | CC0 1.0 | 20 animazioni (fermo, cammina, corsa, pugni, colpito, morte, seduto, spinge, guida, parla…) | dentro `assets/personaggi/animazioni.glb` |
 | Universal Animation Library 2 | Quaternius | CC0 1.0 | gancio, spinto via, rialzati, braccia conserte, telefono, no, sì, beve… | dentro `assets/personaggi/animazioni.glb` |
+| Stylized Nature MegaKit | Quaternius | CC0 1.0 | albero (CommonTree_1) e cespuglio (Bush_Common) della città 3D, alleggeriti | `assets/modelli/albero.glb`, `cespuglio.glb` con le loro texture |
+
+Catalogo di tutti i pezzi dei kit (anche quelli non usati, gli stile vecchio e quelli che stonano): `data/catalogo_pezzi.json`, tavole in `docs/catalogo/`.
 
 CC0 vuol dire dominio pubblico: niente obbligo di citare, ma Quaternius sta comunque nei crediti (Impostazioni → Crediti → Risorse).
 
