@@ -865,6 +865,7 @@ func _velivoli() -> void:
 		if not visti.has(o): (veliv[o] as Node).queue_free(); veliv.erase(o)
 
 # ------------------------------------------------------------------ personaggi 3D
+func contorno_on() -> bool: return bool(G.ls_get("furo_contorno", true)) and not "--senza-contorno" in OS.get_cmdline_user_args()
 func contorno(on: bool) -> void:
 	if gem: gem.contorno(on)
 	for p in passanti.values(): p.contorno(on)
@@ -878,7 +879,7 @@ func gem_vero() -> void:
 func _nuovo() -> Node3D:
 	var p: Node3D = _pool.pop_back() if _pool.size() else P3D.new()
 	if not p.get_parent(): add_child(p)
-	p.visible = true; p.scale = Vector3.ONE * PERS_SCALA; p.scala = PERS_SCALA; p.contorno(bool(G.ls_get("furo_contorno", true)))
+	p.visible = true; p.scale = Vector3.ONE * PERS_SCALA; p.scala = PERS_SCALA; p.contorno(contorno_on())
 	return p
 func _libera(o) -> void:
 	var p: Node3D = passanti[o]; p.visible = false; _pool.append(p); passanti.erase(o); _stato.erase(o); G.nascosti_3d.erase(o)
@@ -899,7 +900,7 @@ func _personaggi(dt: float) -> void:
 	var pl = G.player
 	if not gem:
 		gem = P3D.new(); add_child(gem); gem.scale = Vector3.ONE * PERS_SCALA; gem.scala = PERS_SCALA
-		gem.con_contorno = bool(G.ls_get("furo_contorno", true))
+		gem.con_contorno = contorno_on()
 		if gem_ricetta.is_empty(): gem_ricetta = P3D.gembutcher()
 		gem.imposta(gem_ricetta)
 	# GemButcher: sale e scende dall'auto con l'animazione, poi sparisce dentro

@@ -36,6 +36,7 @@ var _aw := [0.0, 0.0, 0.0, 0.0]; var _ae := [0.0, 0.0, 0.0]
 var mus: AudioStreamPlayer
 var mus_st := ""; var mus_vol := 0.0; var mus_t := 0.0; var _mus_lp: AudioEffectLowPassFilter
 
+var _amb_s := 0.0
 func _ready() -> void:
 	var g := AudioStreamGenerator.new(); g.mix_rate = RATE; g.buffer_length = 0.12
 	stream = g; volume_db = 0.0
@@ -84,6 +85,10 @@ func drone(on: bool) -> void:
 	else: drone_target = 0.0; drone_vel = drone_g / 1.5 if drone_g > 0 else 1.0
 
 func _process(_dt: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_genera()
+	G.pp["audio"] = G.pp.get("audio", 0) + Time.get_ticks_usec() - t0  # nel profilo di DebugShot
+func _genera() -> void:
 	if not _pb: return
 	var n := _pb.get_frames_available()
 	if n <= 0: return
@@ -127,19 +132,23 @@ func _process(_dt: float) -> void:
 			s += _lpb[1] * i_bord
 			var lk2 := 1.0 - exp(-TAU * i_lp / RATE)
 			_lpm += (s - _lpm) * lk2; s = _lpm * canali.m
-		if amb.wind > .0003 or amb.wind_t > 0 or amb.hum > .0003 or amb.hum_t > 0 or amb.eng > .0003 or amb.eng_t > 0:
-			amb.wind += (amb.wind_t - amb.wind) * dt / .8; amb.hum += (amb.hum_t - amb.hum) * dt; amb.eng += (amb.eng_t - amb.eng) * dt / .15
+		# ambiente un campione su 4 (vento, brusio e motore sono suoni bassi: a 5,5 kHz bastano, e costano un quarto)
+		if i & 3 == 0 and (amb.wind > .0003 or amb.wind_t > 0 or amb.hum > .0003 or amb.hum_t > 0 or amb.eng > .0003 or amb.eng_t > 0):
+			var d4 := dt * 4; var r4 := RATE / 4
+			amb.wind += (amb.wind_t - amb.wind) * d4 / .8; amb.hum += (amb.hum_t - amb.hum) * d4; amb.eng += (amb.eng_t - amb.eng) * d4 / .15
 			var x0 := randf() * 2 - 1
-			var kw := 1.0 - exp(-TAU * amb.wind_f / RATE)
+			var kw := 1.0 - exp(-TAU * amb.wind_f / r4)
 			_aw[0] += (x0 - _aw[0]) * kw; _aw[1] += (_aw[0] - _aw[1]) * kw  # vento: passa-basso
-			var kh := 1.0 - exp(-TAU * 220.0 / RATE)
+			var kh := 1.0 - exp(-TAU * 220.0 / r4)
 			_aw[2] += (x0 - _aw[2]) * kh; _aw[3] += (_aw[2] - _aw[3]) * kh * .5  # brusio: passa-banda alla buona
 			var e := 0.0
 			if amb.eng > .0003:
-				_ae[0] = fmod(_ae[0] + amb.f1 * dt, 1.0); _ae[1] = fmod(_ae[1] + amb.f2 * dt, 1.0)
-				var ke := 1.0 - exp(-TAU * amb.efl / RATE)
+				_ae[0] = fmod(_ae[0] + amb.f1 * d4, 1.0); _ae[1] = fmod(_ae[1] + amb.f2 * d4, 1.0)
+				var ke := 1.0 - exp(-TAU * amb.efl / r4)
 				_ae[2] += ((2 * _ae[0] - 1) + (1.0 if _ae[1] < .5 else -1.0) - _ae[2]) * ke; e = _ae[2] * amb.eng
-			s += (_aw[1] * 2.5 * amb.wind + (_aw[2] - _aw[3]) * 3 * amb.hum + e) * canali.s
+			_amb_s = (_aw[1] * 2.5 * amb.wind + (_aw[2] - _aw[3]) * 3 * amb.hum + e) * canali.s
+		elif i & 3 == 0: _amb_s = 0.0
+		s += _amb_s
 		buf[i] = Vector2(s, s)
 	var morte: Array = []
 	for v in voci:

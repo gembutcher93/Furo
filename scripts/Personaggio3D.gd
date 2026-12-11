@@ -78,6 +78,7 @@ func _albero() -> void:
 	at = AnimationTree.new(); radice.add_child(at)
 	at.add_animation_library("", ap.get_animation_library(""))
 	at.root_node = NodePath(".."); at.tree_root = bt; at.active = true
+	at.set("parameters/stato/transition_request", "piedi")
 	ap.active = false
 
 ## v in m al secondo (già divisa per la scala del personaggio fuori); chiamare ogni fotogramma

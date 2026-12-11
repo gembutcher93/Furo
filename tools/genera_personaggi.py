@@ -375,7 +375,7 @@ def posa(arm, f, R, hips=V(0, 0, 0)):
 def braccia_giu(R, a=1.0):  # dalla posa ad A più vicine ai fianchi
     R.setdefault('LeftArm', (0, 0, 0)); R.setdefault('RightArm', (0, 0, 0))
     for L, s in LATI:
-        x, y, z = R[L + 'Arm']; R[L + 'Arm'] = (x, y - 14 * s * a, z)
+        x, y, z = R[L + 'Arm']; R[L + 'Arm'] = (x, y + 14 * s * a, z)
 
 def azione(arm, nome, frames, fn):
     act = bpy.data.actions.new(nome); act.use_fake_user = True
@@ -404,13 +404,13 @@ def idle(t):
     braccia_giu(R); return R, V(0, 0, .004 * math.sin(ph) - .004)
 
 def guardia(a):
-    return {'RightArm': (-55 * a, 0, -20 * a), 'RightForeArm': (-120 * a, 0, 0), 'LeftArm': (-50 * a, 0, 20 * a), 'LeftForeArm': (-115 * a, 0, 0)}
+    return {'RightArm': (-40 * a, -32 * a, 0), 'RightForeArm': (-100 * a, 0, 0), 'LeftArm': (-38 * a, 32 * a, 0), 'LeftForeArm': (-100 * a, 0, 0)}
 def pugno(t):
     # su (0–0,3), colpo (0,3–0,5), torna (0,5–1)
     a = min(1, t / .3) if t < .5 else max(0, 1 - (t - .5) / .5)
     p = 0 if t < .3 else (min(1, (t - .3) / .2) if t < .5 else max(0, 1 - (t - .5) / .35))
     R = guardia(a)
-    R['RightArm'] = (-55 * a - 30 * p, 0, -20 * a + 12 * p); R['RightForeArm'] = (-120 * a * (1 - p), 0, 0)
+    R['RightArm'] = (-40 * a - 48 * p, -32 * a + 8 * p, 0); R['RightForeArm'] = (-100 * a * (1 - p), 0, 0)
     R['Spine2'] = (0, 0, 18 * p); R['Hips'] = (0, 0, 8 * p); R['LeftUpLeg'] = (-10 * a, 0, 0); R['LeftLeg'] = (10 * a, 0, 0)
     braccia_giu(R, 1 - a); return R, V(0, 0, -.02 * a)
 def colpito(t):
