@@ -715,6 +715,8 @@ static var bungee: FontFile
 
 ## font della web app: "600 26px Rubik, sans-serif", "160px Bungee, Impact"
 func font(spec: String) -> void:
+	_spec = spec
+	if registra: return  # nel thread il font non si apre: il testo si disegna dopo (testi_riproduci)
 	var k: Array = _fonts.get(spec, [])
 	if k.is_empty():
 		var w := 400
@@ -749,8 +751,18 @@ func measure_text(s: String) -> float:
 	var px := maxi(1, int(round(_font_size)))
 	return _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * _font_size / px
 
+## in modo registra il testo si tiene da parte (il font va disegnato dal thread principale): testi_riproduci() dopo riproduci()
+var testi: Array = []
+var _spec := ""
+func testi_riproduci() -> void:
+	var t0 := t
+	for e in testi:
+		font(e[0]); text_align = e[1]; text_baseline = e[2]; fill_style = e[3]; t = e[4]; global_alpha = 1.0; fill_text(e[5], e[6], e[7])
+	t = t0; testi.clear()
 func fill_text(s: String, x: float, y: float) -> void:
-	if registra: push_error("Ctx: fill_text in modo registra"); return
+	if registra:
+		var cc: Color = _fill if _fill is Color else Color.WHITE
+		cc.a *= global_alpha; testi.append([_spec, text_align, text_baseline, cc, t, s, x, y]); return
 	if _font == null: font("10px Rubik")
 	var c: Color = _fill if _fill is Color else Color.WHITE
 	c.a *= global_alpha
@@ -820,21 +832,24 @@ class Grad:
 		var tx: Texture2D = _tex.get(k)
 		_tex_m.unlock()
 		if tx: return tx
-		var img: Image
+		# texture native di Godot (prima pixel per pixel in GDScript: ~10 ms per ogni sfumatura tonda nuova).
+		# Radiale: quadrato di 4·r1 per lato, t = distanza dal centro in raggi r1 (fill_to a 1/4 del lato); la sfumatura parte a r0/r1.
+		# Lineare: la striscia copre t da -2 a 3. Le tappe si spostano di conseguenza; prima e dopo l'ultima tappa il colore resta fermo.
+		var gr := Gradient.new(); var rr := r0 / maxf(r1, 0.0001) if radial else 0.0
+		var offs := PackedFloat32Array(); var cols := PackedColorArray()
+		for s in stops:
+			var o: float = clampf(s[0], 0.0, 1.0)
+			offs.append(rr + o * (1.0 - rr) if radial else (o + 2.0) / 5.0); cols.append(s[1])
+		if offs.is_empty(): offs.append(0.0); cols.append(Color(0, 0, 0, 0))
+		gr.offsets = offs; gr.colors = cols
+		var tex: Texture2D
 		if radial:
-			var N := 128
-			img = Image.create(N, N, false, Image.FORMAT_RGBA8)
-			var rr := r0 / maxf(r1, 0.0001)
-			for j in N:
-				for i in N:
-					var d := Vector2((i + 0.5) / N - 0.5, (j + 0.5) / N - 0.5).length() * 4.0  # in raggi r1 (il quadrato copre 2·r1 per lato)
-					img.set_pixel(i, j, color_at((d - rr) / maxf(1.0 - rr, 0.0001)))
+			var g2 := GradientTexture2D.new(); g2.gradient = gr; g2.width = 128; g2.height = 128; g2.fill = GradientTexture2D.FILL_RADIAL
+			g2.fill_from = Vector2(0.5, 0.5); g2.fill_to = Vector2(0.75, 0.5); tex = g2
 		else:
-			var N := 1024
-			img = Image.create(N, 1, false, Image.FORMAT_RGBA8)
-			for i in N: img.set_pixel(i, 0, color_at((i + 0.5) / N * 5.0 - 2.0))
+			var g1 := GradientTexture1D.new(); g1.gradient = gr; g1.width = 1024; tex = g1
 		var ct := CanvasTexture.new()
-		ct.diffuse_texture = ImageTexture.create_from_image(img)
+		ct.diffuse_texture = tex
 		ct.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		ct.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
 		_tex_m.lock(); _tex[k] = ct; _tex_m.unlock()

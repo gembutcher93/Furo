@@ -1,4 +1,4 @@
-extends "res://scripts/g/gf_carlo.gd"
+extends "res://scripts/g/gh_carlo.gd"
 ## Ultimo anello della catena dei moduli: è l'autoload G.
 
 ## --fai per fotografare i pannelli (prove in verticale): pausa, mappa, codici, fine, zaino, parole, negozio
@@ -16,8 +16,18 @@ func debug_moduli(a: Dictionary) -> void:
 		"fumo": fumo_start(); NT.fumo = 120.0; NT.hallT = .2
 		"carlo":
 			for p in POIS:
-				if p.get("n", "") == "Taras": p.door = door_of(p); player.x = p.x; player.y = p.y; enter_door({kind = "poi", p = p}); break
-			dopo_timer(1.0, func() -> void: if INT and INT.get("carlo"): player.x = INT.carlo.x; player.y = INT.carlo.y + 26; talk_carlo())
+				if p.get("n", "") == "Taras": p.door = door_of(p); player.x = p.x; player.y = p.y; cam_x = p.x; cam_y = p.y; dopo_timer(4.0, func() -> void: enter_door({kind = "poi", p = p})); break
+			dopo_timer(5.0, func() -> void: if INT and INT.get("carlo"): player.x = INT.carlo.x; player.y = INT.carlo.y + 26; talk_carlo())
+		"interni":  # come tools/interni-tutti.mjs del web: genera tutti gli interni e stampa i problemi trovati dal controllo
+			var n := 0; var bad := 0; var t0 := Time.get_ticks_msec()
+			for p in POIS:
+				if not enterable(p): continue
+				var old := {name = p.n, svc = []}; var k := shop_kind(p); var cu: String = p.get("custom", "")
+				if GEN_SKIP.has(k) or cu != "": continue
+				var PL = PIANTE.get(p.n); var I := planned_interior(p, old, PL) if PL else gen_interior(p, old); n += 1
+				var pr: Array = gen_check(I) if PL else I.probs
+				if pr.size(): bad += 1; print("INTERNO ", p.n, " (", I.kind, "): ", pr)
+			print("INTERNI: %d generati, %d con problemi, %d ms" % [n, bad, Time.get_ticks_msec() - t0])
 		"hangar", "ballo":
 			for p in POIS:
 				if p.get("custom", "") == "hangar": enter_door({kind = "poi", p = p}); break

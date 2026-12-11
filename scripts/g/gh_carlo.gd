@@ -1,4 +1,4 @@
-extends "res://scripts/g/ge_cantaro.gd"
+extends "res://scripts/g/gf_interni.gd"
 ## carlo.js (0.30): Carlo al bar Taras, sotto i portici. Persona vera, amico di Gem e d'accordo: in chiave affettuosa.
 ## Sempre un bicchiere di troppo e ci prova con tutti: battute simpatiche, mai volgari (battute.json → carlo).
 ## La barra dell'alcol sale piano da sola e di colpo quando gli parli; piena = crolla sul tavolo, poi si risveglia.
@@ -7,8 +7,6 @@ extends "res://scripts/g/ge_cantaro.gd"
 var CARLO_LOOK := {sex = "m", skin = 1, hairHex = "#9a7550", hs = "corti", top = "giubbotto", shirtHex = "#d42a2a", trim = "#1f2a7a", pantsHex = "#1f2a7a", width = 1.05}
 var CARLO := {alc = 35.0, sleep = 0.0, bub = "", bubT = 0.0, next = 2.0}
 
-func int_free_on(I: Dictionary, x: float, y: float, r: float) -> bool:
-	var s = INT; INT = I; var ok := int_free(x, y, r); INT = s; return ok
 ## nel bar Taras: in mezzo alla sala, dove c'è posto per ballare
 func make_shop_interior(p: Dictionary) -> Dictionary:
 	var I := super(p)
