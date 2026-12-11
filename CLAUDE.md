@@ -88,7 +88,7 @@ Impostazioni dell'editor (Export → Android): JDK `C:/Program Files/Eclipse Ado
 C:\Godot\Godot.exe --headless --path . --export-debug Android build/furo-debug.apk
 C:\Godot\Godot.exe --headless --path . --export-debug "Android Compatibility" build/furo-debug-compat.apk
 ```
-Versione 0.9.0 (code 9). `include_filter` comprende `data/quote.bin` e `data/ombre.rilievo` (non sono risorse importate). L'APK pesa circa 39 MB (`data.json` 5,4 MB, quote 1,9, ombre 2,9, il resto è soprattutto il motore).
+Versione 0.9.0 (code 9). `include_filter` comprende `data/quote.bin` e `data/ombre.rilievo` (non sono risorse importate). L'APK pesa circa 42 MB (musica 2,5 MB, personaggi 0,6, `data.json` 5,4 MB, quote 1,9, ombre 2,9, il resto è soprattutto il motore).
 
 ## Prestazioni (misurate)
 
