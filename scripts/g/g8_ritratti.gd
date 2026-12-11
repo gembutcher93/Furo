@@ -368,4 +368,10 @@ func debug_moduli2(a: Dictionary) -> void:
 	if a.get("fai", "") == "dialogo":
 		say([["rai", "Ciao {nome}! Qui alla sbarra si passa solo col sorriso.", "ride"], ["gem", "Andiamo, che è tardi."]])
 func debug_moduli3(a: Dictionary) -> void:
-	if a.get("fai", "") == "ospedale": enter_interior(H0, {x = OSP_DOOR.x, y = OSP_DOOR.y + 30}); cam_x = INT.w / 2; cam_z = minf(W / (INT.w + 60), H / 170) * user_zoom
+	if a.get("fai", "") == "ospedale":  # --piano=0..3, 4 = tetto
+		var I: Dictionary = [H0, H1, H2, H3, ROOF][clampi(int(a.get("piano", "0")), 0, 4)]
+		enter_interior(I, {x = OSP_DOOR.x, y = OSP_DOOR.y + 30}); cam_x = INT.w / 2; cam_z = minf(W / (INT.w + 60), H / 170) * user_zoom
+	if a.get("fai", "") == "entra":  # G0.10: entra dalla porta più vicina (con --at davanti a un edificio)
+		var d = near_door()
+		if d: enter_door(d)
+		else: print("DebugShot: nessuna porta vicina")

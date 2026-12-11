@@ -394,6 +394,7 @@ var _ic: Ctx
 var _int_chiave = null
 
 func render() -> void:
+	persone_3d.clear()
 	for c: Ctx in [xi, xi2, xi3]: RenderingServer.canvas_item_clear(c.item); c.reset()
 	if not INT and _int_chiave != null: _int_fissi_via()
 	super()
@@ -407,7 +408,8 @@ func render_interior() -> void:
 	if _int_chiave != chiave:
 		_int_fissi_via(); _int_chiave = chiave
 		for c: Ctx in [_ia, _ib, _ic]: c.oversample = xi.oversample
-		_int_a(_ia, I); _ia.flush(); _int_b(_ib, I); _ib.flush(); _int_c(_ic, I); _ic.flush()
+		_int_a(_ia, I); _ia.flush(); _int_b(_ib, I); _ib.flush()
+		if not vista3d.has_area(): _int_c(_ic, I); _ic.flush()  # i nomi dei mobili solo in 2D (in 3D finirebbero sui muri)
 	var x := xi; var d: Dictionary = I.door
 	draw_interior_extras(x, I)
 	if I.get("garage"): draw_garage(x, I)
@@ -480,7 +482,7 @@ func _int_persone(x: Ctx, I: Dictionary) -> void:
 	if I.get("cars"):
 		for c in I.cars: draw_car(x, c)
 	if player.in_car: draw_car(x, player.in_car)
-	else:
+	elif not nascosti_3d.has(player):  # G0.10: con gli interni 3D il giocatore è GemButcher 3D
 		x.save(); x.translate(player.x, player.y); x.rotate(player.a); draw_person(x, player.look, {walk = player.walk, atk = player.atk, weapon = player.weapon, a = player.a}); x.restore()
 ## fisso: nomi dei mobili
 func _int_c(x: Ctx, I: Dictionary) -> void:

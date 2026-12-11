@@ -91,6 +91,7 @@ func _ready() -> void:
 	M.tetto = ShaderMaterial.new(); M.tetto.shader = load("res://shaders/c3d_tetto.gdshader")
 	M.colore = ShaderMaterial.new(); M.colore.shader = load("res://shaders/c3d_colore.gdshader")
 	M.lucido = ShaderMaterial.new(); M.lucido.shader = M.colore.shader; M.lucido.set_shader_parameter("lucido", 1.0)
+	M.sud = ShaderMaterial.new(); M.sud.shader = M.colore.shader; M.sud.set_shader_parameter("opaco", 0.3)  # muro verso la camera negli interni
 	vignetta = MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(1, 1); vignetta.mesh = qm
 	var mv := ShaderMaterial.new(); mv.shader = load("res://shaders/c3d_vignetta.gdshader"); vignetta.material_override = mv
 	vignetta.extra_cull_margin = 16384.0; vignetta.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -118,6 +119,8 @@ func _accendi(on: bool) -> void:
 		for f in fissi: f.p.visible = false; _pool.append(f.p)
 		fissi.clear()
 		if gem: gem.visible = false
+		_int_di = null
+		if in_int: _esci_stanza()
 	if not on: G.ombre_cambiate()
 	if on: _luce()
 
@@ -128,21 +131,23 @@ func _process(dt: float) -> void:
 func _lavora(dt: float) -> void:
 	_raccogli()
 	var coperto: bool = G.intro_on() or (G.menu_aperto and not G.started)
-	var on: bool = G.citta3d > 0 and G.loaded and not G.dyn.is_empty() and not coperto and not G.INT
+	var on: bool = G.citta3d > 0 and G.loaded and not G.dyn.is_empty() and not coperto and not (G.INT and G.INT.get("garage", false))
 	if on != attiva: _accendi(on)
 	if not attiva: return
-	if sera != (G.citta3d == 2): _luce()
+	_stanza()
+	if sera != (G.citta3d == 2) and not in_int: _luce()
 	for z in G.Z_SOLO_2D: (G.slot[z] as Node2D).visible = false  # mondo_visibile() li riaccende uscendo dagli interni
 	_camera()
-	_blocchi()
-	_auto()
-	_velivoli()
-	_muovi_manichino(dt)
+	if not in_int:
+		_blocchi()
+		_auto()
+		_velivoli()
+		_muovi_manichino(dt)
 	_personaggi(dt)
-	_portici()
+	if not in_int: _portici()
 	var o = G.player.in_car if G.player.in_car else G.player
-	var testa := _p3(o.x, o.y, 1.2)
-	for k in ["facciata", "tetto", "colore", "lucido"]:
+	var testa := _pp(o.x, o.y, 1.2)
+	for k in ["facciata", "tetto", "colore", "lucido", "sud"]:
 		var m: ShaderMaterial = M[k]
 		m.set_shader_parameter("occhio", cam.global_position); m.set_shader_parameter("bersaglio", testa); m.set_shader_parameter("buco_on", 1.0)
 	for p in portici:
@@ -179,7 +184,7 @@ func _camera() -> void:
 	# stessa scala del 2D sul bersaglio: il lato corto dello schermo copre gli stessi metri
 	var corto := minf(G.W, G.H) / (G.cam_z * G.camera_scala()) / G.PXM
 	var d := corto / 2.0 / tan(deg_to_rad(fov) / 2.0)
-	var T := _p3(G.cam_x, G.cam_y)
+	var T := _pp(G.cam_x, G.cam_y)
 	var i := deg_to_rad(incl)
 	cam.near = maxf(0.5, d * 0.08); cam.far = d * 5.0
 	cam.position = T + Vector3(0, cos(i), sin(i)) * d
@@ -206,7 +211,7 @@ func _camera() -> void:
 	if sz.x / sz.y < asp: sz.x = sz.y * asp
 	else: sz.y = sz.x / asp
 	a = cen - sz / 2
-	var rp := Rect2((a + O) * G.PXM, sz * G.PXM)  # px del gioco
+	var rp := Rect2((a + (Vector2.ZERO if in_int else O)) * G.PXM, sz * G.PXM)  # px del gioco (negli interni il 3D non ha l'origine della città)
 	rect_vista = rp
 	var s := vista.size.x / rp.size.x
 	vista.canvas_transform = Transform2D(Vector2(s, 0), Vector2(0, s), -rp.position * s)
@@ -919,7 +924,7 @@ func _anima(p: Node3D, o, dt: float, lont: bool) -> void:
 	p.a_terra(o.state == "ko" or o.state == "dead" or o.lying or o.hp <= 0)
 	p.muovi(st.v)
 	st.x = o.x; st.y = o.y; st.atk = o.atk; st.hurt = o.hurt; _stato[o] = st
-	p.position = _p3(o.x, o.y); p.rotation.y = PI / 2 - o.a
+	p.position = _pp(o.x, o.y); p.rotation.y = PI / 2 - o.a
 	p.lontano(lont)
 	if lont: p.avanza_lontano(dt)
 func _personaggi(dt: float) -> void:
@@ -943,7 +948,7 @@ func _personaggi(dt: float) -> void:
 	n_pers = 1 if gem.visible else 0
 	# passanti: i più vicini dentro la vista, al massimo PERS_MAX
 	var vis := rect_vista.grow(60.0); var c: Array = []
-	for o in G.peds:
+	for o in ([] if in_int else G.peds):
 		if vis.has_point(Vector2(o.x, o.y)): c.append([Vector2(o.x - pl.x, o.y - pl.y).length_squared(), o])
 	c.sort_custom(func(a, b): return a[0] < b[0])
 	var tenuti := {}
@@ -988,10 +993,13 @@ func _fissi(dt: float) -> void:
 		var atk: float = o.get("atk", 0.0)
 		if atk > f.atk + .01: p.pugno()
 		f.atk = atk
+		var steso: bool = o.get("lying", false)
+		p.a_terra(steso)
 		if f.nome != "" and G.dlg_open and G.dlg_who == f.nome: p.posa("parla")  # parla e guarda il giocatore (il 2D lo gira già)
 		elif f.nome != "" and f.v < .15: p.posa(P3D.dati().personaggi[f.nome].get("posa", ""))
+		elif o.get("sit", false): p.posa("seduto")
 		p.muovi(f.v)
-		p.position = _p3(pos.x, pos.y); p.rotation.y = PI / 2 - e[1]
+		p.position = _pp(pos.x, pos.y, .55 if steso else 0.0); p.rotation.y = PI / 2 - e[1]
 		var lont := Vector2(pos.x - pl.x, pos.y - pl.y).length() / G.PXM > PERS_LONTANO
 		p.lontano(lont)
 		if lont: p.avanza_lontano(dt)
@@ -1043,3 +1051,145 @@ func _muovi_manichino(dt: float) -> void:
 		(_man["anca%d" % s] as Node3D).rotation = Vector3(0, 0, -sw * s)
 	manichino.position = _man.pos
 	manichino.rotation = Vector3(0, -_man.ang, 0)
+
+# ------------------------------------------------------------------ interni 3D (G0.10 parte 5)
+## Dentro un edificio il 3D resta acceso (non nel garage): il pavimento è il disegno 2D dell'interno (stesso `vista`), sopra muri
+## alti 2,9 m con battiscopa e intonaco della stanza, mobili alzati (i fianchi a colori, il piano col disegno 2D), sedie; niente soffitto.
+## Il muro verso la camera (in basso, con la porta) è a puntini. Si costruisce solo l'interno dove sei, sotto la città (Y_INT).
+## Luce calda nelle case e nei locali, bianca all'ospedale; il tetto dell'ospedale ha la luce di fuori e l'elicottero.
+const Y_INT := -3000.0
+const H_MURO := 2.9
+const INTONACI_INT := ["#efe3c4", "#e9dcc4", "#e6d3a3", "#f0d9b5", "#e3cbb4", "#dfe3d6", "#e8e2d6"]
+const MOBILI := {  # altezza in m, colore dei fianchi
+	lettino = [.6, "#2e2e35"], carrello = [.9, "#9aa0a8"], cucina = [.9, "#8f949b"], divano = [.45, "#3a3a42"], poltrona = [.45, "#3a3a42"],
+	teca = [1.0, "#7fb0c2"], libri = [1.9, "#5a4636"], banco = [1.0, "#4a3020"], bottiglie = [1.8, "#5a4636"], scaffale = [1.8, "#5a4636"],
+	tavolo = [.75, "#8a7a64"], lavandino = [.85, "#c9d0d6"], stender = [1.2, "#8a8f96"], letto = [.55, "#d8d4cc"]}
+var in_int := false
+var interno3d: Node3D
+var _int_di = null
+var _nascosti_int: Array = []
+
+func _pp(xpx: float, ypx: float, su := 0.0) -> Vector3:
+	return Vector3(xpx / G.PXM, Y_INT + su, ypx / G.PXM) if in_int else _p3(xpx, ypx, su)
+
+func _stanza() -> void:
+	var I = G.INT
+	var chiave = null if I == null else [I, I.solids.size(), I.walls.size(), I.chairs.size(), G.HELI.x_.get("where") if I == G.get("ROOF") and G.HELI else 0]
+	if chiave == _int_di: return
+	_int_di = chiave
+	if interno3d: interno3d.queue_free(); interno3d = null
+	for f in fissi: f.p.visible = false; _pool.append(f.p)
+	fissi.clear()
+	if I == null:
+		if in_int: _esci_stanza()
+		return
+	if not in_int:
+		in_int = true; _nascosti_int.clear()
+		for c in get_children():
+			if c is Node3D and c != cam and c != sole and not (c is P3D) and (c as Node3D).visible: c.visible = false; _nascosti_int.append(c)
+	interno3d = _interno(I); add_child(interno3d)
+	_luce_int(I)
+func _esci_stanza() -> void:
+	in_int = false
+	for c in _nascosti_int: if is_instance_valid(c): c.visible = true
+	_nascosti_int.clear()
+	if interno3d: interno3d.queue_free(); interno3d = null
+	env.fog_enabled = true; _luce()
+func _luce_int(I: Dictionary) -> void:
+	if I == G.get("ROOF"): _luce(); env.fog_enabled = false; return
+	var osp: bool = I.get("osp", false)
+	sole.basis = Basis.looking_at(Vector3(-.3, -1, -.45).normalized(), Vector3.FORWARD)
+	sole.light_color = Color("#f2f6ff") if osp else Color("#ffd6a0"); sole.light_energy = 1.0 if osp else 1.15
+	env.ambient_light_color = Color("#e4ebf2") if osp else Color("#f0d2ae"); env.ambient_light_energy = 1.05 if osp else 0.95
+	env.background_color = Color("#0d0e10"); env.fog_enabled = false
+
+## scatola su un rettangolo di px dell'interno: fianchi in `f` (battiscopa se zoc.a > 0), piano in `t` (disegno 2D)
+func _blocco(f: Arr, t: Arr, x0: float, y0: float, x1: float, y1: float, h: float, c: Color, zoc := Color(0, 0, 0, 0)) -> void:
+	var a := [_pp(x0, y0), _pp(x1, y0), _pp(x1, y1), _pp(x0, y1)]
+	var n := [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)]
+	var su := Vector3(0, h, 0); var z := Vector3(0, minf(.12, h), 0)
+	for i in 4:
+		var j := (i + 1) % 4
+		if zoc.a > 0:
+			f.quad(a[i], a[j], a[j] + z, a[i] + z, n[i], zoc); f.quad(a[i] + z, a[j] + z, a[j] + su, a[i] + su, n[i], c)
+		else: f.quad(a[i], a[j], a[j] + su, a[i] + su, n[i], c.darkened(.06 * (i % 2)))
+	if t: t.quad(a[0] + su, a[1] + su, a[2] + su, a[3] + su, Vector3.UP, Color.WHITE)
+
+## muro lungo un lato del contorno, spesso `sp` px verso dentro (il segno dice da che parte)
+func _muro(f: Arr, t: Arr, pa: Vector2, pb: Vector2, sp: float, h: float, c: Color, zoc: Color) -> void:
+	var dv := (pb - pa).normalized(); var n := Vector2(-dv.y, dv.x) * sp
+	var q := [pa, pb, pb + n, pa + n]
+	var a: Array = q.map(func(v: Vector2) -> Vector3: return _pp(v.x, v.y))
+	var su := Vector3(0, h, 0); var z := Vector3(0, .12, 0); var cen: Vector3 = (a[0] + a[1] + a[2] + a[3]) / 4
+	for i in 4:
+		var j := (i + 1) % 4; var nn: Vector3 = ((a[i] + a[j]) / 2 - cen); nn.y = 0; nn = nn.normalized()
+		f.quad(a[i], a[j], a[j] + z, a[i] + z, nn, zoc); f.quad(a[i] + z, a[j] + z, a[j] + su, a[i] + su, nn, c)
+	t.quad(a[0] + su, a[1] + su, a[2] + su, a[3] + su, Vector3.UP, Color.WHITE)
+
+func _interno(I: Dictionary) -> Node3D:
+	var n := Node3D.new(); n.name = "Interno3D"
+	var w: float = I.w; var h: float = I.h; var d: Dictionary = I.door
+	var pav := Arr.new()
+	pav.quad(_pp(-600, -600), _pp(w + 600, -600), _pp(w + 600, h + 600), _pp(-600, h + 600), Vector3.UP, Color.WHITE)
+	_mesh(n, pav.arrays(), M.suolo, false)
+	var fianchi := Arr.new(); var piani := Arr.new(); var sud := Arr.new()
+	var tetto: bool = I == G.get("ROOF")
+	var col := Color(INTONACI_INT[absi(hash(I.get("name", ""))) % INTONACI_INT.size()])
+	var zoc := Color("#6b5a4a") if not I.get("osp") else Color("#7d8a8c")
+	var hm := 1.1 if tetto else H_MURO  # sul tetto il parapetto
+	# muri del 2D e contorno (linea di 5 px centrata sul bordo); quello in basso, con la porta, verso la camera
+	for r in I.walls: _blocco(fianchi, piani, r[0], r[1], r[0] + r[2], r[1] + r[3], hm, col, zoc)
+	if I.get("pareti") is String: col = Color(I.pareti)
+	var poly: Array = I.get("poly", [])
+	if poly.size() >= 3:  # interni dal contorno vero (gf_interni): un muro per lato, spesso 7 px verso dentro
+		var area := 0.0
+		for i in poly.size(): area += (poly[i] as Vector2).cross(poly[(i + 1) % poly.size()])
+		for i in poly.size():
+			var pa: Vector2 = poly[i]; var pb: Vector2 = poly[(i + 1) % poly.size()]
+			var giu := absf(pa.y - h) < 1 and absf(pb.y - h) < 1
+			var segs := [[pa, pb]]
+			if giu and d.w > 0:
+				var lo := minf(pa.x, pb.x); var hi := maxf(pa.x, pb.x); var d0: float = d.x - d.w / 2; var d1: float = d.x + d.w / 2
+				segs = []
+				if d0 > lo: segs.append([Vector2(lo, h), Vector2(minf(d0, hi), h)])
+				if d1 < hi: segs.append([Vector2(maxf(d1, lo), h), Vector2(hi, h)])
+			for sg in segs: _muro(sud if giu else fianchi, piani, sg[0], sg[1], 7.0 * signf(area), hm, col, zoc)
+	else:
+		_blocco(fianchi, piani, -2.5, -2.5, w + 2.5, 2.5, hm, col, zoc)
+		_blocco(fianchi, piani, -2.5, -2.5, 2.5, h + 2.5, hm, col, zoc)
+		_blocco(fianchi, piani, w - 2.5, -2.5, w + 2.5, h + 2.5, hm, col, zoc)
+		if d.w > 0:
+			_blocco(sud, piani, -2.5, h - 2.5, d.x - d.w / 2, h + 2.5, hm, col, zoc)
+			_blocco(sud, piani, d.x + d.w / 2, h - 2.5, w + 2.5, h + 2.5, hm, col, zoc)
+		else: _blocco(sud, piani, -2.5, h - 2.5, w + 2.5, h + 2.5, hm, col, zoc)
+	# mobili
+	for o in I.solids:
+		var k: String = o.get("k", ""); var r: Array = o.r
+		if k == "reception":  # banco curvo a quarto di cerchio, come il disegno
+			var cx: float = r[0] + 4; var cy: float = r[1] + 4; var R1: float = minf(r[2], r[3]) * .95; var R0 := R1 - 15
+			for i in 10:
+				var a0 := lerpf(-.25, PI / 2 + .25, i / 10.0); var a1 := lerpf(-.25, PI / 2 + .25, (i + 1) / 10.0)
+				var q := [Vector2(cos(a0), sin(a0)) * R0, Vector2(cos(a1), sin(a1)) * R0, Vector2(cos(a1), sin(a1)) * R1, Vector2(cos(a0), sin(a0)) * R1]
+				var pts: Array = q.map(func(v: Vector2) -> Vector3: return _pp(cx + v.x, cy + v.y))
+				var su := Vector3(0, 1.05, 0)
+				for j in 4: fianchi.quad(pts[j], pts[(j + 1) % 4], pts[(j + 1) % 4] + su, pts[j] + su, ((pts[j] + pts[(j + 1) % 4]) / 2 - _pp(cx, cy)).normalized(), Color("#2a2522"))
+				piani.quad(pts[0] + su, pts[1] + su, pts[2] + su, pts[3] + su, Vector3.UP, Color.WHITE)
+			continue
+		if k == "wc" or k == "vuoto" or k == "scale": continue
+		var m: Array = MOBILI.get(k, [.8, "#7a6a58"])
+		var c := Color(o.c) if o.get("c") is String and not MOBILI.has(k) else Color(m[1])
+		if k == "tavolo" and not o.get("sq"):  # tavolo tondo
+			_cilindro(fianchi, _pp(r[0] + r[2] / 2, r[1] + r[3] / 2), .07, .72, Color("#5a4a3c"))
+			_cilindro(fianchi, _pp(r[0] + r[2] / 2, r[1] + r[3] / 2, .72), r[2] / 2 / G.PXM, .04, Color("#d9d2c4"), 12)
+			continue
+		_blocco(fianchi, piani, r[0], r[1], r[0] + r[2], r[1] + r[3], m[0], c)
+	for ch in I.chairs: _cilindro(fianchi, _pp(ch[0], ch[1]), .45, .45, Color("#d6d1c4"), 8)
+	_mesh(n, fianchi.arrays(), M.colore)
+	_mesh(n, sud.arrays(), M.sud, false)
+	_mesh(n, piani.arrays(), M.suolo)
+	# tetto dell'ospedale: l'elicottero
+	if tetto and G.HELI and G.HELI.x_.get("where") == "tetto":
+		var mi := MeshInstance3D.new(); mi.mesh = _m_elicottero(); mi.material_override = M.lucido if not veri.has("elicottero") else null
+		mi.position = _pp(130, 96); mi.rotation.y = PI / 2; n.add_child(mi)
+		var ro := MeshInstance3D.new(); ro.mesh = _m_rotore(5.0, 0.12); ro.material_override = M.colore; ro.position = Vector3(0.3, 2.95, 0); mi.add_child(ro)
+	return n
