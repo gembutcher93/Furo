@@ -99,6 +99,7 @@ func _prepara() -> void:
 	if _args.has("citta3d"): G.citta3d = int(_args.citta3d)  # 1 giorno, 2 tramonto (non si salva)
 	if _args.has("impost"): get_tree().root.get_node("Main/HUD/Hud").impost_open = true
 	if _args.has("missione"): _missione(_args.missione)
+	if _args.has("scorri"): get_tree().root.get_node("Main/HUD/Hud").scroll["creatore"] = float(_args.scorri)  # scheda della creazione scorsa in fondo
 	if _args.has("fumo"): G.fumo_start()   # effetto del fumo subito (prova della G0.10)
 	if _args.has("alcol"): G.NT.alc = float(_args.alcol) if _args.alcol != "" else .95
 	if _args.get("fai", "") == "crediti": var h = get_tree().root.get_node("Main/HUD/Hud"); h.cr_open = true; h.cr_auto = true; h.cr_t0 = Time.get_ticks_msec()

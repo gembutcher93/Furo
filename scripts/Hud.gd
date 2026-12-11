@@ -184,15 +184,18 @@ var campo_scopo := "nome"
 func _campo(r: Rect2, scopo: String, ph: String, maxl: int) -> void:
 	if campo_scopo != scopo: campo_scopo = scopo; nome_edit.text = ""; nome_edit.placeholder_text = ph; nome_edit.max_length = maxl
 	_nome_vis = true; _nome_rect = r; nome_edit.position = r.position; nome_edit.size = r.size
+	# fuori dalla parte visibile: trasparente e intoccabile (nasconderlo chiuderebbe la tastiera)
+	var dentro := _clip.has_area() and _clip.grow(2).encloses(r)
+	nome_edit.modulate.a = 1.0 if dentro or not _clip.has_area() else 0.0
+	nome_edit.mouse_filter = Control.MOUSE_FILTER_STOP if nome_edit.modulate.a > 0 else Control.MOUSE_FILTER_IGNORE
 ## true mentre si scrive: joystick, pulsanti e tasti del gioco stanno fermi
 func scrive() -> bool: return nome_edit.visible and nome_edit.has_focus()
 ## con la tastiera aperta la scheda scorre finché il campo resta sopra la tastiera
 func _alza_per_tastiera() -> void:
 	if not scrive(): return
-	var kh := float(DisplayServer.virtual_keyboard_get_height())
+	var kh := tastiera_h()
 	if kh <= 0: return
-	kh *= size.y / maxf(1.0, float(DisplayServer.window_get_size().y))
-	var serve := _nome_rect.end.y + 8 - (H - kh)
+	var serve := _nome_rect.end.y + 8 - minf(H - kh, _clip.end.y if _clip.has_area() else H)
 	var k := "creatore" if campo_scopo == "nome" else "codici"
 	if serve > 0.5: scroll[k] = scroll.get(k, 0.0) + serve
 
@@ -515,24 +518,41 @@ func _velo(col := "rgba(8,8,8,.8)") -> void:
 	x.fill_style = col; x.fill_rect(0, 0, W, H); hit(Rect2(0, 0, W, H), func(_p) -> void: pass)
 ## scheda .card centrata; contenuto: Array di righe {h, draw: Callable(y), tap: Callable}; scorre se è troppo alta
 func scheda(key: String, w: float, titolo: String, righe: Array, sotto := "") -> void:
+	# G0.10: la scheda sta dentro i bordi sicuri (notch, barra dei gesti) e sopra la tastiera; una riga con "fisso" resta in fondo, fuori dallo scorrimento
+	var piede = righe[-1] if righe.size() and righe[-1].get("fisso", false) else null
+	if piede: righe = righe.slice(0, righe.size() - 1)
+	var ph: float = piede.h + 8 if piede else 0.0
 	var h := 18.0 + 22 + 12
 	if sotto != "": h += 18
 	for r in righe: h += r.h
-	h += 18
-	var maxh := H * .92
-	var hh := minf(h, maxh)
-	var r0 := Rect2(W / 2 - w / 2, H / 2 - hh / 2, w, hh)
-	var sc: float = clampf(scroll.get(key, 0.0), 0, maxf(0, h - hh)); scroll[key] = sc
+	h += 24  # margine sotto l'ultimo elemento
+	var top := ins.y + 8; var bot := H - maxf(ins.w, tastiera_h()) - 8
+	var hh := minf(h + ph, maxf(120.0, bot - top))
+	var r0 := Rect2(W / 2 - w / 2, clampf(H / 2 - hh / 2, top, maxf(top, bot - hh)), w, hh)
+	var vis := hh - ph
+	var sc: float = clampf(scroll.get(key, 0.0), 0, maxf(0, h - vis)); scroll[key] = sc
 	rr(r0, 16, "#16181b", LINE)
 	hits.append([r0, func(_p) -> void: pass, key])
-	x.save(); x.begin_path(); x.round_rect(r0.position.x, r0.position.y, w, hh, 16); x.clip()
+	x.save(); x.begin_path(); x.round_rect(r0.position.x, r0.position.y, w, vis, 16); x.clip()
+	_clip = Rect2(r0.position, Vector2(w, vis))
 	var y := r0.position.y + 18 - sc
 	t(titolo, r0.position.x + 18, y + 11, "22px Bungee", SUN, 0, 1); y += 22 + 12
 	if sotto != "": t(sotto, r0.position.x + 18, y + 2, "12px Rubik", Color(1, 1, 1, .6), 0, 1); y += 18
 	for r in righe:
-		if y + r.h > r0.position.y and y < r0.end.y: r.draw.call(r0.position.x + 18, y, w - 36)
+		if y + r.h > r0.position.y and y < r0.position.y + vis: r.draw.call(r0.position.x + 18, y, w - 36)
 		y += r.h
 	x.restore()
+	if h > vis:  # barra di scorrimento: si capisce che sotto c'è altro
+		var bh := maxf(24.0, vis * vis / h); var by := r0.position.y + 6 + (vis - 12 - bh) * sc / maxf(1.0, h - vis)
+		rr(Rect2(r0.end.x - 6, by, 3, bh), 1.5, "rgba(255,255,255,.25)")
+	if piede:
+		x.fill_style = "rgba(255,255,255,.08)"; x.fill_rect(r0.position.x + 12, r0.position.y + vis, w - 24, 1)
+		piede.draw.call(r0.position.x + 18, r0.position.y + vis + 2, w - 36)
+var _clip := Rect2()  # parte visibile della scheda che scorre
+## altezza della tastiera del telefono, nelle unità dell'HUD (0 se chiusa)
+func tastiera_h() -> float:
+	var kh := float(DisplayServer.virtual_keyboard_get_height())
+	return kh * size.y / maxf(1.0, float(DisplayServer.window_get_size().y)) if kh > 0 else 0.0
 
 func _pausa() -> void:
 	_velo()
@@ -981,11 +1001,11 @@ func _creatore() -> void:
 	righe.append(riga_sw.call("Colore", G.CLOTHES, "shirt"))
 	righe.append(riga_chips.call("Sotto", [["Pantaloni", 0], ["Gonna", "gonna"]], func(): return L.get("bottom", 0) if L.get("bottom") else 0, func(v) -> void: L.bottom = v))
 	righe.append(riga_sw.call("Colore", G.PANTS, "pants"))
-	righe.append({h = 62.0, draw = func(px: float, py: float, cw: float) -> void:
+	righe.append({h = 58.0, fisso = true, draw = func(px: float, py: float, cw: float) -> void:  # sempre in fondo, fuori dallo scorrimento (G0.10)
 		var bw := (cw - 10) / 2
-		rr(Rect2(px, py + 16, bw, 43), 12, null, "rgba(255,255,255,.18)", 2); t("Casuale", px + bw / 2, py + 37, "800 17px Rubik", FG, 1, 1)
-		hit(Rect2(px, py + 16, bw, 43), func(_p) -> void: G.creator_casuale(); G.sfx("tick"))
-		bottone(Rect2(px + bw + 10, py + 16, bw, 43), "Inizia", func(_p) -> void: G.creator_start(nome_edit.text), true)})
+		rr(Rect2(px, py + 8, bw, 43), 12, null, "rgba(255,255,255,.18)", 2); t("Casuale", px + bw / 2, py + 29, "800 17px Rubik", FG, 1, 1)
+		hit(Rect2(px, py + 8, bw, 43), func(_p) -> void: G.creator_casuale(); G.sfx("tick"))
+		bottone(Rect2(px + bw + 10, py + 8, bw, 43), "Inizia", func(_p) -> void: G.creator_start(nome_edit.text), true)})
 	scheda("creatore", w, "Crea il personaggio", righe)
 var _slider_rect := Rect2()
 func _slider(p: Vector2) -> void:
