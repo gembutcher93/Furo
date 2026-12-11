@@ -20,7 +20,6 @@ texture 512 per gli oggetti piccoli, 1024 per auto e personaggi.
 
 ## G0.10: dai kit di Quaternius
 
-- `albero.glb`: Stylized Nature MegaKit, CommonTree_1 (6265 → 1200 triangoli, texture 512, alto 2,6 m, scala 1,4 nella tabella).
-- `cespuglio.glb`: Stylized Nature MegaKit, Bush_Common (900 → 600 triangoli, 1 m).
+- Alberi (CommonTree_1 e _5) e cespuglio (Bush_Common) dello Stylized Nature MegaKit provati e scartati: ridotti, le foglie diventano triangoli marroni; interi, la GPU passa da 2 a 5–8 ms sul PC; il cespuglio ha foglie rossastre. Restano quelli generati.
 - Lampioni, panchine, cassonetti, pozzi e fontane **non** ci sono nelle versioni Standard dei kit Downtown City e Medieval Village:
   restano quelli generati. Il catalogo di tutti i pezzi è in `docs/catalogo/` (tavole) e `data/catalogo_pezzi.json`.

@@ -48,7 +48,8 @@ func _initialize() -> void:
 			var etich := {gembutcher = "GemButcher", rai = "Rai", manunta = "Dott. Antonio Manunta", alessia = "Alessia", luca = "Luca", vicky = "Vicky", aldo = "Aldo",
 				luciennn = "Luciennn", bachisia = "Bachisia", gavinu = "Tziu Gavinu"}
 			for i in nomi.size():
-				var R := P3D.ricetta(nomi[i]); R.erase("posa")
+				var R := P3D.ricetta(nomi[i])
+				if not args.has("pose"): R.erase("posa")
 				var pos := Vector3((i % 5 - 2) * 1.1, 0, int(i / 5) * 2.0)
 				_pers(R, pos, 0.0, cont); _etichetta(etich[nomi[i]], pos + Vector3(0, 2.0, 0))
 			cam.look_at_from_position(Vector3(0, 2.6, 7.6), Vector3(0, 1.0, 1.0)); cam.fov = 42

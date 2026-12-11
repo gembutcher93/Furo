@@ -6,7 +6,7 @@ func debug_moduli(a: Dictionary) -> void:
 	super(a)
 	if a.has("poi"):  # G0.10: --poi=Nome entra in quel negozio o locale (prove degli interni 3D)
 		for p in POIS:
-			if p.get("n", "") == a.poi: p.door = door_of(p); player.x = p.x; player.y = p.y; cam_x = p.x; cam_y = p.y; dopo_timer(1.5, func() -> void: enter_door({kind = "poi", p = p})); break
+			if p.get("n", "") == a.poi: p.door = door_of(p); player.x = p.x; player.y = p.y; cam_x = p.x; cam_y = p.y; dopo_timer(float(a.get("entra_dopo", "1.5")), func() -> void: enter_door({kind = "poi", p = p})); break
 	match a.get("fai", ""):
 		"pausa": set_pause(true)
 		"mappa": toggle_big()

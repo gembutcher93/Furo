@@ -13,7 +13,7 @@
    ],
    "stile_vecchio": false,
    "stona": "",
-   "uso": "nel gioco: cespuglio",
+   "uso": "riserva",
    "miniatura": "docs/catalogo/miniature/natura/Bush_Common.png"
   },
   {
@@ -73,7 +73,7 @@
    ],
    "stile_vecchio": false,
    "stona": "",
-   "uso": "nel gioco: albero",
+   "uso": "riserva",
    "miniatura": "docs/catalogo/miniature/natura/CommonTree_1.png"
   },
   {

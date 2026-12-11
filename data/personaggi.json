@@ -30,7 +30,7 @@
       "pezzi": ["capelli_corti", "cappello_lana", "occhiali_vista", "felpa", "pantaloni", "calzini", "scarpe_ginnastica"],
       "colori": {"pelle": "#dcae88", "capelli": "#1b1411", "cappello": "#2e2838", "maglia1": "#141414", "maglia2": "#141414", "pantaloni": "#1e1e22", "scarpe": "#3a3a3a",
         "suola": "#e9e4d8", "accessori": "#1a1a1a"}},
-    "luca": {"_chi": "Luca, tatuatore dello studio (persona vera: solo in positivo)", "corpo": "uomo", "posa": "ripara",
+    "luca": {"_chi": "Luca, tatuatore dello studio (persona vera: solo in positivo)", "corpo": "uomo", "posa": "parla",
       "pezzi": ["capelli_rasati", "barba_corta", "maglietta", "pantaloni", "cargo_tasche", "calzini", "scarpe_ginnastica"],
       "colori": {"pelle": "#d8a47e", "capelli": "#2a1d14", "maglia1": "#161616", "maglia2": "#161616", "pantaloni": "#1b1b1d", "scarpe": "#3a3632", "suola": "#e9e4d8", "cuciture": "#121214"}},
     "vicky": {"_chi": "Vittoria (Vicky), tatuatrice dello studio, lavoricchia al Rosso 27 a Oschiri (persona vera: solo in positivo)", "corpo": "donna", "posa": "telefono",

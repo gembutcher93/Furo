@@ -1,14 +1,13 @@
 {
   "_leggimi": "Città 3D (G0.8): quale modello vero usare per ogni oggetto. 'file' è un glTF in assets/modelli/ (alleggerito con tools/alleggerisci_modelli.py: metri, pivot al centro della base, asse lungo su +X). Vuoto o file mancante = modello generato in codice da scripts/Citta3D.gd. 'scala' (facoltativa) moltiplica la misura del modello.",
   "albero": {
-    "file": "res://assets/modelli/albero.glb",
-    "scala": 1.4,
-    "kit": "Stylized Nature MegaKit (Quaternius, CC0): CommonTree_1, 1200 triangoli",
+    "file": "",
+    "kit_scartato": "Stylized Nature MegaKit, CommonTree_1/_5: ridotto a 1200 triangoli le foglie diventano triangoli marroni, intero la GPU passa da 2 a 5-8 ms sul PC e dall'alto il tronco sembra una macchia; resta quello generato. Per riprovarlo: tools/alleggerisci_modelli.py e 'file' qui",
     "note": "chioma di raggio 1 m, alto circa 2 m: il gioco lo scala con il raggio della chioma"
   },
   "cespuglio": {
-    "file": "res://assets/modelli/cespuglio.glb",
-    "kit": "Stylized Nature MegaKit (Quaternius, CC0): Bush_Common, 600 triangoli",
+    "file": "",
+    "kit_scartato": "Bush_Common dello Stylized Nature MegaKit: foglie rossastre e trasparenza a triangoli pieni, stonava; resta quello generato (verde)",
     "note": "circa 1 m"
   },
   "lampione": {

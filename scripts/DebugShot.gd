@@ -92,7 +92,7 @@ func _process(dt: float) -> void:
 		print("DebugShot: stato boot=%s intro=%s (t=%.1f s, scena %d) menu=%s partita=%s" % [G.boot_open, G.intro_attiva, G.intro_t, G.IV.k, G.menu_aperto, G.started])
 		print("DebugShot: GPU %.1f ms · CPU del disegno (motore) %.1f ms · %d triangoli" % [_gpu / maxi(1, _ng), _cpur / maxi(1, _ng), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
 		if G.c3d and G.c3d.attiva:
-			print("DebugShot: personaggi 3D %d · passanti %d · altri: %s" % [G.c3d.n_pers, G.c3d.passanti.size(), ", ".join(G.c3d.fissi.map(func(f): return f.nome if f.nome != "" else "senza nome"))])
+			print("DebugShot: personaggi 3D %d · passanti %d (pedoni nel gioco %d) · altri: %s" % [G.c3d.n_pers, G.c3d.passanti.size(), G.peds.size(), ", ".join(G.c3d.fissi.map(func(f): return f.nome if f.nome != "" else "senza nome"))])
 		for k in G.pp: print("  %s %.2f ms" % [k, G.pp[k] / 1000.0 / n])
 		get_tree().quit()
 
