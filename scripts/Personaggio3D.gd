@@ -100,6 +100,7 @@ func imposta(R: Dictionary) -> void:
 	mat.set_shader_parameter("stampa", st); mat.set_shader_parameter("ha_stampa", 1.0 if st else 0.0)
 	mat.set_shader_parameter("tatuaggi", ta); mat.set_shader_parameter("ha_tatuaggi", 1.0 if ta else 0.0)
 	contorno(con_contorno)
+	if R.has("posa"): posa(R.posa)
 
 func contorno(on: bool) -> void:
 	con_contorno = on

@@ -73,6 +73,9 @@ func p_frame(o: Dictionary) -> int:
 
 ## disegna la persona nel sistema già ruotato del chiamante; o.a = angolo nel mondo (per l'ombra)
 func draw_person(c: Ctx, L, o: Dictionary) -> void:
+	# città 3D (G0.10): le persone del mondo che non sono pedoni (personaggi fissi, nemici, clienti…) si fanno in 3D
+	if vista3d.has_area() and not o.has("ped") and dyn.values().has(c):
+		persone_3d.append([c.t.origin, c.t.get_rotation(), L, o]); return
 	var f := p_frame(o); var a: float = o.get("a", 0.0)
 	var w: float = jv(L, "width", 1.0) * (.86 if jeq(L, "sex", "f") else 1.0); var hh: float = jv(L, "h", 1.0)
 	if hh != 1: c.save(); c.scale(hh, hh)

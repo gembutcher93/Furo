@@ -899,6 +899,7 @@ var DECOR: Array = []
 
 # ------------------------------------------------------------------ render()
 var nascosti_3d := {}  # città 3D (G0.9): persone disegnate in 3D, il 2D le salta
+var persone_3d: Array = []  # città 3D (G0.10): le persone fuori dai pedoni (personaggi fissi, nemici…) [pos, angolo, look, stato]; Citta3D le fa in 3D
 var vista3d := Rect2()  # città 3D (G0.8): rettangolo del suolo da disegnare (px del gioco); vuoto = gioco 2D normale
 ## strati che con la città 3D non vanno nel suolo (sono in 3D o non servono): ombre e tetti degli edifici, tettoie, alberi, rilievo, etichette
 const Z_SOLO_2D := [Z_OMBRE, Z_TETTI, Z_TETTI_DIN, Z_TETTOIE, Z_CHIOMA, Z_TRONCHI, Z_RILIEVO, Z_ETICHETTE]
@@ -936,6 +937,7 @@ func render() -> void:
 	for cy in range(floori(vy0 / CS), floori(vy1 / CS) + 1):
 		for cx in range(floori(vx0 / CS), floori(vx1 / CS) + 1): cells.append([gi(cx, cy), cx, cy])
 	person_budget()
+	persone_3d.clear()
 	var o: E = player.in_car if player.in_car else player
 	var xs: Ctx = dyn[Z_SOTTO]
 	for P: Portico in PORTICI:
@@ -1130,7 +1132,7 @@ func draw_ped(x: Ctx, p: E, is_player := false) -> void:
 	if is_player:
 		var ln := player.lean
 		if ln > .05 and not player.in_car: x.translate(ln * 2.5, 0); x.scale(1 + ln * .06, 1 - ln * .04)
-		draw_person(x, player.look, {walk = player.walk, atk = player.atk, weapon = player.weapon, a = player.a})
+		draw_person(x, player.look, {walk = player.walk, atk = player.atk, weapon = player.weapon, a = player.a, ped = true})
 		if player.fiato > 4:  # il fiatone: nuvolette di fiato davanti alla faccia (0.31)
 			var ph := fmod(time * 1.6, 1.0); x.fill_style = Color(1, 1, 1, .55 * (1 - ph))
 			for k in 2: x.begin_path(); x.arc(9 + ph * 9 + k * 3, (-2 if k else 2) * (1 + ph), 1.6 + ph * 2.2, 0, PI2); x.fill()
@@ -1148,7 +1150,7 @@ func draw_ped(x: Ctx, p: E, is_player := false) -> void:
 		x.fill_style = p.shirt; x.fill_rect(-8, -5, 14, 10); x.fill_style = p.hair; x.begin_path(); x.arc(9, 0, 4, 0, PI2); x.fill(); x.restore(); return
 	if p.look:
 		if p.hurt > 0: x.global_alpha = .6
-		draw_person(x, p.look, {walk = 0.0 if p.state == "hang" else p.walk, atk = .15 if p.wind > 0 else p.atk, a = p.a}); x.global_alpha = 1; x.restore(); return
+		draw_person(x, p.look, {walk = 0.0 if p.state == "hang" else p.walk, atk = .15 if p.wind > 0 else p.atk, a = p.a, ped = true}); x.global_alpha = 1; x.restore(); return
 	var sw := sin(p.walk) * 3.5; x.fill_style = "rgba(0,0,0,.3)"; x.begin_path(); x.ellipse(2, 3, 6, 9, 0, 0, PI2); x.fill()
 	x.fill_style = "#222"; x.fill_rect(-2 + sw, -5, 5, 3); x.fill_rect(-2 - sw, 2, 5, 3)
 	x.fill_style = "#f2b632" if is_player else p.shirt; x.begin_path(); x.ellipse(0, 0, 5, 8.5, 0, 0, PI2); x.fill()

@@ -375,11 +375,11 @@ def pannello(c, nome, x0, x1, z0, z1, posto, avanti=0.012):
             y = (hit[0].y if hit[0] else -0.1) - avanti
             riga.append(bm.verts.new((x, y, z)))
         righe.append(riga)
-    # sotto la vita la tela scende dritta (non entra tra le gambe)
+    # sotto la vita la tela scende dritta (non entra tra le gambe) e si stacca di più: la gonna non la buca
     for j in range(1, nz + 1):
         for i in range(nx + 1):
             v = righe[j][i]
-            if v.co.z < c.z_vita: v.co.y = min(v.co.y, righe[j - 1][i].co.y)
+            if v.co.z < c.z_vita: v.co.y = min(v.co.y, righe[j - 1][i].co.y) - 0.05 * liscio((c.z_vita - v.co.z) / 0.25) / nz * 3
     for j in range(nz):
         for i in range(nx):
             bm.faces.new((righe[j][i], righe[j][i + 1], righe[j + 1][i + 1], righe[j + 1][i]))

@@ -56,6 +56,11 @@ var passanti := {}  # E -> Personaggio3D
 var _pool: Array = []
 var _stato := {}    # E -> {x, y, atk, hurt, auto}
 var n_pers := 0     # quanti personaggi 3D si vedono (pannello di debug)
+var fissi: Array = []  # G0.10: personaggi fissi, nemici, clienti… da G.persone_3d: [{p, L, pos, atk, v, nome}]
+## aspetto 2D -> ricetta col nome (data/personaggi.json): [variabile di G, chiave dentro (o ""), ricetta]
+const FISSI := [["RAI_LOOK", "", "rai"], ["MAN_LOOK", "", "manunta"], ["ALE_LOOK", "", "alessia"], ["STAFF_LOOK", "luca", "luca"],
+	["STAFF_LOOK", "vicky", "vicky"], ["STAFF_LOOK", "aldo", "aldo"], ["STAFF_LOOK", "gem", "gembutcher"], ["BACHISIA_LOOK", "", "bachisia"],
+	["GAVINU_LOOK", "", "gavinu"], ["LUC_LOOK", "", "luciennn"], ["CARLO_LOOK", "", "carlo"]]
 
 func _ready() -> void:
 	process_priority = 10  # dopo Main: la camera segue la posizione di questo fotogramma
@@ -110,6 +115,8 @@ func _accendi(on: bool) -> void:
 	if not on:
 		G.nascosti_3d.clear()
 		for o in passanti.keys(): _libera(o)
+		for f in fissi: f.p.visible = false; _pool.append(f.p)
+		fissi.clear()
 		if gem: gem.visible = false
 	if not on: G.ombre_cambiate()
 	if on: _luce()
@@ -888,6 +895,7 @@ func contorno(on: bool) -> void:
 	if gem: gem.contorno(on)
 	for p in passanti.values(): p.contorno(on)
 	for p in _pool: p.contorno(on)
+	for f in fissi: f.p.contorno(on)
 func gem_casuale() -> void:  # tasto di debug: un aspetto a caso per GemButcher (non si salva)
 	gem_ricetta = P3D.casuale(randi(), false)
 	if gem: gem.imposta(gem_ricetta)
@@ -949,6 +957,48 @@ func _personaggi(dt: float) -> void:
 	for o in passanti.keys():
 		if not tenuti.has(o): _libera(o)
 	n_pers += passanti.size()
+	_fissi(dt)
+
+func _nome_fisso(L) -> String:
+	for f in FISSI:
+		var v = G.get(f[0])
+		if v is Dictionary and f[1] != "": v = v.get(f[1])
+		if is_same(v, L): return f[2]
+	return ""
+## le persone che il 2D non disegna più (draw_person le mette in G.persone_3d): si riconoscono dall'aspetto e dalla posizione
+func _fissi(dt: float) -> void:
+	var pl = G.player
+	var usati := {}
+	for e in G.persone_3d:
+		var pos: Vector2 = e[0]; var L = e[2]; var o: Dictionary = e[3]
+		var bi := -1; var bd := 40.0 * 40.0  # px: lo stesso personaggio si sposta di poco tra due fotogrammi
+		for i in fissi.size():
+			if usati.has(i) or not is_same(fissi[i].L, L): continue
+			var d: float = (fissi[i].pos as Vector2).distance_squared_to(pos)
+			if d < bd: bd = d; bi = i
+		if bi < 0:
+			var nome := _nome_fisso(L)
+			var p := _nuovo()
+			p.imposta(P3D.ricetta(nome) if nome != "" else P3D.da_look(L if L is Dictionary else {}, hash(L), G.SKINS))
+			fissi.append({p = p, L = L, pos = pos, atk = 0.0, v = 0.0, nome = nome}); bi = fissi.size() - 1
+		usati[bi] = true
+		var f: Dictionary = fissi[bi]; var p: Node3D = f.p
+		var v := pos.distance_to(f.pos) / G.PXM / maxf(dt, .001)
+		f.v = lerpf(f.v, minf(v, 14.0), .3); f.pos = pos
+		var atk: float = o.get("atk", 0.0)
+		if atk > f.atk + .01: p.pugno()
+		f.atk = atk
+		if f.nome != "" and G.dlg_open and G.dlg_who == f.nome: p.posa("parla")  # parla e guarda il giocatore (il 2D lo gira già)
+		elif f.nome != "" and f.v < .15: p.posa(P3D.dati().personaggi[f.nome].get("posa", ""))
+		p.muovi(f.v)
+		p.position = _p3(pos.x, pos.y); p.rotation.y = PI / 2 - e[1]
+		var lont := Vector2(pos.x - pl.x, pos.y - pl.y).length() / G.PXM > PERS_LONTANO
+		p.lontano(lont)
+		if lont: p.avanza_lontano(dt)
+	for i in range(fissi.size() - 1, -1, -1):
+		if not usati.has(i):
+			var p: Node3D = fissi[i].p; p.visible = false; p.posa(""); _pool.append(p); fissi.remove_at(i)
+	n_pers += fissi.size()
 
 # ------------------------------------------------------------------ manichino 3D di prova: segue il giocatore e cammina con lui
 func _crea_manichino() -> void:

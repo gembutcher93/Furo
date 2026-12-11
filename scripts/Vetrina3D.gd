@@ -43,6 +43,15 @@ func _initialize() -> void:
 				_pers({corpo = "donna" if donna else "uomo", pezzi = pz, colori = col}, Vector3((i % 11 - 5) * .8, 0, int(i / 11) * 2.4), 0.0, cont)
 				_etichetta(pezzi[i], Vector3((i % 11 - 5) * .8, 2.05, int(i / 11) * 2.4))
 			cam.look_at_from_position(Vector3(0, 7.5, 12.5), Vector3(0, .6, 3.6)); cam.fov = 45
+		"fissi":
+			var nomi := ["gembutcher", "rai", "manunta", "alessia", "luca", "vicky", "aldo", "luciennn", "bachisia", "gavinu"]
+			var etich := {gembutcher = "GemButcher", rai = "Rai", manunta = "Dott. Antonio Manunta", alessia = "Alessia", luca = "Luca", vicky = "Vicky", aldo = "Aldo",
+				luciennn = "Luciennn", bachisia = "Bachisia", gavinu = "Tziu Gavinu"}
+			for i in nomi.size():
+				var R := P3D.ricetta(nomi[i]); R.erase("posa")
+				var pos := Vector3((i % 5 - 2) * 1.1, 0, int(i / 5) * 2.0)
+				_pers(R, pos, 0.0, cont); _etichetta(etich[nomi[i]], pos + Vector3(0, 2.0, 0))
+			cam.look_at_from_position(Vector3(0, 2.6, 7.6), Vector3(0, 1.0, 1.0)); cam.fov = 42
 		"nudo":
 			_pers({corpo = "uomo", pezzi = [], colori = {}}, Vector3(-.5, 0, 0), 0.0, cont)
 			_pers({corpo = "donna", pezzi = [], colori = {}}, Vector3(.5, 0, 0), 0.0, cont)
@@ -65,7 +74,7 @@ func _cam() -> void:
 func _pers(R: Dictionary, pos: Vector3, ang: float, cont: bool) -> Node3D:
 	var p: Node3D = P3D.new(); mondo.add_child(p); p.imposta(R); p.contorno(cont); p.position = pos; p.rotation.y = ang; gente.append(p); return p
 func _etichetta(t: String, pos: Vector3) -> void:
-	var l := Label3D.new(); l.text = t; l.position = pos; l.pixel_size = .004; l.modulate = Color("#222"); l.outline_size = 0; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; mondo.add_child(l)
+	var l := Label3D.new(); l.text = t; l.position = pos; l.pixel_size = float(args.get("etichetta", ".004")); l.modulate = Color("#222"); l.outline_size = 0; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; mondo.add_child(l)
 
 func _process(dt: float) -> bool:
 	fot += 1

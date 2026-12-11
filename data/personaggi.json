@@ -7,7 +7,7 @@
     "felpa": ["felpa_cappuccio"], "cargo": ["cargo_tasche"], "camice": ["camice_falde"], "gonna": ["sotto_gonna"],
     "occhiali_sole": ["occhiali_sole_lenti"], "occhiali_goccia": ["occhiali_goccia_lenti"],
     "cappello_visiera": ["cappello_visiera_v"], "coppola": ["coppola_v"],
-    "divisa": ["camicia_corta", "divisa_spalline", "divisa_distintivo"]
+    "divisa": ["camicia", "divisa_spalline", "divisa_distintivo"]
   },
   "personaggi": {
     "gembutcher": {
@@ -17,7 +17,40 @@
         "accessori": "#0c0c0c", "calzini": "#f3f2ee", "cuciture": "#141415"},
       "stampa": "res://assets/personaggi/stampa_gem.png",
       "tatuaggi": "res://assets/personaggi/tatuaggi_gem.png"
-    }
+    },
+    "rai": {"_chi": "guardia della sbarra dell'ospedale (persona vera: solo in positivo)", "corpo": "uomo", "posa": "braccia_conserte",
+      "pezzi": ["pizzetto", "occhiali_goccia", "divisa", "pantaloni", "calzini", "scarponcini"],
+      "colori": {"pelle": "#e6b48f", "capelli": "#b0562a", "maglia1": "#1c2c4a", "maglia2": "#16233b", "pantaloni": "#18213a", "scarpe": "#141414", "suola": "#141414",
+        "accessori": "#b8963c", "lenti": "#5a4a2a", "metallo": "#cfd3d6", "calzini": "#141414"}},
+    "manunta": {"_chi": "dottor Antonio Manunta, nefrologo, 3° piano (persona vera: solo in positivo)", "corpo": "uomo", "posa": "parla",
+      "pezzi": ["capelli_stempiati", "barba_corta", "occhiali_vista", "maglietta", "camice", "pantaloni", "calzini", "scarpe_eleganti"],
+      "colori": {"pelle": "#e9bc98", "capelli": "#dcdad4", "maglia1": "#f6f6f2", "maglia2": "#f6f6f2", "pantaloni": "#6f93c2", "scarpe": "#3a2a20", "suola": "#2a2a2a",
+        "accessori": "#1a1a1a", "calzini": "#2a2a2a"}},
+    "alessia": {"_chi": "Alessia, pizzeria Supio (persona vera: solo in positivo)", "corpo": "donna", "posa": "seduto_parla",
+      "pezzi": ["capelli_corti", "cappello_lana", "occhiali_vista", "felpa", "pantaloni", "calzini", "scarpe_ginnastica"],
+      "colori": {"pelle": "#dcae88", "capelli": "#1b1411", "cappello": "#2e2838", "maglia1": "#141414", "maglia2": "#141414", "pantaloni": "#1e1e22", "scarpe": "#3a3a3a",
+        "suola": "#e9e4d8", "accessori": "#1a1a1a"}},
+    "luca": {"_chi": "Luca, tatuatore dello studio (persona vera: solo in positivo)", "corpo": "uomo", "posa": "ripara",
+      "pezzi": ["capelli_rasati", "barba_corta", "maglietta", "pantaloni", "cargo_tasche", "calzini", "scarpe_ginnastica"],
+      "colori": {"pelle": "#d8a47e", "capelli": "#2a1d14", "maglia1": "#161616", "maglia2": "#161616", "pantaloni": "#1b1b1d", "scarpe": "#3a3632", "suola": "#e9e4d8", "cuciture": "#121214"}},
+    "vicky": {"_chi": "Vittoria (Vicky), tatuatrice dello studio, lavoricchia al Rosso 27 a Oschiri (persona vera: solo in positivo)", "corpo": "donna", "posa": "telefono",
+      "pezzi": ["capelli_lunghi", "maglietta", "giacca", "pantaloni", "calzini", "scarponcini"],
+      "colori": {"pelle": "#e8c0a0", "capelli": "#0e0c0c", "maglia1": "#151515", "maglia2": "#151515", "pantaloni": "#121212", "scarpe": "#141414", "suola": "#141414"}},
+    "aldo": {"_chi": "Aldo, alla reception dello studio, calvo (persona vera: solo in positivo, mai con il cognome)", "corpo": "uomo", "posa": "seduto",
+      "pezzi": ["maglietta", "pantaloni", "calzini", "scarpe_ginnastica"],
+      "colori": {"pelle": "#d9a982", "capelli": "#5a4636", "maglia1": "#2b2b30", "maglia2": "#2b2b30", "pantaloni": "#2f3d5c", "scarpe": "#2a2a2a", "suola": "#e9e4d8"}},
+    "luciennn": {"_chi": "Luciennn, il DJ dell'Hangar 07014 (persona vera: solo in positivo, è la star del paese)", "corpo": "uomo", "posa": "balla",
+      "pezzi": ["capelli_riga", "occhiali_vista", "maglietta", "giacca", "pantaloni", "calzini", "scarpe_ginnastica"],
+      "colori": {"pelle": "#d6a07c", "capelli": "#120c08", "maglia1": "#c4161c", "maglia2": "#121212", "pantaloni": "#1f2738", "scarpe": "#1b1b1b", "suola": "#f0eee8"}},
+    "bachisia": {"_chi": "Bachisia (inventata), le panadas di Oschiri", "corpo": "donna", "posa": "parla",
+      "pezzi": ["capelli_caschetto", "camicia_corta", "gonna", "grembiule", "calzini", "scarpe_eleganti"],
+      "colori": {"pelle": "#dcae88", "capelli": "#3b2414", "maglia1": "#f1ede4", "maglia2": "#e8e2d2", "pantaloni": "#3a3430", "scarpe": "#2a221c", "suola": "#2a221c"}},
+    "carlo": {"_chi": "Carlo, bar Taras sotto i portici (persona vera, d'accordo: in chiave affettuosa)", "corpo": "uomo", "posa": "parla",
+      "pezzi": ["capelli_riga", "giacca", "maglietta", "tuta", "calzini", "scarpe_ginnastica"],
+      "colori": {"pelle": "#d9a982", "capelli": "#9a7550", "maglia1": "#d42a2a", "maglia2": "#d42a2a", "pantaloni": "#1f2a7a", "scarpe": "#1b1b1b", "suola": "#f0eee8"}},
+    "gavinu": {"_chi": "Tziu Gavinu (inventato), Oschiri", "corpo": "uomo", "posa": "",
+      "pezzi": ["capelli_stempiati", "barba_corta", "coppola", "camicia", "giacca", "pantaloni", "calzini", "scarponcini"],
+      "colori": {"pelle": "#c99470", "capelli": "#9a9a9a", "cappello": "#3a3530", "maglia1": "#4a4a3a", "maglia2": "#4a4a3a", "pantaloni": "#3b3a34", "scarpe": "#2a221c", "suola": "#2a221c"}}
   },
   "casuale": {
     "colori": {
