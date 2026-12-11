@@ -27,22 +27,50 @@ var _bp := [0.0, 0.0, 0.0, 0.0]
 var _lpb := [0.0, 0.0]
 var _lpm := 0.0
 var _t := 0.0
+## tre canali come il web 0.26 (BUS in story.js): m musica, s effetti, v voci; volumi già moltiplicati per sì/no
+var canali := {m = .7, s = .8, v = .8}
+## ambiente continuo di audio.js (canale effetti): vento, brusio della città, motore del veicolo
+var amb := {wind = 0.0, wind_t = 0.0, wind_f = 380.0, hum = 0.0, hum_t = 0.0, eng = 0.0, eng_t = 0.0, f1 = 38.0, f2 = 19.0, efl = 320.0}
+var _aw := [0.0, 0.0, 0.0, 0.0]; var _ae := [0.0, 0.0, 0.0]
+## musica (file in assets/musica, resi da scripts/Musica.gd) sul suo bus con il passa-basso per i locali visti da fuori
+var mus: AudioStreamPlayer
+var mus_st := ""; var mus_vol := 0.0; var mus_t := 0.0; var _mus_lp: AudioEffectLowPassFilter
 
 func _ready() -> void:
 	var g := AudioStreamGenerator.new(); g.mix_rate = RATE; g.buffer_length = 0.12
 	stream = g; volume_db = 0.0
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	play(); _pb = get_stream_playback()
+	var bi := AudioServer.bus_count; AudioServer.add_bus(bi); AudioServer.set_bus_name(bi, "Musica"); AudioServer.set_bus_send(bi, "Master")
+	_mus_lp = AudioEffectLowPassFilter.new(); _mus_lp.cutoff_hz = 18000; AudioServer.add_bus_effect(bi, _mus_lp)
+	mus = AudioStreamPlayer.new(); mus.bus = "Musica"; mus.process_mode = Node.PROCESS_MODE_ALWAYS; mus.volume_linear = 0; add_child(mus)
+## musica(stile, volume, passa-basso): come musTick, con la salita/discesa di 0,3 s del web
+func musica(st: String, vol: float, lp: float) -> void:
+	if muto: vol = 0
+	if st != mus_st:
+		mus_st = st; mus_vol = 0.0
+		if st == "": mus.stop()
+		else: mus.stream = load("res://assets/musica/%s.wav" % st); mus.play(randf() * mus.stream.get_length() * (0.0 if st == "menu" else .9))
+	mus_t = vol * canali.m
+	_mus_lp.cutoff_hz = lp
+func _physics_process(dt: float) -> void:
+	if not mus: return
+	mus_vol += (mus_t - mus_vol) * minf(1, dt / .3)
+	mus.volume_linear = mus_vol * .55
 
-func tone(f: float, d: float, tipo := "sine", vol := .3, slide := 0.0) -> void:
+func tone(f: float, d: float, tipo := "sine", vol := .3, slide := 0.0, ritardo := 0.0, canale := "s", lp := 0.0) -> void:
 	if muto: return
-	voci.append({k = 0, f = f, f1 = slide if slide > 0 else f, d = d, v = vol, t = 0.0, ph = 0.0, tipo = tipo})
+	vol *= canali[canale]
+	if vol < .0002: return
+	voci.append({k = 0, f = f, f1 = slide if slide > 0 else f, d = d, v = vol, t = -ritardo, ph = 0.0, tipo = tipo, lp = 1.0 - exp(-TAU * lp / RATE) if lp > 0 else 0.0, y0 = 0.0})
 
-func noise(d: float, vol := .3, freq := 1200.0) -> void:
+func noise(d: float, vol := .3, freq := 1200.0, ritardo := 0.0, q := 1.0) -> void:
 	if muto: return
-	var w0 := TAU * freq / RATE; var al := sin(w0) / 2.0
+	vol *= canali.s
+	if vol < .0002: return
+	var w0 := TAU * freq / RATE; var al := sin(w0) / (2.0 * q)
 	var a0 := 1 + al
-	voci.append({k = 1, d = d, v = vol, t = 0.0, b0 = al / a0, b2 = -al / a0, a1 = -2 * cos(w0) / a0, a2 = (1 - al) / a0, x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0})
+	voci.append({k = 1, d = d, v = vol, t = -ritardo, b0 = al / a0, b2 = -al / a0, a1 = -2 * cos(w0) / a0, a2 = (1 - al) / a0, x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0})
 
 ## musica e suoni ovattati (fumo, notte.js): passa-basso a 650 Hz sull'uscita
 func ovattato(on: bool) -> void:
@@ -76,7 +104,7 @@ func _process(_dt: float) -> void:
 				dsum += (2.0 * p - 1.0) if k < 2 else (1.0 - 4.0 * absf(p - 0.5))
 			drone_lp[0] += (dsum - drone_lp[0]) * lpk
 			drone_lp[1] += (drone_lp[0] - drone_lp[1]) * lpk
-			s += drone_lp[1] * drone_g
+			s += drone_lp[1] * drone_g * canali.m
 		if intro_on or i_wind > 0.0005 or i_bord > 0.0005:
 			_t += dt
 			i_wind += (i_wind_t - i_wind) * dt / .6; i_bord += (i_bord_t - i_bord) * dt / i_bord_k
@@ -98,7 +126,20 @@ func _process(_dt: float) -> void:
 			_lpb[0] += (ss - _lpb[0]) * lk; _lpb[1] += (_lpb[0] - _lpb[1]) * lk
 			s += _lpb[1] * i_bord
 			var lk2 := 1.0 - exp(-TAU * i_lp / RATE)
-			_lpm += (s - _lpm) * lk2; s = _lpm
+			_lpm += (s - _lpm) * lk2; s = _lpm * canali.m
+		if amb.wind > .0003 or amb.wind_t > 0 or amb.hum > .0003 or amb.hum_t > 0 or amb.eng > .0003 or amb.eng_t > 0:
+			amb.wind += (amb.wind_t - amb.wind) * dt / .8; amb.hum += (amb.hum_t - amb.hum) * dt; amb.eng += (amb.eng_t - amb.eng) * dt / .15
+			var x0 := randf() * 2 - 1
+			var kw := 1.0 - exp(-TAU * amb.wind_f / RATE)
+			_aw[0] += (x0 - _aw[0]) * kw; _aw[1] += (_aw[0] - _aw[1]) * kw  # vento: passa-basso
+			var kh := 1.0 - exp(-TAU * 220.0 / RATE)
+			_aw[2] += (x0 - _aw[2]) * kh; _aw[3] += (_aw[2] - _aw[3]) * kh * .5  # brusio: passa-banda alla buona
+			var e := 0.0
+			if amb.eng > .0003:
+				_ae[0] = fmod(_ae[0] + amb.f1 * dt, 1.0); _ae[1] = fmod(_ae[1] + amb.f2 * dt, 1.0)
+				var ke := 1.0 - exp(-TAU * amb.efl / RATE)
+				_ae[2] += ((2 * _ae[0] - 1) + (1.0 if _ae[1] < .5 else -1.0) - _ae[2]) * ke; e = _ae[2] * amb.eng
+			s += (_aw[1] * 2.5 * amb.wind + (_aw[2] - _aw[3]) * 3 * amb.hum + e) * canali.s
 		buf[i] = Vector2(s, s)
 	var morte: Array = []
 	for v in voci:
@@ -106,6 +147,7 @@ func _process(_dt: float) -> void:
 		for i in n:
 			var t: float = v.t
 			if t > d + 0.02: break
+			if t < 0: v.t = t + dt; continue
 			var g := vol * pow(0.001 / vol, minf(t, d) / d) if vol > 0.001 else 0.0
 			var y := 0.0
 			if v.k == 0:
@@ -117,6 +159,7 @@ func _process(_dt: float) -> void:
 					"sawtooth": y = 2.0 * p - 1.0
 					"triangle": y = 1.0 - 4.0 * absf(p - 0.5)
 					_: y = sin(TAU * p)
+				if v.lp > 0: v.y0 += (y - v.y0) * v.lp; y = v.y0
 			else:
 				var x0 := randf() * 2.0 - 1.0
 				y = v.b0 * x0 + v.b2 * v.x2 - v.a1 * v.y1 - v.a2 * v.y2

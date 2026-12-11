@@ -8,8 +8,6 @@ var CARDINALE: Dictionary
 var TOR_D := [30330.8, 25269.0]
 var TOR_A := -0.549
 var CROWDS: Array = []
-var beat_t := 0.0
-var beat_k := 0
 var PARK_SLOTS: Array = []
 var park_t := 0.0
 var CANT := {x = 30398.0, y = 25355.0, ux = .496, uy = .868}
@@ -114,18 +112,6 @@ func locals_update(dt: float) -> void:
 					var p := make_ped(cx + cos(an) * r, cy + sin(an) * r)
 					if solid_at(p.x, p.y): continue
 					p.state = "hang"; p.e = -1; p.ha = atan2(cy - p.y, cx - p.x); p.a = p.ha; p.temper = "rissoso" if randf() < .3 else "normale"; peds.append(p)
-	var in_c: bool = INT != null and INT.get("kind") == "centrale"
-	var dd := Vector2(player.x - CENTRALE.door.x, player.y - CENTRALE.door.y).length()
-	var v := .5 if in_c else (0.0 if INT else clamp_(1 - dd / 450, 0, 1) * .35)
-	if v > 0.01:
-		beat_t -= dt
-		if beat_t <= 0:
-			beat_t += 0.25; var k := beat_k % 8; beat_k += 1
-			if k % 2 == 0: tone(58, .18, "sine", v * 1.6, 40)
-			if k % 2 == 1: noise(.05, v * .35, 7000)
-			if k == 2 or k == 6: noise(.12, v * .5, 1800)
-			if k % 4 == 0: tone([196, 233, 262, 175][(beat_k >> 3) % 4], .22, "square", v * .12)
-	else: beat_t = 0
 
 # ------------------------------------------------------------------ piazza Garibaldi
 func piazza_update(dt: float) -> void:

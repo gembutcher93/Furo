@@ -550,6 +550,14 @@ func _impostazioni() -> void:
 		b.call("Audio: " + ("no" if G.muted else "sì"), func(_p) -> void: G.set_muto(not G.muted)),
 		b.call("Mostra fps: " + ("sì" if fps_on() else "no"), func(_p) -> void: G.sfx("tick"); G.ls_set("furo_mostra_fps", not fps_on())),
 		b.call("Crediti", func(_p) -> void: G.sfx("tick"); cr_open = true; cr_t0 = Time.get_ticks_msec(); cr_auto = true; scroll["crediti"] = 0.0)]
+	righe.append({h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("AUDIO", px, py + 12, "800 11px Rubik", SUN, 0, 1)})
+	for c in G.CANALI:  # audio.js: un interruttore e il volume per canale
+		var k: String = c[0]
+		righe.append({h = 52.0, draw = func(px: float, py: float, cw: float) -> void:
+			var on: bool = G.AUD[k + "On"]
+			bottone(Rect2(px, py, cw - 104, 43), c[1] + ": " + ("sì · %d%%" % roundi(G.AUD[k] * 100) if on else "no"), func(_p) -> void: G.aud_cambia(k, 0))
+			bottone(Rect2(px + cw - 96, py, 44, 43), "−", func(_p) -> void: G.aud_cambia(k, -.1))
+			bottone(Rect2(px + cw - 44, py, 44, 43), "+", func(_p) -> void: G.aud_cambia(k, .1))})
 	righe.append({h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("GRAFICA", px, py + 12, "800 11px Rubik", SUN, 0, 1)})
 	righe.append(b.call("Città 3D (prova): " + G.CITTA3D[G.citta3d], func(_p) -> void: G.set_citta3d((G.citta3d + 1) % 3)))
 	righe.append({h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("FONTI DEI DATI", px, py + 12, "800 11px Rubik", SUN, 0, 1)})
