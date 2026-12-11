@@ -127,3 +127,9 @@ Godot fa da solo i livelli di dettaglio all'importazione.
 ```
 C:\Godot\Godot.exe --path . --resolution 1600x900 --script res://scripts/Vetrina3D.gd -- --vetrina=fronte|nudo|pezzi|passanti|anim --foto=C:/.../x.png [--senza-contorno] [--cam=x,y,z,tx,ty,tz] [--fov=40]
 ```
+
+## Prova con gli abiti Fantasy (parte 4)
+
+Gli abiti di *Modular Character Outfits – Fantasy* di Quaternius usano lo stesso scheletro dei Regular. Si appendono allo `Skeleton3D` del personaggio e seguono tutte le animazioni senza ritocchi; la pelle sotto si nasconde come per i nostri vestiti. Foto: `docs/prova10/abito-fantasy.png`.
+
+Per rifarla, copia `Male_Peasant.*`, `Female_Ranger.*` e le texture `T_Peasant_*`/`T_Ranger_*` da `scaricati/estratti/…/glTF (Godot-Unreal)/Outfits/` in `scripts/_tmp/fantasy/` (fuori da git), importa e lancia `--vetrina=fantasy`. Nel gioco non ci sono: sono un altro stile (PBR con normal map) ma la licenza è CC0 come gli altri, quindi si possono usare se servono (versione Standard: solo Peasant e Ranger).

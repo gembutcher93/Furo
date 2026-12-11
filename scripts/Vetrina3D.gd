@@ -52,6 +52,19 @@ func _initialize() -> void:
 				var pos := Vector3((i % 5 - 2) * 1.1, 0, int(i / 5) * 2.0)
 				_pers(R, pos, 0.0, cont); _etichetta(etich[nomi[i]], pos + Vector3(0, 2.0, 0))
 			cam.look_at_from_position(Vector3(0, 2.6, 7.6), Vector3(0, 1.0, 1.0)); cam.fov = 42
+		"fantasy":  # prova (parte 4): abiti Quaternius Fantasy sullo scheletro dei Regular
+			var abiti := [["uomo", "Male_Peasant", ["capelli_corti", "barba_corta"]], ["donna", "Female_Ranger", ["capelli_coda"]]]
+			for i in 2:
+				var a: Array = abiti[i]; var pos := Vector3(i * 1.0 - .5, 0, 0)
+				var p := _pers({corpo = a[0], pezzi = a[2], colori = {capelli = "#3a2616"}}, pos, 0.0, cont)
+				for n in p._mesh: if str(n).begins_with("pelle_") and n != "pelle_testa" and n != "pelle_mani" and n != "pelle_avambracci": p._mesh[n].visible = false
+				var sk: Skeleton3D = p.find_child("Skeleton3D", true, false)
+				var ab: Node = load("res://scripts/_tmp/fantasy/%s.gltf" % a[1]).instantiate()
+				for m in ab.find_children("*", "MeshInstance3D", true, false):
+					m.get_parent().remove_child(m); sk.add_child(m); m.skeleton = NodePath(".."); m.transform = Transform3D()
+				ab.free()
+				_etichetta(a[1], pos + Vector3(0, 2.0, 0))
+			cam.look_at_from_position(Vector3(0, 1.3, 3.6), Vector3(0, 1.0, 0)); cam.fov = 40
 		"nudo":
 			_pers({corpo = "uomo", pezzi = [], colori = {}}, Vector3(-.5, 0, 0), 0.0, cont)
 			_pers({corpo = "donna", pezzi = [], colori = {}}, Vector3(.5, 0, 0), 0.0, cont)
