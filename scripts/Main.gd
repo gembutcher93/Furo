@@ -10,6 +10,7 @@ func _ready() -> void:
 	# effetti di sbronza e fumo sopra il mondo, sotto l'HUD
 	$HUD.layer = 2
 	var cl := CanvasLayer.new(); cl.layer = 1; add_child(cl)
+	var bb := BackBufferCopy.new(); bb.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT; cl.add_child(bb)  # copia esplicita dello schermo (G0.10)
 	fx_rect = ColorRect.new(); fx_rect.set_anchors_preset(Control.PRESET_FULL_RECT); fx_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE; fx_rect.visible = false
 	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/fx_schermo.gdshader"); fx_rect.material = sm; cl.add_child(fx_rect)
 	# la mappa si legge in un thread mentre si vede la schermata iniziale (sul telefono ci vogliono secondi)
@@ -57,7 +58,7 @@ func _process(delta: float) -> void:
 	fx_rect.visible = fx.on and not G.menu_aperto
 	if fx_rect.visible:
 		var m: ShaderMaterial = fx_rect.material
-		m.set_shader_parameter("sfoca", fx.blur * get_tree().root.get_final_transform().get_scale().x); m.set_shader_parameter("sat", fx.sat); m.set_shader_parameter("tinta", fx.hue); m.set_shader_parameter("luce", fx.bright)
+		m.set_shader_parameter("sfoca", fx.blur * get_tree().root.get_final_transform().get_scale().x); m.set_shader_parameter("sat", fx.sat); m.set_shader_parameter("tinta", fx.hue); m.set_shader_parameter("luce", fx.bright); m.set_shader_parameter("forza", fx.forza)
 	# la camera inclinata in salita (0.31): il mondo si accorcia appena nel verso della pendenza (non negli interni né con la città 3D)
 	var tk: float = G.CAMT.k if G.CAMT.k > .003 and not G.INT and not G.vista3d.has_area() else 0.0
 	if tk:

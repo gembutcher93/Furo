@@ -110,11 +110,11 @@ func svieni() -> void:
 	game_over("SVENUTO")
 
 ## effetti: sbronza (come "Origas longas") e fumo, sommati. Sfocatura e colori nello shader fx di Main; ondeggiamento con la camera
-var fx := {on = false, blur = 0.0, sat = 1.0, hue = 0.0, bright = 1.0, rot = 0.0, sc = 1.0, off = Vector2.ZERO}
+var fx := {on = false, blur = 0.0, sat = 1.0, hue = 0.0, bright = 1.0, rot = 0.0, sc = 1.0, off = Vector2.ZERO, forza = 0.0}
 func fx_apply() -> void:
 	var d := maxf(ORG.drunk if ORG.on else 0.0, minf(1, NT.alc) * .9); var f := fumo_i(); var T := now_s()
 	if d < .05 and f < .02: fx.on = false; fx.rot = 0.0; fx.sc = 1.0; fx.off = Vector2.ZERO; return
-	fx.on = true; fx.blur = d * 1.3; fx.sat = 1 + d * .7 + f * .55; fx.hue = sin(T * .7) * d * 25 + sin(T * .23) * f * 50; fx.bright = 1 + f * .08 * sin(T * .9)
+	fx.on = true; fx.forza = clampf(maxf(d, f) * 5.0, 0, 1); fx.blur = d * 1.3; fx.sat = 1 + d * .7 + f * .55; fx.hue = sin(T * .7) * d * 25 + sin(T * .23) * f * 50; fx.bright = 1 + f * .08 * sin(T * .9)
 	fx.off = Vector2(f * sin(T * .41) * 9, f * cos(T * .33) * 7); fx.rot = deg_to_rad(sin(T * 1.3) * d * 2.2 + sin(T * .5) * f * 1.3); fx.sc = 1 + d * .05 + f * .04
 func camera_rot() -> float: return fx.rot if fx.on else super()
 func camera_scala() -> float: return fx.sc if fx.on else super()

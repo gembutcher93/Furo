@@ -166,7 +166,8 @@ func _versione() -> void:
 func _debug_tasti(p: Vector2) -> void:
 	if not G.c3d: return
 	var L := [["Manichino 3D: " + ("sì" if G.c3d.dbg_manichino else "no"), func(_q) -> void: G.c3d.dbg_manichino = not G.c3d.dbg_manichino],
-		["GemButcher a caso", func(_q) -> void: G.c3d.gem_casuale()], ["GemButcher vero", func(_q) -> void: G.c3d.gem_vero()]]
+		["GemButcher a caso", func(_q) -> void: G.c3d.gem_casuale()], ["GemButcher vero", func(_q) -> void: G.c3d.gem_vero()],
+		["Fumo subito", func(_q) -> void: G.fumo_start()], ["Alcol subito", func(_q) -> void: G.NT.alc = .95]]
 	for i in L.size():
 		var r := Rect2(p.x, p.y - (i + 1) * 30, 230, 26)
 		rr(r, 8, "rgba(0,0,0,.7)", "#7be38f"); t(L[i][0], r.get_center().x, r.get_center().y, "700 11px Rubik", "#7be38f", 1, 1); hit(r, L[i][1])
