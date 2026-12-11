@@ -367,7 +367,22 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 	var ar := 0.0
 	for i in pts.size(): var j := (i + 1) % pts.size(); ar += pts[i].x * pts[j].y - pts[j].x * pts[i].y
 	if ar < 0: pts.reverse()
+	# pezzi a terra senza il corridoio delle strade (G0.10)
+	var pezzi: Array = [pts]; var tagliato := false
+	var tagli: Array = G.senza_corridoio(f)
+	if tagli.size():
+		tagliato = true; pezzi = []
+		for q in tagli:
+			var m := PackedVector2Array()
+			for v: Vector2 in q: m.append(v / G.PXM - O)
+			var a2 := 0.0
+			for i in m.size(): var j := (i + 1) % m.size(); a2 += m[i].x * m[j].y - m[j].x * m[i].y
+			if absf(a2) < 4.0: continue  # meno di 2 m²
+			if a2 < 0: m.reverse()
+			pezzi.append(m)
+		if pezzi.is_empty(): return 0.0
 	var fo := _forma(f)
+	if tagliato and fo.tetto in ["falde", "padiglione"]: fo.tetto = "coppi"  # tetto sul contorno tagliato
 	var gmin := INF; var gmax := -INF
 	for q in pts:
 		var g := G.quota((q.x + O.x) * G.PXM, (q.y + O.y) * G.PXM) - q0
@@ -383,36 +398,39 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 	else: col.a = 0.5
 	var para := 1.0 if fo.tetto == "terrazza" or fo.tetto == "eliporto" else 0.0
 	var u0 := 0.0
-	for i in pts.size():
-		var a := pts[i]; var b := pts[(i + 1) % pts.size()]
-		var e := b - a; var L := e.length()
-		if L < 0.05: continue
-		var n := Vector3(e.y, 0, -e.x) / L
-		# campate intere per lato: le finestre stanno al centro e non tagliano gli spigoli
-		var nb := roundi(L / (2.9 + 0.6 * seme)) if L > 1.8 else 0
-		var u1 := u0 + nb
-		var A := Vector3(a.x, base, a.y); var Bv := Vector3(b.x, base, b.y)
-		var A2 := Vector3(a.x, top + para, a.y); var B2 := Vector3(b.x, top + para, b.y)
-		muri.quad(A, Bv, B2, A2, n, col, Vector2(u0, base - gmax), Vector2(u1, base - gmax), Vector2(u1, top + para - gmax), Vector2(u0, top + para - gmax), Vector2(seme, piani))
-		if para > 0: piatti.quad(Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), B2, A2, -n, Color("#c9c2b4"))
-		u0 = u1 + 0.5
+	for pz: PackedVector2Array in pezzi:
+		for i in pz.size():
+			var a := pz[i]; var b := pz[(i + 1) % pz.size()]
+			var e := b - a; var L := e.length()
+			if L < 0.05: continue
+			var n := Vector3(e.y, 0, -e.x) / L
+			# campate intere per lato: le finestre stanno al centro e non tagliano gli spigoli
+			var nb := roundi(L / (2.9 + 0.6 * seme)) if L > 1.8 else 0
+			var u1 := u0 + nb
+			var A := Vector3(a.x, base, a.y); var Bv := Vector3(b.x, base, b.y)
+			var A2 := Vector3(a.x, top + para, a.y); var B2 := Vector3(b.x, top + para, b.y)
+			muri.quad(A, Bv, B2, A2, n, col, Vector2(u0, base - gmax), Vector2(u1, base - gmax), Vector2(u1, top + para - gmax), Vector2(u0, top + para - gmax), Vector2(seme, piani))
+			if para > 0: piatti.quad(Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), B2, A2, -n, Color("#c9c2b4"))
+			u0 = u1 + 0.5
 	var tcol := Color(G.ROOFS[f.ri]) if f.ri < G.ROOFS.size() else Color("#c79a72")
 	match fo.tetto:
 		"falde": _falde(f, top, tcol, tetti, muri, col, gmax, seme, piani)
 		"padiglione": _padiglione(f, top, tcol, tetti)
 		"terrazza":
-			_piano(pts, top, Color("#bdb6a8"), piatti)
+			for pz in pezzi: _piano(pz, top, Color("#bdb6a8"), piatti)
 			# serbatoi e cassoni sul tetto
 			for q in 1 + int(G.h2(f.id, 13) * 2):
 				var c := Vector2(f.cx, f.cy) / G.PXM - O + Vector2(G.h2(f.id, 20 + q) - .5, G.h2(f.id, 30 + q) - .5) * minf(f.hw / G.PXM, 6.0)
 				piatti.scatola(Vector3(c.x, top, c.y), 0.7, 0.6, 1.1, f.ang, Color("#9a978f"))
 		"eliporto":
-			_piano(pts, top, Color("#9c9d99"), piatti); tetto_osp = top
+			for pz in pezzi: _piano(pz, top, Color("#9c9d99"), piatti)
+			tetto_osp = top
 			var c := Vector2(G.PAD.x, G.PAD.y) / G.PXM - O
 			_disco(piatti, Vector3(c.x, top + .03, c.y), 7.0, Color("#7b7d7a")); _disco(piatti, Vector3(c.x, top + .04, c.y), 6.2, Color("#f2f2ee")); _disco(piatti, Vector3(c.x, top + .05, c.y), 5.8, Color("#7b7d7a"))
 			for q in [[0.0, -1.6, .35, 2.4], [0.0, 1.6, .35, 2.4], [0.0, 0.0, 1.3, .3]]:  # la H
 				piatti.scatola(Vector3(c.x + q[1], top + .05, c.y + q[0]), q[3] if q[2] < 1 else q[2], q[2] if q[2] < 1 else q[3], .03, PI / 2, Color("#f2f2ee"))
-		_: _tetto_contorno(pts, top, tcol, tetti)
+		_:
+			for pz in pezzi: _tetto_contorno(pz, top, tcol, tetti)
 	return top
 func _disco(a: Arr, c: Vector3, r: float, col: Color) -> void:
 	for i in 24:

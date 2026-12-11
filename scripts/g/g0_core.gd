@@ -594,6 +594,51 @@ static func vertex_r(p: PackedFloat32Array) -> PackedFloat32Array:
 		var a1 := atan2(p[2 * k + 1] - p[2 * k - 1], p[2 * k] - p[2 * k - 2]); var a2 := atan2(p[2 * k + 3] - p[2 * k + 1], p[2 * k + 2] - p[2 * k])
 		if absf(ang_diff(a2, a1)) > 1.05: r[k] = 1296
 	return r
+## G0.10: la parte di palazzo che arriva a terra coincide con la collisione del 2D. Dalla 0.26 lungo le strade carrabili
+## c'è un corridoio (G.drive_core: 1,7 m per parte dalla mezzeria, 2,8–3,6 m sui vertici) dove le case di OSM non fermano
+## le auto: qui si toglie dal contorno. Restituisce i pezzi rimasti in px, oppure [] se il palazzo non tocca nessun corridoio.
+func corridoi_vicini(bb: PackedFloat32Array) -> Array:
+	var visti := {}; var out: Array = []
+	for cy in range(floori((bb[1] - 40) / CS), floori((bb[3] + 40) / CS) + 1):
+		for cx in range(floori((bb[0] - 40) / CS), floori((bb[2] + 40) / CS) + 1):
+			for r in cell(gi(cx, cy)):
+				if r.L != 2 or r.pr < 4 or visti.has(r): continue
+				visti[r] = true
+				var rr := minf(r.w / 2, DRIVE_CORE); var p: PackedFloat32Array = r.p; var vr := vertex_r(p)
+				var polys: Array = []
+				for i in range(0, p.size() - 2, 2):
+					var a := Vector2(p[i], p[i + 1]); var b := Vector2(p[i + 2], p[i + 3])
+					if maxf(a.x, b.x) < bb[0] - 40 or minf(a.x, b.x) > bb[2] + 40 or maxf(a.y, b.y) < bb[1] - 40 or minf(a.y, b.y) > bb[3] + 40: continue
+					polys.append_array(Geometry2D.offset_polyline(PackedVector2Array([a, b]), rr, Geometry2D.JOIN_MITER, Geometry2D.END_BUTT))
+				for i in range(0, p.size(), 2):
+					var c := Vector2(p[i], p[i + 1]); var rv := sqrt(vr[i >> 1])
+					if c.x < bb[0] - rv or c.x > bb[2] + rv or c.y < bb[1] - rv or c.y > bb[3] + rv: continue
+					var cerchio := PackedVector2Array()
+					for k in 8: cerchio.append(c + Vector2(cos(TAU * (k + .5) / 8), sin(TAU * (k + .5) / 8)) * rv)  # ottagono: spigoli dritti sulla facciata
+					polys.append(cerchio)
+				out.append_array(polys)
+	return out
+func senza_corridoio(f) -> Array:
+	var cor := corridoi_vicini(f.bb)
+	if cor.is_empty(): return []
+	var pezzi: Array = [f.pv]; var toccato := false
+	for c in cor:
+		var nuovi: Array = []
+		for q in pezzi:
+			if Geometry2D.intersect_polygons(q, c).is_empty(): nuovi.append(q); continue
+			toccato = true
+			for r in Geometry2D.clip_polygons(q, c):
+				if r.size() >= 3: nuovi.append(r)
+		pezzi = nuovi
+	if not toccato: return []
+	# niente buchi (un corridoio tutto dentro la casa): si tengono solo i contorni esterni
+	var fuori: Array = []
+	for q in pezzi:
+		var buco := false
+		for o in pezzi:
+			if o != q and Geometry2D.is_point_in_polygon(q[0], o): buco = true; break
+		if not buco: fuori.append(q)
+	return fuori
 func car_blocked(x: float, y: float) -> bool:
 	if INT: return not int_free(x, y, 1, true)
 	if solid_at(x, y, true) and (SOLID_HARD or not drive_core(x, y)): return true
