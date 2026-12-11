@@ -96,6 +96,7 @@ func _prepara() -> void:
 	G.debug_prepara(_args)
 	if _args.has("citta3d"): G.citta3d = int(_args.citta3d)  # 1 giorno, 2 tramonto (non si salva)
 	if _args.has("impost"): get_tree().root.get_node("Main/HUD/Hud").impost_open = true
+	if _args.get("fai", "") == "crediti": var h = get_tree().root.get_node("Main/HUD/Hud"); h.cr_open = true; h.cr_auto = true; h.cr_t0 = Time.get_ticks_msec()
 	if _args.has("pannello"):  # come 5 tocchi sulla versione
 		var hud = get_tree().root.get_node("Main/HUD/Hud")
 		hud.dbg_on = true; RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)

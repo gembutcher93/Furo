@@ -116,6 +116,7 @@ func _disegna() -> void:
 		_hud()
 	_sovrapposti()
 	_versione()
+	if fps_on() and not cr_open: _fps()
 
 var _it_mini: RID
 var xm: Ctx
@@ -494,6 +495,7 @@ func _sovrapposti() -> void:
 	if G.pause_open: _pausa()
 	if G.help_open: _aiuto()
 	if impost_open: _impostazioni()
+	if cr_open: _crediti()
 	if G.big_open: _mappa_grande()
 	if G.fade_txt != "":
 		x.fill_style = "#000"; x.fill_rect(0, 0, W, H); t(G.fade_txt, W / 2, H / 2, "700 18px Rubik", "#f1e6d2", 1, 1)
@@ -545,7 +547,9 @@ func _impostazioni() -> void:
 		return {h = 52.0, draw = func(px: float, py: float, cw: float) -> void: bottone(Rect2(px, py, cw, 43), lab, fn, prim)}
 	var righe := [b.call("Schermo: " + G.SCHERMI[G.schermo], func(_p) -> void: G.set_schermo((G.schermo + 1) % 3)),
 		b.call("Ombre dei rilievi: " + ("sì" if G.ombre else "no"), func(_p) -> void: G.set_ombre(not G.ombre)),
-		b.call("Audio: " + ("no" if G.muted else "sì"), func(_p) -> void: G.set_muto(not G.muted))]
+		b.call("Audio: " + ("no" if G.muted else "sì"), func(_p) -> void: G.set_muto(not G.muted)),
+		b.call("Mostra fps: " + ("sì" if fps_on() else "no"), func(_p) -> void: G.sfx("tick"); G.ls_set("furo_mostra_fps", not fps_on())),
+		b.call("Crediti", func(_p) -> void: G.sfx("tick"); cr_open = true; cr_t0 = Time.get_ticks_msec(); cr_auto = true; scroll["crediti"] = 0.0)]
 	righe.append({h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("GRAFICA", px, py + 12, "800 11px Rubik", SUN, 0, 1)})
 	righe.append(b.call("Città 3D (prova): " + G.CITTA3D[G.citta3d], func(_p) -> void: G.set_citta3d((G.citta3d + 1) % 3)))
 	righe.append({h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("FONTI DEI DATI", px, py + 12, "800 11px Rubik", SUN, 0, 1)})
@@ -555,6 +559,65 @@ func _impostazioni() -> void:
 			for k in ll.size(): t(ll[k], px, py + 8 + k * 16, "12px Rubik", Color(1, 1, 1, .7), 0, 1)})
 	righe.append(b.call("Chiudi", func(_p) -> void: impost_open = false, true))
 	scheda("impost", w, "Impostazioni", righe)
+# ------------------------------------------------------------------ impostazioni.js (0.24): fps e crediti
+func fps_on() -> bool: return bool(G.ls_get("furo_mostra_fps", false))
+var _fps_txt := "… fps"; var _fps_t := 0; var _fps_acc := 0.0; var _fps_n := 0
+func _fps() -> void:
+	_fps_acc += get_process_delta_time() * 1000.0; _fps_n += 1
+	var ora := Time.get_ticks_msec()
+	if ora - _fps_t > 500 and _fps_n:
+		var ms := _fps_acc / _fps_n; _fps_txt = "%d fps · %.1f ms" % [roundi(1000 / ms), ms]; _fps_acc = 0; _fps_n = 0; _fps_t = ora
+	var w := tw(_fps_txt, "600 10px Rubik") + 12; var r := Rect2(W / 2 - w / 2, ins.y + 2, w, 14)
+	rr(r, 6, "rgba(0,0,0,.45)"); t(_fps_txt, W / 2, r.get_center().y, "600 10px Rubik", "#cfe8b0", 1, 1)
+## crediti: stemma in alto, testo da data/crediti.json, scorrimento lento che si ferma se tocchi
+var cr_open := false; var cr_auto := false; var cr_t0 := 0
+var CREDITI := {}
+const FONTE_QUOTE := {cosa = "Quote del terreno (versione Godot)", dicitura = "TINITALY 1.1, INGV – Tarquini S. et al. (2023), DOI 10.13127/tinitaly/1.1", licenza = "CC BY 4.0"}
+func _crediti() -> void:
+	if CREDITI.is_empty(): CREDITI = JSON.parse_string(FileAccess.get_file_as_string("res://data/crediti.json"))
+	var C := CREDITI
+	var g := Ctx.radial(W / 2, H * .18, 0, W / 2, H * .18, maxf(W, H) * .9)
+	g.add_color_stop(0, "rgba(168,80,28,.6)"); g.add_color_stop(.45, "rgba(42,15,8,.94)"); g.add_color_stop(.8, "rgba(8,4,4,.98)"); g.add_color_stop(1, "rgba(8,4,4,.98)")
+	x.fill_style = "#080404"; x.fill_rect(0, 0, W, H); x.fill_style = g; x.fill_rect(0, 0, W, H)
+	var tw_ := minf(430.0, W - 32); var cx := W / 2
+	var L: Array = []  # [testo, font, colore, spazio prima]
+	var chiaro := Color(241 / 255.0, 230 / 255.0, 210 / 255.0)
+	var h4 := func(s: String) -> void: L.append([s.to_upper(), "800 13px Rubik", SUN, 30.0])
+	var p := func(s: String, f: String, col: Variant, sp: float) -> void:
+		var ll := a_capo(s, f, tw_)
+		for i in ll.size(): L.append([ll[i], f, col, sp if i == 0 else 0.0])
+	L.append([C.titolo, "34px Bungee", SUN, 10.0]); p.call(C.sottotitolo, "italic 15px Rubik", Color(chiaro, .85), 4.0)
+	h4.call("Gioco"); p.call(C.autore, "700 15px Rubik", chiaro, 4.0)
+	h4.call("Ringraziamenti")
+	for n in C.ringraziamenti: p.call(n, "15px Rubik", chiaro, 4.0)
+	h4.call("Dati e fonti")
+	for f in C.fonti + [FONTE_QUOTE]:
+		p.call(f.cosa, "700 15px Rubik", chiaro, 4.0); p.call(f.dicitura, "15px Rubik", chiaro, 4.0)
+		if f.get("licenza", "") != "": p.call(f.licenza, "12px Rubik", Color(chiaro, .6), 0.0)
+	h4.call(C.collaborato_titolo)
+	for n in C.collaborato: p.call(n, "15px Rubik", chiaro, 4.0)
+	p.call(C.collaborato_nota, "italic 15px Rubik", chiaro, 4.0)
+	h4.call("Musica")
+	for n in (C.musica if C.musica.size() else [C.musica_vuota]): p.call(n, "15px Rubik", chiaro, 4.0)
+	h4.call("Gioca e fai giocare"); p.call(C.link, "700 15px Rubik", chiaro, 4.0)
+	p.call(Furo.GIOCO + " · Othieri · versione " + Furo.VERSIONE, "12px Rubik", Color(chiaro, .55), 34.0)
+	var sw := minf(W * .7, 300.0); var sh: float = sw * stemma.get_height() / stemma.get_width() if stemma else 0.0
+	var top := ins.y + 24.0; var area := Rect2(0, 0, W, H - ins.w - 70)
+	var tot := sh + 10
+	for l in L: tot += l[3] + 22
+	tot += area.size.y * .4
+	if cr_auto and Time.get_ticks_msec() - cr_t0 > 1500: scroll["crediti"] = scroll.get("crediti", 0.0) + get_process_delta_time() * 30
+	var sc: float = clampf(scroll.get("crediti", 0.0), 0, maxf(0, top + tot - area.size.y)); scroll["crediti"] = sc
+	x.save(); x.begin_path(); x.rect(0, 0, W, area.size.y); x.clip()
+	var y := top - sc
+	if stemma: x.draw_image(stemma, cx - sw / 2, y, sw, sh)
+	y += sh + 10
+	for l in L:
+		y += l[3]; t(l[0], cx, y + 11, l[1], l[2], 1, 1); y += 22
+	x.restore()
+	hits.append([area, func(_p) -> void: cr_auto = false, "crediti"])
+	hit(Rect2(0, area.size.y, W, H - area.size.y), func(_p) -> void: pass)
+	bottone(Rect2(cx - 90, H - ins.w - 14 - 44, 180, 44), "Chiudi", func(_p) -> void: cr_open = false; cr_auto = false, true)
 func _aiuto() -> void:
 	_velo("rgba(8,8,8,.86)")
 	var w := minf(W * .92, 420.0)
@@ -835,6 +898,7 @@ func _menu() -> void:
 	t((Furo.GIOCO + " · " + Furo.CAPITOLO + " · versione " + Furo.VERSIONE).to_upper(), W / 2, H - ins.w - 7 - 6, "600 11px Rubik", "rgba(242,197,138,.6)", 1, 1)
 	if G.help_open: _aiuto()
 	if impost_open: _impostazioni()
+	if cr_open: _crediti()
 
 func _creatore() -> void:
 	x.fill_style = "rgba(8,8,8,.86)"; x.fill_rect(0, 0, W, H)
