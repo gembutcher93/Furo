@@ -54,6 +54,21 @@ func _initialize() -> void:
 				var pos := Vector3((i % 5 - 2) * 1.1, 0, int(i / 5) * 2.0)
 				_pers(R, pos, 0.0, cont); _etichetta(etich[nomi[i]], pos + Vector3(0, 2.0, 0))
 			cam.look_at_from_position(Vector3(0, 2.6, 7.6), Vector3(0, 1.0, 1.0)); cam.fov = 42
+		"altezze":  # G0.11: i personaggi fissi affiancati con nome e altezza (docs/prova11/personaggi-altezze.png)
+			var nomi := ["alessia", "bachisia", "vicky", "manunta", "luca", "carlo", "luciennn", "gavinu", "rai", "gembutcher", "aldo"]
+			var etich := {gembutcher = "Gem", rai = "Rai", manunta = "Dott. Manunta", alessia = "Alessia", luca = "Luca", vicky = "Vicky", aldo = "Aldo",
+				luciennn = "Luciennn", bachisia = "Bachisia", gavinu = "Tziu Gavinu", carlo = "Carlo"}
+			var n := nomi.size()
+			for i in n:
+				var R := P3D.ricetta(nomi[i]); R.erase("posa")
+				var pos := Vector3((i - (n - 1) / 2.0) * .78, 0, 0)
+				_pers(R, pos, 0.0, cont)
+				_etichetta(etich[nomi[i]], pos + Vector3(0, 2.12, 0)); _etichetta(("%.2f m" % float(R.get("altezza", 0))).replace(".", ","), pos + Vector3(0, 2.0, 0))
+			for h in [1.5, 1.6, 1.7, 1.8, 1.9]:  # righe dell'altezza
+				var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(n * .78 + .6, .01, .01); m.mesh = b; m.position = Vector3(0, h, -.4)
+				var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0, 0, 0, .35); mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.material_override = mt; mondo.add_child(m)
+				_etichetta(("%.1f" % h).replace(".", ","), Vector3(-(n * .78) / 2 - .15, h + .03, -.4))
+			cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 2.75; cam.look_at_from_position(Vector3(0.15, 1.15, 12), Vector3(0.15, 1.15, 0))
 		"fantasy":  # prova (parte 4): abiti Quaternius Fantasy sullo scheletro dei Regular
 			var abiti := [["uomo", "Male_Peasant", ["capelli_corti", "barba_corta"]], ["donna", "Female_Ranger", ["capelli_coda"]]]
 			for i in 2:

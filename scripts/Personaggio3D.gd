@@ -316,7 +316,17 @@ func avanza_lontano(dt: float) -> void:
 	if _acc > .1 and at: at.advance(_acc); _acc = 0.0
 
 # ------------------------------------------------------------------ ricette
-static func ricetta(nome: String) -> Dictionary: return (dati().personaggi[nome] as Dictionary).duplicate(true)
+static func ricetta(nome: String) -> Dictionary:
+	var R: Dictionary = (dati().personaggi[nome] as Dictionary).duplicate(true)
+	var a = altezza_vera(nome)
+	if a: R.altezza = a
+	return R
+## G0.11: altezza dei personaggi fissi dai ritratti della web (campo "altezza", metri)
+static var _alt := {}
+static func altezza_vera(nome: String):
+	if _alt.is_empty(): _alt = JSON.parse_string(FileAccess.get_file_as_string("res://data/ritratti.json")).personaggi
+	var d = _alt.get("gem" if nome == "gembutcher" else nome)
+	return float(d.altezza) if d is Dictionary and d.get("altezza") else null
 static func gembutcher() -> Dictionary: return ricetta("gembutcher")
 static func _scegli(r: RandomNumberGenerator, L: Array) -> String:
 	var tot := 0.0
@@ -389,4 +399,5 @@ static func da_look(L: Dictionary, seme: int, skins: Array) -> Dictionary:
 	elif L.has("skin") and skins.size(): c.pelle = skins[clampi(int(L.skin), 0, skins.size() - 1)]
 	for k in [["hairHex", "capelli"], ["shirtHex", "maglia1"], ["pantsHex", "pantaloni"], ["capHex", "cappello"]]:
 		if L.get(k[0]) is String: c[k[1]] = L[k[0]]
+	if L.get("h"): R.altezza = 1.72 * float(L.h)  # come il 2D (G0.11): anziani più bassi ecc.
 	return R
