@@ -418,7 +418,7 @@ class Arr:
 
 func _calcola_blocco(k: int) -> void:
 	var bx := k % 100000; var by := k / 100000
-	var d := {k = k, ogg = {albero = [], cespuglio = [], lampione = [], panchina = [], tavolino = [], cassonetto = []}, portici = []}
+	var d := {k = k, ogg = {albero = [], cespuglio = [], lampione = [], panchina = [], tavolino = [], cassonetto = [], ombrellone = []}, portici = []}
 	d.terra = _terreno(bx * BLK, by * BLK)
 	var muri := Arr.new(); muri.uv = true; muri.uv2 = true
 	var tetti := Arr.new(); tetti.uv = true
@@ -433,6 +433,8 @@ func _calcola_blocco(k: int) -> void:
 	_alberi(bx, by, d.ogg)
 	_strade(B.get("strade", []), d.ogg)
 	_piazza(bx, by, piatti, d.ogg)
+	_cantaro(bx, by, piatti, d.ogg)
+	_sseb(bx, by, piatti)
 	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays()
 	mutex.lock(); fatti.append(d); mutex.unlock()
 
@@ -770,6 +772,98 @@ func _piazza(bx: int, by: int, piatti: Arr, ogg: Dictionary) -> void:
 	piatti.scatola(c + Vector3(0, y1 + 0.95, 0) + u * 0.3, 0.07, 0.07, 0.65, sa, br) # braccio
 	piatti.scatola(c + Vector3(0, y1 + 1.7, 0), 0.13, 0.13, 0.28, sa, Color("#6b7d5c"))  # testa
 
+# ------------------------------------------------------------------ G0.11: parco del Cantaro e piazza San Sebastiano (dati di ge_cantaro e gm_sansebastiano)
+func _muretto(a: Arr, x0: float, y0: float, x1: float, y1: float, larg: float, alt: float, col: Color) -> void:
+	var c := _p3((x0 + x1) / 2, (y0 + y1) / 2) - Vector3(0, 0.1, 0)
+	a.scatola(c, Vector2(x1 - x0, y1 - y0).length() / G.PXM / 2 + larg / 2, larg / 2, alt + 0.1, atan2(y1 - y0, x1 - x0), col)
+func _cantaro(bx: int, by: int, piatti: Arr, ogg: Dictionary) -> void:
+	if G.CNT_PRATI == null or G.CNT_PRATI.is_empty(): return
+	var M := G.PXM
+	var dentro := func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by
+	var siepe := Color("#2f5222")
+	for w in G.CNT_HEDGE:  # siepi dei prati
+		if dentro.call((w[0] + w[2]) / 2, (w[1] + w[3]) / 2): _muretto(piatti, w[0], w[1], w[2], w[3], 0.8, 0.9, siepe)
+	for a: Array in G.CNT_AIU:  # aiuole: bordo di siepe
+		for i in a.size():
+			var p: Array = a[i]; var q: Array = a[(i + 1) % a.size()]
+			if dentro.call((p[0] + q[0]) / 2 * M, (p[1] + q[1]) / 2 * M): _muretto(piatti, p[0] * M, p[1] * M, q[0] * M, q[1] * M, 0.9, 0.6, siepe.lightened(0.05))
+	# anfiteatro: gradoni veri a semicerchio, 42 cm l'uno, che salgono verso fuori
+	var A: Array = G.CNT_ANF; var c: Array = A[0]
+	if dentro.call(c[0] * M, c[1] * M):
+		var r0: float = A[2]; var r1: float = A[3]; var n: int = A[4]; var a0 := deg_to_rad(A[1]) + PI / 2
+		var base := _p3(c[0] * M, c[1] * M) - Vector3(0, 0.05, 0); var SEG := 16
+		for k in n:
+			var ra := r0 + (r1 - r0) * k / n; var rb := r0 + (r1 - r0) * (k + 1) / n; var h := 0.42 * (k + 1) + 0.05
+			var col := Color8(170 + k * 18, 160 + k * 18, 135 + k * 18)
+			for j in SEG:
+				var t0 := a0 + PI * j / SEG; var t1 := a0 + PI * (j + 1) / SEG
+				var d0 := Vector3(cos(t0), 0, sin(t0)); var d1 := Vector3(cos(t1), 0, sin(t1))
+				var up := Vector3(0, h, 0)
+				piatti.quad(base + d0 * ra + up, base + d1 * ra + up, base + d1 * rb + up, base + d0 * rb + up, Vector3.UP, col)  # seduta
+				piatti.quad(base + d0 * ra, base + d1 * ra, base + d1 * ra + up, base + d0 * ra + up, -(d0 + d1).normalized(), col.darkened(0.18))  # alzata
+				if k == n - 1: piatti.quad(base + d0 * rb, base + d1 * rb, base + d1 * rb + up, base + d0 * rb + up, (d0 + d1).normalized(), col.darkened(0.25))
+	# palco rialzato a D (70 cm), legno
+	var PP: Array = G.CNT_PALCO_P
+	if PP.size() > 2:
+		var cc := Vector2.ZERO
+		for q in PP: cc += Vector2(q[0], q[1])
+		cc /= PP.size()
+		if dentro.call(cc.x * M, cc.y * M):
+			var y := _p3(cc.x * M, cc.y * M).y + 0.7; var legno := Color("#a88458")
+			var P3 := func(q) -> Vector3: return Vector3(q[0] - O.x, y, q[1] - O.y)
+			for i in PP.size():
+				var p0: Vector3 = P3.call(PP[i]); var p1: Vector3 = P3.call(PP[(i + 1) % PP.size()])
+				piatti.tri(Vector3(cc.x - O.x, y, cc.y - O.y), p0, p1, Vector3.UP, legno)
+				var nn := (p1 - p0).cross(Vector3.UP).normalized()
+				if nn.dot(p0 - Vector3(cc.x - O.x, y, cc.y - O.y)) < 0: nn = -nn
+				piatti.quad(p0 - Vector3(0, 1.2, 0), p1 - Vector3(0, 1.2, 0), p1, p0, nn, Color("#6d5134"))
+	# parco giochi
+	for gg in G.CNT_GIOCHI:
+		var X: float = gg[1] * M; var Y: float = gg[2] * M
+		if not dentro.call(X, Y): continue
+		var ang := deg_to_rad(gg[3]); var u := Vector3(cos(ang), 0, sin(ang)); var w := Vector3(-sin(ang), 0, cos(ang)); var b := _p3(X, Y)
+		match String(gg[0]):
+			"scivolo":
+				piatti.scatola(b - u * 0.85, 0.45, 0.5, 1.5, ang, Color("#d24b3c"))  # torretta con la scaletta
+				var t0 := b - u * 0.4 + Vector3(0, 1.5, 0); var t1 := b + u * 1.4 + Vector3(0, 0.15, 0)
+				piatti.quad(t0 - w * 0.4, t0 + w * 0.4, t1 + w * 0.4, t1 - w * 0.4, (t1 - t0).cross(w).normalized() * -1, Color("#e0b02e"))
+			"altalena":
+				for sg in [-1.0, 1.0]: piatti.scatola(b + u * sg * 1.6, 0.06, 0.5, 2.2, ang, Color("#3b5f8a"))
+				piatti.scatola(b + Vector3(0, 2.1, 0), 1.65, 0.06, 0.12, ang, Color("#3b5f8a"))
+				for sg in [-1.0, 1.0]:
+					piatti.scatola(b + u * sg * 0.7 + Vector3(0, 0.45, 0), 0.25, 0.15, 0.06, ang, Color("#e0b02e"))
+					piatti.scatola(b + u * sg * 0.7 + Vector3(0, 0.5, 0), 0.015, 0.015, 1.6, ang, Color("#555555"))
+			"giostrina":
+				_cilindro(piatti, b + Vector3(0, 0.15, 0), 1.1, 0.12, Color("#3f8fd0"), 14)
+				_cilindro(piatti, b, 0.12, 0.9, Color("#d24b3c"), 6)
+			"molla":
+				piatti.scatola(b, 0.06, 0.06, 0.5, ang, Color("#888888")); piatti.scatola(b + Vector3(0, 0.5, 0), 0.4, 0.15, 0.25, ang, Color("#4caf50"))
+			_: ogg.panchina.append([_tr(X, Y, ang, 1.0), Color.WHITE])
+	# tavolini di Supio e Marilena con gli ombrelloni
+	for t in G.CNT_TAVOLI:
+		if dentro.call(t.x, t.y): ogg.tavolino.append([_tr(t.x, t.y, t.a, 1.0), Color(.75, .75, .75) if t.lo.chi == "Marilena" else Color.WHITE])
+	for o in G.CNT_OMBR:
+		if dentro.call(o.x, o.y): ogg.ombrellone.append([_tr(o.x, o.y, 0.0, 1.0), Color(o.c)])
+## piazza San Sebastiano: i pullman blu senza scritte e la pensilina senza insegna
+func _sseb(bx: int, by: int, piatti: Arr) -> void:
+	var dentro := func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by
+	for b in G.SSEB_BUS:
+		if not dentro.call(b.x, b.y): continue
+		var u := Vector3(cos(b.a), 0, sin(b.a)); var c := _p3(b.x, b.y); var L: float = b.hl / G.PXM; var W: float = b.hw / G.PXM
+		piatti.scatola(c, L - 0.1, W - 0.12, 0.45, b.a, Color("#1b1b1f"))                       # sotto, con le ruote
+		piatti.scatola(c + Vector3(0, 0.45, 0), L, W, 0.95, b.a, Color("#1f4f9c"))              # fiancata bassa
+		piatti.scatola(c + Vector3(0, 1.4, 0), L - 0.05, W + 0.01, 1.05, b.a, Color("#1b2430")) # finestrini
+		piatti.scatola(c + Vector3(0, 2.45, 0), L, W, 0.6, b.a, Color("#1f4f9c"))               # sopra
+		piatti.scatola(c + Vector3(0, 3.05, 0), L - 0.3, W - 0.25, 0.12, b.a, Color("#e4e8ee"))  # tetto
+		piatti.scatola(c + Vector3(0, 3.17, 0) - u * 1.0, 1.3, 0.7, 0.25, b.a, Color("#c3c9d2")) # condizionatore
+	var S: Dictionary = G.SSEB_PENS
+	if S.is_empty() or not dentro.call(S.x, S.y): return
+	var u := Vector3(cos(S.a), 0, sin(S.a)); var w := Vector3(-sin(S.a), 0, cos(S.a)); var c := _p3(S.x, S.y); var L: float = S.hl / G.PXM; var W: float = S.hw / G.PXM
+	for sg in [-1.0, 1.0]: piatti.scatola(c + u * sg * (L - 0.6) - w * (W - 0.3), 0.07, 0.07, 2.5, S.a, Color("#8d949a"))
+	piatti.scatola(c - w * (W - 0.15), L - 0.4, 0.03, 2.1, S.a, Color("#5b6e78"))       # vetro dietro
+	piatti.scatola(c + Vector3(0, 2.5, 0), L, W, 0.08, S.a, Color("#46606a"))             # tetto fumé
+	piatti.scatola(c - w * (W - 0.6), L - 1.0, 0.22, 0.45, S.a, Color("#6e5b45"))         # panca
+
 # ------------------------------------------------------------------ oggetti generati (o modelli veri da data/modelli3d.json)
 func _leggi_modelli() -> void:
 	var t := FileAccess.get_file_as_string("res://data/modelli3d.json")
@@ -789,7 +883,7 @@ func _modello(nome: String) -> Mesh:
 	return m
 
 func _crea_oggetti() -> void:
-	var gen := {albero = _m_albero(), cespuglio = _m_cespuglio(), lampione = _m_lampione(), panchina = _m_panchina(), tavolino = _m_tavolino(), cassonetto = _m_cassonetto()}
+	var gen := {albero = _m_albero(), cespuglio = _m_cespuglio(), lampione = _m_lampione(), panchina = _m_panchina(), tavolino = _m_tavolino(), cassonetto = _m_cassonetto(), ombrellone = _m_ombrellone()}
 	for k in gen:
 		var vero := _modello(k)
 		mesh_ogg[k] = vero if vero else gen[k]
@@ -851,6 +945,19 @@ func _m_tavolino() -> ArrayMesh:
 	for s in [-1.0, 1.0]:
 		a.scatola(Vector3(s * 0.7, 0, 0), 0.2, 0.2, 0.45, 0, Color("#d6d1c4"))
 		a.scatola(Vector3(s * 0.88, 0.45, 0), 0.03, 0.2, 0.42, 0, Color("#d6d1c4"))
+	return _am(a)
+## ombrellone dei tavolini del Cantaro: palo e tela a otto spicchi (bianca: il colore lo dà l'istanza)
+func _m_ombrellone() -> ArrayMesh:
+	var a := Arr.new()
+	a.scatola(Vector3.ZERO, 0.03, 0.03, 2.35, 0, Color("#d8d8d8"))
+	var top := Vector3(0, 2.55, 0); var r := 2.7; var y := 2.05
+	for i in 8:
+		var a0 := i * TAU / 8; var a1 := (i + 1) * TAU / 8
+		var p0 := Vector3(cos(a0) * r, y, sin(a0) * r); var p1 := Vector3(cos(a1) * r, y, sin(a1) * r)
+		var n := (p1 - top).cross(p0 - top).normalized()
+		if n.y < 0: n = -n
+		a.tri(top, p0, p1, n, Color.WHITE if i % 2 == 0 else Color(.93, .93, .93))
+		a.tri(top, p1, p0, -n, Color(.8, .8, .8))  # sotto
 	return _am(a)
 func _m_cassonetto() -> ArrayMesh:
 	var a := Arr.new()
