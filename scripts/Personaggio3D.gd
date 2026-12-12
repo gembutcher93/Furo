@@ -62,13 +62,35 @@ static func libreria() -> AnimationLibrary:
 static func _pezzo(n: String) -> String:
 	return n.substr(2) if n.length() > 2 and n[1] == "_" and n[0] in ["v", "a", "c"] else n
 
+## G0.11: per ogni corpo, una volta sola: le mesh dei pezzi (nome -> Mesh), la skin e una scena leggera con il solo scheletro.
+## Con l'unione dei pezzi non serve istanziare i 140 nodi del glb a ogni personaggio (era il picco di 120–150 ms).
+static var _pezzi := {}
+static var _skin := {}
+static var _leggera := {}
+static func prepara(c: String) -> void:
+	if _leggera.has(c): return
+	if not _scene.has(c): _scene[c] = load("res://assets/personaggi/%s.glb" % c)
+	var t: Node = _scene[c].instantiate(); var pz := {}
+	for mi: MeshInstance3D in t.find_children("*", "MeshInstance3D", true, false):
+		pz[_pezzo(String(mi.name))] = mi.mesh
+		if not _skin.has(c): _skin[c] = mi.skin
+		mi.get_parent().remove_child(mi); mi.free()
+	_pezzi[c] = pz
+	for n in t.find_children("*", "", true, false): n.owner = t
+	var ps := PackedScene.new(); ps.pack(t); _leggera[c] = ps; t.free()
+## all'avvio (mentre si vedono menu e intro): corpi, animazioni e una mesh unita, così il primo personaggio non blocca
+static func prepara_tutto() -> void:
+	libreria(); dati(); pezzi_info()
+	for c in ["uomo", "donna"]: prepara(c)
+
 ## ricetta: {corpo, pezzi: [], colori: {posto: "#hex"}, stampa, tatuaggi}
 func imposta(R: Dictionary) -> void:
 	if R.corpo != corpo:
 		if radice: radice.queue_free()
+		unito = null
 		corpo = R.corpo
-		if not _scene.has(corpo): _scene[corpo] = load("res://assets/personaggi/%s.glb" % corpo)
-		radice = _scene[corpo].instantiate(); add_child(radice)
+		prepara(corpo)
+		radice = (_leggera[corpo] if UNISCI else _scene[corpo]).instantiate(); add_child(radice)
 		mat = ShaderMaterial.new(); mat.shader = load("res://shaders/personaggio.gdshader")
 		var Q := "res://assets/terzi/quaternius/universal_base_characters/"
 		mat.set_shader_parameter("pelle", _texture(Q + "pelle_%s.png" % corpo))
@@ -88,8 +110,12 @@ func imposta(R: Dictionary) -> void:
 	for k in N:
 		if accesi.has(_pezzo(k)):
 			for q in N[k]: nasc[q] = true
-	for p in _mesh:
-		_mesh[p].visible = (not nasc.has(p)) if String(p).begins_with("pelle_") else accesi.has(p)
+	var vis: Array = []
+	for p in _pezzi[corpo]:
+		var on: bool = (not nasc.has(p)) if String(p).begins_with("pelle_") else accesi.has(p)
+		if _mesh.has(p): _mesh[p].visible = false
+		if on: vis.append(p)
+	_unisci(vis)
 	var tav := PackedColorArray(); tav.resize(16)
 	var posti: Array = D.posti
 	var col: Dictionary = D.colori_base.duplicate(); col.merge(R.colori, true)
@@ -101,6 +127,97 @@ func imposta(R: Dictionary) -> void:
 	mat.set_shader_parameter("tatuaggi", ta); mat.set_shader_parameter("ha_tatuaggi", 1.0 if ta else 0.0)
 	contorno(con_contorno)
 	if R.has("posa"): posa(R.posa)
+
+## G0.11: tutti i pezzi visibili (pelle, vestiti, capelli, accessori) uniti in una mesh sola con un materiale solo: una
+## chiamata di disegno per personaggio (più il contorno e l'ombra) invece di una per pezzo (9 personaggi facevano 480 draw
+## call nel bar Taras). Il livello di dettaglio da lontano si calcola sulla mesh unita (sotto i 1.500 triangoli).
+## Le mesh unite si tengono per combinazione di pezzi (i colori sono nel materiale), al massimo UNITE_MAX.
+const UNITE_MAX := 48
+static var _unite := {}
+static var _unite_ordine: Array = []
+var unito: MeshInstance3D
+static var UNISCI := true  # false: i pezzi separati come nella G0.10 (prove)
+static var _lavori := {}  # chiave -> id del lavoro nel WorkerThreadPool (livelli di dettaglio in corso)
+static var _risultati := {}  # chiave -> ArrayMesh coi livelli di dettaglio, pronta (scritta dal thread)
+static var _mx := Mutex.new()
+static var _attesa: Array = []  # personaggi che aspettano la mesh coi livelli di dettaglio
+func _unisci(vis: Array) -> void:
+	if not UNISCI:
+		for p in vis: _mesh[p].visible = true
+		return
+	vis.sort()
+	_chiave = corpo + "|" + ",".join(vis)
+	var m: ArrayMesh = _unite.get(_chiave)
+	if m == null:
+		# subito la mesh unita senza livelli di dettaglio (pochi ms), i livelli si calcolano in un thread e poi si cambia
+		var t0 := Time.get_ticks_usec()
+		var PZ: Dictionary = _pezzi[corpo]
+		var arr := arrays_uniti(vis.map(func(p): return PZ[p]))
+		m = ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		t_unione = (Time.get_ticks_usec() - t0) / 1000.0
+		if not _lavori.has(_chiave):
+			var k := _chiave
+			_lavori[k] = WorkerThreadPool.add_task(func() -> void: _con_lod(k, arr), false, "lod personaggio")
+		if not _attesa.has(self): _attesa.append(self)
+	if not unito:
+		unito = MeshInstance3D.new(); unito.name = "unito"; radice.find_child("Skeleton3D", true, false).add_child(unito)
+		unito.skeleton = NodePath(".."); unito.skin = _skin[corpo]; unito.material_override = mat
+	unito.mesh = m
+var _chiave := ""
+static func _con_lod(k: String, arr: Array) -> void:
+	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr)
+	im.generate_lods(25, 60, [])
+	var m := im.get_mesh()
+	_mx.lock(); _risultati[k] = m; _mx.unlock()
+## dal thread principale (Citta3D, ogni fotogramma): le mesh coi livelli di dettaglio pronte vanno al loro posto
+static func raccogli_lod() -> void:
+	if _lavori.is_empty(): return
+	_mx.lock(); var pronte := _risultati.duplicate(); _risultati.clear(); _mx.unlock()
+	for k in pronte:
+		WorkerThreadPool.wait_for_task_completion(_lavori[k]); _lavori.erase(k)
+		_unite[k] = pronte[k]; _unite_ordine.append(k)
+		if _unite_ordine.size() > UNITE_MAX: _unite.erase(_unite_ordine.pop_front())
+	if pronte.is_empty(): return
+	for p in _attesa.duplicate():
+		if not is_instance_valid(p): _attesa.erase(p); continue
+		if pronte.has(p._chiave):
+			if p.unito: p.unito.mesh = pronte[p._chiave]
+			_attesa.erase(p)
+## prima di uscire: i thread dei livelli di dettaglio devono finire (uscendo con un lavoro a metà Godot si chiudeva male)
+static func aspetta_lavori() -> void:
+	for k in _lavori: WorkerThreadPool.wait_for_task_completion(_lavori[k])
+	_lavori.clear(); _risultati.clear(); _attesa.clear()
+static var t_unione := 0.0  # ms dell'ultima unione (per le misure)
+static func arrays_uniti(meshes: Array) -> Array:
+	var V := PackedVector3Array(); var N := PackedVector3Array(); var T := PackedFloat32Array(); var C := PackedColorArray(); var U := PackedVector2Array()
+	var B := PackedInt32Array(); var W := PackedFloat32Array(); var I := PackedInt32Array()
+	for me: Mesh in meshes:
+		for si in me.get_surface_count():
+			var a := _arrays(me, si); var o := V.size(); var n: int = a[Mesh.ARRAY_VERTEX].size()
+			V.append_array(a[Mesh.ARRAY_VERTEX]); N.append_array(a[Mesh.ARRAY_NORMAL])
+			if a[Mesh.ARRAY_TANGENT] != null: T.append_array(a[Mesh.ARRAY_TANGENT])
+			else:
+				var t := PackedFloat32Array(); t.resize(n * 4); T.append_array(t)
+			if a[Mesh.ARRAY_COLOR] != null: C.append_array(a[Mesh.ARRAY_COLOR])
+			else:
+				var c := PackedColorArray(); c.resize(n); C.append_array(c)
+			if a[Mesh.ARRAY_TEX_UV] != null: U.append_array(a[Mesh.ARRAY_TEX_UV])
+			else:
+				var u := PackedVector2Array(); u.resize(n); U.append_array(u)
+			B.append_array(a[Mesh.ARRAY_BONES]); W.append_array(a[Mesh.ARRAY_WEIGHTS])
+			var idx: PackedInt32Array = (a[Mesh.ARRAY_INDEX] as PackedInt32Array).duplicate()
+			if o: for k in idx.size(): idx[k] += o
+			I.append_array(idx)
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_TANGENT] = T; arr[Mesh.ARRAY_COLOR] = C; arr[Mesh.ARRAY_TEX_UV] = U
+	arr[Mesh.ARRAY_BONES] = B; arr[Mesh.ARRAY_WEIGHTS] = W; arr[Mesh.ARRAY_INDEX] = I
+	return arr
+## gli array di un pezzo si leggono una volta sola (poi restano in memoria)
+static var _arr_pezzi := {}
+static func _arrays(me: Mesh, si: int) -> Array:
+	var k := me.get_instance_id() * 8 + si
+	if not _arr_pezzi.has(k): _arr_pezzi[k] = me.surface_get_arrays(si)
+	return (_arr_pezzi[k] as Array).duplicate()
 
 func contorno(on: bool) -> void:
 	con_contorno = on
@@ -181,9 +298,7 @@ var _lontano := false
 func lontano(on: bool) -> void:
 	if not at or on == _lontano: return
 	_lontano = on
-	for k in _mesh:
-		_mesh[k].lod_bias = .1 if on else 1.0
-		if k in PICCOLI: _mesh[k].set_layer_mask_value(1, not on)
+	if unito: unito.lod_bias = .1 if on else 1.0
 	if mat: mat.next_pass = null if on or not con_contorno else contorno_mat()
 	at.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if on else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 var _acc := 0.0

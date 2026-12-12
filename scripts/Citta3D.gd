@@ -70,6 +70,8 @@ func _ready() -> void:
 		if a.begins_with("--incl="): incl = float(a.split("=")[1])
 		if a.begins_with("--fov="): fov = float(a.split("=")[1])
 	_leggi_modelli()
+	# G0.11: corpi e animazioni dei personaggi pronti in un thread mentre si vede il menu (prima: picco al primo personaggio)
+	_prep = WorkerThreadPool.add_task(P3D.prepara_tutto, false, "personaggi 3D")
 	cam = Camera3D.new(); cam.current = false; add_child(cam)
 	sole = DirectionalLight3D.new(); sole.shadow_enabled = true; sole.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sole.shadow_bias = 0.04; sole.shadow_normal_bias = 1.2; sole.shadow_blur = 1.5
@@ -104,7 +106,12 @@ func _exit_tree() -> void:
 	compiti.clear()
 
 # ------------------------------------------------------------------ accensione
+func _exit_tree() -> void:
+	if _prep >= 0: WorkerThreadPool.wait_for_task_completion(_prep); _prep = -1
+	P3D.aspetta_lavori()
+var _prep := -1
 func _accendi(on: bool) -> void:
+	if on and _prep >= 0: WorkerThreadPool.wait_for_task_completion(_prep); _prep = -1
 	attiva = on; visible = on; cam.current = on
 	var root := get_tree().root
 	root.set_canvas_cull_mask_bit(STRATO_MONDO - 1, not on)
@@ -126,6 +133,7 @@ func _accendi(on: bool) -> void:
 
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
+	P3D.raccogli_lod()
 	_lavora(dt)
 	if attiva: G.pp["c3d"] = G.pp.get("c3d", 0) + Time.get_ticks_usec() - t0  # nel profilo di DebugShot e nel pannello di debug
 func _lavora(dt: float) -> void:

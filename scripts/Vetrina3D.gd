@@ -22,6 +22,7 @@ func _initialize() -> void:
 	var pav := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(40, 40); pav.mesh = pm
 	var sm := StandardMaterial3D.new(); sm.albedo_color = Color("#bdb5a4"); pav.material_override = sm; mondo.add_child(pav)
 	cam = Camera3D.new(); mondo.add_child(cam); cam.current = true
+	P3D.UNISCI = not args.has("senza-unire")
 	var v: String = args.get("vetrina", "fronte"); var cont := not args.has("senza-contorno")
 	match v:
 		"fronte":
@@ -74,6 +75,21 @@ func _initialize() -> void:
 			for i in 10:
 				_pers(P3D.casuale(1000 + i * 7919), Vector3((i % 5 - 2) * .95, 0, int(i / 5) * 1.6), (i % 3 - 1) * .3, cont)
 			cam.look_at_from_position(Vector3(0, 2.8, 5.8), Vector3(0, .9, .8)); cam.fov = 42
+		"vestiti":  # G0.11: una riga (--riga=N) della tavola dei vestiti: il vestito in 4 pose (fermo, braccia alzate, pugno, corsa), uomo e donna
+			var righe := [["maglietta"], ["maglia_calcio"], ["felpa"], ["camicia"], ["camicia_corta"], ["giacca", "maglietta"], ["canotta"], ["camice", "maglietta"], ["divisa"], ["grembiule", "camicia_corta"], ["gonna", "maglietta"]]
+			var col := {pelle = "#d9b08c", capelli = "#3b2414", maglia1 = "#2c5aa0", maglia2 = "#e0a526", pantaloni = "#4a3f33", scarpe = "#1b1b1b", suola = "#f0eee8", calzini = "#f2f2ee"}
+			var r := int(args.get("riga", "0"))
+			if args.has("anziana"): col.pelle = "#e8c4a4"; col.maglia1 = "#3a3a42"; col.pantaloni = "#2a2a2e"
+			for c in 8:
+				var donna := c >= 4; var pz: Array = righe[r].duplicate(); pz.append_array(["capelli_corti" if donna else "capelli_rasati", "scarpe_ginnastica"])
+				if not "gonna" in pz: pz.append("pantaloni")
+				var x := (c - 3.5) * 1.0 + (.35 if donna else -.35)
+				var p := _pers({corpo = "donna" if donna else "uomo", pezzi = pz, colori = col}, Vector3(x, 0, 0), 0.0, cont)
+				p.set_meta("posa_prova", c % 4)
+				_etichetta(["fermo", "braccia su", "pugno", "corsa"][c % 4], Vector3(x, -.12, .5))
+			_etichetta(" + ".join(righe[r]), Vector3(-4.6, 2.3, 0))
+			cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 3.25
+			cam.look_at_from_position(Vector3(0, 2.2, 12), Vector3(0, 1.05, 0))
 		"anim":
 			var p := _pers(P3D.gembutcher(), Vector3.ZERO, -.6, cont)
 			cam.look_at_from_position(Vector3(0, 1.6, 4), Vector3(0, .95, 0)); cam.fov = 38
@@ -81,12 +97,29 @@ func _initialize() -> void:
 ## --cam=x,y,z,tx,ty,tz sposta la camera (primi piani)
 func _cam() -> void:
 	if not args.has("cam"): return
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	var v: PackedFloat64Array = PackedFloat64Array(Array(args.cam.split(",")).map(func(x): return float(x)))
 	cam.look_at_from_position(Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5]))
 	if args.has("fov"): cam.fov = float(args.fov)
 
 func _pers(R: Dictionary, pos: Vector3, ang: float, cont: bool) -> Node3D:
-	var p: Node3D = P3D.new(); mondo.add_child(p); p.imposta(R); p.contorno(cont); p.position = pos; p.rotation.y = ang; gente.append(p); return p
+	var p: Node3D = P3D.new(); mondo.add_child(p); p.imposta(R); p.contorno(cont); p.position = pos; p.rotation.y = ang; gente.append(p)
+	if args.has("senza-pelle"):  # prova: solo i vestiti (con --senza-unire); --senza-pelle=a,b lascia quei pezzi di pelle
+		var tieni: Array = Array(str(args["senza-pelle"]).split(","))
+		for n in p._mesh:
+			if str(n).begins_with("pelle_") and not tieni.any(func(t): return str(n).begins_with(t) and t.length() > 1): p._mesh[n].visible = false
+	return p
+## braccia alzate sopra la testa (non c'è un'animazione così nei pacchetti): dopo l'animazione si girano le ossa delle braccia
+func _braccia_su(p: Node3D) -> void:
+	var sk: Skeleton3D = p.find_child("Skeleton3D", true, false)
+	p.at.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; p.at.advance(1.0 / 60)
+	for l in ["l", "r"]:
+		var i := sk.find_bone("upperarm_" + l); var par := sk.get_bone_parent(i)
+		var gp := sk.get_bone_global_pose(par); var g := sk.get_bone_global_pose(i)
+		var voluto := (sk.global_transform.basis.inverse() * Vector3(.35 if l == "l" else -.35, 1, 0)).normalized()
+		var ora := g.basis.y.normalized(); var q := Quaternion(ora, voluto)
+		var nuova := Basis(q) * g.basis
+		sk.set_bone_pose_rotation(i, (gp.basis.inverse() * nuova).get_rotation_quaternion())
 func _etichetta(t: String, pos: Vector3) -> void:
 	var l := Label3D.new(); l.text = t; l.position = pos; l.pixel_size = float(args.get("etichetta", ".004")); l.modulate = Color("#222"); l.outline_size = 0; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; mondo.add_child(l)
 
@@ -99,11 +132,15 @@ func _process(dt: float) -> bool:
 		p.muovi(1.2 if t < 2 else (4.5 if t < 4 else 0.0))
 		if t >= 4 and fot % 36 == 0: p.pugno()
 		if fot % 3 == 0 and shot != "": root.get_texture().get_image().save_png(shot.path_join("f%03d.png" % (fot / 3)))
-		if t > 6: quit()
+		if t > 6: P3D.aspetta_lavori(); quit()
 		return false
-	for p in gente: p.muovi(0.0)
+	for p in gente:
+		var pp: int = p.get_meta("posa_prova", -1)
+		p.muovi(4.5 if pp == 3 else 0.0)
+		if pp == 2 and fot == 24: p.pugno()
+		if pp == 1 and fot > 5: _braccia_su(p)
 	if fot == 1: _cam()
 	if fot == 40:
 		if shot != "": root.get_texture().get_image().save_png(shot)
-		quit()
+		P3D.aspetta_lavori(); quit()
 	return false

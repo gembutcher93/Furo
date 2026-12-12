@@ -92,6 +92,11 @@ func _process(dt: float) -> void:
 		print("DebugShot: stato boot=%s intro=%s (t=%.1f s, scena %d) menu=%s partita=%s" % [G.boot_open, G.intro_attiva, G.intro_t, G.IV.k, G.menu_aperto, G.started])
 		print("DebugShot: GPU %.1f ms · CPU del disegno (motore) %.1f ms · %d triangoli" % [_gpu / maxi(1, _ng), _cpur / maxi(1, _ng), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
 		if G.c3d and G.c3d.attiva:
+			print("DebugShot: unione dei pezzi dei personaggi: ultima %.1f ms · %d combinazioni in memoria" % [preload("res://scripts/Personaggio3D.gd").t_unione, preload("res://scripts/Personaggio3D.gd")._unite.size()])
+			var P3 = preload("res://scripts/Personaggio3D.gd")
+			for k in P3._unite.keys().slice(0, 3):
+				var su: Dictionary = RenderingServer.mesh_get_surface(P3._unite[k].get_rid(), 0); var lv: Array = su.get("lods", [])
+				print("DebugShot: mesh unita %d triangoli, livelli %s" % [su.get("index_count", 0) / 3, str(lv.map(func(l): return l.index_data.size() / (2 if su.get("vertex_count", 0) < 65536 else 4) / 3))])
 			if G.c3d.gem and G.c3d.gem.visible:
 				var vp := G.c3d.get_viewport(); var sp: Vector2 = vp.get_camera_3d().unproject_position(G.c3d.gem.global_position); var vs := vp.get_visible_rect().size
 				print("DebugShot: giocatore 3D sullo schermo a %.0f%% · %.0f%% (centro 50 · 50)" % [sp.x / vs.x * 100, sp.y / vs.y * 100])

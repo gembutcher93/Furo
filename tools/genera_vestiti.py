@@ -77,7 +77,19 @@ class Corpo:
         s.x_spalla = abs(s.B['upperarm_l'][0].x) - 0.03  # oltre: braccio
         s.z_ascella = z('spine_02') - 0.02
         s.braccio = {'l': ['upperarm_l', 'lowerarm_l', 'hand_l'], 'r': ['upperarm_r', 'lowerarm_r', 'hand_r']}
+        # G0.11: girocollo che segue la base del collo. Sopra z_collo, fuori dal collo (trapezi), è ancora busto: prima la maglia
+        # finiva con un taglio orizzontale e da sopra si vedeva la pelle delle spalle intorno al collo
+        n0 = s.B['neck_01'][0]; s.collo = Vector((n0.x, n0.y))
+        mw_b = body.matrix_world
+        rr = sorted((Vector(((mw_b @ v.co).x, (mw_b @ v.co).y)) - s.collo).length for v in body.data.vertices if abs((mw_b @ v.co).z - (s.z_collo + 0.035)) < 0.008)
+        s.r_collo = (rr[len(rr) // 3] if rr else 0.06) + 0.012
         s.gamba = {'l': ['thigh_l', 'calf_l', 'foot_l'], 'r': ['thigh_r', 'calf_r', 'foot_r']}
+
+    # altezza "da busto": i trapezi sopra il girocollo contano come appena sotto (G0.11)
+    def zb(s, p):
+        if s.z_collo < p.z < s.z_collo + 0.09 and (Vector((p.x, p.y)) - s.collo).length > s.r_collo and p.y > s.collo.y - s.r_collo * 0.6:
+            return s.z_collo - 0.001
+        return p.z
 
     # regione geometrica: busto (testa compresa), braccio_l/r, gamba_l/r
     def regione(s, p):
@@ -116,7 +128,7 @@ def dentro(c, reg, p, s_, sp):
     """sp = dict(busto=(zmin, zmax), braccia=(a, b), gambe=(a, b))"""
     if reg == 'busto':
         r = sp.get('busto')
-        return r is not None and r[0] <= p.z <= r[1]
+        return r is not None and r[0] <= c.zb(p) <= r[1]
     r = sp.get('braccia' if reg.startswith('braccio') else 'gambe')
     return r is not None and r[0] <= s_ <= r[1]
 
@@ -220,6 +232,15 @@ def vestito(c, nome, sp, gonfia, posto, liscia=4, stampa=False, ritocco=None):
         sposta.append((v, v.normal * gonfia(p, reg, s_)))
     for v, d in sposta: v.co += d
     if ritocco: ritocco(bm)
+    # G0.11: il girocollo segue la base del collo tagliando tra le facce: si liscia lungo il bordo (niente denti)
+    bordo = set(v for e in bm.edges if e.is_boundary for v in e.verts)
+    for _ in range(8):
+        nuovo = {}
+        for v in bordo:
+            if v.co.z > c.z_collo - 0.03:
+                nb = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
+                if len(nb) == 2: nuovo[v] = v.co * 0.5 + (nb[0].co + nb[1].co) * 0.25
+        for v, q in nuovo.items(): v.co = q
     bm.to_mesh(o.data); bm.free()
     scrivi_colori(c, o, posto, stampa)
     con_armatura(o, c.arm)
@@ -310,9 +331,16 @@ def tubo(c, nome, z0, z1, r0, r1, posto, seg=24, anelli=8):
         for li in poly.loop_indices:
             v = me.vertices[me.loops[li].vertex_index].co; uv.data[li].uv = (0.5 + math.atan2(v.y, v.x) / (2 * math.pi), v.z / 2)
     scrivi_colori(c, o, posto)
-    pesi_da(o, c, lambda p: pesi_bacino(c, p))
+    pesi_da(o, c, lambda p: pesi_gonna(c, p))
     con_armatura(o, c.arm)
     return o
+
+
+def pesi_gonna(c, p):
+    """G0.11: la gonna segue le cosce per l'80% (prima del tutto: camminando si apriva tra le gambe; a metà le cosce la bucavano)"""
+    d = pesi_bacino(c, p); g = {k: v * 0.8 for k, v in d.items() if k != 'pelvis'}
+    g['pelvis'] = 1.0 - sum(g.values())
+    return g
 
 
 def scatola(bm, centro, dx, dy, dz):
@@ -419,7 +447,7 @@ def vestiti(c):
     out['camice'] = (vestito(c, 'v_camice', dict(busto=(c.z_cav + 0.02, zc + 0.012), braccia=(0, 1.9)), lento_giu(0.02, 0.016),
                              lambda p, r, s: S['maglia1'], liscia=8, ritocco=scollo_v(c, 0.18, 0.08)),
                      ['pelle_pancia', 'pelle_spalle', 'pelle_braccia', 'pelle_avambracci'])
-    out['camice_falde'] = (tubo(c, 'v_camice_falde', c.z_cav + 0.06, c.B['calf_l'][0].z + 0.04, 0.035, 0.07, lambda p, r, s: S['maglia1']), [])
+    out['camice_falde'] = (tubo(c, 'v_camice_falde', c.z_cav + 0.06, c.B['calf_l'][0].z + 0.04, 0.075, 0.12, lambda p, r, s: S['maglia1']), [])
     out['grembiule'] = (pannello(c, 'v_grembiule', -0.16, 0.16, c.B['calf_l'][0].z + 0.08, c.z_petto + 0.12, lambda p, r, s: S['maglia2'], 0.03), [])
     # divisa da guardia: camicia a maniche corte (colore 1) con spalline e distintivo (colore 2 e metallo)
     bm = bmesh.new()
@@ -451,16 +479,20 @@ def vestiti(c):
         return S['maglia2'] if fuori > 0.045 else S['pantaloni']
     out['tuta'] = (vestito(c, 'v_tuta', dict(busto=(0, zv), gambe=(0, 1.95)), gamba_larga(0.014, 0.012, 1.95), tuta_col, liscia=6),
                    ['pelle_bacino', 'pelle_cosce_su', 'pelle_cosce_giu', 'pelle_stinchi_su', 'pelle_stinchi_giu'])
-    out['gonna'] = (tubo(c, 'v_gonna', zv, c.B['calf_l'][0].z + 0.08, 0.012, 0.06, lambda p, r, s: S['pantaloni']), [])
+    out['gonna'] = (tubo(c, 'v_gonna', zv, c.B['calf_l'][0].z + 0.08, 0.012, 0.11, lambda p, r, s: S['pantaloni']), [])
     out['mutande_gonna'] = (vestito(c, 'v_sotto_gonna', dict(busto=(0, zv), gambe=(0, 0.2)), lambda p, r, s: 0.008, lambda p, r, s: S['pantaloni']), ['pelle_bacino'])
     out['calzini_alti'] = (vestito(c, 'v_calzini_alti', dict(gambe=(1.3, 2.6)), lambda p, r, s: 0.006, lambda p, r, s: S['calzini'], liscia=2),
                            ['pelle_stinchi_giu'])
     out['calzini'] = (vestito(c, 'v_calzini', dict(gambe=(1.8, 2.6)), lambda p, r, s: 0.006, lambda p, r, s: S['calzini'], liscia=2), [])
     # scarpe: il fondo diventa una suola piatta
     def suola(bm):
+        bm.normal_update()
         for v in bm.verts:
             if v.co.z < 0.015: v.co.z = -0.004
-    scarpa_col = lambda p, r, s: S['suola'] if p.z < 0.022 else S['scarpe']
+            if v.co.z < 0.03:  # G0.11: la suola sporge di qualche millimetro: dall'alto si vede il bordo chiaro
+                h = Vector((v.normal.x, v.normal.y, 0))
+                if h.length > 0.2: v.co += h.normalized() * 0.006 * liscio((0.03 - v.co.z) / 0.02)
+    scarpa_col = lambda p, r, s: S['suola'] if p.z < 0.02 else S['scarpe']
     out['scarpe_ginnastica'] = (vestito(c, 'v_scarpe_ginnastica', dict(gambe=(1.9, 3.5)), lambda p, r, s: 0.014 + (0.004 if p.z < 0.04 else 0), scarpa_col,
                                         liscia=4, ritocco=suola), ['pelle_piedi'])
     out['scarponcini'] = (vestito(c, 'v_scarponcini', dict(gambe=(1.62, 3.5)), lambda p, r, s: 0.017, scarpa_col, liscia=4, ritocco=suola), ['pelle_piedi'])
@@ -632,20 +664,53 @@ PELLE = {  # pezzo: zona
 }
 
 
-def pelle(c):
+NON_COPRONO = {'v_camice_falde', 'v_grembiule', 'v_divisa_spalline', 'v_divisa_distintivo', 'v_cargo_tasche', 'v_felpa_cappuccio'}  # la gonna sì (G0.11)
+
+
+def coperto(bvh, co, n, lim=0.06):
+    """un punto della pelle è sotto il vestito se il vestito gli sta sopra (raggio verso fuori, partendo appena dentro: il
+    vestito può passare proprio sulla pelle) o se lo buca da dentro (raggio verso dentro): lì la pelle uscirebbe, si nasconde"""
+    if bvh.ray_cast(co - n * 0.004, n, lim + 0.004)[0] is not None: return True
+    return bvh.ray_cast(co - n * 0.0005, -n, 0.04)[0] is not None
+
+
+def pelle(c, coprenti):
+    """G0.11: ogni zona di pelle è divisa ancora secondo i vestiti che la coprono davvero (raggi dal corpo ai vestiti, nella
+    posa di riposo). Un triangolo si nasconde con un vestito solo se i suoi tre vertici sono coperti: niente buchi agli orli
+    e niente pelle che esce dalle spalle o dagli scolli. Ritorna i pezzi e, per ogni vestito, i pezzi che nasconde"""
     me = c.body.data
     # normali uguali ai due lati dei tagli: niente cuciture di luce tra un pezzo e l'altro
     me.normals_split_custom_set_from_vertices([v.normal.copy() for v in me.vertices])
-    out = {}
+    dg = bpy.context.evaluated_depsgraph_get()
+    bvh = {o.name: BVHTree.FromObject(o, dg) for o in coprenti}
+    out = {}; nasc = {o.name: [] for o in coprenti}
     for nome, zona in PELLE.items():
         o = copia(c.body, nome, normali=True); senza_armatura(o)
         bm = bmesh.new(); bm.from_mesh(o.data)
         ritaglia(c, bm, zona(c))
+        bm.normal_update()
+        # sulle braccia raggi corti (non devono arrivare al busto), altrove più lunghi (i pantaloni passano sopra le pieghe)
+        cop = {v: frozenset(k for k, t in bvh.items() if coperto(t, v.co, v.normal, 0.06 if c.regione(v.co).startswith('braccio') else 0.1)) for v in bm.verts}
+        bm.faces.index_update()
+        firma = [frozenset.intersection(*[cop[v] for v in f.verts]) for f in bm.faces]  # per indice della faccia (resta uguale nella copia)
+        gruppi = sorted(set(firma), key=lambda g: (len(g), sorted(g)))
         bm.to_mesh(o.data); bm.free()
-        scrivi_colori(c, o, lambda p, r, s: S['pelle'])
-        con_armatura(o, c.arm)
-        out[nome] = o
-    return out
+        for k, g in enumerate(gruppi):
+            n = nome if k == 0 and not g else '%s_%d' % (nome, k)
+            q = copia(o, n, normali=True) if len(gruppi) > 1 else o
+            if len(gruppi) > 1:
+                bq = bmesh.new(); bq.from_mesh(q.data)
+                bq.faces.index_update()
+                fs = [f for f in bq.faces if firma[f.index] != g]
+                bmesh.ops.delete(bq, geom=fs, context='FACES')
+                bmesh.ops.delete(bq, geom=[v for v in bq.verts if not v.link_faces], context='VERTS')
+                bq.to_mesh(q.data); bq.free()
+            scrivi_colori(c, q, lambda p, r, s: S['pelle'])
+            con_armatura(q, c.arm)
+            out[n] = q
+            for v in g: nasc[v].append(n)
+        if len(gruppi) > 1: bpy.data.objects.remove(o, do_unlink=True)
+    return out, nasc
 
 
 UV_VESTITI = ['v_maglietta', 'v_maglia_calcio', 'v_felpa', 'v_cargo']
@@ -690,7 +755,9 @@ def genera(sesso, nome_file):
         for m in capelli(c, nome, cart, f):
             if nome == 'barba_corta' and barba is None: barba = m
     if barba: pizzetto(c, barba)
-    pz = pelle(c)
+    pz, nasc = pelle(c, [o for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith('v_') and o.name not in NON_COPRONO])
+    info['nasconde'].update(nasc)
+    info['pelle'] = sorted(pz)
     triangoli_uv(c, [o for o in bpy.data.objects if o.name.startswith('pelle_') or o.name in UV_VESTITI], nome_file)
     occhi.name = 'occhi'; sopr.name = 'c_sopracciglia'
     scrivi_colori(c, sopr, lambda p, r, s: S['capelli'], b=0.25 if sesso == 'Male' else 0.75)
