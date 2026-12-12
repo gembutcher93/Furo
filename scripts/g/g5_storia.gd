@@ -10,7 +10,9 @@ var LS := {}
 func _ls_load() -> void:
 	var f := FileAccess.open("user://furo.json", FileAccess.READ)
 	if f: var d = JSON.parse_string(f.get_as_text()); LS = d if d is Dictionary else {}
+var _prova: bool = Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--shot="))
 func _ls_store() -> void:
+	if _prova: return  # G0.11: le prove con DebugShot non toccano i salvataggi veri (restano in memoria)
 	var f := FileAccess.open("user://furo.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(LS))
 func ls_get(k: String, def = null):

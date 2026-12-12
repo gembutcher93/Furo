@@ -64,6 +64,10 @@ func _process(dt: float) -> void:
 	if _args.has("ruota") and _frame == int(_args.ruota):
 		var ws := DisplayServer.window_get_size(); DisplayServer.window_set_size(Vector2i(ws.y, ws.x))
 		print("RUOTA: %s -> %s · pausa=%s scrive=%s testo='%s'" % [ws, Vector2i(ws.y, ws.x), G.pause_open, get_tree().root.get_node("Main/HUD/Hud").scrive(), get_tree().root.get_node("Main/HUD/Hud").nome_edit.text])
+	# --inizia: nella creazione del personaggio preme Inizia al fotogramma 20 (partita col personaggio creato, G0.11)
+	if _args.has("inizia") and _frame == 20 and G.creator_open:
+		G.creator_start("Prova"); G.write_save()
+		var sv = G.load_save(); print("DebugShot: partita iniziata, ricetta nel salvataggio: %s" % (str(sv.ricetta.pezzi) if sv and sv.has("ricetta") else "NO"))
 	# --vicino=GEM|LUCA|VICKY|ALDO: al fotogramma 10 il giocatore va accanto a quel personaggio fisso (G0.11, foto)
 	if _args.has("vicino") and _frame == 10:
 		var o = G.get(_args.vicino)
