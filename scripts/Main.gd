@@ -55,7 +55,7 @@ func _process(delta: float) -> void:
 	camera.rotation = G.camera_rot()
 	camera.offset = -G.camera_off() / (G.cam_z * G.camera_scala())
 	var fx: Dictionary = G.fx
-	fx_rect.visible = fx.on and not G.menu_aperto
+	fx_rect.visible = fx.on and not G.menu_aperto and not G.vista3d.has_area()  # in 3D l'effetto è nell'ambiente (Citta3D._effetti)
 	if fx_rect.visible:
 		var m: ShaderMaterial = fx_rect.material
 		m.set_shader_parameter("sfoca", fx.blur * get_tree().root.get_final_transform().get_scale().x); m.set_shader_parameter("sat", fx.sat); m.set_shader_parameter("tinta", fx.hue); m.set_shader_parameter("luce", fx.bright); m.set_shader_parameter("forza", fx.forza)

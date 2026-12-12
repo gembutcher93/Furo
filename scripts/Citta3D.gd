@@ -138,6 +138,7 @@ func _lavora(dt: float) -> void:
 	if sera != (G.citta3d == 2) and not in_int: _luce()
 	for z in G.Z_SOLO_2D: (G.slot[z] as Node2D).visible = false  # mondo_visibile() li riaccende uscendo dagli interni
 	_camera()
+	_effetti()
 	if not in_int:
 		_blocchi()
 		_auto()
@@ -175,6 +176,44 @@ func _alt(xpx: float, ypx: float) -> float: return G.quota(xpx, ypx) - q0
 func _p3(xpx: float, ypx: float, su := 0.0) -> Vector3: return Vector3(xpx / G.PXM - O.x, _alt(xpx, ypx) + su, ypx / G.PXM - O.y)
 
 # ------------------------------------------------------------------ camera e riquadro del suolo
+## sbronza e fumo in 3D (G0.11): niente lettura dello schermo (hint_screen_texture sopra il 3D, su vari telefoni dava lo schermo
+## nero per tutta la durata). I colori passano dall'ambiente 3D: saturazione, luminosità, contrasto e la tinta che gira con una
+## tabella di colori 4×4×4 (la rotazione della tinta è lineare, bastano pochi punti); la sfocatura della sbronza è la profondità
+## di campo oltre il personaggio. L'ondeggiamento resta quello della camera (camera_rot/camera_scala), le allucinazioni sono nell'HUD.
+var _fx_tinta := 999.0; var _fx_lut: ImageTexture3D; var _fx_att: CameraAttributesPractical
+func _effetti() -> void:
+	var fx: Dictionary = G.fx
+	if not fx.on:
+		if env.adjustment_enabled: env.adjustment_enabled = false; cam.attributes = null; _fx_tinta = 999.0
+		return
+	var k: float = fx.forza
+	env.adjustment_enabled = true
+	env.adjustment_saturation = lerpf(1.0, fx.sat, k); env.adjustment_brightness = lerpf(1.0, fx.bright, k); env.adjustment_contrast = 1.0 + 0.08 * k
+	var tinta: float = fx.hue * k
+	if absf(tinta - _fx_tinta) > 1.5:
+		_fx_tinta = tinta
+		var a := deg_to_rad(tinta); var cs := cos(a); var sn := sin(a)
+		var m := Basis(Vector3(0.213 + cs * 0.787 - sn * 0.213, 0.715 - cs * 0.715 - sn * 0.715, 0.072 - cs * 0.072 + sn * 0.928),
+			Vector3(0.213 - cs * 0.213 + sn * 0.143, 0.715 + cs * 0.285 + sn * 0.140, 0.072 - cs * 0.072 - sn * 0.283),
+			Vector3(0.213 - cs * 0.213 - sn * 0.787, 0.715 - cs * 0.715 + sn * 0.715, 0.072 + cs * 0.928 + sn * 0.072))
+		var imgs: Array[Image] = []
+		for b in 4:
+			var im := Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)
+			for g in 4:
+				for r in 4:
+					var c := Vector3(r, g, b) / 3.0; var o := Vector3(m.x.dot(c), m.y.dot(c), m.z.dot(c)).clamp(Vector3.ZERO, Vector3.ONE)
+					im.set_pixel(r, g, Color(o.x, o.y, o.z))
+			imgs.append(im)
+		if _fx_lut == null: _fx_lut = ImageTexture3D.new(); _fx_lut.create(Image.FORMAT_RGBA8, 4, 4, 4, false, imgs)
+		else: _fx_lut.update(imgs)
+		env.adjustment_color_correction = _fx_lut
+	if fx.blur > 0.05:
+		if _fx_att == null: _fx_att = CameraAttributesPractical.new(); _fx_att.dof_blur_far_enabled = true
+		var d := cam.position.distance_to(_pp(G.cam_x, G.cam_y))
+		_fx_att.dof_blur_far_distance = d * 1.05; _fx_att.dof_blur_far_transition = d * 0.6; _fx_att.dof_blur_amount = clampf(fx.blur * 0.06, 0.0, 0.1)
+		cam.attributes = _fx_att
+	elif cam.attributes: cam.attributes = null
+
 func _camera() -> void:
 	if q0 == 0.0: q0 = G.quota(O.x * G.PXM, O.y * G.PXM)
 	var vs := get_viewport().get_visible_rect().size

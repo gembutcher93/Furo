@@ -58,7 +58,7 @@ func _process(dt: float) -> void:
 	if _frame > 2 + _attesa / 3 and dt > 0.025: _picchi += 1
 	if _args.has("scrivi"): _prova_scrittura()
 	# --seq=N: un fotogramma ogni N salvato accanto a --shot (nome_000.png…): per vedere il parallasse della città 3D
-	if _args.has("seq") and _frame > 2 + _attesa / 3 and _frame % int(_args.seq) == 0:
+	if _args.has("seq") and _frame > (0 if _args.has("seq0") else 2 + _attesa / 3) and _frame % int(_args.seq) == 0:
 		get_viewport().get_texture().get_image().save_png(_args.shot.get_basename() + "_%03d.png" % (_frame / int(_args.seq)))
 	# --ruota=N: al fotogramma N la finestra si gira come il telefono (larghezza e altezza scambiate)
 	if _args.has("ruota") and _frame == int(_args.ruota):
@@ -105,7 +105,9 @@ func _prepara() -> void:
 	if _args.has("impost"): get_tree().root.get_node("Main/HUD/Hud").impost_open = true
 	if _args.has("missione"): _missione(_args.missione)
 	if _args.has("scorri"): get_tree().root.get_node("Main/HUD/Hud").scroll["creatore"] = float(_args.scorri)  # scheda della creazione scorsa in fondo
-	if _args.has("fumo"): G.fumo_start()   # effetto del fumo subito (prova della G0.10)
+	if _args.has("fumo"):  # effetto del fumo subito (prova della G0.10); --fumo=S dura S secondi (per vederlo tutto, G0.11)
+		G.fumo_start()
+		if _args.fumo != "": G.NT.fumo = float(_args.fumo); G.NT.fumoMax = float(_args.fumo)
 	if _args.has("alcol"): G.NT.alc = float(_args.alcol) if _args.alcol != "" else .95
 	if _args.get("fai", "") == "crediti": var h = get_tree().root.get_node("Main/HUD/Hud"); h.cr_open = true; h.cr_auto = true; h.cr_t0 = Time.get_ticks_msec()
 	if _args.has("pannello"):  # come 5 tocchi sulla versione
