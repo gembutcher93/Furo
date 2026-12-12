@@ -22,7 +22,7 @@ func load_save():
 func write_save() -> bool:
 	var pos = int_return if INT else ({x = player.in_car.x, y = player.in_car.y} if player.in_car else {x = player.x, y = player.y})
 	var lk: Dictionary = player.look.duplicate(); lk.erase("_k")
-	ls_set(SAVE_KEY, {look = lk, name = player.name, m1 = M1_step, weapon = player.weapon, money = player.money, inv = player.inv, pos = pos, at = Time.get_unix_time_from_system() * 1000})
+	ls_set(SAVE_KEY, {look = lk, ricetta = preload("res://scripts/Personaggio3D.gd").da_creatore(lk, SKINS, HAIRCOLS, CLOTHES, PANTS), name = player.name, m1 = M1_step, weapon = player.weapon, money = player.money, inv = player.inv, pos = pos, at = Time.get_unix_time_from_system() * 1000})
 	return true
 func impostazioni_salva() -> void: ls_set("resolza_zoom", user_zoom)
 
@@ -328,7 +328,13 @@ func creator_casuale() -> void:
 	var L: Dictionary = player.look; var fem := randf() < .5; L.sex = "f" if fem else "m"; L.skin = randi() % SKINS.size(); L.hair = randi() % HAIRCOLS.size(); L.erase("hs")
 	L.style = HAIRSTYLES.find(pick(["lunghiLisci", "lunghiMossi", "coda", "chignon", "raccolti", "caschetto", "ricci", "afro", "undercut"] if fem else ["rasato", "corti", "cresta", "pelato", "undercut", "tirati", "sfumati", "ricci", "afro", "dreadlock"]))
 	L.beard = pick(["corta", "curata"]) if not fem and randf() < .4 else 0; L.glasses = 1 if randf() < .25 else 0; var pc := randf(); L.nose = 1 if pc < .15 else 0; L.septum = 1 if pc > .85 else 0; L.lip = 0
-	L.top = pick(["maglietta", "canotta", "felpa", "giubbotto", "cappotto"]); L.bottom = "gonna" if fem and randf() < .4 else 0; L.shirt = randi() % CLOTHES.size(); L.pants = randi() % PANTS.size(); L.width = (90 + randf() * 22) / 100
+	L.top = pick(["maglietta", "canotta", "felpa", "giubbotto", "cappotto"]); L.bottom = "gonna" if fem and randf() < .4 else 0; L.shirt = randi() % CLOTHES.size(); L.pants = randi() % PANTS.size()
+	# G0.11: altezza, corporatura, cappello, scarpe, tatuaggi (anche nel 2D altezza e corporatura contano)
+	L.h = pick([1.6, 1.7, 1.7, 1.8] if fem else [1.7, 1.8, 1.8, 1.9]) / 1.72; L.build = pick(["magra", "normale", "normale", "robusta", "pancia"])
+	L.width = {magra = .92, normale = 1.0, robusta = 1.08, pancia = 1.12}[L.build]
+	L.cap = pick(["visiera", "lana", "coppola"]) if randf() < .2 else 0; L.shoes = pick(["scarpe_ginnastica", "scarpe_ginnastica", "scarpe_eleganti", "scarponcini"])
+	L.sotto3d = pick(["jeans", "pantaloni", "cargo", "tuta"]); L.tat = pick(["manica", "sparsi", "tanti"]) if randf() < .35 else 0
+	if L.glasses and randf() < .4: L.glasses = "sole"
 	look_changed(L)
 func begin_game(step: int, pos = null) -> void:
 	started = true; paused = false

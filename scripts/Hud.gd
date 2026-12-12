@@ -205,6 +205,7 @@ func rr(r: Rect2, rad: float, bg, border = null, bw := 1.0) -> void:
 	if bg != null: x.fill_style = bg; x.begin_path(); x.round_rect(r.position.x, r.position.y, r.size.x, r.size.y, rad); x.fill()
 	if border != null: x.stroke_style = border; x.line_width = bw; x.join("round"); x.begin_path(); x.round_rect(r.position.x + bw / 2, r.position.y + bw / 2, r.size.x - bw, r.size.y - bw, maxf(0, rad - bw / 2)); x.stroke()
 func t(s: String, px: float, py: float, spec: String, col, al := 0, base := 0) -> void:
+	if _clip.has_area() and (py < _clip.position.y or py > _clip.end.y): return  # il testo non passa dal ritaglio di Ctx: fuori dalla scheda che scorre non si scrive
 	x.font(spec); x.fill_style = col; x.text_align = al; x.text_baseline = base; x.fill_text(s, px, py)
 func tw(s: String, spec: String) -> float: x.font(spec); return x.measure_text(s)
 func a_capo(s: String, spec: String, w: float) -> Array:
@@ -260,7 +261,7 @@ func _input(e: InputEvent) -> void:
 	elif trascina and _drag_from != null:
 		scroll[_drag_key] = _drag_start - (pos.y - _drag_from); _moved += absf(pos.y - _press_pos.y)
 		get_viewport().set_input_as_handled()
-	elif trascina and slider_drag: _slider(pos); get_viewport().set_input_as_handled()
+	elif trascina and slider_drag: _trascina.call(pos); get_viewport().set_input_as_handled()
 	elif rilascio:
 		if _drag_from != null:
 			var key := _drag_key; _drag_from = null; _drag_key = ""
@@ -541,7 +542,7 @@ func scheda(key: String, w: float, titolo: String, righe: Array, sotto := "") ->
 	for r in righe:
 		if y + r.h > r0.position.y and y < r0.position.y + vis: r.draw.call(r0.position.x + 18, y, w - 36)
 		y += r.h
-	x.restore()
+	x.restore(); _clip = Rect2()
 	if h > vis:  # barra di scorrimento: si capisce che sotto c'è altro
 		var bh := maxf(24.0, vis * vis / h); var by := r0.position.y + 6 + (vis - 12 - bh) * sc / maxf(1.0, h - vis)
 		rr(Rect2(r0.end.x - 6, by, 3, bh), 1.5, "rgba(255,255,255,.25)")
@@ -950,8 +951,12 @@ func _creatore() -> void:
 	var L: Dictionary = G.player.look
 	var w := minf(W * .92, 420.0)
 	var righe: Array = []
-	righe.append({h = 20.0, draw = func(px: float, py: float, _cw: float) -> void: t("Nel gioco lo vedi dall'alto, come qui sotto.", px, py + 4, "12px Rubik", MUTED, 0, 1)})
-	righe.append({h = 162.0, draw = func(px: float, py: float, cw: float) -> void: _anteprima(px + cw / 2, py + 75)})
+	var in3d: bool = G.citta3d > 0
+	if in3d:
+		righe.append({h = 268.0, draw = func(px: float, py: float, cw: float) -> void: _anteprima3d(Rect2(px, py, cw, 258))})
+	else:
+		righe.append({h = 20.0, draw = func(px: float, py: float, _cw: float) -> void: t("Nel gioco lo vedi dall'alto, come qui sotto.", px, py + 4, "12px Rubik", MUTED, 0, 1)})
+		righe.append({h = 162.0, draw = func(px: float, py: float, cw: float) -> void: _anteprima(px + cw / 2, py + 75)})
 	righe.append({h = 70.0, draw = func(px: float, py: float, cw: float) -> void:
 		t("Nome", px, py + 8, "700 13px Rubik", MUTED, 0, 1)
 		var r := Rect2(px, py + 22, cw, 42)
@@ -985,26 +990,27 @@ func _creatore() -> void:
 		L.sex = v
 		if v == "f": L.beard = 0))
 	righe.append(riga_sw.call("Pelle", G.SKINS, "skin"))
-	righe.append({h = 38.0, draw = func(px: float, py: float, cw: float) -> void:
-		t("Corporatura", px, py + 15, "700 13px Rubik", MUTED, 0, 1)
-		var r := Rect2(px + 100, py + 4, cw - 100, 22); var v := (float(L.get("width", 1)) * 100 - 88) / (114 - 88)
-		rr(Rect2(r.position.x, r.get_center().y - 3, r.size.x, 6), 3, "#3a3d42"); rr(Rect2(r.position.x, r.get_center().y - 3, r.size.x * v, 6), 3, SUN)
-		x.fill_style = SUN; x.circle(r.position.x + r.size.x * v, r.get_center().y, 9)
-		_slider_rect = r
-		hit(r.grow(8), func(p) -> void: slider_drag = true; _slider(p))})
+	righe.append(riga_chips.call("Altezza", [["1,60", 1.6], ["1,70", 1.7], ["1,80", 1.8], ["1,90", 1.9]], func(): return snappedf(float(L.get("h", 1.0)) * 1.72, .1),
+		func(v) -> void: L.h = v / 1.72))
+	righe.append(riga_chips.call("Corporatura", [["Magra", "magra"], ["Normale", "normale"], ["Robusta", "robusta"], ["Con pancia", "pancia"]], func(): return L.get("build", "normale"),
+		func(v) -> void: L.build = v; L.width = {magra = .92, normale = 1.0, robusta = 1.08, pancia = 1.12}[v]))
 	righe.append(riga_sw.call("Capelli", G.HAIRCOLS, "hair"))
 	var stili: Array = []
 	for i in G.HAIRSTYLES.size(): stili.append([G.HS_NOME[G.HAIRSTYLES[i]], i])
 	righe.append(riga_chips.call("Taglio", stili, func(): return G.HAIRSTYLES.find(L.hs) if L.has("hs") else int(L.get("style", 1)), func(v) -> void: L.style = v; L.erase("hs")))
 	righe.append(riga_chips.call("Barba", [["No", 0], ["Corta", "corta"], ["Curata", "curata"]], func(): return L.get("beard", 0) if L.get("beard") else 0, func(v) -> void: L.beard = v))
-	righe.append(riga_chips.call("Occhiali", [["No", 0], ["Sì", 1]], func(): return 1 if L.get("glasses") else 0, func(v) -> void: L.glasses = v))
+	righe.append(riga_chips.call("Occhiali", [["No", 0], ["Da vista", 1], ["Da sole", "sole"]], func(): return L.get("glasses", 0) if L.get("glasses") else 0, func(v) -> void: L.glasses = v))
+	righe.append(riga_chips.call("Cappello", [["No", 0], ["Visiera", "visiera"], ["Lana", "lana"], ["Coppola", "coppola"]], func(): return L.get("cap", 0) if L.get("cap") else 0, func(v) -> void: L.cap = v))
 	righe.append(riga_chips.call("Piercing", [["No", 0], ["Naso", "naso"], ["Setto", "setto"], ["Labbro", "labbro"]],
 		func(): return "setto" if L.get("septum") else ("labbro" if L.get("lip") else ("naso" if L.get("nose") else 0)),
 		func(v) -> void: L.nose = 1 if v is String and v == "naso" else 0; L.septum = 1 if v is String and v == "setto" else 0; L.lip = 1 if v is String and v == "labbro" else 0))
 	righe.append(riga_chips.call("Sopra", [["Maglietta", "maglietta"], ["Canotta", "canotta"], ["Felpa", "felpa"], ["Giubbotto", "giubbotto"], ["Cappotto", "cappotto"]], func(): return L.get("top", "maglietta"), func(v) -> void: L.top = v))
 	righe.append(riga_sw.call("Colore", G.CLOTHES, "shirt"))
-	righe.append(riga_chips.call("Sotto", [["Pantaloni", 0], ["Gonna", "gonna"]], func(): return L.get("bottom", 0) if L.get("bottom") else 0, func(v) -> void: L.bottom = v))
+	righe.append(riga_chips.call("Sotto", [["Jeans", "jeans"], ["Pantaloni", "pantaloni"], ["Cargo", "cargo"], ["Tuta", "tuta"], ["Gonna", "gonna"]],
+		func(): return "gonna" if L.get("bottom") else L.get("sotto3d", "jeans"), func(v) -> void: L.bottom = "gonna" if v == "gonna" else 0; if v != "gonna": L.sotto3d = v))
 	righe.append(riga_sw.call("Colore", G.PANTS, "pants"))
+	righe.append(riga_chips.call("Scarpe", [["Ginnastica", "scarpe_ginnastica"], ["Eleganti", "scarpe_eleganti"], ["Scarponcini", "scarponcini"]], func(): return L.get("shoes", "scarpe_ginnastica"), func(v) -> void: L.shoes = v))
+	if in3d: righe.append(riga_chips.call("Tatuaggi", [["No", 0], ["Manica", "manica"], ["Sparsi", "sparsi"], ["Tanti", "tanti"]], func(): return L.get("tat", 0) if L.get("tat") else 0, func(v) -> void: L.tat = v))
 	righe.append({h = 58.0, fisso = true, draw = func(px: float, py: float, cw: float) -> void:  # sempre in fondo, fuori dallo scorrimento (G0.10)
 		var bw := (cw - 10) / 2
 		rr(Rect2(px, py + 8, bw, 43), 12, null, "rgba(255,255,255,.18)", 2); t("Casuale", px + bw / 2, py + 29, "800 17px Rubik", FG, 1, 1)
@@ -1012,6 +1018,21 @@ func _creatore() -> void:
 		bottone(Rect2(px + bw + 10, py + 8, bw, 43), "Inizia", func(_p) -> void: G.creator_start(nome_edit.text), true)})
 	scheda("creatore", w, "Crea il personaggio", righe)
 var _slider_rect := Rect2()
+var _trascina: Callable = _slider  # cosa muove il dito dopo il tocco (slider o giro dell'anteprima 3D)
+var ant3d: SubViewport
+var _giro_x := 0.0
+func _anteprima3d(r: Rect2) -> void:
+	if not ant3d: ant3d = preload("res://scripts/Anteprima3D.gd").new(); add_child(ant3d)
+	var sc := float(get_viewport().get_visible_rect().size.y) / H  # pixel veri per unità dell'HUD
+	ant3d.size = Vector2i(int(r.size.x * sc), int(r.size.y * sc)); ant3d.usata = true
+	rr(r, 14, "#22252a", LINE)
+	var d := r.grow(-2); var v := d.intersection(_clip) if _clip.has_area() else d  # l'immagine non passa dal ritaglio: si taglia a mano
+	if v.has_area():
+		var ts := Vector2(ant3d.size)
+		x.draw_image_region(ant3d.get_texture(), (v.position.x - d.position.x) / d.size.x * ts.x, (v.position.y - d.position.y) / d.size.y * ts.y,
+			v.size.x / d.size.x * ts.x, v.size.y / d.size.y * ts.y, v.position.x, v.position.y, v.size.x, v.size.y)
+	t("trascina per girare", r.get_center().x, r.end.y - 12, "11px Rubik", "rgba(255,255,255,.8)", 1, 1)
+	hit(r, func(p) -> void: _giro_x = p.x; slider_drag = true; _trascina = func(q: Vector2) -> void: ant3d.giro += (q.x - _giro_x) * .02; _giro_x = q.x)
 func _slider(p: Vector2) -> void:
 	var v := clampf((p.x - _slider_rect.position.x) / maxf(1, _slider_rect.size.x), 0, 1)
 	G.player.look.width = roundf(88 + v * 26) / 100.0; G.look_changed(G.player.look)

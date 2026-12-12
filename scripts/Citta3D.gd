@@ -104,14 +104,15 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	for k in compiti: WorkerThreadPool.wait_for_task_completion(compiti[k])
 	compiti.clear()
-
-# ------------------------------------------------------------------ accensione
-func _exit_tree() -> void:
 	if _prep >= 0: WorkerThreadPool.wait_for_task_completion(_prep); _prep = -1
 	P3D.aspetta_lavori()
+
+# ------------------------------------------------------------------ accensione
 var _prep := -1
+func pronti_personaggi() -> void:
+	if _prep >= 0: WorkerThreadPool.wait_for_task_completion(_prep); _prep = -1
 func _accendi(on: bool) -> void:
-	if on and _prep >= 0: WorkerThreadPool.wait_for_task_completion(_prep); _prep = -1
+	if on: pronti_personaggi()
 	attiva = on; visible = on; cam.current = on
 	var root := get_tree().root
 	root.set_canvas_cull_mask_bit(STRATO_MONDO - 1, not on)
@@ -974,13 +975,16 @@ func _anima(p: Node3D, o, dt: float, lont: bool) -> void:
 	p.position = _pp(o.x, o.y); p.rotation.y = PI / 2 - o.a
 	p.lontano(lont)
 	if lont: p.avanza_lontano(dt)
+var _gem_k := 0
 func _personaggi(dt: float) -> void:
 	var pl = G.player
 	if not gem:
 		gem = P3D.new(); add_child(gem); gem.scale = Vector3.ONE * PERS_SCALA; gem.scala = PERS_SCALA
 		gem.con_contorno = contorno_on()
-		if gem_ricetta.is_empty(): gem_ricetta = P3D.gembutcher()
-		gem.imposta(gem_ricetta)
+	var gk: int = gem_ricetta.hash() if not gem_ricetta.is_empty() else P3D.chiave_look(G.player.look)
+	if gk != _gem_k:
+		_gem_k = gk
+		gem.imposta(gem_ricetta if not gem_ricetta.is_empty() else P3D.da_creatore(G.player.look, G.SKINS, G.HAIRCOLS, G.CLOTHES, G.PANTS))
 	# GemButcher: sale e scende dall'auto con l'animazione, poi sparisce dentro
 	var st: Dictionary = _stato.get(pl, {x = pl.x, y = pl.y, atk = 0.0, hurt = 0.0, v = 0.0, auto = null, t_auto = 0.0})
 	if pl.in_car != st.get("auto"):

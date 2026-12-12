@@ -29,6 +29,8 @@ var _t_colpo := -10.0
 var _posa := ""
 var con_contorno := true
 var _mesh := {}  # nome del pezzo -> MeshInstance3D
+var _forma: SkeletonModifier3D
+const ALT_MODELLO := {uomo = 1.81, donna = 1.766}  # altezza dei corpi generati (pezzi.json)
 
 static func dati() -> Dictionary:
 	if DATI.is_empty(): DATI = JSON.parse_string(FileAccess.get_file_as_string("res://data/personaggi.json"))
@@ -87,7 +89,7 @@ static func prepara_tutto() -> void:
 func imposta(R: Dictionary) -> void:
 	if R.corpo != corpo:
 		if radice: radice.queue_free()
-		unito = null
+		unito = null; _forma = null
 		corpo = R.corpo
 		prepara(corpo)
 		radice = (_leggera[corpo] if UNISCI else _scene[corpo]).instantiate(); add_child(radice)
@@ -127,6 +129,13 @@ func imposta(R: Dictionary) -> void:
 	mat.set_shader_parameter("tatuaggi", ta); mat.set_shader_parameter("ha_tatuaggi", 1.0 if ta else 0.0)
 	contorno(con_contorno)
 	if R.has("posa"): posa(R.posa)
+	# G0.11: altezza vera (metri; l'uomo del modello è alto 1,81 e vale scala 1 a 1,80) e corporatura
+	radice.scale = Vector3.ONE * float(R.get("altezza", ALT_MODELLO[corpo])) / ALT_MODELLO[corpo] * (ALT_MODELLO.uomo / 1.8 if R.has("altezza") else 1.0)
+	var f: String = R.get("forma", "normale")
+	if f != "normale" or _forma:
+		if not _forma:
+			_forma = preload("res://scripts/Forma3D.gd").new(); radice.find_child("Skeleton3D", true, false).add_child(_forma)
+		_forma.imposta(f)
 
 ## G0.11: tutti i pezzi visibili (pelle, vestiti, capelli, accessori) uniti in una mesh sola con un materiale solo: una
 ## chiamata di disegno per personaggio (più il contorno e l'ombra) invece di una per pezzo (9 personaggi facevano 480 draw
@@ -333,6 +342,31 @@ static func casuale(seme: int, donna = null) -> Dictionary:
 		pantaloni = pk.call("pantaloni"), scarpe = pk.call("scarpe"), suola = "#e9e4d8" if r.randf() < .6 else "#2a2a2a",
 		calzini = "#f2f2ee" if r.randf() < .6 else "#222222", cappello = pk.call("cappelli" if anziano else "vestiti")}
 	return {corpo = "donna" if d else "uomo", pezzi = pz.filter(func(p): return p != ""), colori = col}
+## G0.11: il personaggio creato dal giocatore. Tutto deciso dalle scelte (niente a caso); L.h come nel 2D (1 = 1,72 m)
+const CR_SOPRA := {maglietta = "maglietta", canotta = "canotta", felpa = "felpa", giubbotto = "giacca", cappotto = "giacca", camicia = "camicia", maglia = "maglia_calcio"}
+static func chiave_look(L: Dictionary) -> int:  # senza "_k" (cache dello sprite 2D, cambia da sola)
+	var c := L.duplicate(); c.erase("_k"); return c.hash()
+static func da_creatore(L: Dictionary, skins: Array, capelli: Array, vestiti: Array, pantaloni: Array) -> Dictionary:
+	var M: Dictionary = dati().da_look
+	var d: bool = L.get("sex", "m") == "f"
+	var pz := []
+	var hs: String = L.get("hs", "")
+	if hs == "": hs = ["rasato", "corti", "lunghiLisci", "cresta", "coda", "pelato", "undercut", "tirati", "sfumati", "ricci", "afro", "chignon", "raccolti", "lunghiMossi", "caschetto", "dreadlock"][clampi(int(L.get("style", 1)), 0, 15)]
+	if M.capelli.get(hs, "") != "": pz.append(M.capelli[hs])
+	if not d and L.get("beard"): pz.append({corta = "barba_corta", curata = "pizzetto", baffi = "baffi"}.get(str(L.beard), "barba_corta"))
+	if L.get("glasses"): pz.append("occhiali_sole" if str(L.glasses) == "sole" else "occhiali_vista")
+	if L.get("cap") is String and M.cappello.has(L.cap): pz.append(M.cappello[L.cap])
+	pz.append(CR_SOPRA.get(L.get("top", "maglietta"), "maglietta"))
+	pz.append("gonna" if L.get("bottom") is String and L.bottom == "gonna" else str(L.get("sotto3d", "jeans")))
+	pz.append(str(L.get("shoes", "scarpe_ginnastica"))); pz.append("calzini")
+	if L.get("plugs"): pz.append("dilatatori")
+	var pick := func(a: Array, k: String, hex: String, def: int) -> String: return L[hex] if L.get(hex) is String else a[clampi(int(L.get(k, def)), 0, a.size() - 1)]
+	var col := {pelle = pick.call(skins, "skin", "skinHex", 1), capelli = pick.call(capelli, "hair", "hairHex", 1), maglia1 = pick.call(vestiti, "shirt", "shirtHex", 0),
+		maglia2 = pick.call(vestiti, "shirt", "shirtHex", 0), pantaloni = pick.call(pantaloni, "pants", "pantsHex", 0), cappello = pick.call(vestiti, "capc", "capHex", 0),
+		scarpe = "#1b1b1b" if L.get("shoes", "") != "scarpe_ginnastica" else "#f0eee8", suola = "#e9e4d8", calzini = "#f2f2ee"}
+	var R := {corpo = "donna" if d else "uomo", pezzi = pz, colori = col, altezza = 1.72 * float(L.get("h", 1.0)), forma = str(L.get("build", "normale"))}
+	if L.get("tat") is String and L.tat != "": R.tatuaggi = "res://assets/personaggi/tatuaggi_%s_%s.png" % [L.tat, R.corpo]
+	return R
 ## dall'aspetto 2D del pedone (people.js): stessi colori e, dove si può, stessi pezzi; il resto a caso col suo seme
 static func da_look(L: Dictionary, seme: int, skins: Array) -> Dictionary:
 	var R := casuale(seme, L.get("sex", "m") == "f")

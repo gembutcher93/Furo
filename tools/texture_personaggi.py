@@ -129,11 +129,16 @@ def tela_motivi(lista, W=1024, H=512):
     return im
 
 
-def tatuaggi(M):
+SPARSI = [(170, 90, 'stella', 40), (560, 120, 'rosa', 46), (860, 300, 'rondine', 52), (300, 330, 'luna', 40), (700, 420, 'rombo', 34), (80, 440, 'stella', 26)]
+# G0.11: i tatuaggi a scelta nella creazione del personaggio (provvisori come quelli di Gem): manica, sparsi, tanti
+SCELTE = {'manica': ['manica'], 'sparsi': ['sparsi'], 'tanti': ['manica', 'sparsi', 'gamba']}
+
+
+def tatuaggi(M, quali=('manica', 'sparsi', 'gamba'), file='tatuaggi_gem.png'):
     P, S, REG = M['P'], M['S'], M['REG']
     out = np.zeros((N, N), np.float32)
-    sparsi = [(170, 90, 'stella', 40), (560, 120, 'rosa', 46), (860, 300, 'rondine', 52), (300, 330, 'luna', 40), (700, 420, 'rombo', 34), (80, 440, 'stella', 26)]
-    lavori = [(1, 1.05, 1.97, tela_manica()), (2, .35, 1.92, tela_motivi(sparsi)), (4, .78, 1.22, tela_motivi([(512, 256, 'mandala', 120)]))]
+    tutti = {'manica': (1, 1.05, 1.97, tela_manica()), 'sparsi': (2, .35, 1.92, tela_motivi(SPARSI)), 'gamba': (4, .78, 1.22, tela_motivi([(512, 256, 'mandala', 120)]))}
+    lavori = [tutti[q] for q in quali]
     for reg, s0, s1, tela in lavori:
         T = np.asarray(tela.filter(ImageFilter.GaussianBlur(.8))).astype(np.float32) / 255
         h, w = T.shape
@@ -153,7 +158,7 @@ def tatuaggi(M):
         val = T[np.clip((v * (h - 1)).astype(int), 0, h - 1), np.clip((u * (w - 1)).astype(int), 0, w - 1)]
         out[yy, xx] = np.maximum(out[yy, xx], val)
     img = np.zeros((N, N, 4), np.uint8); img[..., :3] = 18; img[..., 3] = (np.clip(out * 1.2, 0, 1) * 230).astype(np.uint8)
-    Image.fromarray(img, 'RGBA').save(R + 'assets/personaggi/tatuaggi_gem.png', optimize=True)
+    Image.fromarray(img, 'RGBA').save(R + 'assets/personaggi/' + file, optimize=True)
 
 
 # ------------------------------------------------------------------ mappe UV per disegnare
@@ -195,6 +200,7 @@ for corpo in ('uomo', 'donna'):
     mis, tris = carica(corpo)
     pelle = raster(tris, set(t[0] for t in tris if t[0].startswith('pelle_')))
     mappa(pelle, 'pelle_%s.png' % corpo, 'Pelle %s (tatuaggi)' % corpo, True)
+    for k, q in SCELTE.items(): tatuaggi(pelle, q, 'tatuaggi_%s_%s.png' % (k, corpo))
     if corpo == 'uomo':
         tatuaggi(pelle)
         for v, nome in (('v_maglietta', 'maglietta'), ('v_maglia_calcio', 'maglia a V'), ('v_felpa', 'felpa'), ('v_cargo', 'pantaloncini cargo')):

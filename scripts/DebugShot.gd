@@ -64,6 +64,10 @@ func _process(dt: float) -> void:
 	if _args.has("ruota") and _frame == int(_args.ruota):
 		var ws := DisplayServer.window_get_size(); DisplayServer.window_set_size(Vector2i(ws.y, ws.x))
 		print("RUOTA: %s -> %s · pausa=%s scrive=%s testo='%s'" % [ws, Vector2i(ws.y, ws.x), G.pause_open, get_tree().root.get_node("Main/HUD/Hud").scrive(), get_tree().root.get_node("Main/HUD/Hud").nome_edit.text])
+	# --vicino=GEM|LUCA|VICKY|ALDO: al fotogramma 10 il giocatore va accanto a quel personaggio fisso (G0.11, foto)
+	if _args.has("vicino") and _frame == 10:
+		var o = G.get(_args.vicino)
+		if o is Dictionary: G.player.x = o.x; G.player.y = o.y + 45; G.player.a = -PI / 2
 	if _frame > 2:
 		_t += dt
 		if _args.has("joy"):

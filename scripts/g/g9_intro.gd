@@ -1028,7 +1028,10 @@ func debug_prepara(a: Dictionary) -> void:
 	if a.has("bench"): debug_bench()
 	boot_open = false
 	if a.has("menu"): show_menu()
-	if a.get("fai", "") == "creatore": show_menu(); hide_menu(); open_creator(); return
+	if a.get("fai", "") == "creatore":
+		show_menu(); hide_menu(); open_creator()
+		if a.has("seme"): seed(int(a.seme)); creator_casuale()  # G0.11: un personaggio a caso ma sempre lo stesso (foto)
+		return
 	if a.has("intro"):
 		hide_menu(); drone_stop(); start_intro(); _intro_seek = float(a.intro); IV.freeze = true; return
 	super(a)
