@@ -36,6 +36,7 @@ func near_ped(r: float, f := Callable()) -> E:
 		if d < bd: bd = d; best = p
 	return best
 func bubble(x: Ctx, px: float, py: float, t: String) -> void:
+	if testo3d(t, px, py + 20): return  # i chiamanti passano già 20 px sopra i piedi
 	x.font("700 7px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; var w := x.measure_text(t) + 8
 	x.fill_style = "rgba(250,247,240,.95)"; rrc(x, px - w / 2, py - 6, w, 12, 4); x.fill_style = "#1b1b1e"; x.fill_text(t, px, py + .5)
 

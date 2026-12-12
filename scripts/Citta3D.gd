@@ -1282,6 +1282,13 @@ var interno3d: Node3D
 var _int_di = null
 var _nascosti_int: Array = []
 
+## G0.11: punto del gioco (px) a quell'altezza (m) sullo schermo, nelle unità di chi disegna (dim = sua larghezza e altezza)
+const TESTA := 3.45  # m sopra i piedi: testa dei personaggi 3D (scala 1,8) più un margine
+func a_schermo(xpx: float, ypx: float, su: float, dim: Vector2) -> Vector2:
+	var vs := get_viewport().get_visible_rect().size
+	var p := _pp(xpx, ypx, su)
+	if cam.is_position_behind(p): return Vector2(-9999, -9999)
+	return cam.unproject_position(p) * dim / vs
 func _pp(xpx: float, ypx: float, su := 0.0) -> Vector3:
 	return Vector3(xpx / G.PXM, Y_INT + su, ypx / G.PXM) if in_int else _p3(xpx, ypx, su)
 

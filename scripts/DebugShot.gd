@@ -67,7 +67,7 @@ func _process(dt: float) -> void:
 	# --vicino=GEM|LUCA|VICKY|ALDO: al fotogramma 10 il giocatore va accanto a quel personaggio fisso (G0.11, foto)
 	if _args.has("vicino") and _frame == 10:
 		var o = G.get(_args.vicino)
-		if o is Dictionary: G.player.x = o.x; G.player.y = o.y + 45; G.player.a = -PI / 2
+		if o is Dictionary: G.player.x = o.x; G.player.y = o.y + 30; G.player.a = -PI / 2
 	if _frame > 2:
 		_t += dt
 		if _args.has("joy"):

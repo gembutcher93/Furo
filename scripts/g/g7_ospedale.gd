@@ -277,7 +277,7 @@ func osp_draw_int_top(x: Ctx, I: Dictionary) -> void:
 		x.fill_style = "rgba(30,60,90,.75)" if s.get("sm") else "#2c5aa0"; rrc(x, s.x - w / 2, s.y - (5 if s.get("sm") else 7), w, 10 if s.get("sm") else 14, 3); x.fill_style = "#fff"; x.fill_text(s.t, s.x, s.y + .5)
 	if I == ROOF and HELI.x_.where == "tetto": draw_heli(x, 130, 96, -PI / 2, .62, HELI.x_.rot)
 	for n in I.npcs:
-		if not n.get("bub"): continue
+		if not n.get("bub") or testo3d(n.bub, n.x, n.y): continue
 		x.font("600 5.5px Rubik, sans-serif"); var L := wrap_t(x, n.bub, 96); var ww := 0.0
 		for l in L: ww = maxf(ww, x.measure_text(l))
 		ww += 8; var hh := L.size() * 7 + 5.0; var bx := clamp_(n.x, ww / 2 + 2, I.w - ww / 2 - 2); var by: float = n.y - 20 - hh / 2
@@ -286,6 +286,7 @@ func osp_draw_int_top(x: Ctx, I: Dictionary) -> void:
 	if sq_open() and I == H3 and not sq_fatte.has("moscone") and not QST: excl(x, MANUNTA.x, MANUNTA.y - 22)
 	if sq_open() and I.get("kind") == "pizzeria" and (not sq_fatte.has("origas") or not sq_fatte.has("imbriagos")) and not QST: excl(x, ALESSIA.x, ALESSIA.y - 20)
 func excl(x: Ctx, px: float, py: float) -> void:
+	if testo3d("!", px, py + 22, "excl"): return
 	py += sin(time * 4) * 2; x.fill_style = "#f2b632"; x.circle(px, py, 6); x.stroke_style = "#111"; x.line_width = 1; x.begin_path(); x.arc(px, py, 6, 0, PI2); x.stroke()
 	x.fill_style = "#111"; x.font("900 9px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("!", px, py + .5)
 func wrap_t(x: Ctx, t: String, max_w: float) -> Array:
@@ -813,7 +814,9 @@ func imb_draw(x: Ctx) -> void:
 	if q.stage == 1:
 		for p: E in q.g:
 			if p.x_.get("down") or absf(p.x - cam_x) > 1400 or absf(p.y - cam_y) > 1400: continue
-			x.font("800 7px Rubik, sans-serif"); x.line_width = 2.5; x.stroke_style = "rgba(0,0,0,.8)"; var t := "hic!" if fmod(time + p.seed, 5) < 2.5 else "♪"
+			var t := "hic!" if fmod(time + p.seed, 5) < 2.5 else "♪"
+			if testo3d(t, p.x, p.y, "testo", "#ffe9a8"): continue
+			x.font("800 7px Rubik, sans-serif"); x.line_width = 2.5; x.stroke_style = "rgba(0,0,0,.8)"
 			x.stroke_text(t, p.x + 8, p.y - 14); x.fill_style = "#ffe9a8"; x.fill_text(t, p.x + 8, p.y - 14)
 	if q.stage == 2: x.font("12px sans-serif"); x.fill_text("👜", q.drop.x, q.drop.y)
 
@@ -885,12 +888,15 @@ func osp_draw(x: Ctx) -> void:
 func osp_draw_top(x: Ctx) -> void:
 	draw_heli_world(x); heli_cps_draw(x); imb_draw(x); x.text_align = 1; x.text_baseline = 1
 	if sq_open() and not SIDE and not QST and (not sq_fatte.has("copuletas") or not sq_fatte.has("furbu")) and Vector2(RAI.x - cam_x, RAI.y - cam_y).length() < 900: excl(x, RAI.x, RAI.y - 24)
-	if Vector2(RAI.x - cam_x, RAI.y - cam_y).length() < 500:
+	if Vector2(RAI.x - cam_x, RAI.y - cam_y).length() < 500 and not testo3d("Rai", RAI.x, RAI.y, "nome", "#f0913f"):
 		x.font("800 8px Rubik, sans-serif"); x.line_width = 3; x.stroke_style = "rgba(0,0,0,.8)"; x.stroke_text("Rai", RAI.x, RAI.y + 16); x.fill_style = "#f0913f"; x.fill_text("Rai", RAI.x, RAI.y + 16)
 ## fumetto di Rai in coordinate dello schermo
 func osp_draw_screen(x: Ctx, w: float, h: float) -> void:
 	if INT or not RAI.bub: return
 	var z := cam_z; var px: float = (RAI.x - cam_x) * z + w / 2; var py: float = (RAI.y - cam_y) * z + h / 2
+	var c3 = get("c3d")
+	if vista3d.has_area() and c3 and c3.attiva:  # G0.11: sopra la testa del Rai 3D
+		var s: Vector2 = c3.a_schermo(RAI.x, RAI.y, c3.TESTA, Vector2(w, h)); px = s.x; py = s.y; z = 0.0
 	if px < -60 or py < -60 or px > w + 60 or py > h + 60: return
 	x.font("600 13px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1
 	var L := wrap_t(x, RAI.bub, minf(250, w - 40)); var bw := 0.0

@@ -167,6 +167,36 @@ func _tri3d() -> String:  # G0.11: triangoli della città 3D per tipo (migliaia)
 	if not G.c3d or not G.c3d.attiva: return "città 3D spenta"
 	var t: Dictionary = G.c3d.triangoli()
 	return "k tri: pal %.0f tet %.0f suo %.0f pers %.0f auto %.0f ogg %.0f" % [t.palazzi / 1000.0, t.tetti / 1000.0, t.suolo / 1000.0, t.personaggi / 1000.0, t.auto / 1000.0, t.oggetti / 1000.0]
+## G0.11: fumetti e nomi della città 3D, sopra la testa giusta (G.testo3d li raccoglie mentre si disegna il mondo)
+func _scritte3d() -> void:
+	var L: Array = G.scritte3d
+	if L.is_empty(): return
+	var ultimo := 0
+	for e in L: ultimo = maxi(ultimo, e.f)
+	L = L.filter(func(e): return e.f == ultimo); G.scritte3d = L.duplicate()  # restano quelle dell'ultimo disegno del mondo
+	if not G.c3d or not G.c3d.attiva: G.scritte3d.clear(); return
+	x.text_align = 1; x.text_baseline = 1
+	for e in L:
+		var su: float = {fumetto = 3.75, nome = 3.5, testo = 3.3, excl = 4.0}[e.tipo]
+		var p: Vector2 = G.c3d.a_schermo(e.x, e.y, su, Vector2(W, H))
+		if p.x < -80 or p.y < -40 or p.x > W + 80 or p.y > H + 40: continue
+		match e.tipo:
+			"fumetto":
+				x.font("600 13px Rubik"); var L2 := a_capo(e.t, "600 13px Rubik", minf(240.0, W - 40)); var bw := 0.0
+				for l in L2: bw = maxf(bw, tw(l, "600 13px Rubik"))
+				bw += 18; var bh := L2.size() * 17 + 10.0
+				var bx := clampf(p.x, bw / 2 + 6, W - bw / 2 - 6); var by := clampf(p.y - bh / 2 - 24, bh / 2 + 4, H - bh / 2 - 4)
+				rr(Rect2(bx - bw / 2, by - bh / 2, bw, bh), 9, "rgba(250,247,240,.96)")
+				x.fill_style = "rgba(250,247,240,.96)"; x.begin_path(); x.move_to(p.x - 6, by + bh / 2 - 1); x.line_to(p.x + 6, by + bh / 2 - 1); x.line_to(p.x, by + bh / 2 + 9); x.fill()
+				for i in L2.size(): t(L2[i], bx, by - bh / 2 + 13 + i * 17, "600 13px Rubik", "#1b1b1e", 1, 1)
+			"excl":
+				var py := p.y + sin(G.time * 4) * 3
+				x.fill_style = "#f2b632"; x.circle(p.x, py, 11); x.stroke_style = "#111"; x.line_width = 1.5; x.begin_path(); x.arc(p.x, py, 11, 0, TAU); x.stroke()
+				t("!", p.x, py + 1, "900 16px Rubik", "#111", 1, 1)
+			_:
+				var f := "800 13px Rubik" if e.tipo == "nome" else "800 12px Rubik"
+				x.font(f); x.line_width = 4; x.stroke_style = "rgba(0,0,0,.8)"; x.stroke_text(e.t, p.x, p.y)
+				t(e.t, p.x, p.y, f, e.col if e.col != "" else "#fff", 1, 1)
 ## tasti del pannello di debug (dal basso verso l'alto, sopra il pannello)
 func _debug_tasti(p: Vector2) -> void:
 	if not G.c3d: return
@@ -306,6 +336,7 @@ func _schermo() -> void:
 		if m and not G.dlg_open: _freccia(m, "#ff4a3d", 46, 14, -8, -3, 10)
 		if G.SIDE and not G.dlg_open: _freccia(G.SIDE.target, "#7be38f", 60, 12, -7, -2, 9)
 	G.osp_draw_screen(x, W, H)
+	_scritte3d()
 	if G.hurt_t > 0: x.fill_style = Color(200 / 255.0, 0, 0, G.hurt_t * 1.2); x.fill_rect(0, 0, W, H)
 	if G.money_pop:
 		var mp: Dictionary = G.money_pop

@@ -1461,6 +1461,13 @@ func street_at(x: float, y: float) -> String:
 ## camera = quanto la camera si inclina e guarda verso la salita, vie = quanto si scuriscono le vie in salita e le frecce
 const PENDENZA := {piedi = .15, giu = .08, camera = 1.0, vie = 1.0}
 var vista3d := Rect2()  # città 3D (G0.8): rettangolo del suolo da disegnare (px del gioco); vuoto = gioco 2D normale
+## G0.11: con la città 3D fumetti e nomi non si disegnano nel mondo 2D (finirebbero sul suolo sotto il 3D): vanno qui
+## e l'HUD li scrive sopra la testa proiettando con la camera 3D. tipo: fumetto, nome, testo, excl
+var scritte3d: Array = []
+func testo3d(t: String, px: float, py: float, tipo := "fumetto", col := "") -> bool:
+	if not vista3d.has_area(): return false
+	if scritte3d.size() > 300: scritte3d = scritte3d.slice(200)  # se l'HUD non le consuma (pannelli aperti)
+	scritte3d.append({t = t, x = px, y = py, tipo = tipo, col = col, f = Engine.get_process_frames()}); return true
 var CAMT := {k = 0.0, a = 0.0, ox = 0.0, oy = 0.0}
 var cam_x := 0.0
 var cam_y := 0.0

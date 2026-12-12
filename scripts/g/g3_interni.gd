@@ -190,7 +190,7 @@ func studio_update(dt: float) -> void:
 func draw_bubbles(x: Ctx) -> void:
 	x.font("600 5.5px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1
 	for s in STAFF:
-		if not s.bub: continue
+		if not s.bub or testo3d(s.bub, s.x, s.y): continue
 		var w := x.measure_text(s.bub) + 8; var bx := clamp_(s.x, w / 2 + 2, INT.w - w / 2 - 2); var y: float = s.y - 24
 		x.global_alpha = minf(1, s.bubT * 3); x.fill_style = "rgba(250,247,240,.95)"; rrc(x, bx - w / 2, y - 6, w, 12, 4)
 		x.begin_path(); x.move_to(s.x - 3, y + 5); x.line_to(s.x + 3, y + 5); x.line_to(s.x, y + 10); x.fill()
@@ -478,7 +478,7 @@ func _int_persone(x: Ctx, I: Dictionary) -> void:
 			if not n.get("wl"): n.wl = n.look.duplicate(); n.wl.gloves = n.look.workGloves; n.wl.erase("_k")
 			L = n.wl
 		draw_person(x, L, {walk = n.walk if n.get("path") and n.path.size() else 0.0, lying = n.get("lying", false), sit = n.get("seated", false) and not n.get("lying", false) and n != ALDO, a = n.get("a", 0.0)}); x.restore()
-		if n.get("name"):
+		if n.get("name") and not testo3d(n.name, n.x, n.y, "nome", "#f2b632"):
 			x.font("700 7px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 0; x.line_width = 2; x.stroke_style = "rgba(0,0,0,.8)"; x.stroke_text(n.name, n.x, n.y - 13); x.fill_style = "#f2b632"; x.fill_text(n.name, n.x, n.y - 13)
 	if I.get("cars"):
 		for c in I.cars: draw_car(x, c)
