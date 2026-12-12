@@ -171,26 +171,35 @@ func _unisci(vis: Array) -> void:
 	if not unito:
 		unito = MeshInstance3D.new(); unito.name = "unito"; radice.find_child("Skeleton3D", true, false).add_child(unito)
 		unito.skeleton = NodePath(".."); unito.skin = _skin[corpo]; unito.material_override = mat
-	unito.mesh = m
+	unito.mesh = _lontane[_chiave] if _lontano and _lontane.has(_chiave) else m
 var _chiave := ""
 static func _con_lod(k: String, arr: Array) -> void:
 	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr)
 	im.generate_lods(25, 60, [])
 	var m := im.get_mesh()
-	_mx.lock(); _risultati[k] = m; _mx.unlock()
+	# G0.11: per i passanti lontani una mesh a parte col primo livello sotto 1.500 triangoli (lod_bias non basta a sceglierlo)
+	var lo := ArrayMesh.new(); var a2 := arr.duplicate()
+	for i in im.get_surface_lod_count(0):
+		var ix := im.get_surface_lod_indices(0, i)
+		a2[Mesh.ARRAY_INDEX] = ix
+		if ix.size() / 3 <= LONTANO_TRI: break
+	lo.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+	_mx.lock(); _risultati[k] = [m, lo]; _mx.unlock()
+const LONTANO_TRI := 1500
+static var _lontane := {}  # chiave -> ArrayMesh leggera
 ## dal thread principale (Citta3D, ogni fotogramma): le mesh coi livelli di dettaglio pronte vanno al loro posto
 static func raccogli_lod() -> void:
 	if _lavori.is_empty(): return
 	_mx.lock(); var pronte := _risultati.duplicate(); _risultati.clear(); _mx.unlock()
 	for k in pronte:
 		WorkerThreadPool.wait_for_task_completion(_lavori[k]); _lavori.erase(k)
-		_unite[k] = pronte[k]; _unite_ordine.append(k)
-		if _unite_ordine.size() > UNITE_MAX: _unite.erase(_unite_ordine.pop_front())
+		_unite[k] = pronte[k][0]; _lontane[k] = pronte[k][1]; _unite_ordine.append(k)
+		if _unite_ordine.size() > UNITE_MAX: var via = _unite_ordine.pop_front(); _unite.erase(via); _lontane.erase(via)
 	if pronte.is_empty(): return
 	for p in _attesa.duplicate():
 		if not is_instance_valid(p): _attesa.erase(p); continue
 		if pronte.has(p._chiave):
-			if p.unito: p.unito.mesh = pronte[p._chiave]
+			if p.unito: p.unito.mesh = pronte[p._chiave][1 if p._lontano else 0]
 			_attesa.erase(p)
 ## prima di uscire: i thread dei livelli di dettaglio devono finire (uscendo con un lavoro a metà Godot si chiudeva male)
 static func aspetta_lavori() -> void:
@@ -307,7 +316,9 @@ var _lontano := false
 func lontano(on: bool) -> void:
 	if not at or on == _lontano: return
 	_lontano = on
-	if unito: unito.lod_bias = .1 if on else 1.0
+	if unito:
+		if on and _lontane.has(_chiave): unito.mesh = _lontane[_chiave]
+		elif not on and _unite.has(_chiave): unito.mesh = _unite[_chiave]
 	if mat: mat.next_pass = null if on or not con_contorno else contorno_mat()
 	at.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if on else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 var _acc := 0.0

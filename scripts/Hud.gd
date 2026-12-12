@@ -156,12 +156,17 @@ func _versione() -> void:
 		"logica %.1f · mondo %.1f · HUD %.1f ms" % [up, re, hu],
 		"GPU %.1f ms · CPU render %.1f ms" % [RenderingServer.viewport_get_measured_render_time_gpu(vp), RenderingServer.viewport_get_measured_render_time_cpu(vp)],
 		"%d draw call · %d triangoli" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)],
+		_tri3d(),
 		"auto %d · pedoni %d · personaggi 3D %d" % [G.cars.size(), G.peds.size(), G.c3d.n_pers if G.c3d and G.c3d.attiva else 0],
 		"%s · %s" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()]]
-	var pr := Rect2(ins.x + 10, H - ins.w - 30 - righe.size() * 15 - 10, 230, righe.size() * 15 + 10)
+	var pr := Rect2(ins.x + 10, H - ins.w - 30 - righe.size() * 15 - 10, 270, righe.size() * 15 + 10)
 	rr(pr, 8, "rgba(0,0,0,.7)")
 	for i in righe.size(): t(righe[i], pr.position.x + 8, pr.position.y + 5 + i * 15 + 7, "600 11px Rubik", "#7be38f", 0, 1)
 	_debug_tasti(Vector2(pr.position.x, pr.position.y - 6))
+func _tri3d() -> String:  # G0.11: triangoli della città 3D per tipo (migliaia)
+	if not G.c3d or not G.c3d.attiva: return "città 3D spenta"
+	var t: Dictionary = G.c3d.triangoli()
+	return "k tri: pal %.0f tet %.0f suo %.0f pers %.0f auto %.0f ogg %.0f" % [t.palazzi / 1000.0, t.tetti / 1000.0, t.suolo / 1000.0, t.personaggi / 1000.0, t.auto / 1000.0, t.oggetti / 1000.0]
 ## tasti del pannello di debug (dal basso verso l'alto, sopra il pannello)
 func _debug_tasti(p: Vector2) -> void:
 	if not G.c3d: return
@@ -591,6 +596,8 @@ func _impostazioni() -> void:
 			bottone(Rect2(px + cw - 44, py, 44, 43), "+", func(_p) -> void: G.aud_cambia(k, .1))})
 	righe.append({h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("GRAFICA", px, py + 12, "800 11px Rubik", SUN, 0, 1)})
 	righe.append(b.call("Città 3D (prova): " + G.CITTA3D[G.citta3d], func(_p) -> void: G.set_citta3d((G.citta3d + 1) % 3)))
+	righe.append(b.call("Qualità 3D: " + ["bassa", "media", "alta"][clampi(int(G.ls_get("furo_qualita3d", 1)), 0, 2)], func(_p) -> void:
+		G.ls_set("furo_qualita3d", (clampi(int(G.ls_get("furo_qualita3d", 1)), 0, 2) + 1) % 3)))
 	righe.append(b.call("Contorno fumetto: " + ("sì" if G.ls_get("furo_contorno", true) else "no"), func(_p) -> void:
 		var on := not bool(G.ls_get("furo_contorno", true)); G.ls_set("furo_contorno", on)
 		if G.c3d: G.c3d.contorno(on)))

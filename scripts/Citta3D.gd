@@ -13,7 +13,54 @@ const O := Vector2(30320.0, 25230.0)  # origine del 3D in metri del gioco (piazz
 const PIANO := 3.1
 const BLK := 2500.0  # px del gioco, come g1_disegno
 const STORICO := 450.0  # m dalla piazza: centro storico (2–4 piani, tetti a coppi)
-const MAX_BLOCCHI := 16
+const MAX_BLOCCHI := 16  # con la qualità alta (G0.11: max_blocchi segue la qualità)
+## G0.11: Impostazioni → Grafica → Qualità 3D (furo_qualita3d: 0 bassa, 1 media = predefinita, 2 alta)
+## scala = risoluzione del 3D; ombre e loro distanza (in multipli della distanza della camera) e atlante; aa; blocchi tenuti;
+## suolo = risoluzione del disegno 2D sotto il 3D; ogg = metri oltre i quali le cose piccole non si disegnano; lontano = nebbia e fondo
+const QUALITA := [
+	{scala = .65, ombre = false, ombra_d = 0.0, atlante = 1024, aa = 0, blocchi = 9, suolo = .6, ogg = 150.0, lontano = 3.6},
+	{scala = .85, ombre = true, ombra_d = 1.7, atlante = 2048, aa = 0, blocchi = 12, suolo = .75, ogg = 200.0, lontano = 4.2},
+	{scala = 1.0, ombre = true, ombra_d = 2.6, atlante = 4096, aa = 2, blocchi = 16, suolo = .85, ogg = 260.0, lontano = 5.0}]
+var qualita := -1
+var Q: Dictionary = QUALITA[1]
+func _qualita() -> void:
+	var q := clampi(int(G.ls_get("furo_qualita3d", 1)), 0, 2)
+	if q == qualita: return
+	qualita = q; Q = QUALITA[q]
+	var vp := get_viewport()
+	vp.scaling_3d_scale = Q.scala
+	vp.msaa_3d = Viewport.MSAA_2X if Q.aa == 2 else Viewport.MSAA_DISABLED
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if Q.aa == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
+	sole.shadow_enabled = Q.ombre
+	RenderingServer.directional_shadow_atlas_set_size(Q.atlante, true)
+	for b in blocchi.values():
+		for mi in (b.n as Node).get_children():
+			if mi is MultiMeshInstance3D and mi.visibility_range_end > 0: mi.visibility_range_end = Q.ogg
+## triangoli per tipo (pannello di debug, DebugShot): quelli della geometria in scena, senza contare le ombre
+func triangoli() -> Dictionary:
+	var t := {palazzi = 0, tetti = 0, suolo = 0, oggetti = 0, personaggi = 0, auto = 0}
+	for b in blocchi.values():
+		for k in b.tri: t[k] += b.tri[k]
+	for p in _tutti_pers():
+		if p.visible and p.unito and p.unito.mesh: t.personaggi += _tri(p.unito.mesh)
+	for mi in auto3d.values(): if mi.mesh: t.auto += _tri(mi.mesh)
+	if interno3d:
+		for mi in interno3d.find_children("*", "MeshInstance3D", true, false): if mi.mesh: t.palazzi += _tri(mi.mesh)
+	return t
+func _tutti_pers() -> Array:
+	var a: Array = passanti.values() + fissi.map(func(f): return f.p)
+	if gem: a.append(gem)
+	return a
+var _tri_cache := {}
+func _tri(m: Mesh) -> int:
+	var k := m.get_instance_id()
+	if not _tri_cache.has(k):
+		var n := 0
+		for i in m.get_surface_count():
+			var a := m.surface_get_arrays(i)
+			n += ((a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if a[Mesh.ARRAY_INDEX] != null else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+		_tri_cache[k] = n
+	return _tri_cache[k]
 const STRATO_MONDO := 2  # visibility_layer del mondo 2D mentre il 3D è acceso (lo schermo principale lo salta)
 const INTONACI := ["#e8c77a", "#d9a55b", "#e3a99a", "#efe3c4", "#e9e4d8", "#d99a7c", "#eebf98", "#e6d3a3", "#f0d9b5"]
 const INTONACI_MODERNI := ["#ddd6c8", "#cfc6b5", "#e2dccf", "#d6c9ae"]
@@ -143,6 +190,7 @@ func _lavora(dt: float) -> void:
 	var on: bool = G.citta3d > 0 and G.loaded and not G.dyn.is_empty() and not coperto and not (G.INT and G.INT.get("garage", false))
 	if on != attiva: _accendi(on)
 	if not attiva: return
+	_qualita()
 	_stanza()
 	if sera != (G.citta3d == 2) and not in_int: _luce()
 	for z in G.Z_SOLO_2D: (G.slot[z] as Node2D).visible = false  # mondo_visibile() li riaccende uscendo dagli interni
@@ -234,13 +282,14 @@ func _camera() -> void:
 	var d := corto / 2.0 / tan(deg_to_rad(fov) / 2.0)
 	var T := _pp(G.cam_x, G.cam_y)
 	var i := deg_to_rad(incl)
-	cam.near = maxf(0.5, d * 0.08); cam.far = d * 5.0
+	cam.near = maxf(0.5, d * 0.08)
 	cam.position = T + Vector3(0, cos(i), sin(i)) * d
 	cam.look_at(T, Vector3(0, 0, -1))
 	var r := G.camera_rot()
 	if r != 0.0: cam.rotate_object_local(Vector3(0, 0, 1), -r)
 	env.fog_depth_begin = d * 1.15; env.fog_depth_end = d * 3.2
-	sole.directional_shadow_max_distance = d * 2.6
+	sole.directional_shadow_max_distance = d * maxf(Q.ombra_d, .5)
+	cam.far = d * Q.lontano
 	# riquadro del suolo: dove i raggi degli angoli dello schermo toccano il piano del bersaglio, più un margine
 	var a := Vector2(INF, INF); var b := Vector2(-INF, -INF)
 	for c in [Vector2.ZERO, Vector2(vs.x, 0), vs, Vector2(0, vs.y)]:
@@ -252,7 +301,7 @@ func _camera() -> void:
 	a -= m; b += m
 	# il SubViewport ha una misura fissa (cambia solo con lo schermo o l'inclinazione): il riquadro prende le sue proporzioni
 	var fis := get_tree().root.get_final_transform().get_scale().x * minf(vs.x, vs.y) / corto  # pixel per metro sullo schermo
-	var voluto := Vector2i(clampi(int((b.x - a.x) * fis * 0.85), 256, 2048), clampi(int((b.y - a.y) * fis * 0.85), 256, 2048))
+	var voluto := Vector2i(clampi(int((b.x - a.x) * fis * Q.suolo), 256, 2048), clampi(int((b.y - a.y) * fis * Q.suolo), 256, 2048))
 	if absf(voluto.x - vista.size.x) > vista.size.x * 0.2 or absf(voluto.y - vista.size.y) > vista.size.y * 0.2: vista.size = voluto
 	var asp := float(vista.size.x) / vista.size.y
 	var cen := (a + b) / 2; var sz := b - a
@@ -281,9 +330,9 @@ func _blocchi() -> void:
 			if blocchi.has(k): blocchi[k].t = f
 			elif not compiti.has(k) and compiti.size() < 3:
 				compiti[k] = WorkerThreadPool.add_task(_calcola_blocco.bind(k), false, "città 3D")
-	if blocchi.size() > MAX_BLOCCHI:
+	if blocchi.size() > Q.blocchi:
 		var ks := blocchi.keys(); ks.sort_custom(func(x, y) -> bool: return blocchi[x].t < blocchi[y].t)
-		for k in ks.slice(0, blocchi.size() - MAX_BLOCCHI):
+		for k in ks.slice(0, blocchi.size() - Q.blocchi):
 			if blocchi[k].t < f - 2: (blocchi[k].n as Node).queue_free(); blocchi.erase(k)
 
 ## dal thread: un blocco pronto per fotogramma (la creazione delle mesh sta sotto i 2–3 ms)
@@ -300,6 +349,8 @@ func _raccogli() -> void:
 	_mesh(n, d.muri, M.facciata)
 	_mesh(n, d.tetti, M.tetto)
 	_mesh(n, d.piatti, M.colore)
+	var nt := func(a: Array) -> int: return 0 if a.is_empty() else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	var tri := {suolo = nt.call(d.terra), palazzi = nt.call(d.muri) + nt.call(d.piatti), tetti = nt.call(d.tetti), oggetti = 0}
 	for nome in d.ogg:
 		var tr: Array = d.ogg[nome]
 		if tr.is_empty(): continue
@@ -309,10 +360,14 @@ func _raccogli() -> void:
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = null if veri.has(nome) else M.colore
 		if veri.has(nome) and veri[nome] != 1.0:
 			for i in tr.size(): mm.set_instance_transform(i, (tr[i][0] as Transform3D).scaled_local(Vector3.ONE * veri[nome]))
-		if nome != "albero": mi.visibility_range_end = 260.0  # LOD: le cose piccole lontane (camera molto alta) si saltano
+		if nome != "albero":
+			mi.visibility_range_end = Q.ogg  # LOD: le cose piccole lontane (camera molto alta) si saltano
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # G0.11: niente ombre dagli oggetti piccoli
+		tri.oggetti += _tri(mm.mesh) * tr.size()
 		n.add_child(mi)
-	for p in d.portici: _portico_mesh(n, p)
-	blocchi[k] = {n = n, t = Engine.get_process_frames()}
+	for p in d.portici:
+		_portico_mesh(n, p); tri.palazzi += nt.call(p.muri) + nt.call(p.piatti); tri.tetti += nt.call(p.tetti)
+	blocchi[k] = {n = n, t = Engine.get_process_frames(), tri = tri}
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	if ms > 4.0: print("Città3D: blocco %d messo in scena in %.1f ms" % [k, ms])
 

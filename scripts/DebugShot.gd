@@ -97,6 +97,7 @@ func _process(dt: float) -> void:
 		print("DebugShot: GPU %.1f ms · CPU del disegno (motore) %.1f ms · %d triangoli" % [_gpu / maxi(1, _ng), _cpur / maxi(1, _ng), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
 		if G.c3d and G.c3d.attiva:
 			print("DebugShot: unione dei pezzi dei personaggi: ultima %.1f ms · %d combinazioni in memoria" % [preload("res://scripts/Personaggio3D.gd").t_unione, preload("res://scripts/Personaggio3D.gd")._unite.size()])
+			if G.c3d.attiva: print("DebugShot: triangoli 3D per tipo %s · qualità %d" % [str(G.c3d.triangoli()), G.c3d.qualita])
 			var P3 = preload("res://scripts/Personaggio3D.gd")
 			for k in P3._unite.keys().slice(0, 3):
 				var su: Dictionary = RenderingServer.mesh_get_surface(P3._unite[k].get_rid(), 0); var lv: Array = su.get("lods", [])
@@ -111,6 +112,7 @@ func _process(dt: float) -> void:
 func _prepara() -> void:
 	G.debug_prepara(_args)
 	if _args.has("citta3d"): G.citta3d = int(_args.citta3d)  # 1 giorno, 2 tramonto (non si salva)
+	if _args.has("qualita"): G.LS["furo_qualita3d"] = int(_args.qualita)  # 0 bassa, 1 media, 2 alta (G0.11)
 	if _args.has("impost"): get_tree().root.get_node("Main/HUD/Hud").impost_open = true
 	if _args.has("missione"): _missione(_args.missione)
 	if _args.has("scorri"): get_tree().root.get_node("Main/HUD/Hud").scroll["creatore"] = float(_args.scorri)  # scheda della creazione scorsa in fondo
