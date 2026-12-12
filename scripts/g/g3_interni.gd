@@ -374,6 +374,7 @@ func int_cam(dt: float) -> void:
 	else: cam_z += (fit_z - cam_z) * minf(1, dt * 4)
 	var k := 1.0 if snap else minf(1, dt * 4.5)
 	cam_x += (int_cam_axis(player.x, INT.w, W, -30, 30) - cam_x) * k; cam_y += (int_cam_axis(player.y, INT.h, H, -30, 40) - cam_y) * k
+	if vista3d.has_area(): cam_x = player.x; cam_y = player.y  # città 3D (G0.11): anche dentro il personaggio sta al centro
 func int_cam_axis(p: float, lun: float, scr: float, m0: float, m1: float) -> float:
 	var h := scr / (2 * cam_z); var lo := h + m0; var hi := lun - h + m1
 	return (m0 + lun + m1) / 2 if lo >= hi else clampf(p, lo, hi)

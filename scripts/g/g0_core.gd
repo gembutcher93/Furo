@@ -1460,6 +1460,7 @@ func street_at(x: float, y: float) -> String:
 ## 0.31: le pendenze, regolabili da qui. piedi = quanto rallenta al massimo in salita a piedi, giu = quanto si va più svelti in discesa,
 ## camera = quanto la camera si inclina e guarda verso la salita, vie = quanto si scuriscono le vie in salita e le frecce
 const PENDENZA := {piedi = .15, giu = .08, camera = 1.0, vie = 1.0}
+var vista3d := Rect2()  # città 3D (G0.8): rettangolo del suolo da disegnare (px del gioco); vuoto = gioco 2D normale
 var CAMT := {k = 0.0, a = 0.0, ox = 0.0, oy = 0.0}
 var cam_x := 0.0
 var cam_y := 0.0
@@ -1531,7 +1532,10 @@ func update(dt: float) -> void:
 	player.lean += (clampf(up * 7, 0, 1) - player.lean) * minf(1, dt * 4)
 	player.fiato = minf(12, player.fiato + dt) if player.run > .8 and up > .06 else maxf(0, player.fiato - dt * .6)
 	player.run = 0
-	cam_x += (tg.x + lx + CAMT.ox - cam_x) * k; cam_y += (tg.y + ly + CAMT.oy - cam_y) * k
+	# città 3D (G0.11): il personaggio sta sempre al centro. Lo spostamento in salita (CAMT.ox/oy, fino a 4,5 m), l'anticipo in auto e il
+	# ritardo dell'inseguimento in 2D si notano appena, nella prospettiva 3D lo mettevano di lato. Il 2D resta come la web app.
+	if vista3d.has_area(): cam_x = tg.x; cam_y = tg.y
+	else: cam_x += (tg.x + lx + CAMT.ox - cam_x) * k; cam_y += (tg.y + ly + CAMT.oy - cam_y) * k
 	var zt: float = base_z * user_zoom * ((((1.05 - 0.62 * player.in_car.alt) if player.in_car.plane else ((1.05 - 0.42 * player.in_car.alt) if player.in_car.heli else (1.05 - 0.4 * minf(1, sp / 370))))) if player.in_car else 1.75)
 	cam_z += (zt - cam_z) * minf(1, dt * 1.8)
 	info_t -= dt

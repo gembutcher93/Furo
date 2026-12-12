@@ -900,7 +900,6 @@ var DECOR: Array = []
 # ------------------------------------------------------------------ render()
 var nascosti_3d := {}  # città 3D (G0.9): persone disegnate in 3D, il 2D le salta
 var persone_3d: Array = []  # città 3D (G0.10): le persone fuori dai pedoni (personaggi fissi, nemici…) [pos, angolo, look, stato]; Citta3D le fa in 3D
-var vista3d := Rect2()  # città 3D (G0.8): rettangolo del suolo da disegnare (px del gioco); vuoto = gioco 2D normale
 ## strati che con la città 3D non vanno nel suolo (sono in 3D o non servono): ombre e tetti degli edifici, tettoie, alberi, rilievo, etichette
 const Z_SOLO_2D := [Z_OMBRE, Z_TETTI, Z_TETTI_DIN, Z_TETTOIE, Z_CHIOMA, Z_TRONCHI, Z_RILIEVO, Z_ETICHETTE]
 var vx0 := 0.0
