@@ -1776,7 +1776,9 @@ func strade_cantaro() -> void:
 	road.call("residential", P("cantaro.strada_est"), true)
 	road.call("residential", P("cantaro.raccordo"), true)
 	road.call("steps", P("cantaro.gradinata"), false)
-	for v in P("cantaro.viali"): D.E.append([_nodo(v[0][0], v[0][1]), _nodo(v[1][0], v[1][1]), _cls("footway"), 0, 0, 1] + _enc(v))
+	# i vialetti del parco (0.32, li disegna ge_cantaro; qui solo per far passeggiare la gente)
+	for vv in P("cantaro.vialetti"):
+		var v: Array = vv[0]; D.E.append([_nodo(v[0][0], v[0][1]), _nodo(v[v.size() - 1][0], v[v.size() - 1][1]), _cls("footway"), 0, 0, 1] + _enc(v))
 
 ## cantareddu-strade.js (0.29): via Eritrea finisce contro Canalis Sport, la strada della BNL finisce alla rampa
 var CANALIS_M: Array = []

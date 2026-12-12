@@ -48,22 +48,11 @@ func dopo_core() -> void:
 	var mx := minf(PKB[0], VLB[0])
 	CNT = {cx = (mx + 66.4) * PXM, cy = (VLB[1] + 91.9) * PXM, bb = [(mx - 5.6) * PXM, (minf(PKB[1], VLB[1]) - 5.1) * PXM, (maxf(PKB[2], VLB[2]) + 22.5) * PXM, (maxf(PKB[3], VLB[3]) + 10.1) * PXM], cars = [], slideT = -99.0}
 	for a in P("cantaro.stalli"): CNT_STALLS.append_array(_stalls(a[0], a[1], a[2], a[3], a[4], a[5]))
-	# alberi fitti nel parco (lontano dai viali, dai muretti e dai varchi), qualcuno nella valle
-	var VIALI: Array = P("cantaro.viali"); var PKF := _flat(PARK_M); var VLF := _flat(VALLE_M)
-	var y := 25262 + PD[1]
-	while y < 25350 + PD[1]:
-		var x := 30100 + PD[0]
-		while x < 30222 + PD[0]:
-			var i := roundi(x); var j := roundi(y); var px := x + (h2(i, j) - .5) * 3.6; var py := y + (h2(j, i) - .5) * 3.6; var ok := pip(PKF, px, py)
-			if ok:
-				for v in VIALI:
-					if _segd(px, py, v[0], v[1]) < 3.4: ok = false; break
-			if ok:
-				for s in CNT_SIDES:
-					if _segd(px, py, s.a, s.b) < 2.6: ok = false; break
-			if ok: _add_tree(px * PXM, py * PXM, 30 + h2(i + 3, j) * 18)
-			x += 5.2
-		y += 5.2
+	# alberi del parco (0.32: dai dati, cantaro.alberi), qualcuno nella valle
+	var PKF := _flat(PARK_M); var VLF := _flat(VALLE_M)
+	for t in P("cantaro.alberi"):
+		if pip(PKF, t[0], t[1]): _add_tree(t[0] * PXM, t[1] * PXM, 20 + h2(roundi(t[0]), roundi(t[1])) * 10)
+	var y: float
 	y = 25172 + VD[1]
 	while y < 25262 + VD[1]:
 		var x := 30152 + VD[0]
@@ -74,6 +63,7 @@ func dopo_core() -> void:
 				if pip(VLF, px, py): _add_tree(px * PXM, py * PXM, 26 + h2(i, j) * 14)
 			x += 9
 		y += 9
+	cnt_parco_nuovo()
 	DECOR.append({x = CNT.cx, y = CNT.cy, r = 1100, fisso = true, lo = cnt_paint})
 ## parcheggi a spina di pesce: lungo il bordo strada (p0→p1), verso il parco (n), stalli a 45°
 func _stalls(p0: Array, p1: Array, n: Array, from: float, to: float, skip: Array) -> Array:
@@ -129,19 +119,7 @@ func cnt_paint(g: Ctx) -> void:
 	# ---- parco: erba fitta, viali, panchine nella roccia ----
 	g.save(); poly.call(PARKP); g.clip(); g.fill_style = "#5f8f3c"; g.fill_rect(B[0], B[1], B[2] - B[0], B[3] - B[1])
 	for i in 320: blob.call((30100 + PD0 + R.n() * 122) * M, (25265 + PD1 + R.n() * 85) * M, 10 + R.n() * 26, "rgba(40,80,30,.3)" if R.n() < .5 else "rgba(140,170,80,.22)", 7)
-	for v in P("cantaro.viali"):
-		var a: Array = v[0]; var b: Array = v[1]; var ax: float = a[0] * M; var ay: float = a[1] * M; var bx: float = b[0] * M; var by: float = b[1] * M
-		var L := Vector2(b[0] - a[0], b[1] - a[1]).length(); var ux: float = (b[0] - a[0]) / L; var uy: float = (b[1] - a[1]) / L
-		g.line_cap = 1; g.stroke_style = "rgba(0,0,0,.12)"; g.line_width = 3.6 * M; g.begin_path(); g.move_to(ax, ay); g.line_to(bx, by); g.stroke(); g.line_cap = 0
-		# viale che sfuma alle estremità: un rettangolo con la sfumatura lungo il viale (stroke col gradiente nel web)
-		var ln := Ctx.linear(ax, ay, bx, by); ln.add_color_stop(0, "rgba(205,190,155,0)"); ln.add_color_stop(.12, "rgba(205,190,155,1)"); ln.add_color_stop(.88, "rgba(205,190,155,1)"); ln.add_color_stop(1, "rgba(205,190,155,0)")
-		var hw := 1.5 * M; g.fill_style = ln; g.begin_path(); g.move_to(ax - uy * hw, ay + ux * hw); g.line_to(bx - uy * hw, by + ux * hw); g.line_to(bx + uy * hw, by - ux * hw); g.line_to(ax + uy * hw, ay - ux * hw); g.close_path(); g.fill()
-		var s := 10.0; var k := 0
-		while s < L - 8:
-			var sd := 1 if k % 2 else -1; g.save(); g.translate((a[0] + ux * s - uy * sd * 2.6) * M, (a[1] + uy * s + ux * sd * 2.6) * M); g.rotate(atan2(uy, ux))
-			# panchina scavata nella roccia: blocco irregolare, seduta incavata verso il viale
-			blob.call(3, 4, 16, "rgba(0,0,0,.3)", 9); g.fill_style = "#8a857a"; g.begin_path(); g.ellipse(0, 0, 17, 9, 0, 0, 6.283); g.fill(); g.fill_style = "#a8a296"; g.begin_path(); g.ellipse(-2, -sd * 2, 15, 6, 0, 0, 6.283); g.fill()
-			g.fill_style = "#6f6a60"; g.fill_rect(-11, -6 if sd > 0 else 2, 22, 4); g.restore(); s += 11; k += 1
+	cnt_park2(g, R, blob)
 	g.restore()
 	# ---- bordi: muretti con l'ombra verso l'esterno (il parco è più in alto), scarpata scura a ovest ----
 	var cen := [30165 + PD0, 25305 + PD1]
@@ -176,6 +154,13 @@ func solid_at(x: float, y: float, car := false) -> bool:
 		else:
 			for w in CNT_WALLS:
 				if seg_d2(x, y, w[0], w[1], w[2], w[3]) < 16: SOLID_HARD = true; return true
+			# 0.32: aiuole, siepi, giochi e tavolini fermano chi va a piedi
+			for p in CNT_BLOCK:
+				if pip(p, x, y): SOLID_HARD = true; return true
+			for w in CNT_HEDGE:
+				if seg_d2(x, y, w[0], w[1], w[2], w[3]) < 25: SOLID_HARD = true; return true
+			for d in CNT_DOTS:
+				if Vector2(x - d[0], y - d[1]).length() < d[2]: SOLID_HARD = true; return true
 	return super(x, y, car)
 static func seg_x(ax: float, ay: float, bx: float, by: float, cx: float, cy: float, dx: float, dy: float) -> bool:
 	var d := (bx - ax) * (dy - cy) - (by - ay) * (dx - cx)
@@ -208,3 +193,150 @@ func cnt_cars() -> void:
 		var c := make_car(x, y, atan2(s.dy, s.dx) + (PI if R.n() < .5 else 0.0), ""); c.x_["cnt"] = 1; cars.append(c); CNT.cars.append(c)
 func osp_tick(dt: float) -> void:
 	super(dt); cnt_cars()
+
+# =====================================================================
+# 0.32 – il parco nuovo (schema di Gem, docs/riferimenti/cantaro-schema-colori.jpg): tutto in data/oggetti.json (cantaro.vialetti,
+# aiuole, prati, anfiteatro, palco, giochi, alberi, tavolini). Aiuole e siepi fermano chi va a piedi, i vialetti no.
+# Le gradinate hanno l'alzata di ogni gradino: la città 3D le alza. Vicino ai tavolini dei due locali veri niente risse.
+# =====================================================================
+var CNT_AIU: Array; var CNT_PRATI: Array; var CNT_ANF: Array; var CNT_PALCO: Array; var CNT_GIOCHI: Array; var CNT_TAV: Dictionary
+var CNT_BLOCK: Array = []; var CNT_HEDGE: Array = []; var CNT_DOTS: Array = []; var CNT_PALCO_P: Array = []
+var CNT_TAVOLI: Array = []; var CNT_OMBR: Array = []; var CNT_QUIETE: Array = []
+const GIOCO_R := {scivolo = 1.3, altalena = 1.4, giostrina = 1.2, panchina = .7, molla = .5}
+func cnt_parco_nuovo() -> void:
+	CNT_AIU = P("cantaro.aiuole"); CNT_PRATI = P("cantaro.prati"); CNT_ANF = P("cantaro.anfiteatro"); CNT_PALCO = P("cantaro.palco"); CNT_GIOCHI = P("cantaro.giochi"); CNT_TAV = P("cantaro.tavolini")
+	for a in CNT_AIU: CNT_BLOCK.append(_cm(a))
+	# siepi dei prati: tutto il contorno tranne 2,4 m attorno all'apertura
+	for pr in CNT_PRATI:
+		var poly: Array = pr[0]; var op: Array = pr[1]
+		for i in poly.size():
+			var a: Array = poly[i]; var b: Array = poly[(i + 1) % poly.size()]; var dx: float = b[0] - a[0]; var dy: float = b[1] - a[1]; var L := Vector2(dx, dy).length()
+			var t: float = ((op[0] - a[0]) * dx + (op[1] - a[1]) * dy) / (L * L); var d: float = absf((op[0] - a[0]) * dy - (op[1] - a[1]) * dx) / L
+			var seg := func(t0: float, t1: float) -> void:
+				if t1 - t0 > .2: CNT_HEDGE.append([(a[0] + dx * t0 / L) * PXM, (a[1] + dy * t0 / L) * PXM, (a[0] + dx * t1 / L) * PXM, (a[1] + dy * t1 / L) * PXM])
+			if d < 2 and t > -.05 and t < 1.05: seg.call(0.0, t * L - 1.2); seg.call(t * L + 1.2, L)
+			else: seg.call(0.0, L)
+	# palco a D: lato dritto sul centro, pancia nel verso opposto a dove guarda
+	var c: Array = CNT_PALCO[0]; var dir: float = deg_to_rad(CNT_PALCO[1]); var hw: float = CNT_PALCO[2]; var dep: float = CNT_PALCO[3]
+	var ux := -cos(dir); var uy := -sin(dir); var vx := -uy; var vy := ux
+	for k in 25: var a := -PI / 2 + k * PI / 24; CNT_PALCO_P.append([c[0] + ux * cos(a) * dep + vx * sin(a) * hw, c[1] + uy * cos(a) * dep + vy * sin(a) * hw])
+	for gg in CNT_GIOCHI: CNT_DOTS.append([gg[1] * PXM, gg[2] * PXM, GIOCO_R.get(gg[0], .8) * PXM])
+	# tavolini e ombrelloni: due file lungo il vialetto, passaggio stretto in mezzo
+	if CNT_TAV.get("estate"):
+		for lo in CNT_TAV.locali:
+			var A: Array = lo.da; var B: Array = lo.a; var L := Vector2(B[0] - A[0], B[1] - A[1]).length(); var lx: float = (B[0] - A[0]) / L; var ly: float = (B[1] - A[1]) / L
+			var nx := -ly; var ny := lx; var n := ceili(lo.tavoli / 2.0); var cnt := 0
+			for k in n:
+				for sg in [-1, 1]:
+					if cnt >= lo.tavoli: break
+					var t := (k + .5) / n * L; cnt += 1
+					CNT_TAVOLI.append({lo = lo, x = (A[0] + lx * t + nx * sg * 1.55) * PXM, y = (A[1] + ly * t + ny * sg * 1.55) * PXM, a = atan2(ly, lx)})
+			for k in int(lo.ombrelloni):
+				var t: float = (k + .5) / lo.ombrelloni * L
+				CNT_OMBR.append({lo = lo, x = (A[0] + lx * t) * PXM, y = (A[1] + ly * t) * PXM, r = 2.7 * PXM, c = "#e8e2d0" if lo.chi == "Marilena" else "#b8312f"})
+			CNT_QUIETE.append({x = (A[0] + B[0]) / 2 * PXM, y = (A[1] + B[1]) / 2 * PXM, r = (L / 2 + 8) * PXM})
+	for t in CNT_TAVOLI: CNT_DOTS.append([t.x, t.y, .5 * PXM])
+func cnt_quiete(x: float, y: float) -> bool:
+	for q in CNT_QUIETE:
+		if Vector2(x - q.x, y - q.y).length() < q.r: return true
+	return false
+## niente risse vicino ai tavolini dei locali veri: chi litiga si calma, le provocazioni da sbronzo lì non partono
+func crowd_tick(dt: float) -> void:
+	if cnt_quiete(player.x, player.y): NT.provT = maxf(NT.provT, 2)
+	super(dt)
+	for p in peds:
+		if p.state == "fight" and cnt_quiete(p.x, p.y): p.state = "walk"; p.t = 0
+## disegno del parco nuovo, dentro cnt_paint (g è già ritagliato sul parco)
+func cnt_park2(g: Ctx, R: Rnd, blob: Callable) -> void:
+	var M := PXM
+	var path := func(pts: Array) -> void:
+		g.begin_path()
+		for i in pts.size(): (g.line_to if i else g.move_to).call(pts[i][0] * M, pts[i][1] * M)
+	var poly := func(pts: Array) -> void: path.call(pts); g.close_path()
+	# prati con la siepe
+	for pr in CNT_PRATI: poly.call(pr[0]); g.fill_style = "#78a64c"; g.fill()
+	for i in 180:
+		var x := (30100 + PD[0] + R.n() * 122) * M; var y := (25265 + PD[1] + R.n() * 85) * M; var r := 8 + R.n() * 14; var col := "rgba(60,110,40,.25)" if R.n() < .5 else "rgba(170,200,100,.22)"
+		for pr in CNT_PRATI:
+			if pip(_cm(pr[0]), x, y): blob.call(x, y, r, col, 7); break
+	# vialetti
+	var VL: Array = P("cantaro.vialetti")
+	g.line_cap = 1; g.line_join = 1
+	for v in VL: path.call(v[0]); g.stroke_style = "rgba(0,0,0,.14)"; g.line_width = (v[1] + .5) * M; g.stroke()
+	for v in VL: path.call(v[0]); g.stroke_style = "#d3c6a6"; g.line_width = v[1] * M; g.stroke()
+	for v in VL: path.call(v[0]); g.stroke_style = "rgba(120,100,70,.18)"; g.line_width = 1.2; g.set_line_dash([.6 * M, .6 * M]); g.stroke(); g.set_line_dash([])
+	# anfiteatro: gradoni a semicerchio dietro, che salgono verso fuori
+	var c: Array = CNT_ANF[0]; var r0: float = CNT_ANF[2]; var r1: float = CNT_ANF[3]; var n: int = CNT_ANF[4]; var a0 := deg_to_rad(CNT_ANF[1]) + PI / 2; var a1 := a0 + PI; var cx: float = c[0] * M; var cy: float = c[1] * M
+	g.fill_style = "#cbbd9c"; g.begin_path(); g.arc(cx, cy, r0 * M, 0, TAU); g.fill()
+	for k in range(n - 1, -1, -1):
+		var ra := (r0 + (r1 - r0) * k / n) * M; var rb := (r0 + (r1 - r0) * (k + 1) / n) * M
+		g.begin_path(); g.arc(cx, cy, rb, a0, a1); g.arc(cx, cy, ra, a1, a0, true); g.close_path()
+		var l := 150 + k * 18; g.fill_style = Color8(l + 20, l + 10, l - 15); g.fill()
+		g.stroke_style = "rgba(40,30,20,.45)"; g.line_width = .25 * M; g.begin_path(); g.arc(cx, cy, ra + .12 * M, a0, a1); g.stroke()
+	g.stroke_style = "#8f8470"; g.line_width = .35 * M; g.begin_path(); g.arc(cx, cy, r1 * M, a0, a1); g.stroke()
+	for da in [PI / 3, 2 * PI / 3]:
+		var a: float = a0 + da; g.stroke_style = "rgba(70,55,40,.5)"; g.line_width = .9 * M; g.set_line_dash([.25 * M, .35 * M])
+		g.begin_path(); g.move_to(cx + cos(a) * r0 * M, cy + sin(a) * r0 * M); g.line_to(cx + cos(a) * r1 * M, cy + sin(a) * r1 * M); g.stroke(); g.set_line_dash([])
+	# palco rialzato: ombra, piano in legno, bordo
+	poly.call(CNT_PALCO_P.map(func(q): return [q[0] + .6, q[1] + .9])); g.fill_style = "rgba(0,0,0,.35)"; g.fill()
+	poly.call(CNT_PALCO_P); g.fill_style = "#a88458"; g.fill(); g.stroke_style = "#6d5134"; g.line_width = .3 * M; g.stroke()
+	g.save(); poly.call(CNT_PALCO_P); g.clip(); g.stroke_style = "rgba(80,55,30,.35)"; g.line_width = 1.5; var pc: Array = CNT_PALCO[0]; var u := -12.0
+	while u <= 12: g.begin_path(); g.move_to((pc[0] - 12) * M, (pc[1] + u) * M); g.line_to((pc[0] + 12) * M, (pc[1] + u) * M); g.stroke(); u += .7
+	g.restore()
+	# parco giochi: tappeto morbido sotto i giochi, poi i giochi
+	for gg in CNT_GIOCHI:
+		var t: String = gg[0]; var X: float = gg[1] * M; var Y: float = gg[2] * M
+		if t != "panchina": g.fill_style = "#c0744f"; g.begin_path(); g.arc(X, Y, (GIOCO_R[t] + 1) * M, 0, TAU); g.fill()
+		g.save(); g.translate(X, Y); g.rotate(deg_to_rad(gg[3])); g.fill_style = "rgba(0,0,0,.25)"
+		match t:
+			"scivolo":
+				g.fill_rect(-1.2 * M + 4, -.4 * M + 5, 2.6 * M, .8 * M); g.fill_style = "#e0b02e"; g.fill_rect(-.4 * M, -.5 * M, 1.8 * M, M); g.fill_style = "#d24b3c"; g.fill_rect(-1.3 * M, -.55 * M, .9 * M, 1.1 * M)
+				g.stroke_style = "#7a2a20"; g.line_width = 2
+				for k in 4: g.begin_path(); g.move_to(-1.3 * M + k * .25 * M, -.55 * M); g.line_to(-1.3 * M + k * .25 * M, .55 * M); g.stroke()
+			"altalena":
+				g.stroke_style = "#3b5f8a"; g.line_width = .18 * M; g.begin_path(); g.move_to(-1.6 * M, 0); g.line_to(1.6 * M, 0); g.stroke()
+				for sg in [-1, 1]: g.fill_style = "#3b5f8a"; g.fill_rect(sg * 1.6 * M - 3, -.6 * M, 6, 1.2 * M); g.fill_style = "#e0b02e"; g.fill_rect(sg * .7 * M - .25 * M, -.15 * M, .5 * M, .3 * M)
+			"giostrina":
+				g.fill_style = "#3f8fd0"; g.begin_path(); g.arc(0, 0, 1.1 * M, 0, TAU); g.fill(); g.stroke_style = "#e0b02e"; g.line_width = .15 * M
+				for k in 3: var b := k * 2.094; g.begin_path(); g.move_to(0, 0); g.line_to(cos(b) * 1.05 * M, sin(b) * 1.05 * M); g.stroke()
+				g.fill_style = "#d24b3c"; g.begin_path(); g.arc(0, 0, .25 * M, 0, TAU); g.fill()
+			"molla":
+				g.fill_style = "#4caf50"; g.begin_path(); g.ellipse(0, 0, .5 * M, .25 * M, 0, 0, TAU); g.fill(); g.fill_style = "#e0b02e"; g.begin_path(); g.arc(.3 * M, 0, .15 * M, 0, TAU); g.fill()
+			_:
+				g.fill_rect(-.8 * M + 3, -.25 * M + 4, 1.6 * M, .5 * M); g.fill_style = "#8a5a32"; g.fill_rect(-.8 * M, -.25 * M, 1.6 * M, .5 * M); g.fill_style = "#3a3a3a"; g.fill_rect(-.8 * M, -.32 * M, 1.6 * M, .1 * M)
+		g.restore()
+	# aiuole con la siepe: bordo verde scuro squadrato, dentro terra e piante
+	for i in CNT_AIU.size():
+		var a: Array = CNT_AIU[i]
+		poly.call(a.map(func(q): return [q[0] + .3, q[1] + .5])); g.fill_style = "rgba(0,0,0,.3)"; g.fill(); poly.call(a); g.fill_style = "#4d3a26"; g.fill()
+		var bb := _bbm(a); var nn := mini(160, roundi((bb[2] - bb[0]) * (bb[3] - bb[1]) * .6)); g.save(); poly.call(a); g.clip()
+		for j in nn:
+			var x: float = (bb[0] + R.n() * (bb[2] - bb[0])) * M; var y: float = (bb[1] + R.n() * (bb[3] - bb[1])) * M; var r := 5 + R.n() * 9; var q := R.n()
+			if pip(CNT_BLOCK[i], x, y): blob.call(x, y, r, "#c96b8b" if q < .3 else ("#5f8a3a" if q < .6 else "#456d2c"), 7)
+		g.restore()
+		poly.call(a); g.stroke_style = "#2f5222"; g.line_width = .9 * M; g.stroke(); g.stroke_style = "rgba(140,190,90,.35)"; g.line_width = .3 * M; g.stroke()
+	# siepi dei prati
+	g.line_cap = 1
+	for w in CNT_HEDGE:
+		g.stroke_style = "rgba(0,0,0,.28)"; g.line_width = .9 * M; g.begin_path(); g.move_to(w[0] + 4, w[1] + 6); g.line_to(w[2] + 4, w[3] + 6); g.stroke()
+		g.stroke_style = "#2f5222"; g.line_width = .8 * M; g.begin_path(); g.move_to(w[0], w[1]); g.line_to(w[2], w[3]); g.stroke(); g.stroke_style = "rgba(140,190,90,.35)"; g.line_width = .28 * M; g.stroke()
+	g.line_cap = 0; g.line_join = 0
+	# tavolini con le sedie (gli ombrelloni si disegnano sopra, in cnt_ombrelloni)
+	for t in CNT_TAVOLI:
+		var mar: bool = t.lo.chi == "Marilena"
+		g.save(); g.translate(t.x, t.y); g.rotate(t.a); g.fill_style = "rgba(0,0,0,.25)"; g.fill_rect(-.4 * M + 3, -.4 * M + 4, .8 * M, .8 * M)
+		g.fill_style = "#6b6b6b" if mar else "#f0ede4"
+		for sg in [-1, 1]: g.fill_rect(sg * .75 * M - .22 * M, -.22 * M, .44 * M, .44 * M)
+		g.fill_style = "#d9d4c4" if mar else "#3d3d3d"; g.fill_rect(-.4 * M, -.4 * M, .8 * M, .8 * M); g.restore()
+## ombrelloni sopra le persone: trasparenti se ci sei sotto
+func osp_draw_top(x: Ctx) -> void:
+	super(x)
+	if INT or CNT_OMBR.is_empty() or Vector2(player.x - CNT.cx, player.y - CNT.cy).length() > 2500: return
+	for o in CNT_OMBR:
+		var under: bool = not player.in_car and Vector2(player.x - o.x, player.y - o.y).length() < o.r
+		x.global_alpha = .3 if under else .95
+		x.fill_style = "rgba(0,0,0,.25)"; x.begin_path(); x.arc(o.x + 8, o.y + 12, o.r, 0, TAU); x.fill()
+		for k in 8:
+			var a := k * PI / 4; x.fill_style = o.c if k % 2 else "#f5f2ea"; x.begin_path(); x.move_to(o.x, o.y); x.arc(o.x, o.y, o.r, a, a + PI / 4); x.close_path(); x.fill()
+		x.fill_style = "#555"; x.begin_path(); x.arc(o.x, o.y, 3, 0, TAU); x.fill()
+	x.global_alpha = 1

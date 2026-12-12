@@ -1,4 +1,4 @@
-extends "res://scripts/g/gl_audio.gd"
+extends "res://scripts/g/gm_sansebastiano.gd"
 ## Ultimo anello della catena dei moduli: è l'autoload G.
 
 ## --fai per fotografare i pannelli (prove in verticale): pausa, mappa, codici, fine, zaino, parole, negozio

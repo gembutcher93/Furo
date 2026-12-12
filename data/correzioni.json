@@ -1,1 +1,83 @@
-{"versione":1,"correzioni":[]}
+{
+ "versione": 1,
+ "correzioni": [
+  {
+   "id": "sseb-palazzo",
+   "tipo": "edificio",
+   "quando": "2026-12-12",
+   "commento": "Piazza San Sebastiano: qui non c'è un palazzo, è il piazzale dei pullman",
+   "rif": {
+    "centro": [
+     30403.89,
+     25028.29
+    ]
+   },
+   "elimina": true
+  },
+  {
+   "id": "sseb-piazzale",
+   "tipo": "area",
+   "quando": "2026-12-12",
+   "commento": "Piazza San Sebastiano: piazzale asfaltato dove si fermano i pullman",
+   "poligono": [
+    [
+     30382.5,
+     25025.5
+    ],
+    [
+     30369,
+     25033.5
+    ],
+    [
+     30383.5,
+     25046
+    ],
+    [
+     30390.5,
+     25045.5
+    ],
+    [
+     30395,
+     25047
+    ],
+    [
+     30403,
+     25042.5
+    ],
+    [
+     30415.5,
+     25036
+    ],
+    [
+     30428,
+     25026
+    ],
+    [
+     30430.5,
+     25019
+    ],
+    [
+     30428,
+     25014.5
+    ],
+    [
+     30425,
+     25017
+    ],
+    [
+     30418.5,
+     25017
+    ],
+    [
+     30405,
+     25004
+    ],
+    [
+     30380.5,
+     25022.5
+    ]
+   ],
+   "pavimento": "asfalto"
+  }
+ ]
+}

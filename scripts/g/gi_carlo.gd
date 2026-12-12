@@ -77,3 +77,15 @@ func osp_draw_int_top(c: Ctx, I: Dictionary) -> void:
 		c.font("700 6px Rubik, sans-serif"); var tw := c.measure_text(CARLO.bub); var bx: float = n.x - tw / 2 - 4; var by: float = n.y - 40; c.fill_style = "rgba(255,255,255,.95)"
 		rrc(c, bx, by, tw + 8, 11, 4); c.begin_path(); c.move_to(n.x - 2, by + 11); c.line_to(n.x + 2, by + 11); c.line_to(n.x, by + 14); c.fill()
 		c.fill_style = "#1b1206"; c.text_align = 1; c.fill_text(CARLO.bub, n.x, by + 7.8)
+
+## carlo.js 0.32: altezze vere dei personaggi fissi (metri, data/ritratti.json → "altezza"; Gem = 1,80).
+## In 2D sprite e ombra si scalano di altezza / 1,72 (un pedone qualunque, h = 1). La città 3D usa gli stessi metri (Citta3D).
+const ALT_BASE := 1.72
+func altezze_fissi() -> void:
+	var L := {gem = STAFF_LOOK.gem, luca = STAFF_LOOK.luca, vicky = STAFF_LOOK.vicky, aldo = STAFF_LOOK.aldo, rai = RAI_LOOK, manunta = MAN_LOOK, alessia = ALE_LOOK,
+		luciennn = LUC_LOOK, carlo = CARLO_LOOK, bachisia = BACHISIA_LOOK, gavinu = GAVINU_LOOK}
+	for k in L:
+		var a = RIT.personaggi.get(k, {}).get("altezza")
+		if a and L[k] is Dictionary: L[k].h = roundf(a / ALT_BASE * 1000) / 1000
+func dopo_core() -> void:
+	super(); altezze_fissi()
