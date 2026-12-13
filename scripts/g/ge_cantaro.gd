@@ -2,12 +2,13 @@ extends "res://scripts/g/gd_aerei.gd"
 ## cantaro.js (0.27): il Parco del Cantaro (le strade nuove sono in strade_cantaro() di g0_core).
 ## Il parco è il triangolo sotto la strada che taglia: alberi fitti, due viali di traverso, panchine scavate nella roccia; sta più
 ## in alto delle strade: muretti con l'ombra, scarpata a ovest (ci si scivola giù). Sopra c'è la valle: prato, rocce, macchia.
-## Parcheggi a spina di pesce, piccolo parcheggio nell'angolo, varchi nei muretti con le strisce. Disegno fisso (una volta sola).
+## 0.33: il bordo è chiuso solo dalla siepe (cantaro.siepe: dove c'è ferma a piedi, dove manca si entra), niente muretti, varchi e scarpata.
+## Parcheggi a spina lungo Via Roma, la strada est e davanti al De Candia; marciapiedi e strisce sopra le strade (cnt_strada).
 
 var CNT := {}
 var PARK_M: Array; var VALLE_M: Array; var PARKP: PackedFloat32Array; var VALP: PackedFloat32Array
-var CNT_SIDES: Array = []; var CNT_WALLS: Array = []; var CNT_SCARP: Array = []; var CNT_STALLS: Array = []
-var PD: Array[float] = [0.0, 0.0]; var VD: Array[float] = [0.0, 0.0]
+var CNT_SIEPE: Array = []; var CNT_WALLS: Array = []; var CNT_STALLS: Array = []
+var PKB: Array = []; var VD: Array[float] = [0.0, 0.0]
 
 static func _cm(a: Array) -> PackedFloat32Array:
 	var o := PackedFloat32Array()
@@ -26,25 +27,13 @@ static func _segd(x: float, y: float, a: Array, b: Array) -> float: return sqrt(
 func dopo_core() -> void:
 	super()
 	PARK_M = P("cantaro.parco"); VALLE_M = P("cantaro.valle")
-	var PKB := _bbm(PARK_M); var VLB := _bbm(VALLE_M)
-	PD = [PKB[0] - 30103.6, PKB[1] - 25268.5]; VD = [VLB[0] - 30152.5, VLB[1] - 25170.1]
+	PKB = _bbm(PARK_M); var VLB := _bbm(VALLE_M)
+	VD = [VLB[0] - 30152.5, VLB[1] - 25170.1]
 	PARKP = _cm(PARK_M); VALP = _cm(VALLE_M)
-	var VARCHI: Array = P("cantaro.varchi")
-	for i in PARK_M.size(): CNT_SIDES.append({a = PARK_M[i], b = PARK_M[(i + 1) % PARK_M.size()], scarp = i >= 6})
-	# segmenti (px) di muretti e scarpata, già tagliati ai varchi (3 m)
-	for s in CNT_SIDES:
-		var ax: float = s.a[0]; var ay: float = s.a[1]; var dx: float = s.b[0] - ax; var dy: float = s.b[1] - ay; var L := Vector2(dx, dy).length(); var cuts: Array = []
-		for v in VARCHI:
-			var t: float = ((v[0] - ax) * dx + (v[1] - ay) * dy) / (L * L); var d: float = absf((v[0] - ax) * dy - (v[1] - ay) * dx) / L
-			if t > -.05 and t < 1.05 and d < 2.5: cuts.append(t * L)
-		cuts.sort(); var t0 := 0.0; var out: Array = CNT_SCARP if s.scarp else CNT_WALLS
-		var cc: Array = []
-		for c in cuts: cc.append([c - 1.5, c + 1.5])
-		cc.append([L, L])
-		for c in cc:
-			var t1 := maxf(t0, c[0])
-			if t1 - t0 > .3: out.append([(ax + dx * t0 / L) * PXM, (ay + dy * t0 / L) * PXM, (ax + dx * t1 / L) * PXM, (ay + dy * t1 / L) * PXM])
-			t0 = maxf(t0, c[1])
+	# 0.33: la siepe del bordo, a segmenti (px)
+	CNT_SIEPE = P("cantaro.siepe")
+	for sp in CNT_SIEPE:
+		for i in range(1, sp.size()): CNT_WALLS.append([sp[i - 1][0] * PXM, sp[i - 1][1] * PXM, sp[i][0] * PXM, sp[i][1] * PXM])
 	var mx := minf(PKB[0], VLB[0])
 	CNT = {cx = (mx + 66.4) * PXM, cy = (VLB[1] + 91.9) * PXM, bb = [(mx - 5.6) * PXM, (minf(PKB[1], VLB[1]) - 5.1) * PXM, (maxf(PKB[2], VLB[2]) + 22.5) * PXM, (maxf(PKB[3], VLB[3]) + 10.1) * PXM], cars = [], slideT = -99.0}
 	for a in P("cantaro.stalli"): CNT_STALLS.append_array(_stalls(a[0], a[1], a[2], a[3], a[4], a[5]))
@@ -64,6 +53,7 @@ func dopo_core() -> void:
 			x += 9
 		y += 9
 	cnt_parco_nuovo()
+	DECOR.append({x = 30230 * PXM, y = 25330 * PXM, r = 2200, fisso = true, lo = cnt_strada})
 	DECOR.append({x = CNT.cx, y = CNT.cy, r = 1100, fisso = true, lo = cnt_paint})
 ## parcheggi a spina di pesce: lungo il bordo strada (p0→p1), verso il parco (n), stalli a 45°
 func _stalls(p0: Array, p1: Array, n: Array, from: float, to: float, skip: Array) -> Array:
@@ -87,18 +77,8 @@ func cnt_paint(g: Ctx) -> void:
 		g.fill_style = col; g.begin_path()
 		for k in n + 1: var a := float(k) / n * 6.283; var rr := r * (.75 + R.n() * .4); g.line_to(x + cos(a) * rr, y + sin(a) * rr)
 		g.close_path(); g.fill()
-	# ---- parcheggi (asfalto e strisce) ----
-	g.fill_style = "#4a4c51"
-	for q in P("cantaro.asfalto_parcheggi"): poly.call(_cm(q)); g.fill()
-	var LOT: Array = P("cantaro.parcheggino"); poly.call(_cm(LOT)); g.fill()
-	g.stroke_style = "rgba(255,255,255,.85)"; g.line_width = 1.6; g.begin_path()
-	for s in CNT_STALLS:
-		for o in [0.0, 3.5]: var x: float = (s.x + s.ux * o) * M; var y: float = (s.y + s.uy * o) * M; g.move_to(x, y); g.line_to(x + s.dx * 7.4 * M, y + s.dy * 7.4 * M)
-	for k in 4:
-		var t := k / 3.0; g.move_to((LOT[0][0] + (LOT[3][0] - LOT[0][0]) * t) * M, (LOT[0][1] + (LOT[3][1] - LOT[0][1]) * t) * M); g.line_to((LOT[1][0] + (LOT[2][0] - LOT[1][0]) * t) * M, (LOT[1][1] + (LOT[2][1] - LOT[1][1]) * t) * M)
-	g.stroke()
 	# ---- valle: prato in discesa verso nord, rocce, macchia ----
-	var VD0: float = VD[0]; var VD1: float = VD[1]; var PD0: float = PD[0]; var PD1: float = PD[1]
+	var VD0: float = VD[0]; var VD1: float = VD[1]
 	g.save(); poly.call(VALP); g.clip(); g.fill_style = "#9ba65f"; g.fill_rect(B[0], B[1], B[2] - B[0], B[3] - B[1])
 	for i in 260: blob.call((30150 + VD0 + R.n() * 76) * M, (25168 + VD1 + R.n() * 96) * M, 12 + R.n() * 30, "rgba(120,135,70,.35)" if R.n() < .5 else "rgba(190,190,120,.25)", 7)
 	var gr := Ctx.linear(0, (25262 + VD1) * M, 0, (25172 + VD1) * M); gr.add_color_stop(0, "rgba(0,0,0,0)"); gr.add_color_stop(1, "rgba(20,30,10,.32)"); g.fill_style = gr; g.fill_rect(B[0], B[1], B[2] - B[0], B[3] - B[1])
@@ -114,38 +94,49 @@ func cnt_paint(g: Ctx) -> void:
 	for i in 120:
 		var x := (30155 + VD0 + R.n() * 70) * M; var y := (25172 + VD1 + R.n() * 88) * M
 		blob.call(x + 3, y + 4, 16 + R.n() * 20, "rgba(0,0,0,.22)", 8); blob.call(x, y, 16 + R.n() * 20, "#4c6a32" if R.n() < .5 else "#5b7a3a", 8)
-	var sg := Ctx.linear(0, (25262 + VD1) * M, 0, (25254 + VD1) * M); sg.add_color_stop(0, "rgba(40,28,18,.75)"); sg.add_color_stop(1, "rgba(40,28,18,0)"); g.fill_style = sg; g.fill_rect(B[0], (25250 + VD1) * M, B[2] - B[0], 14 * M)
 	g.restore()
 	# ---- parco: erba fitta, viali, panchine nella roccia ----
 	g.save(); poly.call(PARKP); g.clip(); g.fill_style = "#5f8f3c"; g.fill_rect(B[0], B[1], B[2] - B[0], B[3] - B[1])
-	for i in 320: blob.call((30100 + PD0 + R.n() * 122) * M, (25265 + PD1 + R.n() * 85) * M, 10 + R.n() * 26, "rgba(40,80,30,.3)" if R.n() < .5 else "rgba(140,170,80,.22)", 7)
+	for i in 420: blob.call((PKB[0] + R.n() * (PKB[2] - PKB[0])) * M, (PKB[1] + R.n() * (PKB[3] - PKB[1])) * M, 10 + R.n() * 26, "rgba(40,80,30,.3)" if R.n() < .5 else "rgba(140,170,80,.22)", 7)
 	cnt_park2(g, R, blob)
 	g.restore()
-	# ---- bordi: muretti con l'ombra verso l'esterno (il parco è più in alto), scarpata scura a ovest ----
-	var cen := [30165 + PD0, 25305 + PD1]
-	for s in CNT_SIDES:
-		if not s.scarp: continue
-		var dx: float = s.b[0] - s.a[0]; var dy: float = s.b[1] - s.a[1]; var L := Vector2(dx, dy).length(); var nx := dy / L; var ny := -dx / L
-		if (cen[0] - s.a[0]) * nx + (cen[1] - s.a[1]) * ny > 0: nx = -nx; ny = -ny
-		var x0: float = s.a[0] * M; var y0: float = s.a[1] * M; var x1: float = s.b[0] * M; var y1: float = s.b[1] * M; var e := 3.4 * M
-		var gg := Ctx.linear(x0, y0, x0 + nx * e, y0 + ny * e); gg.add_color_stop(0, "rgba(45,32,20,.95)"); gg.add_color_stop(1, "rgba(58,42,28,0)")
-		g.fill_style = gg; g.begin_path(); g.move_to(x0, y0); g.line_to(x1, y1); g.line_to(x1 + nx * e, y1 + ny * e); g.line_to(x0 + nx * e, y0 + ny * e); g.fill()
-		g.stroke_style = "rgba(30,20,12,.5)"; g.line_width = 1.5; var t := 0.0
-		while t < L:
-			var x: float = (s.a[0] + dx * t / L) * M; var y: float = (s.a[1] + dy * t / L) * M; g.begin_path(); g.move_to(x, y); g.line_to(x + nx * (1.2 + R.n() * 1.2) * M, y + ny * (1.2 + R.n() * 1.2) * M); g.stroke(); t += .9
-	for w in CNT_WALLS:
-		g.line_cap = 0; g.stroke_style = "rgba(0,0,0,.32)"; g.line_width = 1.1 * M; g.begin_path(); g.move_to(w[0] + 9, w[1] + 11); g.line_to(w[2] + 9, w[3] + 11); g.stroke()
-		g.stroke_style = "#7c7262"; g.line_width = .75 * M; g.begin_path(); g.move_to(w[0], w[1]); g.line_to(w[2], w[3]); g.stroke(); g.stroke_style = "#b9ad94"; g.line_width = .45 * M; g.begin_path(); g.move_to(w[0], w[1]); g.line_to(w[2], w[3]); g.stroke()
-	g.fill_style = "#cfc4ad"
-	for v in P("cantaro.varchi"): g.circle(v[0] * M, v[1] * M, 1.6 * M)
-	# ---- strisce pedonali ----
-	g.fill_style = "rgba(240,240,236,.92)"
-	for z in P("cantaro.strisce_pedonali"):
-		g.save(); g.translate(z[0] * M, z[1] * M); g.rotate(atan2(z[3], z[2])); var u: float = -z[4] / 2.0
-		while u < z[4] / 2.0: g.fill_rect(u * M, -1.4 * M, .5 * M, 2.8 * M); u += 1
-		g.restore()
+	# ---- siepe del bordo: ombra, verde scuro, luce in cima ----
+	g.line_cap = 1; g.line_join = 1
+	var sp := func(q: Array) -> void:
+		g.begin_path()
+		for i in q.size(): (g.line_to if i else g.move_to).call(q[i][0] * M, q[i][1] * M)
+	for q in CNT_SIEPE: g.save(); g.translate(6, 8); sp.call(q); g.stroke_style = "rgba(0,0,0,.3)"; g.line_width = 1.2 * M; g.stroke(); g.restore()
+	for q in CNT_SIEPE:
+		sp.call(q); g.stroke_style = "#2f5222"; g.line_width = 1.1 * M; g.stroke(); g.stroke_style = "#3f6a2c"; g.line_width = .7 * M; g.stroke()
+		g.stroke_style = "rgba(150,200,100,.35)"; g.line_width = .25 * M; g.stroke()
+	g.line_cap = 0; g.line_join = 0
 
-## collisioni: le macchine non entrano nel parco né nella valle; a piedi i muretti fermano (tranne ai varchi)
+## 0.33: asfalto dei parcheggi, marciapiedi, stalli e strisce pedonali sopra le strade (fuori dal riquadro del parco)
+func cnt_strada(g: Ctx) -> void:
+	var M := PXM
+	var poly := func(a: Array) -> void:
+		for i in a.size(): (g.line_to if i else g.move_to).call(a[i][0] * M, a[i][1] * M)
+		g.close_path()
+	g.begin_path()
+	for a in P("cantaro.asfalto_parcheggi"): poly.call(a)
+	g.fill_style = "#4a4c51"; g.fill()
+	g.begin_path()
+	for a in P("cantaro.marciapiedi"): poly.call(a)
+	g.stroke_style = "#7f7b72"; g.line_width = 7; g.line_join = 1; g.stroke(); g.fill_style = "#cdc6b8"; g.fill()
+	g.stroke_style = "rgba(255,255,255,.85)"; g.line_width = 1.6; g.line_cap = 0; g.begin_path()
+	for s in CNT_STALLS:
+		for o in [0.0, 3.5]: var x: float = (s.x + s.ux * o) * M; var y: float = (s.y + s.uy * o) * M; g.move_to(x, y); g.line_to(x + s.dx * 7.4 * M, y + s.dy * 7.4 * M)
+	g.stroke(); g.line_join = 0
+	g.fill_style = "rgba(240,240,236,.92)"; g.begin_path()
+	for z in P("cantaro.strisce_pedonali"):
+		var dx: float = z[2]; var dy: float = z[3]; var t: float = -z[4] / 2.0 + .25
+		while t < z[4] / 2.0:
+			var cx: float = (z[0] + dx * t) * M; var cy: float = (z[1] + dy * t) * M; var ax := dx * .25 * M; var ay := dy * .25 * M; var bx := -dy * 1.4 * M; var by := dx * 1.4 * M
+			g.move_to(cx - ax - bx, cy - ay - by); g.line_to(cx + ax - bx, cy + ay - by); g.line_to(cx + ax + bx, cy + ay + by); g.line_to(cx - ax + bx, cy - ay + by); g.close_path(); t += 1
+	g.fill()
+
+## collisioni: le macchine non entrano nel parco né nella valle; a piedi ferma la siepe del bordo e, dentro, solo i giochi
+## (0.33: aiuole, prati e tavolini no, finché Gem rifà l'interno con l'editor; i tronchi li ferma g0_core)
 func cnt_in(x: float, y: float) -> bool: return not CNT.is_empty() and x > CNT.bb[0] and x < CNT.bb[2] and y > CNT.bb[1] and y < CNT.bb[3]
 func solid_at(x: float, y: float, car := false) -> bool:
 	if cnt_in(x, y):
@@ -153,32 +144,10 @@ func solid_at(x: float, y: float, car := false) -> bool:
 			if pip(PARKP, x, y) or pip(VALP, x, y): SOLID_HARD = true; return true
 		else:
 			for w in CNT_WALLS:
-				if seg_d2(x, y, w[0], w[1], w[2], w[3]) < 16: SOLID_HARD = true; return true
-			# 0.32: aiuole, siepi, giochi e tavolini fermano chi va a piedi
-			for p in CNT_BLOCK:
-				if pip(p, x, y): SOLID_HARD = true; return true
-			for w in CNT_HEDGE:
-				if seg_d2(x, y, w[0], w[1], w[2], w[3]) < 25: SOLID_HARD = true; return true
+				if seg_d2(x, y, w[0], w[1], w[2], w[3]) < 30: SOLID_HARD = true; return true
 			for d in CNT_DOTS:
 				if Vector2(x - d[0], y - d[1]).length() < d[2]: SOLID_HARD = true; return true
 	return super(x, y, car)
-static func seg_x(ax: float, ay: float, bx: float, by: float, cx: float, cy: float, dx: float, dy: float) -> bool:
-	var d := (bx - ax) * (dy - cy) - (by - ay) * (dx - cx)
-	if d == 0: return false
-	var t := ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / d; var u := ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / d
-	return t >= 0 and t <= 1 and u >= 0 and u <= 1
-## scarpata: dal parco verso fuori si scivola giù sulla strada con un po' di danno; da sotto non si sale
-func step_foot(dt: float) -> void:
-	var x0 := player.x; var y0 := player.y; super(dt)
-	if INT or player.in_car or not cnt_in(x0, y0): return
-	for s in CNT_SCARP:
-		if not seg_x(x0, y0, player.x, player.y, s[0], s[1], s[2], s[3]): continue
-		if not pip(PARKP, x0, y0): player.x = x0; player.y = y0; return
-		var dx: float = s[2] - s[0]; var dy: float = s[3] - s[1]; var L := Vector2(dx, dy).length(); var nx := dy / L; var ny := -dx / L
-		if pip(PARKP, player.x + nx * 20, player.y + ny * 20): nx = -nx; ny = -ny
-		var p := free_spot_near(player.x + nx * 40, player.y + ny * 40); player.x = p.x; player.y = p.y; player.hp = maxf(5, player.hp - 8); player.last_hurt = time; flash_hurt(); sfx("hurt")
-		if time - CNT.slideT > 6: CNT.slideT = time; banner("Sei scivolato giù", "Dalla scarpata del parco si cade sulla strada", 1800)
-		return
 ## macchine parcheggiate negli stalli quando si passa di lì (spariscono come le altre quando si è lontani)
 func cnt_cars() -> void:
 	if INT: return
@@ -235,7 +204,6 @@ func cnt_parco_nuovo() -> void:
 				var t: float = (k + .5) / lo.ombrelloni * L
 				CNT_OMBR.append({lo = lo, x = (A[0] + lx * t) * PXM, y = (A[1] + ly * t) * PXM, r = 2.7 * PXM, c = "#e8e2d0" if lo.chi == "Marilena" else "#b8312f"})
 			CNT_QUIETE.append({x = (A[0] + B[0]) / 2 * PXM, y = (A[1] + B[1]) / 2 * PXM, r = (L / 2 + 8) * PXM})
-	for t in CNT_TAVOLI: CNT_DOTS.append([t.x, t.y, .5 * PXM])
 func cnt_quiete(x: float, y: float) -> bool:
 	for q in CNT_QUIETE:
 		if Vector2(x - q.x, y - q.y).length() < q.r: return true
@@ -256,7 +224,7 @@ func cnt_park2(g: Ctx, R: Rnd, blob: Callable) -> void:
 	# prati con la siepe
 	for pr in CNT_PRATI: poly.call(pr[0]); g.fill_style = "#78a64c"; g.fill()
 	for i in 180:
-		var x := (30100 + PD[0] + R.n() * 122) * M; var y := (25265 + PD[1] + R.n() * 85) * M; var r := 8 + R.n() * 14; var col := "rgba(60,110,40,.25)" if R.n() < .5 else "rgba(170,200,100,.22)"
+		var x: float = (PKB[0] + R.n() * (PKB[2] - PKB[0])) * M; var y: float = (PKB[1] + R.n() * (PKB[3] - PKB[1])) * M; var r := 8 + R.n() * 14; var col := "rgba(60,110,40,.25)" if R.n() < .5 else "rgba(170,200,100,.22)"
 		for pr in CNT_PRATI:
 			if pip(_cm(pr[0]), x, y): blob.call(x, y, r, col, 7); break
 	# vialetti

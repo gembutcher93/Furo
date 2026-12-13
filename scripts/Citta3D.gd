@@ -783,6 +783,8 @@ func _cantaro(bx: int, by: int, piatti: Arr, ogg: Dictionary) -> void:
 	var siepe := Color("#2f5222")
 	for w in G.CNT_HEDGE:  # siepi dei prati
 		if dentro.call((w[0] + w[2]) / 2, (w[1] + w[3]) / 2): _muretto(piatti, w[0], w[1], w[2], w[3], 0.8, 0.9, siepe)
+	for w in G.CNT_WALLS:  # siepe del bordo (0.33), più alta e larga
+		if dentro.call((w[0] + w[2]) / 2, (w[1] + w[3]) / 2): _muretto(piatti, w[0], w[1], w[2], w[3], 1.1, 1.2, siepe.darkened(0.05))
 	for a: Array in G.CNT_AIU:  # aiuole: bordo di siepe
 		for i in a.size():
 			var p: Array = a[i]; var q: Array = a[(i + 1) % a.size()]

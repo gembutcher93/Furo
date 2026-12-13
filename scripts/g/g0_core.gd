@@ -1593,7 +1593,19 @@ func carica_oggetti() -> void:
 		if x.tipo == "ogg" and x.has("ref"): OGG_COR[x.ref] = x
 	for x in CORR:
 		if x.tipo == "terreno" and x.has("celle"):
-			for k in x.celle: TERR[k] = TERR.get(k, 0.0) + float(x.celle[k])
+			var sc: float = float(x.get("cella", 2)) / 2.0
+			if sc == 1.0:
+				for k in x.celle: TERR[k] = TERR.get(k, 0.0) + float(x.celle[k])
+			else:  # 0.33: celle più grandi si ripassano in celle da 2 m interpolando
+				var ce: Dictionary = x.celle; var i0 := 1 << 30; var i1 := -(1 << 30); var j0 := 1 << 30; var j1 := -(1 << 30)
+				for k in ce:
+					var ij: PackedStringArray = k.split(","); i0 = mini(i0, int(ij[0])); i1 = maxi(i1, int(ij[0])); j0 = mini(j0, int(ij[1])); j1 = maxi(j1, int(ij[1]))
+				var gc := func(I: int, J: int) -> float: return float(ce.get("%d,%d" % [I, J], 0.0))
+				for ii in range(floori((i0 - 1) * sc), ceili((i1 + 2) * sc) + 1):
+					for jj in range(floori((j0 - 1) * sc), ceili((j1 + 2) * sc) + 1):
+						var X := (ii + .5) / sc - .5; var Y := (jj + .5) / sc - .5; var I := floori(X); var J := floori(Y); var fx := X - I; var fy := Y - J
+						var d: float = (gc.call(I, J) * (1 - fx) + gc.call(I + 1, J) * fx) * (1 - fy) + (gc.call(I, J + 1) * (1 - fx) + gc.call(I + 1, J + 1) * fx) * fy
+						if d: var kk := "%d,%d" % [ii, jj]; TERR[kk] = TERR.get(kk, 0.0) + d
 		if x.tipo == "livello" and x.get("altezza") and x.has("poligono") and x.poligono.size() > 2:
 			var pp := PackedFloat32Array()
 			for q in x.poligono: pp.append(q[0] * 10.0); pp.append(q[1] * 10.0)
@@ -1768,11 +1780,16 @@ func _corr_strada(c: Dictionary, FOOT: Array) -> String:
 
 ## cantaro-strade.js (0.27): le strade del Parco del Cantaro che OSM non ha
 func strade_cantaro() -> void:
+	# 0.33: se il punto non è un vertice ma sta su un tratto (entro 0,6 m), lo si aggiunge lì
 	var split := func(x: float, y: float) -> int:
+		x = _q2(x) / 2.0; y = _q2(y) / 2.0
 		for i in (D.E as Array).size():
 			var e: Array = D.E[i]; var L := _decm(e, 6); var k := -1
 			for j in L.size():
 				if L[j][0] == x and L[j][1] == y: k = j; break
+			if k < 0:
+				for j in range(1, L.size()):
+					if seg_d2(x, y, L[j - 1][0], L[j - 1][1], L[j][0], L[j][1]) < .36: L.insert(j, [x, y]); k = j; break
 			if k <= 0 or k >= L.size() - 1: continue
 			var n := _nodo(x, y)
 			D.E[i] = [e[0], n] + e.slice(2, 6) + _enc(L.slice(0, k + 1)); D.E.append([n, e[1]] + e.slice(2, 6) + _enc(L.slice(k))); return n
