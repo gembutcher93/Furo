@@ -398,9 +398,9 @@ func _draw_roads(RO: Array, items: Array, J: Array) -> void:
 	for x in [xm, xc]: x.cap("round"); x.join("round")
 	xm.stroke_style = "#aaa69c"; xc.stroke_style = "#8d897f"
 	for f: F in RO:
-		if f.urb and f.pr >= 2 and f.cls != "pedestrian":
+		if f.marc > 0 or (f.marc < 0 and f.urb and f.pr >= 2 and f.cls != "pedestrian"):
 			J.append(func() -> void:
-				xm.line_width = f.w + 22; xm.stroke_path(f.pv, false)
+				xm.line_width = f.w + (2 * f.marc if f.marc > 0 else 22.0); xm.stroke_path(f.pv, false)
 				xc.line_width = f.w + 6; xc.stroke_path(f.pv, false))
 	var xa := {}
 	for f: F in RO:
@@ -923,6 +923,7 @@ func render() -> void:
 	var z := cam_z
 	var tk: float = CAMT.k if CAMT.k > .003 else 0.0
 	var hw := W / (2 * z) / (1 - tk); var hh := H / (2 * z) / (1 - tk)
+	if absf(camera_rot()) > .02: var R := sqrt(hw * hw + hh * hh); hw = R; hh = R  # camera girata (editor, G0.12): gli angoli restano coperti
 	vx0 = cam_x - hw; vy0 = cam_y - hh; vx1 = cam_x + hw; vy1 = cam_y + hh
 	var d3 := vista3d.has_area()  # città 3D (G0.8): si disegna il suolo di tutto quello che vede la camera 3D; tetti, alberi e auto sono in 3D
 	if d3: vx0 = vista3d.position.x; vy0 = vista3d.position.y; vx1 = vista3d.end.x; vy1 = vista3d.end.y

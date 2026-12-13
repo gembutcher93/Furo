@@ -391,6 +391,10 @@ func _raccogli() -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # G0.11: niente ombre dagli oggetti piccoli
 		tri.oggetti += _tri(mm.mesh) * tr.size()
 		n.add_child(mi)
+	for pz in d.pezzi:  # G0.12: pezzi del catalogo posati con l'editor
+		var sc = _pezzo_scena(pz[0])
+		if sc == null: continue
+		var ist: Node3D = sc.instantiate(); ist.transform = pz[1]; n.add_child(ist)
 	for p in d.portici:
 		_portico_mesh(n, p); tri.palazzi += nt.call(p.muri) + nt.call(p.piatti); tri.tetti += nt.call(p.tetti)
 	blocchi[k] = {n = n, t = Engine.get_process_frames(), tri = tri}
@@ -461,6 +465,7 @@ func _calcola_blocco(k: int) -> void:
 	_piazza(bx, by, piatti, d.ogg)
 	_cantaro(bx, by, piatti, d.ogg)
 	_sseb(bx, by, piatti)
+	d.pezzi = _editor3d(bx, by, piatti, d.ogg)
 	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays()
 	mutex.lock(); fatti.append(d); mutex.unlock()
 
@@ -501,6 +506,10 @@ func _forma(f) -> Dictionary:
 	elif area < 90: r.piani = 1 + int(h * 2)
 	else: r.piani = 2 + int(h * 2)
 	if not r.moderno and f.rect and f.hw / G.PXM < 9.0: r.tetto = "falde" if G.h2(f.id, 4) < 0.55 else "padiglione"
+	var c: Dictionary = G.D.get("BH", {}).get(str(f.bi), {})  # G0.12: piani e tetto scelti con l'editor
+	if c.get("piani") != null: r.piani = clampi(int(c.piani), 1, 12)
+	if c.get("tetto") in ["coppi", "falde", "padiglione", "terrazza"]:
+		r.tetto = c.tetto; r.moderno = c.tetto == "terrazza"
 	return r
 
 func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
@@ -539,6 +548,9 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 	if f.k == 1: col = Color("#efe6d2")
 	if not fo.moderno and f.k != 1: col.a = 1.0  # case vecchie: la facciata sceglie l'intonaco casa per casa (lo shader)
 	else: col.a = 0.5
+	var ce: Dictionary = G.D.get("BH", {}).get(str(f.bi), {})  # G0.12: intonaco e persiane scelti con l'editor
+	if ce.get("intonaco"): col = Color(ce.intonaco); col.a = 0.5
+	if ce.get("persiane"): seme += 10.0 * clampi(int(ce.persiane), 0, 5)
 	var para := 1.0 if fo.tetto == "terrazza" or fo.tetto == "eliporto" else 0.0
 	var u0 := 0.0
 	for pz: PackedVector2Array in pezzi:
@@ -797,6 +809,52 @@ func _piazza(bx: int, by: int, piatti: Arr, ogg: Dictionary) -> void:
 	piatti.scatola(c + Vector3(0, y1 + 0.95, 0), 0.26, 0.2, 0.75, sa, br)          # busto
 	piatti.scatola(c + Vector3(0, y1 + 0.95, 0) + u * 0.3, 0.07, 0.07, 0.65, sa, br) # braccio
 	piatti.scatola(c + Vector3(0, y1 + 1.7, 0), 0.13, 0.13, 0.28, sa, Color("#6b7d5c"))  # testa
+
+# ------------------------------------------------------------------ G0.12: quello che si mette con l'editor (correzioni)
+const STILI_MURO := {siepe = [1.0, 1.1, "#3f6b2a"], muro = [0.35, 1.8, "#8d8578"], muretto = [0.3, 0.8, "#9a9282"], ringhiera = [0.06, 1.0, "#3a3d42"], recinzione = [0.05, 1.6, "#6f757c"]}
+const OGG_3D := ["albero", "cespuglio", "lampione", "panchina", "tavolino", "cassonetto", "ombrellone"]
+var _scene_pezzi := {}
+func _pezzo_scena(f: String):
+	if not _scene_pezzi.has(f): _scene_pezzi[f] = load(f) if ResourceLoader.exists(f) else null
+	return _scene_pezzi[f]
+## muri, siepi e ringhiere; oggetti (quelli generati nelle MultiMesh, i pezzi del catalogo come scene); scale con i gradini veri
+func _editor3d(bx: int, by: int, piatti: Arr, ogg: Dictionary) -> Array:
+	var dentro := func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by
+	var M := G.PXM
+	for c in G.CORR_WALLS:
+		var st: Array = STILI_MURO.get(c.get("stile", "muretto"), STILI_MURO.muretto); var P: Array = c.punti
+		for i in range(1, P.size()):
+			var x0: float = P[i - 1][0] * M; var y0: float = P[i - 1][1] * M; var x1: float = P[i][0] * M; var y1: float = P[i][1] * M
+			if dentro.call((x0 + x1) / 2, (y0 + y1) / 2): _muretto(piatti, x0, y0, x1, y1, st[0], st[1], Color(st[2]))
+	var pezzi: Array = []
+	for c in G.CORR_OBJ:
+		var cosa = c.get("cosa"); var x: float = c.pos[0] * M; var y: float = c.pos[1] * M
+		if not dentro.call(x, y): continue
+		var t := _tr(x, y, float(c.get("angolo", 0.0)), float(c.get("scala", 1.0)))
+		if cosa == "albero": t = _tr(x, y, float(c.get("angolo", 0.0)), (3.2 if c.get("grande") else 2.4) * float(c.get("scala", 1.0)))
+		if cosa in OGG_3D: ogg[cosa].append([t, Color(c.colore) if cosa == "ombrellone" and c.get("colore") else (Color(0.8, 0.95, 0.7) if cosa == "albero" else Color.WHITE)])
+		elif cosa == "fontana":
+			for k in 2: piatti.scatola(_p3(x, y) - Vector3(0, 0.1, 0), 1.1, 1.1, 0.55, k * PI / 4, Color("#b9ad94"))
+			piatti.scatola(_p3(x, y), 0.8, 0.8, 0.5, PI / 8, Color("#3f7fa6"))
+		elif cosa == "pezzo" and G.PEZZI.has(c.get("pezzo", "")):
+			# i kit sono in metri con l'asse lungo su X e Y in alto (come i modelli veri): l'angolo del 2D gira intorno a Y
+			pezzi.append([G.PEZZI[c.pezzo].file, t])
+	for c in G.CORR:  # scale nuove con i gradini (strada classe steps): le quote alle due estremità dalla città 3D
+		if c.get("tipo") != "strada" or c.get("classe") != "steps" or not c.get("gradini") or c.get("elimina", false): continue
+		var P: Array = c.get("punti", [])
+		if P.size() < 2: continue
+		var A := Vector2(P[0][0], P[0][1]) * M; var B := Vector2(P[P.size() - 1][0], P[P.size() - 1][1]) * M
+		if dentro.call((A.x + B.x) / 2, (A.y + B.y) / 2): _scala(piatti, A, B, float(c.get("larghezza", 2.5)), int(c.gradini))
+	return pezzi
+## scala da A a B (px): n gradini, larghezza in metri, alzate dalla quota delle due estremità; sotto pieno fino al più basso
+func _scala(a: Arr, A: Vector2, B: Vector2, larg: float, n: int) -> void:
+	n = clampi(n, 2, 80)
+	var ha := _alt(A.x, A.y); var hb := _alt(B.x, B.y); var ang := atan2(B.y - A.y, B.x - A.x); var L := A.distance_to(B) / G.PXM
+	var lo := minf(ha, hb) - 0.3
+	for k in n:
+		var t := (k + 0.5) / n; var p := A.lerp(B, t); var h := lerpf(ha, hb, (k + 1.0) / n if hb > ha else float(k) / n)
+		var c := Vector3(p.x / G.PXM - O.x, lo, p.y / G.PXM - O.y)
+		a.scatola(c, L / n / 2 + 0.01, larg / 2, h - lo, ang, Color("#b9b2a4") if k % 2 == 0 else Color("#aaa395"))
 
 # ------------------------------------------------------------------ G0.11: parco del Cantaro e piazza San Sebastiano (dati di ge_cantaro e gm_sansebastiano)
 func _muretto(a: Arr, x0: float, y0: float, x1: float, y1: float, larg: float, alt: float, col: Color) -> void:
@@ -1317,6 +1375,15 @@ func a_schermo(xpx: float, ypx: float, su: float, dim: Vector2) -> Vector2:
 	var p := _pp(xpx, ypx, su)
 	if cam.is_position_behind(p): return Vector2(-9999, -9999)
 	return cam.unproject_position(p) * dim / vs
+## G0.12 (editor): il punto del suolo (px del gioco) sotto un punto dello schermo (unità di chi disegna, dim = sua misura)
+func da_schermo(s: Vector2, dim: Vector2) -> Vector2:
+	var vs := get_viewport().get_visible_rect().size; var q := s * vs / dim
+	var o := cam.project_ray_origin(q); var n := cam.project_ray_normal(q)
+	var y := _alt(G.cam_x, G.cam_y); var p := o
+	for i in 3:
+		p = o + n * ((y - o.y) / minf(n.y, -0.02))
+		y = _alt((p.x + O.x) * G.PXM, (p.z + O.y) * G.PXM)
+	return Vector2((p.x + O.x) * G.PXM, (p.z + O.y) * G.PXM)
 func _pp(xpx: float, ypx: float, su := 0.0) -> Vector3:
 	return Vector3(xpx / G.PXM, Y_INT + su, ypx / G.PXM) if in_int else _p3(xpx, ypx, su)
 

@@ -6,8 +6,8 @@ import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join, extname } from 'node:path';
-const WEB = 'C:/Users/morbo/OneDrive/Desktop/ResolzaGta/resolza-progetto/resolza';
-const { chromium } = createRequire(WEB + '/package.json')('playwright');
+const WEB = process.env.WEB_DIR || 'C:/Users/morbo/OneDrive/Desktop/ResolzaGta/resolza-progetto/resolza';  // WEB_DIR: una copia (prova di porta_al_web)
+const { chromium } = createRequire('C:/Users/morbo/OneDrive/Desktop/ResolzaGta/resolza-progetto/resolza/package.json')('playwright');
 const [out, specJ] = process.argv.slice(2);
 const S = JSON.parse(specJ || '{}');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json' };

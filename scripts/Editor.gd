@@ -1,0 +1,894 @@
+extends Node
+## G0.12: editor 3D in gioco (guida: docs/editor.md). Si apre da Pausa → Editor (o dalle Impostazioni): il tempo si ferma e la
+## camera è libera. Ogni modifica è una correzione nel formato del web (G.BOZZE, vedi gn_editor.gd): le forme delle bozze si
+## disegnano su uno strato del mondo 2D (si vedono in 2D e sul suolo della città 3D), maniglie e pulsanti sullo schermo (HUD).
+## "Applica" e "Prova qui" rifanno la mappa con le bozze (Main.ricarica).
+
+var hud  # Hud.gd: disegna i pannelli con le sue funzioni (rr, t, bottone, hit) e passa i tocchi
+var bozze: Array = []
+var storia: Array = []
+var avanti: Array = []
+var sporco := false
+var t_salva := 0.0
+const AUTOSALVA := 120.0
+const PASSI := 60
+var strumento := "oggetti"
+var modo := ""
+var sel: Dictionary = {}   # correzione scelta (sta in bozze)
+var sel_v := -1            # vertice scelto
+var tratto: Array = []     # punti in metri del disegno in corso
+var collisioni := false
+var griglia := false
+var blocca_nuovi := false
+var posa := ""             # cosa si posa con il tocco ("panchina", "pezzo:kit/nome")
+var catalogo := false
+var cat_kit := "arredi"
+var cerca := ""
+var pennello := {r = 4.0, forza = 1.0}
+var blocco_val := "tutti"
+var scelta_poi: Array = []  # porte: attività vicine da scegliere
+var porta_xy := Vector2.ZERO
+var messaggio := ""
+var t_msg := 0.0
+var _sotto_barra := 48.0  # altezza della barra in alto (in verticale va su due righe)
+var campo: LineEdit
+var campo_scopo := ""
+var strato: Node2D
+var cam0 := {}
+var _id := 0
+var _mini := {}
+var _ed0 := {}             # celle del terreno dell'editor già nel mondo (per sapere la quota attuale)
+var _coll := {}            # cella -> colore della mappa delle collisioni
+var _coll_lista: Array = []
+var _coll_cs := 1.0
+
+const STRUMENTI := [["oggetti", "🪑", "Oggetti"], ["palazzi", "🏠", "Palazzi"], ["strade", "🛣", "Strade"], ["verde", "🌳", "Verde"],
+	["terreno", "⛰", "Terreno"], ["scale", "📶", "Scale"], ["blocchi", "⛔", "Blocchi"], ["porte", "🚪", "Porte"]]
+const MODI := {palazzi = [["", "Scegli"], ["disegna", "Disegna nuovo"], ["portico", "Portico"]],
+	strade = [["", "Scegli"], ["strisce", "Strisce"], ["stalli", "Stalli"], ["nuova", "Strada nuova"]],
+	verde = [["siepe", "Siepe"], ["aiuola", "Aiuola"], ["prato", "Prato"], ["albero", "Albero"], ["cespuglio", "Cespuglio"], ["", "Scegli"]],
+	terreno = [["alza", "Alza"], ["abbassa", "Abbassa"], ["spiana", "Spiana"], ["liscia", "Liscia"], ["rampa", "Rampa"]],
+	blocchi = [["tutti", "Blocca"], ["auto", "Ferma auto"], ["pedoni", "Ferma pedoni"], ["libero", "Libera"], ["gomma", "Gomma"]],
+	scale = [["", "Tocca due punti"]], porte = [["", "Tocca un muro"]], oggetti = [["", "Scegli"]]}
+const ARREDI := ["panchina", "lampione", "fontana", "albero", "cespuglio", "cassonetto", "tavolino", "ombrellone", "sbarra", "paletti"]
+const ICONE := {panchina = "🪑", lampione = "💡", fontana = "⛲", albero = "🌳", cespuglio = "🌿", cassonetto = "🗑", tavolino = "☕", ombrellone = "⛱", sbarra = "🚧", paletti = "⚫"}
+const TETTI := ["", "coppi", "falde", "padiglione", "terrazza"]
+const INTONACI := ["", "#e8d9b5", "#d9a77a", "#c97f5d", "#efe6d2", "#b9c4a8", "#d7c7a6", "#e2b8a0", "#cfd3d6"]
+const PERSIANE := ["a caso", "verdi", "marroni", "rosse", "grigie", "azzurre"]
+const COL := {tutti = Color(.9, .15, .12, .45), auto = Color(.95, .8, .15, .45), pedoni = Color(.2, .45, .95, .45), libero = Color(.2, .85, .3, .4)}
+
+func _ready() -> void:
+	campo = LineEdit.new(); campo.visible = false; campo.max_length = 60
+	campo.add_theme_font_override("font", Furo.font_rubik(600)); campo.add_theme_font_size_override("font_size", 16)
+	campo.virtual_keyboard_enabled = true
+	campo.text_changed.connect(func(t: String) -> void:
+		if campo_scopo == "cerca": cerca = t.to_lower()
+		elif campo_scopo == "nota" and sel: sel.commento = t; sporco = true)
+	campo.text_submitted.connect(func(_t: String) -> void: campo.release_focus())
+	campo.focus_exited.connect(func() -> void: DisplayServer.virtual_keyboard_hide())
+	hud.add_child(campo)
+
+# ------------------------------------------------------------------ aprire e chiudere
+func apri(cam = null) -> void:
+	if G.INT: G.banner("Editor", "Esci prima dall'edificio", 2200); return
+	G.set_pause(false); hud.impost_open = false
+	bozze = G.correzioni_bozze().duplicate(true); storia.clear(); avanti.clear(); sel = {}; tratto.clear(); sporco = false
+	_ed0 = {}
+	for c in G.CORR:
+		if c.get("id") == "ed-terreno": _ed0 = {celle = c.get("celle", {}).duplicate(), celle3d = c.get("celle3d", {}).duplicate()}
+	cam0 = {z = G.cam_z, incl = G.c3d.incl if G.c3d else 14.0}
+	G.ed_on = true; G.ed_giro = 0.0
+	if cam is Dictionary:
+		G.cam_x = cam.x; G.cam_y = cam.y; G.cam_z = cam.z; G.ed_giro = cam.giro
+		if G.c3d: G.c3d.incl = cam.incl
+	strato = Strato.new(); strato.ed = self; strato.z_index = 4000; strato.z_as_relative = false; G.mondo.add_child(strato)
+	recenti = G.ls_get("furo_editor_recenti", []) if G.ls_get("furo_editor_recenti", []) is Array else []
+	scegli_strumento(strumento)
+func chiudi() -> void:
+	if sporco: salva()
+	G.ed_on = false; G.ed_giro = 0.0; G.cam_z = cam0.get("z", G.cam_z); G.cam_x = G.player.x; G.cam_y = G.player.y
+	if G.c3d: G.c3d.incl = cam0.get("incl", 14.0)
+	if strato: strato.queue_free(); strato = null
+	_campo(false)
+	if _cambiate(): G.banner("Editor", "Le modifiche entrano nel mondo con Applica o al prossimo avvio", 3000)
+var _applicate := ""
+func _cambiate() -> bool: return JSON.stringify(bozze) != _applicate and not bozze.is_empty()
+func camera_stato() -> Dictionary: return {x = G.cam_x, y = G.cam_y, z = G.cam_z, giro = G.ed_giro, incl = G.c3d.incl if G.c3d else 14.0}
+## rifà la mappa con le bozze e riapre l'editor qui (Applica) o rimette il giocatore dove guarda la camera (Prova qui)
+func applica(prova: bool) -> void:
+	salva()
+	var r := {x = G.cam_x, y = G.cam_y, editor = not prova, prova = prova, cam = camera_stato()}
+	if not prova: r.x = G.player.x; r.y = G.player.y
+	G.ed_on = false; G.ed_giro = 0.0
+	hud.get_tree().root.get_node("Main").ricarica.call_deferred(r)
+func salva() -> void:
+	if G.salva_bozze(bozze): sporco = false; t_salva = 0.0; avviso("Salvato (%d correzioni)" % bozze.size())
+	else: avviso("Salvataggio non riuscito")
+func avviso(s: String) -> void: messaggio = s; t_msg = 2.5
+
+# ------------------------------------------------------------------ dati: annulla, rifai, correzioni
+func fai() -> void:  # da chiamare PRIMA di cambiare le bozze
+	storia.append(JSON.stringify(bozze)); avanti.clear(); sporco = true
+	if storia.size() > PASSI: storia.pop_front()
+func annulla() -> void:
+	if storia.is_empty(): return
+	avanti.append(JSON.stringify(bozze)); bozze = JSON.parse_string(storia.pop_back()); _dopo_storia()
+func rifai() -> void:
+	if avanti.is_empty(): return
+	storia.append(JSON.stringify(bozze)); bozze = JSON.parse_string(avanti.pop_back()); _dopo_storia()
+func _dopo_storia() -> void:
+	var id: String = sel.get("id", ""); sel = {}; sel_v = -1; sporco = true
+	for c in bozze:
+		if c.get("id") == id: sel = c
+	_ridisegna()
+func nuovo_id(tipo: String) -> String:
+	_id += 1; return "ed-%s-%d-%d" % [tipo, int(Time.get_unix_time_from_system()) % 1000000, _id]
+func oggi() -> String: return Time.get_date_string_from_system()
+func nuova(c: Dictionary) -> Dictionary:
+	fai(); c.id = nuovo_id(c.tipo); c.quando = oggi(); bozze.append(c); sel = c; sel_v = -1; _ridisegna(); return c
+## la correzione da cambiare sta sempre nelle bozze: una del gioco si copia (stesso id: la bozza la sostituisce)
+func prendi(c: Dictionary) -> Dictionary:
+	for b in bozze:
+		if b.get("id") == c.get("id"): return b
+	var k: Dictionary = c.duplicate(true); k.quando = oggi(); bozze.append(k); return k
+func del_gioco(id: String) -> bool:
+	for c in G.CORR:
+		if c.get("id") == id: return true
+	return false
+## tutte quelle da mostrare: bozze, più quelle del gioco che le bozze non cambiano
+func elementi() -> Array:
+	var ids := {}; var out: Array = []
+	for b in bozze: ids[b.get("id", "")] = true; out.append(b)
+	for c in G.CORR:
+		if not ids.has(c.get("id", "")): out.append(c)
+	return out
+func elimina(c: Dictionary) -> void:
+	fai()
+	if c.get("rif") or c.get("poi"): var k := prendi(c); k.elimina = true  # un elemento dei dati: si toglie dalla mappa
+	elif del_gioco(c.get("id", "")): var k := prendi(c); k.annullata = true  # una correzione del gioco: non vale più
+	else: bozze.erase(c)
+	sel = {}; sel_v = -1; _ridisegna()
+func duplica(c: Dictionary) -> void:
+	var k: Dictionary = c.duplicate(true); k.erase("rif"); k.erase("elimina"); k.erase("annullata")
+	_trasla(k, Vector2(2, 2)); nuova(k)
+
+# ------------------------------------------------------------------ camera e schermo
+func a_schermo(m: Vector2, su := 0.0) -> Vector2:
+	if G.vista3d.has_area() and G.c3d: return G.c3d.a_schermo(m.x * G.PXM, m.y * G.PXM, su, Vector2(hud.W, hud.H))
+	return hud.get_viewport().get_canvas_transform() * (m * G.PXM)
+func da_schermo(s: Vector2) -> Vector2:
+	if G.vista3d.has_area() and G.c3d: return G.c3d.da_schermo(s, Vector2(hud.W, hud.H)) / G.PXM
+	return (hud.get_viewport().get_canvas_transform().affine_inverse() * s) / G.PXM
+func metri_px() -> float:  # quanti pixel dello schermo fa un metro al centro
+	return a_schermo(Vector2(G.cam_x, G.cam_y) / G.PXM).distance_to(a_schermo(Vector2(G.cam_x, G.cam_y) / G.PXM + Vector2(1, 0)))
+func pan(d: Vector2) -> void:  # trascinare lo schermo di d (px dello schermo)
+	var c := Vector2(hud.W, hud.H) / 2
+	var w := da_schermo(c - d) - da_schermo(c)
+	G.cam_x += w.x * G.PXM; G.cam_y += w.y * G.PXM
+func zoom(f: float) -> void: G.cam_z = clampf(G.cam_z * f, G.base_z * .15, G.base_z * 6)
+func gira(a: float) -> void: G.ed_giro = wrapf(G.ed_giro + a, -PI, PI)
+func inclina(d: float) -> void:
+	if G.c3d: G.c3d.incl = clampf(G.c3d.incl + d, 0.0, 60.0)
+func dall_alto() -> void:
+	G.ed_giro = 0.0
+	if G.c3d: G.c3d.incl = 0.0
+func al_giocatore() -> void:
+	G.cam_x = G.player.x; G.cam_y = G.player.y; G.cam_z = cam0.get("z", G.cam_z); G.ed_giro = 0.0
+	if G.c3d: G.c3d.incl = cam0.get("incl", 14.0)
+
+# ------------------------------------------------------------------ ogni fotogramma: tasti, pennello, salvataggio automatico
+func _process(dt: float) -> void:
+	if not G.ed_on: return
+	t_msg = maxf(0.0, t_msg - dt)
+	if sporco:
+		t_salva += dt
+		if t_salva > AUTOSALVA: salva()
+	if not campo.has_focus():
+		var v := Vector2(float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
+			float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
+		if v != Vector2.ZERO and not Input.is_key_pressed(KEY_CTRL): pan(-v * 500 * dt)
+		if Input.is_key_pressed(KEY_Q): gira(-1.2 * dt)
+		if Input.is_key_pressed(KEY_E): gira(1.2 * dt)
+		if Input.is_key_pressed(KEY_R): inclina(30 * dt)
+		if Input.is_key_pressed(KEY_F): inclina(-30 * dt)
+	if _azione == "pennello" and dita.size() == 1: _pennello(da_schermo(dita.values()[0]), dt)
+	if collisioni or strumento == "blocchi": _collisioni_avanza()
+func tasto(e: InputEvent) -> void:
+	if not (e is InputEventKey and e.pressed) or campo.has_focus(): return
+	var k: int = e.physical_keycode; var ctrl: bool = e.ctrl_pressed
+	if ctrl and k == KEY_Z: annulla()
+	elif ctrl and k == KEY_Y: rifai()
+	elif ctrl and k == KEY_S: salva()
+	elif ctrl and k == KEY_D and sel: duplica(sel)
+	elif (k == KEY_DELETE or k == KEY_BACKSPACE) and sel:
+		if sel_v >= 0: togli_vertice()
+		else: elimina(sel)
+	elif k == KEY_ENTER or k == KEY_KP_ENTER: fine_tratto()
+	elif k == KEY_ESCAPE:
+		if tratto.size() or posa != "": tratto.clear(); posa = ""
+		elif sel: sel = {}; _ridisegna()
+		else: chiudi()
+	elif k == KEY_EQUAL or k == KEY_KP_ADD: zoom(1.2)
+	elif k == KEY_MINUS or k == KEY_KP_SUBTRACT: zoom(1 / 1.2)
+	elif k == KEY_T: dall_alto()
+	elif k == KEY_C: collisioni = not collisioni; _ridisegna()
+	elif k == KEY_G: griglia = not griglia; _ridisegna()
+	elif k >= KEY_1 and k <= KEY_8: scegli_strumento(STRUMENTI[k - KEY_1][0])
+
+# ------------------------------------------------------------------ tocchi: un dito usa lo strumento o sposta la vista, due dita zoom e rotazione
+var dita := {}
+var _azione := ""
+var _mosso := 0.0
+var _gesto = null
+var _presa := Vector2.ZERO   # punto del mondo (m) preso dal dito
+var _maniglia := -1
+func tocco(pos: Vector2, premuto: bool, rilascio: bool, trascina: bool, idx: int) -> void:
+	if premuto:
+		dita[idx] = pos
+		if dita.size() == 2:
+			var v: Array = dita.values(); _gesto = {d = (v[0] as Vector2).distance_to(v[1]), a = ((v[1] as Vector2) - (v[0] as Vector2)).angle(), m = ((v[0] as Vector2) + (v[1] as Vector2)) / 2}
+			_azione = "gesto"; return
+		_mosso = 0.0; _presa = da_schermo(pos); _azione = _scegli_azione(pos)
+	elif trascina and dita.has(idx):
+		var old: Vector2 = dita[idx]; dita[idx] = pos; _mosso += old.distance_to(pos)
+		if dita.size() >= 2 and _gesto:
+			var v: Array = dita.values(); var d := (v[0] as Vector2).distance_to(v[1]); var a: float = ((v[1] as Vector2) - v[0]).angle(); var m: Vector2 = ((v[0] as Vector2) + v[1]) / 2
+			if _gesto.d > 10: zoom(d / _gesto.d)
+			gira(-wrapf(a - _gesto.a, -PI, PI)); pan(m - _gesto.m); _gesto = {d = d, a = a, m = m}; return
+		match _azione:
+			"pan": pan(pos - old)
+			"maniglia": _trascina_maniglia(da_schermo(pos))
+			"sposta":
+				var w := _aggancia(da_schermo(pos)); var d := w - _presa
+				if d.length() > 0.001: _trasla(sel, d); _presa = w; _ridisegna()
+	elif rilascio and dita.has(idx):
+		dita.erase(idx)
+		if _azione == "gesto":
+			if dita.is_empty(): _azione = ""
+			return
+		if _mosso < 10 and _azione in ["pan", "sposta", "maniglia", ""]: tap(pos)
+		elif _azione in ["sposta", "maniglia"]: _ridisegna()
+		_azione = ""
+func rotella(pos: Vector2, d: float) -> void:
+	var prima := da_schermo(pos); zoom(exp(-d * 0.15)); var dopo := da_schermo(pos)
+	G.cam_x += (prima.x - dopo.x) * G.PXM; G.cam_y += (prima.y - dopo.y) * G.PXM
+func trascina_destro(d: Vector2) -> void: pan(d)
+
+func _scegli_azione(pos: Vector2) -> String:
+	if sel:
+		var h := _maniglia_a(pos)
+		if h != -99: _maniglia = h; fai(); return "maniglia"
+	if (strumento == "terreno" and modo != "rampa") or strumento == "blocchi": fai(); return "pennello"
+	if sel and _dentro(sel, _presa) and posa == "" and tratto.is_empty(): fai(); return "sposta"
+	return "pan"
+func _aggancia(m: Vector2) -> Vector2: return m.snapped(Vector2(1, 1)) if griglia else m
+
+# ------------------------------------------------------------------ geometria delle correzioni (metri)
+func _punti(c: Dictionary) -> Array:  # punti che si possono spostare uno per uno
+	if c.has("poligono"): return c.poligono
+	if c.has("punti"): return c.punti
+	return []
+func _chiusa(c: Dictionary) -> bool: return c.has("poligono")
+func _trasla(c: Dictionary, d: Vector2) -> void:
+	for k in ["pos", "fine", "porta", "da", "a"]:
+		if c.get(k) is Array: c[k] = [c[k][0] + d.x, c[k][1] + d.y]
+	for k in ["poligono", "punti"]:
+		if c.get(k) is Array: c[k] = c[k].map(func(q) -> Array: return [q[0] + d.x, q[1] + d.y])
+	sporco = true
+func _v(q) -> Vector2: return Vector2(q[0], q[1])
+func _dentro(c: Dictionary, m: Vector2) -> bool:
+	match c.get("tipo"):
+		"oggetto":
+			if c.get("fine"): return _dist_linea([c.pos, c.fine], m) < 1.5
+			var mi: Vector2 = G.misure_ogg(c); var l := (m - _v(c.pos)).rotated(-float(c.get("angolo", 0)))
+			return absf(l.x) < maxf(mi.x, .6) + .3 and absf(l.y) < maxf(mi.y, .6) + .3
+		"porta": return m.distance_to(_v(c.porta)) < 1.5
+		"portico": return _dist_linea([c.da, c.a], m) < 2.0
+	var P := _punti(c)
+	if P.size() > 2 and _chiusa(c): return Geometry2D.is_point_in_polygon(m, PackedVector2Array(P.map(_v)))
+	if P.size() > 1: return _dist_linea(P, m) < maxf(1.2, float(c.get("larghezza", 1.0)) / 2)
+	return false
+func _dist_linea(P: Array, m: Vector2) -> float:
+	var best := INF
+	for i in range(1, P.size()): best = minf(best, m.distance_to(Geometry2D.get_closest_point_to_segment(m, _v(P[i - 1]), _v(P[i]))))
+	return best
+## maniglie della scelta: vertici (0..n-1), metà dei lati (1000+i, per aggiungere), rotazione (-2), fine (-3); -99 = nessuna
+func _maniglie(c: Dictionary) -> Array:
+	var out: Array = []
+	var P := _punti(c)
+	for i in P.size(): out.append([i, _v(P[i])])
+	if c.get("tipo") in ["edificio", "area", "muro", "strada"]:
+		var n := P.size() if _chiusa(c) else P.size() - 1
+		for i in n: out.append([1000 + i, (_v(P[i]) + _v(P[(i + 1) % P.size()])) / 2])
+	if c.get("tipo") == "oggetto" and c.get("pos"):
+		if c.get("fine"): out.append([-3, _v(c.fine)])
+		else: out.append([-2, _v(c.pos) + Vector2(maxf(G.misure_ogg(c).x, .6) + 1.2, 0).rotated(float(c.get("angolo", 0)))])
+	if c.get("tipo") == "portico": out.append([-4, _v(c.da)]); out.append([-3, _v(c.a)])
+	return out
+func _maniglia_a(pos: Vector2) -> int:
+	var best := -99; var bd := 22.0 if hud.touch else 12.0
+	for h in _maniglie(sel):
+		var d := a_schermo(h[1]).distance_to(pos)
+		if d < bd: bd = d; best = h[0]
+	return best
+func _trascina_maniglia(m: Vector2) -> void:
+	m = _aggancia(m)
+	var P := _punti(sel)
+	if _maniglia >= 1000:  # nuovo vertice a metà del lato, poi si trascina come gli altri
+		var i := _maniglia - 1000; P.insert(i + 1, [m.x, m.y]); _maniglia = i + 1; sel_v = _maniglia
+	elif _maniglia >= 0: P[_maniglia] = [m.x, m.y]; sel_v = _maniglia
+	elif _maniglia == -2: sel.angolo = snappedf((m - _v(sel.pos)).angle(), PI / 24 if griglia else 0.001)
+	elif _maniglia == -3: sel[("a" if sel.tipo == "portico" else "fine")] = [m.x, m.y]
+	elif _maniglia == -4: sel.da = [m.x, m.y]
+	sporco = true; _ridisegna()
+func togli_vertice() -> void:
+	var P := _punti(sel)
+	if sel_v < 0 or P.size() <= (3 if _chiusa(sel) else 2): return
+	fai(); P.remove_at(sel_v); sel_v = -1; _ridisegna()
+
+# ------------------------------------------------------------------ strumenti
+func scegli_strumento(s: String) -> void:
+	strumento = s; tratto.clear(); posa = ""; scelta_poi.clear(); catalogo = s == "oggetti" and catalogo
+	modo = MODI[s][0][0]
+	if s == "blocchi": blocco_val = modo
+	_campo(false); _ridisegna()
+func scegli_modo(m: String) -> void:
+	modo = m; tratto.clear(); posa = ""
+	if strumento == "blocchi": blocco_val = m
+	if strumento == "verde" and m in ["albero", "cespuglio"]: posa = m
+	_ridisegna()
+## tocco senza trascinare: posa, aggiunge un punto o sceglie
+func tap(pos: Vector2) -> void:
+	var m := _aggancia(da_schermo(pos))
+	if posa != "": _posa(m); return
+	match [strumento, modo]:
+		["palazzi", "disegna"], ["verde", "siepe"], ["verde", "aiuola"], ["verde", "prato"], ["strade", "nuova"]:
+			tratto.append([m.x, m.y]); _ridisegna(); return
+		["palazzi", "portico"], ["strade", "strisce"], ["strade", "stalli"], ["terreno", "rampa"], ["scale", ""]:
+			tratto.append([m.x, m.y])
+			if tratto.size() == 2: _due_punti()
+			_ridisegna(); return
+		["porte", ""]: _porta_qui(m); return
+	_scegli_a(m)
+func _scegli_a(m: Vector2) -> void:
+	sel_v = -1
+	# prima le correzioni (le più piccole davanti), poi palazzi e strade dei dati
+	var cand: Array = []
+	for c in elementi():
+		if c.get("elimina") or c.get("annullata") or c.get("tipo") in ["terreno", "blocchi", "attivita"]: continue
+		if _di_strumento(c) and _dentro(c, m): cand.append(c)
+	cand.sort_custom(func(a, b) -> bool: return _area(a) < _area(b))
+	if cand.size(): sel = prendi(cand[0]); _ridisegna(); return
+	if strumento == "palazzi":
+		var f = _palazzo_a(m)
+		if f: sel = _edificio_di(f); _ridisegna(); return
+	if strumento == "strade":
+		var f = _strada_a(m)
+		if f: sel = _strada_di(f); _ridisegna(); return
+	sel = {}; _ridisegna()
+## ogni strumento sceglie solo le sue cose
+func _di_strumento(c: Dictionary) -> bool:
+	var t: String = c.get("tipo", ""); var cosa = c.get("cosa")
+	match strumento:
+		"oggetti": return t == "oggetto" and not cosa in ["strisce", "stalli"]
+		"palazzi": return t in ["edificio", "portico"]
+		"strade": return (t == "strada" and c.get("classe") != "steps") or (t == "oggetto" and cosa in ["strisce", "stalli"])
+		"verde": return t in ["muro", "area"] or (t == "oggetto" and cosa in ["albero", "cespuglio"])
+		"scale": return t == "strada" and c.get("classe") == "steps"
+		"porte": return t == "porta"
+	return false
+func _area(c: Dictionary) -> float:
+	var P := _punti(c)
+	if P.size() < 3: return 1.0
+	var r := Rect2(_v(P[0]), Vector2.ZERO)
+	for q in P: r = r.expand(_v(q))
+	return r.get_area() + 2
+func _palazzo_a(m: Vector2):
+	var x := m.x * G.PXM; var y := m.y * G.PXM
+	for f in G.bcell(x, y):
+		if f.L == 4 and G.pip(f.p, x, y): return f
+	return null
+func _strada_a(m: Vector2):
+	var x := m.x * G.PXM; var y := m.y * G.PXM; var best = null; var bd := INF
+	for f in G.ROADS:
+		var b: PackedFloat32Array = f.bb
+		if x < b[0] or x > b[2] or y < b[1] or y > b[3]: continue
+		for i in range(2, f.p.size(), 2):
+			var d := G.seg_d2(x, y, f.p[i - 2], f.p[i - 1], f.p[i], f.p[i + 1])
+			if d < maxf(f.w / 2, 25.0) ** 2 and d < bd: bd = d; best = f
+	return best
+## la correzione di un palazzo dei dati (se il gioco ne ha già una, quella): rif col centro, come il web
+func _edificio_di(f) -> Dictionary:
+	var id: String = G.CORR_IDX.B.get(f.bi, "")
+	for c in elementi():
+		if id != "" and c.get("id") == id: return prendi(c)
+	var P: Array = G._decm(G.D.B[f.bi], 1)
+	fai(); var c := {tipo = "edificio", rif = {centro = G._cen(P)}, poligono = P, id = nuovo_id("edificio"), quando = oggi()}
+	bozze.append(c); return c
+func _strada_di(f) -> Dictionary:
+	var id: String = G.CORR_IDX.R.get(f.rdi, "")
+	for c in elementi():
+		if id != "" and c.get("id") == id: return prendi(c)
+	var e: Array = G.D.R[f.rdi]; var P: Array = G._decm(e, 4)
+	var rif := {a = P[0], b = P[P.size() - 1]}
+	if e[2] >= 0: rif.nome = G.D.names[e[2]]
+	fai(); var c := {tipo = "strada", rif = rif, punti = P, larghezza = snappedf(f.w / G.PXM, 0.5), id = nuovo_id("strada"), quando = oggi()}
+	bozze.append(c); return c
+func _posa(m: Vector2) -> void:
+	var c := {tipo = "oggetto", pos = [m.x, m.y], angolo = -G.ed_giro}
+	if posa.begins_with("pezzo:"): c.cosa = "pezzo"; c.pezzo = posa.substr(6)
+	else: c.cosa = posa
+	if posa in ["sbarra", "paletti"]: c.fine = [m.x + 4, m.y]; c.angolo = 0.0
+	if blocca_nuovi or posa in ["panchina", "fontana", "lampione", "cassonetto"]: c.blocca = true
+	nuova(c)
+	recenti.erase(posa); recenti.push_front(posa); recenti = recenti.slice(0, 12); G.ls_set("furo_editor_recenti", recenti)
+var recenti: Array = []
+func _due_punti() -> void:
+	var A: Array = tratto[0]; var B: Array = tratto[1]; tratto.clear()
+	if _v(A).distance_to(_v(B)) < 0.5: return
+	match [strumento, modo]:
+		["palazzi", "portico"]: nuova({tipo = "portico", da = A, a = B, dentro = 3.5, fuori = 0.0, passo = 4.0})
+		["strade", "strisce"]: nuova({tipo = "oggetto", cosa = "strisce", pos = A, fine = B, larghezza = 3.0})
+		["strade", "stalli"]: nuova({tipo = "oggetto", cosa = "stalli", pos = A, fine = B, n = maxi(1, roundi(_v(A).distance_to(_v(B)) / 2.5)), profondita = 5.0})
+		["terreno", "rampa"]: _rampa(_v(A), _v(B), pennello.r * 2)
+		["scale", ""]:
+			var L := _v(A).distance_to(_v(B)); var dh := absf(G.quota(A[0] * G.PXM, A[1] * G.PXM) - G.quota(B[0] * G.PXM, B[1] * G.PXM))
+			nuova({tipo = "strada", nuova = 1, classe = "steps", carrabile = false, punti = [A, B], larghezza = 2.5, gradini = maxi(2, roundi(maxf(L / 0.35, dh / 0.17)))})
+func fine_tratto() -> void:
+	var P := tratto.duplicate(); tratto.clear()
+	match [strumento, modo]:
+		["palazzi", "disegna"]:
+			if P.size() >= 3: nuova({tipo = "edificio", nuovo = 1, poligono = P, piani = 2})
+		["verde", "siepe"]:
+			if P.size() >= 2: nuova({tipo = "muro", stile = "siepe", ferma = "tutti", punti = P})
+		["verde", "aiuola"]:
+			if P.size() >= 3: nuova({tipo = "area", nuova = 1, poligono = P, pavimento = "erba", blocca = true})
+		["verde", "prato"]:
+			if P.size() >= 3: nuova({tipo = "area", nuova = 1, poligono = P, pavimento = "erba"})
+		["strade", "nuova"]:
+			if P.size() >= 2: nuova({tipo = "strada", nuova = 1, classe = "residential", punti = P, larghezza = 6.0, carrabile = true})
+	_ridisegna()
+
+## porte: le attività con un interno più vicine al punto toccato; poi se ne sceglie una nel pannello
+func _porta_qui(m: Vector2) -> void:
+	porta_xy = m; scelta_poi.clear()
+	var l: Array = []
+	for p in G.POIS:
+		var d := Vector2(p.x, p.y).distance_to(m * G.PXM)
+		if d < 1200: l.append([d, p])
+	l.sort_custom(func(a, b) -> bool: return a[0] < b[0])
+	for q in l.slice(0, 6): scelta_poi.append(q[1])
+	if scelta_poi.is_empty(): avviso("Nessuna attività qui vicino (120 m)")
+func collega_porta(p) -> void:
+	nuova({tipo = "porta", poi = {nome = p.n, at = [snappedf(p.x / G.PXM, .1), snappedf(p.y / G.PXM, .1)]}, porta = [porta_xy.x, porta_xy.y]})
+	scelta_poi.clear()
+
+# ------------------------------------------------------------------ terreno e blocchi (celle da 2 m, come TERR del gioco)
+func _cella_k(i: int, j: int) -> String: return str(i) + "," + str(j)
+func _corr_unica(id: String, tipo: String) -> Dictionary:
+	for b in bozze:
+		if b.get("id") == id: return b
+	for c in G.CORR:
+		if c.get("id") == id: return prendi(c)
+	var c := {id = id, tipo = tipo, cella = 2, celle = {}, quando = oggi()}
+	if tipo == "terreno": c.celle3d = {}; c.editor = true
+	bozze.append(c); return c
+## quota attuale nella cella (gioco: h_at; città 3D: quota vera), con le bozze al posto di quelle già nel mondo
+func _h(i: int, j: int, c: Dictionary, tre: bool) -> float:
+	var x := (i + .5) * G.TERR_CELL; var y := (j + .5) * G.TERR_CELL; var k := _cella_k(i, j)
+	var base := G.quota(x, y) if tre else G.h_at(x, y)
+	var vecchio: float = _ed0.get("celle3d" if tre else "celle", {}).get(k, 0.0)
+	return base - vecchio + float(c.get("celle3d" if tre else "celle", {}).get(k, 0.0))
+var _spiana := {}
+func _pennello(m: Vector2, dt: float) -> void:
+	var cs := G.TERR_CELL / G.PXM; var r: float = pennello.r
+	var i0 := floori((m.x - r) / cs); var i1 := floori((m.x + r) / cs); var j0 := floori((m.y - r) / cs); var j1 := floori((m.y + r) / cs)
+	if strumento == "blocchi":
+		var c := _corr_unica("ed-blocchi", "blocchi")
+		for i in range(i0, i1 + 1):
+			for j in range(j0, j1 + 1):
+				if Vector2((i + .5) * cs, (j + .5) * cs).distance_to(m) > r: continue
+				if blocco_val == "gomma": c.celle.erase(_cella_k(i, j))
+				else: c.celle[_cella_k(i, j)] = blocco_val
+		_coll.clear(); sporco = true; _ridisegna(); return
+	var c := _corr_unica("ed-terreno", "terreno")
+	if _spiana.is_empty() or _spiana.get("t", 0) != _azione_n:
+		var ci := floori(m.x / cs); var cj := floori(m.y / cs)
+		_spiana = {t = _azione_n, h = _h(ci, cj, c, false), h3 = _h(ci, cj, c, true)}
+	for i in range(i0, i1 + 1):
+		for j in range(j0, j1 + 1):
+			var d := Vector2((i + .5) * cs, (j + .5) * cs).distance_to(m)
+			if d > r: continue
+			var f := (1.0 - d / r); f = f * f * (3 - 2 * f)  # morbido sul bordo
+			var k := _cella_k(i, j)
+			for tre in [false, true]:
+				var nome := "celle3d" if tre else "celle"; var cur := _h(i, j, c, tre); var dv := 0.0
+				match modo:
+					"alza": dv = float(pennello.forza) * dt * f
+					"abbassa": dv = -float(pennello.forza) * dt * f
+					"spiana": dv = ((_spiana.h3 if tre else _spiana.h) - cur) * minf(1.0, 4 * dt * f)
+					"liscia":
+						var med := (_h(i - 1, j, c, tre) + _h(i + 1, j, c, tre) + _h(i, j - 1, c, tre) + _h(i, j + 1, c, tre)) / 4
+						dv = (med - cur) * minf(1.0, 4 * dt * f)
+				var nv := snappedf(float(c[nome].get(k, 0.0)) + dv, 0.01)
+				if absf(nv) < 0.005: c[nome].erase(k)
+				else: c[nome][k] = nv
+	sporco = true; _ridisegna()
+var _azione_n := 0
+## rampa da A a B larga w: le celle in mezzo vanno in pendenza dritta tra le due quote (gioco e città 3D)
+func _rampa(A: Vector2, B: Vector2, w: float) -> void:
+	fai(); var c := _corr_unica("ed-terreno", "terreno"); var cs := G.TERR_CELL / G.PXM
+	var L := A.distance_to(B); var u := (B - A) / L; var n := Vector2(-u.y, u.x)
+	var r := Rect2(A, Vector2.ZERO).expand(B).grow(w)
+	var hA := [_h(floori(A.x / cs), floori(A.y / cs), c, false), _h(floori(A.x / cs), floori(A.y / cs), c, true)]
+	var hB := [_h(floori(B.x / cs), floori(B.y / cs), c, false), _h(floori(B.x / cs), floori(B.y / cs), c, true)]
+	for i in range(floori(r.position.x / cs), floori(r.end.x / cs) + 1):
+		for j in range(floori(r.position.y / cs), floori(r.end.y / cs) + 1):
+			var p := Vector2((i + .5) * cs, (j + .5) * cs); var t := (p - A).dot(u) / L; var s := absf((p - A).dot(n))
+			if t < 0 or t > 1 or s > w / 2 + cs: continue
+			var f := clampf((w / 2 + cs - s) / cs, 0, 1)
+			for q in 2:
+				var tre := q == 1; var nome := "celle3d" if tre else "celle"; var k := _cella_k(i, j)
+				var dv: float = (lerpf(hA[q], hB[q], t) - _h(i, j, c, tre)) * f
+				var nv := snappedf(float(c[nome].get(k, 0.0)) + dv, 0.01)
+				if absf(nv) < 0.005: c[nome].erase(k)
+				else: c[nome][k] = nv
+	sporco = true; avviso("Rampa da %.1f a %.1f m" % [hA[1], hB[1]]); _ridisegna()
+
+# ------------------------------------------------------------------ mappa delle collisioni (a pezzi: 4 ms a fotogramma)
+## rosso: nessuno passa; verde: si cammina; blu: solo pedoni (le auto no); giallo: strada delle auto
+func _collisioni_avanza() -> void:
+	var a := da_schermo(Vector2.ZERO); var b := da_schermo(Vector2(hud.W, hud.H)); var c2 := da_schermo(Vector2(hud.W, 0)); var d2 := da_schermo(Vector2(0, hud.H))
+	var r := Rect2(a, Vector2.ZERO).expand(b).expand(c2).expand(d2)
+	var cs := maxf(1.0, ceilf(maxf(r.size.x, r.size.y) / 140.0))
+	if cs != _coll_cs: _coll.clear(); _coll_cs = cs
+	var t0 := Time.get_ticks_usec(); var nuove := 0
+	var bl: Dictionary = _corr_unica_vista("ed-blocchi")
+	for j in range(floori(r.position.y / cs), floori(r.end.y / cs) + 1):
+		for i in range(floori(r.position.x / cs), floori(r.end.x / cs) + 1):
+			var k := Vector2i(i, j)
+			if _coll.has(k): continue
+			var x := (i + .5) * cs * G.PXM; var y := (j + .5) * cs * G.PXM
+			var v = bl.get(_cella_k(floori(x / G.TERR_CELL), floori(y / G.TERR_CELL)))
+			var piedi: bool; var auto: bool
+			if v != null: piedi = v in ["libero", "auto"]; auto = v in ["libero", "pedoni"]
+			else: piedi = not G.solid_at(x, y, false); auto = not G.car_blocked(x, y)
+			_coll[k] = Color(.9, .15, .12, .42) if not piedi and not auto else (Color(.2, .45, .95, .38) if piedi and not auto else (Color(.95, .8, .15, .38) if auto and (G.on_drive_road_at(x, y) or not piedi) else Color(.2, .85, .3, .22)))
+			nuove += 1
+			if nuove % 32 == 0 and Time.get_ticks_usec() - t0 > 4000: _ridisegna(); return
+	if nuove: _ridisegna()
+func _corr_unica_vista(id: String) -> Dictionary:
+	for b in bozze:
+		if b.get("id") == id: return b.get("celle", {})
+	return {}
+
+# ------------------------------------------------------------------ pacchetto e scambio
+## il file da mandare: tutte le correzioni (gioco + bozze) negli appunti e in user://furo-correzioni-AAAA-MM-GG.zip
+func esporta() -> void:
+	salva()
+	var tutte: Array = G.correzioni_tutte(bozze)
+	var testo := JSON.stringify({versione = 1, correzioni = tutte}, "\t")
+	if not G._prova: DisplayServer.clipboard_set(testo)  # nelle prove non tocca gli appunti di Gem
+	var nome := "user://%sfuro-correzioni-%s.zip" % ["prova-" if G._prova else "", oggi()]
+	var z := ZIPPacker.new()
+	if z.open(nome) == OK:
+		z.start_file("correzioni.json"); z.write_file(testo.to_utf8_buffer()); z.close_file()
+		var l := "Pacchetto dell'editor di FURO (Godot %s), %s\n%d correzioni in tutto, %d dall'editor:\n" % [Furo.VERSIONE, oggi(), tutte.size(), bozze.size()]
+		for b in bozze: l += "- %s %s%s\n" % [b.get("tipo"), b.get("id"), (": " + str(b.commento)) if b.get("commento") else ""]
+		z.start_file("leggimi.txt"); z.write_file(l.to_utf8_buffer()); z.close_file(); z.close()
+	avviso("Copiato negli appunti · %s" % ProjectSettings.globalize_path(nome).get_file())
+	print("Editor: pacchetto in ", ProjectSettings.globalize_path(nome))
+func importa() -> void:
+	var j = JSON.parse_string(DisplayServer.clipboard_get())
+	var l: Array = j.get("correzioni", []) if j is Dictionary else (j if j is Array else [])
+	if l.is_empty(): avviso("Negli appunti non ci sono correzioni"); return
+	fai(); var n := 0
+	for c in l:
+		if not c is Dictionary or not c.has("id"): continue
+		var fatto := false
+		for i in bozze.size():
+			if bozze[i].get("id") == c.id: bozze[i] = c; fatto = true
+		if not fatto: bozze.append(c)
+		n += 1
+	avviso("Importate %d correzioni" % n); _ridisegna()
+
+# ------------------------------------------------------------------ disegno: maniglie e pannelli (HUD)
+func _ridisegna() -> void:
+	if strato: strato.queue_redraw()
+func _campo(on: bool, r := Rect2(), scopo := "", testo := "") -> void:
+	if on:
+		if not campo.visible or campo_scopo != scopo: campo.text = testo; campo_scopo = scopo
+		campo.position = r.position; campo.size = r.size
+		if not campo.visible: campo.visible = true
+	elif campo.visible: campo.release_focus(); campo.visible = false; campo_scopo = ""
+var _campo_voluto := false
+func disegna() -> void:
+	var W: float = hud.W; var H: float = hud.H; var ins: Vector4 = hud.ins
+	_campo_voluto = false
+	var x: Ctx = hud.x
+	# tratto in corso e pennello
+	if tratto.size():
+		x.stroke_style = "#ffd34d"; x.line_width = 3; x.begin_path()
+		for i in tratto.size():
+			var s := a_schermo(_v(tratto[i]))
+			if i: x.line_to(s.x, s.y)
+			else: x.move_to(s.x, s.y)
+		x.stroke()
+		for q in tratto: var s := a_schermo(_v(q)); x.fill_style = "#ffd34d"; x.circle(s.x, s.y, 6)
+	if (strumento == "terreno" and modo != "rampa") or strumento == "blocchi":
+		var cpos: Vector2 = dita.values()[0] if dita.size() == 1 else hud.get_local_mouse_position()
+		var m := da_schermo(cpos); x.stroke_style = "rgba(255,255,255,.9)"; x.line_width = 2; x.begin_path()
+		for k in 33:
+			var s := a_schermo(m + Vector2(pennello.r, 0).rotated(k * TAU / 32))
+			if k: x.line_to(s.x, s.y)
+			else: x.move_to(s.x, s.y)
+		x.stroke()
+	# maniglie
+	if sel:
+		for h in _maniglie(sel):
+			var s := a_schermo(h[1]); var r := 7.0 if h[0] >= 1000 else 9.0
+			x.fill_style = "#000"; x.circle(s.x, s.y, r + 2)
+			x.fill_style = "#7be38f" if h[0] >= 1000 else ("#5fb7c9" if h[0] < 0 else ("#ff4a3d" if h[0] == sel_v else "#fff"))
+			x.circle(s.x, s.y, r)
+			if h[0] >= 1000: hud.t("+", s.x, s.y, "900 12px Rubik", "#111", 1, 1)
+	# barra in alto
+	var y0: float = ins.y + 6
+	var cur := {x = ins.x + 6, y = y0}  # le lambda copiano le variabili semplici: il cursore sta in un dizionario
+	var tb := func(lab: String, fn: Callable, on := false, w := 0.0) -> void:
+		var ww: float = w if w > 0 else hud.tw(lab, "700 13px Rubik") + 20
+		if cur.x + ww > W - ins.z - 6: cur.x = ins.x + 6; cur.y += 41  # in verticale va a capo
+		var r := Rect2(cur.x, cur.y, ww, 36); hud.rr(r, 10, "#f2b632" if on else "rgba(16,19,24,.84)", "rgba(255,255,255,.18)")
+		hud.t(lab, r.get_center().x, r.get_center().y, "700 13px Rubik", "#111" if on else "#f6f1e4", 1, 1); hud.hit(r, func(_p) -> void: fn.call()); cur.x += ww + 5
+	tb.call("✕ Chiudi", chiudi)
+	tb.call("↶", annulla, false, 36); tb.call("↷", rifai, false, 36)
+	tb.call("Salva", salva, sporco)
+	tb.call("Applica", applica.bind(false))
+	tb.call("▶ Prova qui", applica.bind(true))
+	tb.call("Collisioni", func() -> void: collisioni = not collisioni; _ridisegna(), collisioni)
+	tb.call("Griglia", func() -> void: griglia = not griglia; _ridisegna(), griglia)
+	tb.call("⬇ Pacchetto", esporta); tb.call("⬆", importa, false, 36)
+	# camera, colonna a sinistra
+	y0 = cur.y; _sotto_barra = y0 + 42 - ins.y; var cy: float = y0 + 46; var cx: float = ins.x + 6
+	for b in [["⌂", dall_alto, "dall'alto"], ["⤢", func() -> void: inclina(15.0 if G.c3d and G.c3d.incl < 45 else -60.0), "inclina"], ["◎", al_giocatore, "giocatore"],
+			["⟲", func() -> void: gira(-PI / 8), ""], ["⟳", func() -> void: gira(PI / 8), ""], ["+", func() -> void: zoom(1.25), ""], ["−", func() -> void: zoom(1 / 1.25), ""]]:
+		var r := Rect2(cx, cy, 40, 40); hud.rr(r, 10, "rgba(16,19,24,.84)", "rgba(255,255,255,.18)"); hud.t(b[0], r.get_center().x, r.get_center().y, "800 18px Rubik", "#f6f1e4", 1, 1)
+		var fn: Callable = b[1]; hud.hit(r, func(_p) -> void: fn.call()); cy += 45
+		if cy > H - 160: cy = y0 + 46; cx += 45  # non ci stanno: seconda colonna
+	# barra degli strumenti in basso
+	var n := STRUMENTI.size(); var bw := minf((W - ins.x - ins.z - 12) / n - 4, 92.0); var by: float = H - ins.w - 60
+	var sx: float = (W - (bw + 4) * n) / 2
+	for k in n:
+		var s: Array = STRUMENTI[k]; var r := Rect2(sx + k * (bw + 4), by, bw, 54); var on: bool = strumento == s[0]
+		hud.rr(r, 12, "#f2b632" if on else "rgba(16,19,24,.88)", "rgba(255,255,255,.2)")
+		hud.t(s[1], r.get_center().x, r.position.y + 19, "22px Rubik", "#fff", 1, 1)
+		hud.t(s[2], r.get_center().x, r.position.y + 42, "700 11px Rubik", "#111" if on else "#f6f1e4", 1, 1)
+		var nome: String = s[0]; hud.hit(r, func(_p) -> void: scegli_strumento(nome))
+	# modi dello strumento e regolazioni
+	var my: float = by - 44; cur.x = sx
+	var mb := func(lab: String, fn: Callable, on := false) -> void:
+		var ww: float = hud.tw(lab, "700 13px Rubik") + 18
+		if cur.x + ww > W - ins.z - 6: cur.x = sx; cur.y -= 41
+		var r := Rect2(cur.x, my + cur.y, ww, 36)
+		hud.rr(r, 10, "#7be38f" if on else "rgba(16,19,24,.88)", "rgba(255,255,255,.18)"); hud.t(lab, r.get_center().x, r.get_center().y, "700 13px Rubik", "#111" if on else "#f6f1e4", 1, 1)
+		hud.hit(r, func(_p) -> void: fn.call()); cur.x += ww + 5
+	cur.y = 0.0
+	if strumento == "oggetti":
+		mb.call("▦ Catalogo", func() -> void: catalogo = not catalogo, catalogo)
+		mb.call("Blocca i nuovi: " + ("sì" if blocca_nuovi else "no"), func() -> void: blocca_nuovi = not blocca_nuovi, blocca_nuovi)
+		if posa != "": mb.call("Posa: " + _nome_posa(posa) + "  ✕", func() -> void: posa = "", true)
+	else:
+		for m in MODI[strumento]:
+			var mm: String = m[0]; mb.call(m[1], scegli_modo.bind(mm), modo == mm)
+	if (strumento == "terreno" and modo != "rampa") or strumento == "blocchi" or (strumento == "terreno"):
+		mb.call("Raggio %.0f m −" % pennello.r, func() -> void: pennello.r = maxf(1.0, pennello.r - 1))
+		mb.call("+", func() -> void: pennello.r = minf(30.0, pennello.r + 1))
+		if strumento == "terreno" and modo != "rampa":
+			mb.call("Forza %.1f −" % pennello.forza, func() -> void: pennello.forza = maxf(0.1, pennello.forza - 0.2))
+			mb.call("+", func() -> void: pennello.forza = minf(5.0, pennello.forza + 0.2))
+	if tratto.size() and modo in ["disegna", "siepe", "aiuola", "prato", "nuova"]:
+		mb.call("✓ Fine (%d %s)" % [tratto.size(), "punto" if tratto.size() == 1 else "punti"], fine_tratto, true)
+		mb.call("✕", func() -> void: tratto.clear())
+	my += cur.y
+	# pannelli: catalogo, proprietà, scelta dell'attività della porta
+	if catalogo and strumento == "oggetti": _catalogo(W, H, ins, my)
+	elif sel: _proprieta(W, H, ins, my)
+	elif scelta_poi.size(): _scelta_porta(W, H, ins, my)
+	if collisioni and not (sel or catalogo):  # legenda
+		var lx := W - ins.z - 128; var ly := ins.y + _sotto_barra
+		hud.rr(Rect2(lx, ly, 122, 92), 10, "rgba(12,14,18,.88)")
+		for k in 4:
+			var q: Array = [["rgba(230,38,31,.9)", "Nessuno passa"], ["rgba(51,115,242,.9)", "Solo a piedi"], ["rgba(242,204,38,.9)", "Auto"], ["rgba(51,217,77,.9)", "Tutti"]][k]
+			hud.rr(Rect2(lx + 8, ly + 9 + k * 20, 14, 14), 3, q[0]); hud.t(q[1], lx + 28, ly + 16 + k * 20, "700 12px Rubik", "#f6f1e4", 0, 1)
+	if t_msg > 0 and messaggio != "":
+		var w: float = hud.tw(messaggio, "700 14px Rubik") + 28; var r := Rect2((W - w) / 2, my - 44, w, 34)
+		hud.rr(r, 10, "rgba(16,19,24,.92)", "#f2b632"); hud.t(messaggio, r.get_center().x, r.get_center().y, "700 14px Rubik", "#f6f1e4", 1, 1)
+	if not _campo_voluto: _campo(false)
+	hud.hit(Rect2(0, 0, 0, 0), func(_p) -> void: pass)
+func _nome_posa(p: String) -> String: return p.substr(6).get_slice("/", 1).replace("_", " ") if p.begins_with("pezzo:") else p
+
+## pannello a destra (orizzontale) o in basso (verticale)
+func _pannello(W: float, H: float, ins: Vector4, fondo: float, alto := 300.0) -> Rect2:
+	var t := ins.y + _sotto_barra
+	if W > H: var w := minf(250.0, W * .3); return Rect2(W - ins.z - w - 6, t, w, fondo - t - 6)
+	return Rect2(ins.x + 6, maxf(t, fondo - alto - 6), W - ins.x - ins.z - 12, minf(alto, fondo - t - 6))
+func _catalogo(W: float, H: float, ins: Vector4, fondo: float) -> void:
+	var r := _pannello(W, H, ins, fondo, 330); if W > H: r = Rect2(W - ins.z - minf(360.0, W * .42) - 6, r.position.y, minf(360.0, W * .42), r.size.y)
+	hud.rr(r, 12, "rgba(12,14,18,.94)", "rgba(255,255,255,.18)")
+	hud.hit(r, func(_p) -> void: pass)
+	var kx := r.position.x + 8; var ky := r.position.y + 8
+	for k in [["recenti", "Recenti"], ["arredi", "Arredi"], ["natura", "Natura"], ["borgo", "Borgo"], ["citta", "Città"]]:
+		var w: float = hud.tw(k[1], "700 12px Rubik") + 14; var b := Rect2(kx, ky, w, 28); var on: bool = cat_kit == k[0]
+		hud.rr(b, 8, "#f2b632" if on else "rgba(255,255,255,.08)"); hud.t(k[1], b.get_center().x, b.get_center().y, "700 12px Rubik", "#111" if on else "#f6f1e4", 1, 1)
+		var kk: String = k[0]; hud.hit(b, func(_p) -> void: cat_kit = kk; hud.scroll["ed_cat"] = 0.0); kx += w + 4
+	ky += 34
+	_campo_voluto = true; _campo(true, Rect2(r.position.x + 8, ky, r.size.x - 16, 32), "cerca", cerca)
+	campo.placeholder_text = "🔍 Cerca (es. panchina, barrel, fence)"
+	ky += 38
+	var lista: Array = []
+	if cerca != "":
+		for a in ARREDI: if cerca in a: lista.append(a)
+		for k in G.PEZZI: if cerca in k.to_lower(): lista.append("pezzo:" + k)
+	elif cat_kit == "recenti": lista = recenti
+	elif cat_kit == "arredi": lista = ARREDI
+	else:
+		for k in G.PEZZI: if G.PEZZI[k].kit == cat_kit: lista.append("pezzo:" + k)
+	var area := Rect2(r.position.x + 4, ky, r.size.x - 8, r.end.y - ky - 6)
+	var cw := 78.0; var cols := maxi(1, int(area.size.x / cw)); cw = area.size.x / cols
+	var sc: float = clampf(hud.scroll.get("ed_cat", 0.0), 0, maxf(0, ceilf(lista.size() / float(cols)) * 92 - area.size.y)); hud.scroll["ed_cat"] = sc
+	hud.hits.append([area, func(_p) -> void: pass, "ed_cat"])
+	var x: Ctx = hud.x; x.save(); x.begin_path(); x.rect(area.position.x, area.position.y, area.size.x, area.size.y); x.clip()
+	for i in lista.size():
+		var cx := area.position.x + (i % cols) * cw; var cy := area.position.y + (i / cols) * 92 - sc
+		if cy > area.end.y or cy + 92 < area.position.y: continue
+		var it: String = lista[i]; var b := Rect2(cx + 3, cy + 3, cw - 6, 86)
+		hud.rr(b, 8, "#f2b632" if posa == it else "rgba(255,255,255,.06)")
+		if it.begins_with("pezzo:"):
+			var tex = _miniatura(it.substr(6))
+			if tex: x.draw_image(tex, b.get_center().x - 30, b.position.y + 4, 60, 60)
+		else: hud.t(ICONE.get(it, "•"), b.get_center().x, b.position.y + 34, "30px Rubik", "#fff", 1, 1)
+		hud.t(_nome_posa(it).left(13), b.get_center().x, b.end.y - 10, "600 10px Rubik", "#111" if posa == it else "#f6f1e4", 1, 1)
+		if b.intersects(area): hud.hit(b.intersection(area), func(_p) -> void: posa = it; catalogo = false; avviso("Tocca dove metterlo"))
+	x.restore()
+func _miniatura(k: String):
+	if not _mini.has(k): var f: String = G.PEZZI.get(k, {}).get("mini", ""); _mini[k] = load(f) if f != "" and ResourceLoader.exists(f) else null
+	return _mini[k]
+
+func _proprieta(W: float, H: float, ins: Vector4, fondo: float) -> void:
+	var c := sel; var righe: Array = []
+	var riga := func(lab: String, meno: Callable, piu: Callable) -> void: righe.append([lab, meno, piu])
+	var bot := func(lab: String, fn: Callable) -> void: righe.append([lab, fn])
+	var tipo: String = c.get("tipo", "")
+	var titolo: String = {oggetto = "Oggetto: " + _nome_posa(("pezzo:" + str(c.get("pezzo"))) if c.get("cosa") == "pezzo" else str(c.get("cosa"))), edificio = "Palazzo", strada = "Scala" if c.get("classe") == "steps" else "Strada",
+		muro = "Siepe" if c.get("stile") == "siepe" else "Muro", area = "Aiuola" if c.get("blocca") else "Prato / area", porta = "Porta: " + str(c.get("poi", {}).get("nome", "")), portico = "Portico"}.get(tipo, tipo)
+	var cen := _centro(c)
+	var passo := 1.0 if griglia else 0.5
+	riga.call("X %.1f m" % cen.x, func() -> void: fai(); _trasla(c, Vector2(-passo, 0)), func() -> void: fai(); _trasla(c, Vector2(passo, 0)))
+	riga.call("Y %.1f m" % cen.y, func() -> void: fai(); _trasla(c, Vector2(0, -passo)), func() -> void: fai(); _trasla(c, Vector2(0, passo)))
+	if tipo == "oggetto" and not c.get("fine"):
+		riga.call("Rotazione %d°" % roundi(rad_to_deg(float(c.get("angolo", 0)))), func() -> void: fai(); c.angolo = float(c.get("angolo", 0)) - PI / 12, func() -> void: fai(); c.angolo = float(c.get("angolo", 0)) + PI / 12)
+		riga.call("Scala %.2f" % float(c.get("scala", 1.0)), func() -> void: fai(); c.scala = maxf(0.2, float(c.get("scala", 1.0)) - 0.1), func() -> void: fai(); c.scala = minf(5.0, float(c.get("scala", 1.0)) + 0.1))
+	if tipo in ["oggetto", "area"] and not c.get("cosa") in ["strisce", "stalli"]:
+		bot.call("Blocca chi passa: " + ("sì" if c.get("blocca") else "no"), func() -> void: fai(); c.blocca = not c.get("blocca", false))
+	if c.get("cosa") == "stalli": riga.call("Stalli %d" % int(c.get("n", 1)), func() -> void: fai(); c.n = maxi(1, int(c.get("n", 1)) - 1), func() -> void: fai(); c.n = int(c.get("n", 1)) + 1)
+	if c.get("cosa") == "strisce": riga.call("Larghezza %.1f m" % float(c.get("larghezza", 3)), func() -> void: fai(); c.larghezza = maxf(1.0, float(c.get("larghezza", 3)) - .5), func() -> void: fai(); c.larghezza = float(c.get("larghezza", 3)) + .5)
+	if tipo == "edificio":
+		riga.call("Piani %s" % (str(int(c.piani)) if c.get("piani") else "auto"), func() -> void: fai(); c.piani = maxi(1, int(c.get("piani", 3)) - 1), func() -> void: fai(); c.piani = mini(12, int(c.get("piani", 1)) + 1))
+		riga.call("Tetto: " + (str(c.get("tetto")) if c.get("tetto") else "auto"), func() -> void: fai(); c.tetto = _ciclo(TETTI, c.get("tetto", ""), -1), func() -> void: fai(); c.tetto = _ciclo(TETTI, c.get("tetto", ""), 1))
+		riga.call("Intonaco " + (str(INTONACI.find(c.get("intonaco", "")))  if c.get("intonaco") else "auto"), func() -> void: fai(); c.intonaco = _ciclo(INTONACI, c.get("intonaco", ""), -1), func() -> void: fai(); c.intonaco = _ciclo(INTONACI, c.get("intonaco", ""), 1))
+		riga.call("Persiane " + PERSIANE[int(c.get("persiane", 0))], func() -> void: fai(); c.persiane = posmod(int(c.get("persiane", 0)) - 1, 6), func() -> void: fai(); c.persiane = posmod(int(c.get("persiane", 0)) + 1, 6))
+		if sel_v >= 0: bot.call("Togli il vertice %d" % sel_v, togli_vertice)
+	if tipo == "strada":
+		riga.call("Larghezza %.1f m" % float(c.get("larghezza", 6)), func() -> void: fai(); c.larghezza = maxf(1.0, float(c.get("larghezza", 6)) - .5), func() -> void: fai(); c.larghezza = float(c.get("larghezza", 6)) + .5)
+		if c.get("classe") == "steps": riga.call("Gradini %d" % int(c.get("gradini", 10)), func() -> void: fai(); c.gradini = maxi(2, int(c.get("gradini", 10)) - 1), func() -> void: fai(); c.gradini = int(c.get("gradini", 10)) + 1)
+		else:
+			riga.call("Marciapiedi %.1f m" % float(c.get("marciapiedi", 1.1)), func() -> void: fai(); c.marciapiedi = maxf(0.0, float(c.get("marciapiedi", 1.1)) - .25), func() -> void: fai(); c.marciapiedi = float(c.get("marciapiedi", 1.1)) + .25)
+			bot.call("Auto: " + ("sì" if c.get("carrabile", true) else "no"), func() -> void: fai(); c.carrabile = not c.get("carrabile", true))
+		if sel_v >= 0: bot.call("Togli il vertice %d" % sel_v, togli_vertice)
+	if tipo == "muro":
+		bot.call("Ferma: " + str(c.get("ferma", "tutti")), func() -> void: fai(); c.ferma = _ciclo(["tutti", "auto", "pedoni"], c.get("ferma", "tutti"), 1))
+		if sel_v >= 0: bot.call("Togli il vertice %d" % sel_v, togli_vertice)
+	if tipo == "area" and sel_v >= 0: bot.call("Togli il vertice %d" % sel_v, togli_vertice)
+	if tipo == "portico":
+		riga.call("Dentro %.1f m" % float(c.get("dentro", 3.5)), func() -> void: fai(); c.dentro = maxf(1.0, float(c.get("dentro", 3.5)) - .5), func() -> void: fai(); c.dentro = float(c.get("dentro", 3.5)) + .5)
+	if tipo in ["oggetto", "muro", "area", "portico"]: bot.call("Duplica", func() -> void: duplica(c))
+	bot.call("Elimina", func() -> void: elimina(c))
+	# i pulsanti semplici vanno a due per riga
+	var file: Array = []
+	for q in righe:
+		if q.size() == 2 and file.size() and file[-1][0] is Array and file[-1].size() < 2: file[-1].append(q)
+		elif q.size() == 2: file.append([q])
+		else: file.append(q)
+	var alto := 40.0 + file.size() * 37 + 44
+	var r := _pannello(W, H, ins, fondo, alto)
+	hud.rr(r, 12, "rgba(12,14,18,.94)", "rgba(255,255,255,.18)"); hud.hit(r, func(_p) -> void: pass)
+	hud.t(titolo.left(26), r.position.x + 10, r.position.y + 18, "800 14px Rubik", "#f2b632", 0, 1)
+	var xr := Rect2(r.end.x - 34, r.position.y + 4, 30, 28); hud.t("✕", xr.get_center().x, xr.get_center().y, "800 16px Rubik", "#f6f1e4", 1, 1); hud.hit(xr, func(_p) -> void: sel = {}; sel_v = -1; _ridisegna())
+	var yy := r.position.y + 34; var w := r.size.x - 16
+	var rh := clampf((r.size.y - 80) / file.size(), 24, 37); var bh := rh - 3  # si stringono se manca spazio
+	for q in file:
+		if yy + bh > r.end.y - 40: break
+		if q[0] is Array:
+			var bw: float = (w - 6 * (q.size() - 1)) / q.size()
+			for k in q.size():
+				var qq: Array = q[k]; var b := Rect2(r.position.x + 8 + k * (bw + 6), yy, bw, bh)
+				hud.rr(b, 8, "rgba(255,255,255,.1)" if qq[0] != "Elimina" else "rgba(255,74,61,.4)")
+				hud.t(qq[0], b.get_center().x, b.get_center().y, "700 12px Rubik", "#f6f1e4", 1, 1); var fn: Callable = qq[1]; hud.hit(b, func(_p) -> void: fn.call(); _ridisegna())
+		elif q.size() == 3:
+			hud.t(q[0], r.position.x + 10, yy + bh / 2, "700 13px Rubik", "#f6f1e4", 0, 1)
+			for k in 2:
+				var b := Rect2(r.end.x - 8 - (2 - k) * 40, yy, 36, bh); hud.rr(b, 8, "rgba(255,255,255,.1)"); hud.t(["−", "+"][k], b.get_center().x, b.get_center().y, "800 17px Rubik", "#fff", 1, 1)
+				var fn: Callable = q[1 + k]; hud.hit(b, func(_p) -> void: fn.call(); _ridisegna())
+		yy += rh
+	_campo_voluto = true; _campo(true, Rect2(r.position.x + 8, r.end.y - 40, w, 34), "nota" + str(c.get("id")), str(c.get("commento", "")))
+	campo.placeholder_text = "Nota (per Claude)"
+func _ciclo(l: Array, v, d: int): return l[posmod(l.find(v) + d, l.size())]
+func _centro(c: Dictionary) -> Vector2:
+	if c.get("pos"): return _v(c.pos)
+	if c.get("porta"): return _v(c.porta)
+	if c.get("da"): return (_v(c.da) + _v(c.a)) / 2
+	var P := _punti(c); var s := Vector2.ZERO
+	for q in P: s += _v(q)
+	return s / maxf(1, P.size())
+func _scelta_porta(W: float, H: float, ins: Vector4, fondo: float) -> void:
+	var r := _pannello(W, H, ins, fondo, 44.0 + scelta_poi.size() * 40)
+	hud.rr(r, 12, "rgba(12,14,18,.94)", "rgba(255,255,255,.18)"); hud.hit(r, func(_p) -> void: pass)
+	hud.t("Collega la porta a…", r.position.x + 10, r.position.y + 18, "800 14px Rubik", "#f2b632", 0, 1)
+	var yy := r.position.y + 36
+	for p in scelta_poi:
+		var b := Rect2(r.position.x + 8, yy, r.size.x - 16, 34); hud.rr(b, 8, "rgba(255,255,255,.1)")
+		hud.t(str(p.n).left(28), b.get_center().x, b.get_center().y, "700 13px Rubik", "#f6f1e4", 1, 1); hud.hit(b, func(_p) -> void: collega_porta(p)); yy += 40
+
+# ------------------------------------------------------------------ strato nel mondo 2D: le forme delle correzioni (anche sul suolo 3D)
+class Strato extends Node2D:
+	var ed
+	func _draw() -> void:
+		var M: float = G.PXM
+		if ed.collisioni or ed.strumento == "blocchi":
+			var cs: float = ed._coll_cs * M
+			for k: Vector2i in ed._coll: draw_rect(Rect2(k.x * cs, k.y * cs, cs, cs), ed._coll[k])
+		if ed.griglia:
+			var c := Vector2(G.cam_x, G.cam_y); var R := 600.0
+			for i in range(-60, 61):
+				var g := Color(1, 1, 1, .25 if i % 5 == 0 else .1)
+				var x0 := snappedf(c.x, M) + i * M; var y0 := snappedf(c.y, M) + i * M
+				draw_line(Vector2(x0, c.y - R), Vector2(x0, c.y + R), g, 1); draw_line(Vector2(c.x - R, y0), Vector2(c.x + R, y0), g, 1)
+		for c in ed.elementi():
+			var mia: bool = c in ed.bozze; var scelta: bool = c == ed.sel
+			var col := Color("#ffd34d") if scelta else (Color("#ff9d3d") if mia else Color(1, 1, 1, .55))
+			if c.get("elimina") or c.get("annullata"): col = Color(1, .3, .25, .8)
+			var P: Array = ed._punti(c).map(func(q) -> Vector2: return Vector2(q[0], q[1]) * M)
+			match c.get("tipo"):
+				"terreno":
+					if ed.strumento != "terreno": continue
+					var cs: float = G.TERR_CELL
+					for k in c.get("celle3d", {}):
+						var ij: PackedStringArray = k.split(","); var v: float = c.celle3d[k]
+						draw_rect(Rect2(float(ij[0]) * cs, float(ij[1]) * cs, cs, cs), Color(1, .5, .2, clampf(v / 3, 0, .5)) if v > 0 else Color(.2, .5, 1, clampf(-v / 3, 0, .5)))
+				"blocchi":
+					var cs: float = G.TERR_CELL
+					for k in c.get("celle", {}):
+						var ij: PackedStringArray = k.split(","); draw_rect(Rect2(float(ij[0]) * cs, float(ij[1]) * cs, cs, cs), ed.COL.get(c.celle[k], Color.WHITE))
+				"oggetto":
+					if c.get("fine"):
+						draw_line(Vector2(c.pos[0], c.pos[1]) * M, Vector2(c.fine[0], c.fine[1]) * M, col, 4)
+					else:
+						var mi: Vector2 = (G.misure_ogg(c) * M).max(Vector2(2, 2))
+						draw_set_transform(Vector2(c.pos[0], c.pos[1]) * M, float(c.get("angolo", 0)))
+						if mia: draw_rect(Rect2(-mi, 2 * mi), Color(col, .25))
+						draw_rect(Rect2(-mi, 2 * mi), col, false, 2.5); draw_line(Vector2.ZERO, Vector2(mi.x + 6, 0), col, 2)
+						draw_set_transform(Vector2.ZERO)
+				"porta":
+					var p := Vector2(c.porta[0], c.porta[1]) * M; draw_circle(p, 9, Color(0, 0, 0, .6)); draw_circle(p, 7, col)
+				"portico":
+					draw_line(Vector2(c.da[0], c.da[1]) * M, Vector2(c.a[0], c.a[1]) * M, col, float(c.get("dentro", 3.5)) * M * .5)
+				_:
+					if P.size() < 2: continue
+					if c.has("poligono"):
+						if P.size() > 2 and mia and not Geometry2D.triangulate_polygon(PackedVector2Array(P)).is_empty(): draw_colored_polygon(PackedVector2Array(P), Color(col, .18))
+						draw_polyline(PackedVector2Array(P + [P[0]]), col, 3)
+					else:
+						var w := float(c.get("larghezza", 1.0)) * M if c.get("tipo") == "strada" else (1.0 * M if c.get("stile") == "siepe" else 6.0)
+						draw_polyline(PackedVector2Array(P), Color(col, .35), w); draw_polyline(PackedVector2Array(P), col, 2)
+						if c.get("classe") == "steps" and c.get("gradini"):
+							var A: Vector2 = P[0]; var B: Vector2 = P[P.size() - 1]; var u := (B - A).normalized(); var n := Vector2(-u.y, u.x) * float(c.get("larghezza", 2.5)) * M / 2
+							for k in int(c.gradini) + 1: var p := A.lerp(B, k / float(c.gradini)); draw_line(p - n, p + n, col, 1.5)

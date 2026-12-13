@@ -68,6 +68,24 @@ func _process(dt: float) -> void:
 	if _args.has("inizia") and _frame == 20 and G.creator_open:
 		G.creator_start("Prova"); G.write_save()
 		var sv = G.load_save(); print("DebugShot: partita iniziata, ricetta nel salvataggio: %s" % (str(sv.ricetta.pezzi) if sv and sv.has("ricetta") else "NO"))
+	# --editor[=strumento] (G0.12): al fotogramma 6 si apre l'editor della mappa; --ed-prova: prova scritta in _ed_prova()
+	if _args.has("editor") and not _args.has("ricarica") and _frame == 6:
+		var ed = get_tree().root.get_node("Main/HUD/Hud").ed; ed.apri()
+		if _args.editor != "": ed.scegli_strumento(_args.editor.get_slice(":", 0)); ed.scegli_modo(_args.editor.get_slice(":", 1)) if ":" in _args.editor else null
+	if _args.has("ed-prova") and _frame >= 8: _ed_prova()
+	if _args.has("editor") and _frame == 9:  # --ed-tap=x,y (metri): un tocco lì; --ed-cat=kit: catalogo aperto
+		var ed = get_tree().root.get_node("Main/HUD/Hud").ed
+		if _args.has("ed-tap"): var q: PackedStringArray = _args["ed-tap"].split(","); var m := Vector2(float(q[0]), float(q[1])); ed.tap(ed.a_schermo(m)); print("EDTAP ", m, " -> ", ed.da_schermo(ed.a_schermo(m)), " sel=", ed.sel.get("id") if ed.sel else null, " pal=", ed._palazzo_a(m))
+		if _args.has("ed-cat"): ed.catalogo = true; ed.cat_kit = _args["ed-cat"]
+		if _args.has("ed-coll"): ed.collisioni = true
+	# --ed-provaqui=N: al fotogramma N la camera dell'editor va 25 m a est e si preme "Prova qui"
+	if _args.has("ed-provaqui") and _frame == int(_args["ed-provaqui"]):
+		var ed = get_tree().root.get_node("Main/HUD/Hud").ed; G.cam_x += 250; _t_ric = Time.get_ticks_msec(); ed.applica(true); return
+	# --ricarica=N: al fotogramma N la mappa si rifà (Main.ricarica, G0.12) e la partita riprende 30 m più a est (--editor: con l'editor)
+	if _args.has("ricarica") and _frame == int(_args.ricarica):
+		print("DebugShot: ricarica della mappa (fotogramma %d)" % _frame); _t_ric = Time.get_ticks_msec()
+		get_tree().root.get_node("Main").ricarica({x = G.player.x + 300, y = G.player.y, editor = _args.has("editor")}); return
+	if _t_ric and G.started: print("DebugShot: partita ripresa %d ms dopo la ricarica, giocatore a %d,%d m" % [Time.get_ticks_msec() - _t_ric, G.player.x / 10, G.player.y / 10]); _t_ric = 0
 	# --vicino=GEM|LUCA|VICKY|ALDO: al fotogramma 10 il giocatore va accanto a quel personaggio fisso (G0.11, foto)
 	if _args.has("vicino") and _frame == 10:
 		var o = G.get(_args.vicino)
@@ -114,6 +132,46 @@ func _process(dt: float) -> void:
 		for k in G.pp: print("  %s %.2f ms" % [k, G.pp[k] / 1000.0 / n])
 		get_tree().quit()
 
+var _t_ric := 0
+## --editor --ed-prova (G0.12): le azioni della prova dell'editor, una ogni 10 fotogrammi, con i tocchi veri (ed.tap) dove si può
+func _ed_prova() -> void:
+	var ed = get_tree().root.get_node("Main/HUD/Hud").ed
+	var P := Vector2(G.player.x, G.player.y) / G.PXM
+	var tocca := func(m: Vector2) -> void: ed.tap(ed.a_schermo(m))
+	match _frame:
+		10:
+			if FileAccess.file_exists(G.BOZZE): DirAccess.remove_absolute(ProjectSettings.globalize_path(G.BOZZE))
+			ed.bozze.clear(); ed.scegli_strumento("oggetti"); ed.posa = "panchina"; tocca.call(P + Vector2(4, 3))
+			ed.posa = "pezzo:borgo/" + str(G.PEZZI.values().filter(func(p) -> bool: return p.kit == "borgo")[0].nome); tocca.call(P + Vector2(-4, 3))
+			ed.posa = "cespuglio"; tocca.call(P + Vector2(0, 5)); ed.posa = ""
+			print("EDPROVA oggetti posati: %d" % ed.bozze.size())
+		20:
+			var c = ed.bozze[0]; ed.elimina(c); print("EDPROVA panchina tolta: %d bozze (%s)" % [ed.bozze.size(), ", ".join(ed.bozze.map(func(b) -> String: return str(b.get("cosa"))))])
+		30:
+			ed.scegli_strumento("palazzi")
+			var best = null; var bd := INF
+			for f in G.BLDS:
+				var d := Vector2(f.cx, f.cy).distance_to(P * G.PXM)
+				if d < bd and f.bi >= 0: bd = d; best = f
+			var pv: PackedVector2Array = best.pv; var tr := Geometry2D.triangulate_polygon(pv)  # un punto di sicuro dentro
+			var dentro := (pv[tr[0]] + pv[tr[1]] + pv[tr[2]]) / 3 / G.PXM
+			print("EDPROVA palazzo: centro %s, ritorno dallo schermo %s, sotto: %s" % [dentro, ed.da_schermo(ed.a_schermo(dentro)), ed._palazzo_a(dentro)])
+			tocca.call(dentro)
+			var v0: Array = ed.sel.poligono[0]; ed._maniglia = 0; ed.fai(); ed._trascina_maniglia(Vector2(v0[0], v0[1]) + Vector2(2, 0)); ed.sel.piani = 5; ed.sel.persiane = 5
+			print("EDPROVA palazzo %s: vertice 0 da %s a %s" % [ed.sel.id, v0, ed.sel.poligono[0]])
+		40:
+			ed.sel = {}; ed.scegli_strumento("verde"); ed.scegli_modo("siepe")
+			for d in [Vector2(-6, 8), Vector2(0, 9), Vector2(6, 8)]: tocca.call(P + d)
+			ed.fine_tratto(); print("EDPROVA siepe: %s" % str(ed.sel.get("punti")))
+		50:
+			ed.scegli_strumento("scale"); tocca.call(P + Vector2(-8, -2)); tocca.call(P + Vector2(-8, -10)); print("EDPROVA scala: gradini %s" % str(ed.sel.get("gradini")))
+		60:
+			ed.scegli_strumento("terreno"); ed.scegli_modo("rampa"); tocca.call(P + Vector2(10, -4)); tocca.call(P + Vector2(18, -12))
+			var t = ed._corr_unica("ed-terreno", "terreno"); print("EDPROVA rampa: %d celle, %d celle 3D" % [t.celle.size(), t.celle3d.size()])
+		70:
+			ed.scegli_strumento("oggetti"); ed.sel = ed.bozze[0]; ed.salva(); ed.collisioni = true
+			print("EDPROVA salvato in %s: %s" % [G.BOZZE, ", ".join(ed.bozze.map(func(b) -> String: return str(b.tipo))) ])
+			ed.esporta(); print("EDPROVA pacchetto: ", ed.messaggio)
 func _prepara() -> void:
 	G.debug_prepara(_args)
 	if _args.has("citta3d"): G.citta3d = int(_args.citta3d)  # 1 giorno, 2 tramonto (non si salva)

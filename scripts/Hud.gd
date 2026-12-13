@@ -54,6 +54,7 @@ func _ready() -> void:
 		else: G.creator_start(tx))
 	nome_edit.focus_exited.connect(func() -> void: DisplayServer.virtual_keyboard_hide())
 	add_child(nome_edit)
+	ed = load("res://scripts/Editor.gd").new(); ed.hud = self; ed.name = "Editor"; add_child(ed); G.ed = ed  # G0.12
 	stemma = load("res://assets/logo/furo-stemma-menu.png")  # già senza fondo grigio (tools: preparato con PIL)
 
 ## i PNG del logo hanno lo sfondo grigio: si toglie al caricamento come keyOut della web app
@@ -86,7 +87,8 @@ var _fase := 0
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_t += dt
-	var lento: bool = G.loaded and G.started and not G.menu_on()
+	if G.loaded and G.started and not G.ed_riapri.is_empty(): ed.apri(G.ed_riapri.get("cam")); G.ed_riapri = {}
+	var lento: bool = G.loaded and G.started and not G.menu_on() and not G.ed_on
 	_fase = (_fase + 1) % 2 if lento else 0
 	if _fase == 0: _ridisegna()
 	else: _disegna_mini()
@@ -111,9 +113,13 @@ func _disegna() -> void:
 		if G.menu_on(): _menu()  # schermata iniziale, intro e menu mentre la mappa si carica
 		return
 	if G.menu_on(): _menu(); return
+	if G.started and G.ed_on: ed.disegna(); _versione(); return
 	if G.started:
 		_schermo()
 		_hud()
+		if G.ed_prova and not G.pause_open:  # G0.12: dopo "Prova qui" si torna all'editor da qui
+			var r := Rect2(W / 2 - 60, ins.y + 10, 120, 36); rr(r, 12, "rgba(16,19,24,.84)", SUN, 2); t("✎ Editor", r.get_center().x, r.get_center().y, "800 15px Rubik", SUN, 1, 1)
+			hit(r, func(_p) -> void: G.ed_prova = false; ed.apri())
 	_sovrapposti()
 	_versione()
 	if fps_on() and not cr_open: _fps()
@@ -297,16 +303,23 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and not touch:
 		pos = get_global_transform_with_canvas().affine_inverse() * e.position
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			if e.pressed and G.ed_on: ed.rotella(pos, -1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0); return
 			if e.pressed: _rotella(pos, -1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0)
 			return
 		if e.button_index != MOUSE_BUTTON_LEFT: return
 		premuto = e.pressed; rilascio = not e.pressed
+	elif e is InputEventMouseMotion and not touch and G.ed_on and (e.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE)):
+		ed.trascina_destro(e.relative / get_global_transform_with_canvas().get_scale()); return
 	elif e is InputEventMouseMotion and not touch and (e.button_mask & MOUSE_BUTTON_MASK_LEFT):
 		pos = get_global_transform_with_canvas().affine_inverse() * e.position; trascina = true
 	else: return
 	if _nome_vis and _nome_rect.has_point(pos): return  # il tocco va al campo del nome (LineEdit)
 	if premuto and scrive(): nome_edit.release_focus()   # toccare fuori chiude la tastiera
 	if G.big_open: _big_input(pos, premuto, rilascio, trascina, idx); get_viewport().set_input_as_handled(); return
+	if G.ed_on and not (premuto and _su_pulsante(pos)) and _drag_from == null:
+		if ed.campo.visible and ed.campo.get_rect().has_point(pos): return
+		if premuto and ed.campo.has_focus(): ed.campo.release_focus()
+		ed.tocco(pos, premuto, rilascio, trascina, idx); get_viewport().set_input_as_handled(); return
 	if premuto:
 		_press_pos = pos; _moved = 0
 		if slider_drag: return
@@ -329,6 +342,11 @@ func _input(e: InputEvent) -> void:
 					if h.size() == 2 and (h[0] as Rect2).has_point(pos): h[1].call(pos); break
 			get_viewport().set_input_as_handled()
 		slider_drag = false
+func _su_pulsante(pos: Vector2) -> bool:
+	for h in hits:
+		if (h[0] as Rect2).has_point(pos): return true
+	return false
+var ed: Node  # scripts/Editor.gd (G0.12)
 func _rotella(pos: Vector2, d: float) -> void:
 	if G.big_open: G.zoom_at(pos.x, pos.y, exp(-d * 120 * 0.0015)); return
 	if G.started and not G.menu_on(): G.set_zoom(G.user_zoom * exp(-d * 120 * 0.0012))
@@ -646,6 +664,7 @@ func _pausa() -> void:
 		b.call("La demo", func(_p) -> void: G.set_pause(false); G.open_end("balente" if G.code_count() >= 20 else "fine")),
 		b.call("Salva partita", func(_p) -> void: G.pause_msg = "Partita salvata." if G.write_save() else "Salvataggio non riuscito."),
 		b.call("Comandi", func(_p) -> void: G.help_open = true), b.call("Impostazioni", func(_p) -> void: impost_open = true),
+		b.call("Editor della mappa", func(_p) -> void: ed.apri()),
 		b.call("Salva ed esci al menu", func(_p) -> void: G.write_save(); G.esci_al_menu())]
 	righe.append({h = 22.0, draw = func(px: float, py: float, cw: float) -> void: t(G.pause_msg, px + cw / 2, py + 10, "14px Rubik", SUN, 1, 1)})
 	scheda("pausa", w, "Pausa", righe, Furo.GIOCO + " · " + Furo.CAPITOLO + " · " + Furo.VERSIONE)
@@ -683,6 +702,7 @@ func _impostazioni() -> void:
 		var ll := a_capo(f, "12px Rubik", w - 36)
 		righe.append({h = ll.size() * 16.0 + 6, draw = func(px: float, py: float, _cw: float) -> void:
 			for k in ll.size(): t(ll[k], px, py + 8 + k * 16, "12px Rubik", Color(1, 1, 1, .7), 0, 1)})
+	if G.started: righe.append(b.call("Editor della mappa", func(_p) -> void: ed.apri()))
 	righe.append(b.call("Chiudi", func(_p) -> void: impost_open = false, true))
 	scheda("impost", w, "Impostazioni", righe)
 # ------------------------------------------------------------------ impostazioni.js (0.24): fps e crediti

@@ -20,6 +20,7 @@ var BGH := 0
 
 ## un elemento della mappa (aree, acque, strade, ferrovie, edifici, tettoie, ostacoli)
 class F:
+	var marc := -1.0  # G0.12: marciapiede per lato in px scelto con l'editor (-1 = come la web app: 11 px sulle strade di città)
 	var id := 0
 	var L := 0
 	var t := 0
@@ -287,6 +288,12 @@ func carica_quote() -> void:
 func _q(i: int, j: int) -> float: return QB.decode_u16((clampi(j, 0, QH - 1) * QW + clampi(i, 0, QW - 1)) * 2) * 0.1
 ## quota in metri sul livello del mare nel punto (x, y) del gioco (px), interpolata
 func quota(x: float, y: float) -> float:
+	if QW == 0: return 0.0
+	if TERR3D.is_empty() or not TERR3D_BB.has_point(Vector2(x, y)): return quota0(x, y)
+	var c := TERR_CELL; var gx := x / c - .5; var gy := y / c - .5; var i := floori(gx); var j := floori(gy); var fx := gx - i; var fy := gy - j
+	var g := func(a: int, b: int) -> float: return TERR3D.get(str(a) + "," + str(b), 0.0)
+	return quota0(x, y) + (g.call(i, j) * (1 - fx) + g.call(i + 1, j) * fx) * (1 - fy) + (g.call(i, j + 1) * (1 - fx) + g.call(i + 1, j + 1) * fx) * fy
+func quota0(x: float, y: float) -> float:
 	if QW == 0: return 0.0
 	var gx := clampf(x / QC, 0, QW - 1.001); var gy := clampf(y / QC, 0, QH - 1.001)
 	var i := int(gx); var j := int(gy); var fx := gx - i; var fy := gy - j
@@ -1592,6 +1599,8 @@ var TERR := {}
 var TERR_Q: Array = []
 const TERR_CELL := 20.0
 var TERR_ON := false
+var TERR3D_BB := Rect2()
+var TERR3D := {}  # G0.12: "i,j" (celle da 2 m) -> metri sommati alla quota vera (solo la città 3D)
 var CORR_IDX := {R = {}, B = {}, SQ = {}}
 var CORR_ERR: Array = []
 var R_DATI := 0  # strade in data.json prima delle aggiunte (i "cut" di derivati.json valgono per queste)
@@ -1600,9 +1609,17 @@ func carica_oggetti() -> void:
 	OGG_DATI = j.oggetti if j is Dictionary else {}
 	var c = JSON.parse_string(FileAccess.get_file_as_string("res://data/correzioni.json")) if FileAccess.file_exists("res://data/correzioni.json") else null
 	CORR = []
-	if c is Dictionary:
-		for x in c.get("correzioni", []):
-			if x is Dictionary and not x.get("annullata", false): CORR.append(x)
+	var tutte: Array = c.get("correzioni", []) if c is Dictionary else []
+	# G0.12: le bozze dell'editor (stesso formato) sopra quelle del gioco; stesso id = la bozza sostituisce
+	var per_id := {}
+	for i in tutte.size():
+		if tutte[i] is Dictionary: per_id[tutte[i].get("id", "")] = i
+	for b in correzioni_bozze():
+		if not b is Dictionary: continue
+		if per_id.has(b.get("id", "")): tutte[per_id[b.id]] = b
+		else: tutte.append(b)
+	for x in tutte:
+		if x is Dictionary and not x.get("annullata", false) and not x.get("elimina_bozza", false): CORR.append(x)
 	for x in CORR:
 		if x.tipo == "ogg" and x.has("ref"): OGG_COR[x.ref] = x
 	for x in CORR:
@@ -1620,11 +1637,17 @@ func carica_oggetti() -> void:
 						var X := (ii + .5) / sc - .5; var Y := (jj + .5) / sc - .5; var I := floori(X); var J := floori(Y); var fx := X - I; var fy := Y - J
 						var d: float = (gc.call(I, J) * (1 - fx) + gc.call(I + 1, J) * fx) * (1 - fy) + (gc.call(I, J + 1) * (1 - fx) + gc.call(I + 1, J + 1) * fx) * fy
 						if d: var kk := "%d,%d" % [ii, jj]; TERR[kk] = TERR.get(kk, 0.0) + d
+		if x.tipo == "terreno" and x.get("celle3d") is Dictionary:  # G0.12: quote della città 3D ritoccate con l'editor
+			for k in x.celle3d: TERR3D[k] = TERR3D.get(k, 0.0) + float(x.celle3d[k])
 		if x.tipo == "livello" and x.get("altezza") and x.has("poligono") and x.poligono.size() > 2:
 			var pp := PackedFloat32Array()
 			for q in x.poligono: pp.append(q[0] * 10.0); pp.append(q[1] * 10.0)
 			TERR_Q.append({p = pp, h = float(x.altezza), sc = x.get("bordo", "") == "scarpata", bb = bb_of(pp)})
 	TERR_ON = TERR.size() > 0 or TERR_Q.size() > 0
+	for k in TERR3D:
+		var ij: PackedStringArray = k.split(","); var r := Rect2(float(ij[0]) * TERR_CELL - TERR_CELL, float(ij[1]) * TERR_CELL - TERR_CELL, 3 * TERR_CELL, 3 * TERR_CELL)
+		TERR3D_BB = r if not TERR3D_BB.has_area() else TERR3D_BB.merge(r)
+func correzioni_bozze() -> Array: return []
 ## il valore dell'oggetto dai dati, con la correzione dell'editor sopra (elimina svuota le liste)
 func P(id: String, def = null):
 	if not OGG_DATI.has(id) and def == null and OGG_REG.has(id): return OGG_REG[id].duplicate(true) if OGG_REG[id] is Array else OGG_REG[id]
@@ -1700,9 +1723,9 @@ func applica_correzioni() -> void:
 					if i >= 0: D.B[i] = ent
 					else: D.B.append(ent); i = D.B.size() - 1
 					CORR_IDX.B[i] = c.id
-					if c.get("piani") != null or c.get("altezza") != null:
+					if c.get("piani") != null or c.get("altezza") != null or c.get("tetto") or c.get("intonaco") or c.get("persiane"):
 						if not D.has("BH"): D.BH = {}
-						D.BH[str(i)] = {piani = c.get("piani"), altezza = c.get("altezza")}
+						D.BH[str(i)] = c  # piani, altezza e (G0.12, editor) tetto, intonaco, persiane: li legge Citta3D
 			"ponte":
 				if not D.has("BR"): D.BR = []
 				var i := -1
@@ -2055,6 +2078,7 @@ func avvio() -> void:
 	player.look = {sex = "m", skin = 1, hair = 1, style = 1, shirt = 0, pants = 0, top = "maglietta", width = 1}
 func puo_aggiornare() -> bool: return not paused and not dlg_open
 func dopo_render(_dt: float) -> void: pass
+func camera_rot() -> float: return 0.0
 func camera_off() -> Vector2: return Vector2.ZERO  # spostamento dello schermo in px (fumo, notte.js)
 func tasto(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:

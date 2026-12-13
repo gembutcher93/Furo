@@ -21,7 +21,15 @@ vec3 intonaco(float s) {
 	if (k < 8.0) return vec3(0.94, 0.85, 0.63);   // giallo chiaro
 	return vec3(0.80, 0.72, 0.62);                // grigio caldo
 }
-vec3 persiana(float s) {
+// G0.12 (editor): seme + 10·k sceglie le persiane della casa (1 verdi, 2 marroni, 3 rosse, 4 grigie, 5 azzurre); 0 = a caso
+vec3 persiana(float s, float PK) {
+	if (PK > 0.5) {
+		if (PK < 1.5) return vec3(0.20, 0.33, 0.21);
+		if (PK < 2.5) return vec3(0.34, 0.22, 0.13);
+		if (PK < 3.5) return vec3(0.52, 0.16, 0.12);
+		if (PK < 4.5) return vec3(0.45, 0.46, 0.44);
+		return vec3(0.27, 0.44, 0.55);
+	}
 	float k = h1(s * 5.7);
 	if (k < 0.45) return vec3(0.20, 0.33, 0.21);   // verdi
 	if (k < 0.80) return vec3(0.34, 0.22, 0.13);   // marroni
@@ -31,7 +39,8 @@ void fragment() {
 #ifndef PIENO
 	if (scarta(wpos, FRAGCOORD.xy)) discard;
 #endif
-	float seed = par.x, piani = par.y;
+	float PK = floor(par.x / 10.0);
+	float seed = par.x - PK * 10.0, piani = par.y;
 	float y = UV.y, bx = floor(UV.x), cx = fract(UV.x) - 0.5;
 	float top = piani * HP;
 	bool moderno = piani >= 4.5;
@@ -82,10 +91,10 @@ void fragment() {
 				if (moderno) {
 					c = vetro; rough = 0.15; spec = 0.6;
 					if (fy > hb - 0.55 - 0.6 * h1(bx + f + seed)) c = vec3(0.62, 0.60, 0.56) * (0.9 + 0.1 * step(0.5, fract(fy * 14.0)));  // tapparella
-				} else if (chiusa) c = persiana(sc) * (0.8 + 0.3 * step(0.4, fract(fy * 9.0)));
+				} else if (chiusa) c = persiana(sc, PK) * (0.8 + 0.3 * step(0.4, fract(fy * 9.0)));
 				else { c = vetro; rough = 0.15; spec = 0.6; if (abs(cx) < 0.01) c = vec3(0.85); if (acceso) em = vec3(1.0, 0.78, 0.5) * 0.7; }
 			} else if (!moderno && abs(cx) < 2.0 * hw + 0.01 && fy > 0.75 && fy < hb) {  // persiane aperte ai lati
-				c = persiana(sc) * (0.8 + 0.3 * step(0.4, fract(fy * 9.0)));
+				c = persiana(sc, PK) * (0.8 + 0.3 * step(0.4, fract(fy * 9.0)));
 			} else if (abs(cx) < hw + 0.03 && fy > 0.68 && fy < 0.75) c = vec3(0.88, 0.86, 0.8);  // davanzale
 			if (balcone && abs(cx) < 2.0 * hw + 0.08 && fy > 0.62 && fy < 1.75) {
 				if (fy < 0.75) c = vec3(0.55, 0.53, 0.5);

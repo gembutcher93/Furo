@@ -13,6 +13,8 @@ const OMBRE_MAPPA := 0.55  # minimappa e mappa grande: più tenue
 const C3D_INCL := 14.0
 const C3D_FOV := 30.0
 
+## G0.12: partita da riprendere dopo Main.ricarica() (resta qui: Furo non si azzera)
+var ripresa := {}
 var _rubik: FontFile
 var _bungee: FontFile
 var _var := {}

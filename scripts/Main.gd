@@ -27,6 +27,7 @@ func _finisci_carico() -> void:
 	G.attach(mondo)
 	_resize()
 	G.avvio()
+	if Furo.ripresa: G.riprendi(Furo.ripresa); Furo.ripresa = {}  # G0.12: dopo ricarica() si torna in partita, nel punto scelto
 	G.prepara_mappa()  # la mappa piccola si dipinge a pezzi mentre si vedono schermata iniziale, intro e menu
 	print("Main: mappa %d ms (in un thread) · attach e avvio %d ms · pronto a %d ms dall'apertura" % [t1 - _t0, Time.get_ticks_msec() - t1, Time.get_ticks_msec()])
 
@@ -85,8 +86,20 @@ func _notification(what: int) -> void:
 	elif G.big_open: G.toggle_big()
 	elif G.started and not G.menu_on(): G.set_pause(not G.pause_open)
 
+## G0.12 (editor): rifà la mappa con le correzioni nuove senza chiudere il gioco (anche sul telefono). G torna come all'avvio
+## (stesso nodo, script rimesso: le variabili ripartono dai valori iniziali), la scena si ricarica e la mappa si rilegge nel thread;
+## poi G.riprendi() rimette la partita: salvataggio, punto (x, y in px), città 3D e, se serve, l'editor riaperto lì.
+func ricarica(ripresa: Dictionary) -> void:
+	ripresa.ls = G.LS.duplicate(true); ripresa.citta3d = G.citta3d
+	Furo.ripresa = ripresa
+	_pulisci()
+	for c in G.get_children(): G.remove_child(c); c.free()  # Citta3D, Menu3D
+	var s: Script = G.get_script(); G.set_script(null); G.set_script(s)
+	get_tree().reload_current_scene()
+
 ## all'uscita: niente deve tenere vive le texture delle tele (motivi dei tetti) dopo che le tele sono state liberate
-func _exit_tree() -> void:
+func _exit_tree() -> void: _pulisci()
+func _pulisci() -> void:
 	if _carico >= 0: WorkerThreadPool.wait_for_task_completion(_carico); _carico = -1
 	if G.loaded: G.aspetta_compiti()
 	G.chiudi_intro()
