@@ -10,6 +10,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--giro="): giro = float(a.split("=")[1])  # prove: personaggio girato (radianti)
 	own_world_3d = true; transparent_bg = false; msaa_3d = Viewport.MSAA_4X
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--lod="): mesh_lod_threshold = float(a.split("=")[1])  # prove: dettaglio più basso
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color("#5a606b")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("#c8ccd4"); env.ambient_light_energy = .55

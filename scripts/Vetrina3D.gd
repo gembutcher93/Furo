@@ -155,6 +155,10 @@ func _process(dt: float) -> bool:
 		if pp == 2 and fot == 24: p.pugno()
 		if pp == 1 and fot > 5: _braccia_su(p)
 	if fot == 1: _cam()
+	if fot == 30 and args.has("livello"):  # G0.12: 1 = dettaglio medio (soglia alta), 2 = mesh dei lontani
+		if args.livello == "1": root.mesh_lod_threshold = 40.0
+		if args.livello == "2":
+			for p in gente: p.lontano(true)
 	if fot == 40:
 		if shot != "": root.get_texture().get_image().save_png(shot)
 		P3D.aspetta_lavori(); quit()

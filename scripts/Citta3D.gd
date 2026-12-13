@@ -149,10 +149,10 @@ func _ready() -> void:
 	_crea_manichino()
 
 func _exit_tree() -> void:
+	P3D.aspetta_lavori()
 	for k in compiti: WorkerThreadPool.wait_for_task_completion(compiti[k])
 	compiti.clear()
 	if _prep >= 0: WorkerThreadPool.wait_for_task_completion(_prep); _prep = -1
-	P3D.aspetta_lavori()
 
 # ------------------------------------------------------------------ accensione
 var _prep := -1
@@ -181,7 +181,6 @@ func _accendi(on: bool) -> void:
 
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
-	P3D.raccogli_lod()
 	_lavora(dt)
 	if attiva: G.pp["c3d"] = G.pp.get("c3d", 0) + Time.get_ticks_usec() - t0  # nel profilo di DebugShot e nel pannello di debug
 func _lavora(dt: float) -> void:

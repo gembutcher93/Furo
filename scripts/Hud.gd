@@ -556,35 +556,58 @@ func _velo(col := "rgba(8,8,8,.8)") -> void:
 ## scheda .card centrata; contenuto: Array di righe {h, draw: Callable(y), tap: Callable}; scorre se è troppo alta
 func scheda(key: String, w: float, titolo: String, righe: Array, sotto := "") -> void:
 	# G0.10: la scheda sta dentro i bordi sicuri (notch, barra dei gesti) e sopra la tastiera; una riga con "fisso" resta in fondo, fuori dallo scorrimento
+	# G0.12: le prime righe con "testa" restano ferme in alto col titolo (scorre solo il resto); una testa con "lato_w" va invece
+	# a sinistra, alta quanto la scheda (orizzontale), e la sua draw riceve anche l'altezza
 	var piede = righe[-1] if righe.size() and righe[-1].get("fisso", false) else null
 	if piede: righe = righe.slice(0, righe.size() - 1)
 	var ph: float = piede.h + 8 if piede else 0.0
-	var h := 18.0 + 22 + 12
-	if sotto != "": h += 18
+	var testa: Array = []
+	while righe.size() and righe[0].get("testa", false): testa.append(righe[0]); righe = righe.slice(1)
+	var lato = testa.pop_front() if testa.size() and testa[0].has("lato_w") else null
+	var lw: float = lato.lato_w if lato else 0.0
+	var fissa := testa.size() > 0 or lato != null
+	var tit := 18.0 + 22 + 12 + (18.0 if sotto != "" else 0.0)
+	var th := tit if fissa else 0.0
+	for r in testa: th += r.h
+	var h := 0.0 if fissa else tit
 	for r in righe: h += r.h
 	h += 24  # margine sotto l'ultimo elemento
 	var top := ins.y + 8; var bot := H - maxf(ins.w, tastiera_h()) - 8
-	var hh := minf(h + ph, maxf(120.0, bot - top))
-	var r0 := Rect2(W / 2 - w / 2, clampf(H / 2 - hh / 2, top, maxf(top, bot - hh)), w, hh)
-	var vis := hh - ph
+	var hh := minf(th + h + ph, maxf(120.0, bot - top))
+	var r0 := Rect2(W / 2 - (w + lw) / 2, clampf(H / 2 - hh / 2, top, maxf(top, bot - hh)), w + lw, hh)
+	var cx := r0.position.x + lw  # colonna delle righe
+	var vis := maxf(0.0, hh - ph - th)
 	var sc: float = clampf(scroll.get(key, 0.0), 0, maxf(0, h - vis)); scroll[key] = sc
 	rr(r0, 16, "#16181b", LINE)
 	hits.append([r0, func(_p) -> void: pass, key])
-	x.save(); x.begin_path(); x.round_rect(r0.position.x, r0.position.y, w, vis, 16); x.clip()
-	_clip = Rect2(r0.position, Vector2(w, vis))
-	var y := r0.position.y + 18 - sc
-	t(titolo, r0.position.x + 18, y + 11, "22px Bungee", SUN, 0, 1); y += 22 + 12
-	if sotto != "": t(sotto, r0.position.x + 18, y + 2, "12px Rubik", Color(1, 1, 1, .6), 0, 1); y += 18
+	var titolo_fn := func(y: float) -> float:
+		t(titolo, r0.position.x + 18, y + 11, "22px Bungee", SUN, 0, 1); y += 22 + 12
+		if sotto != "": t(sotto, r0.position.x + 18, y + 2, "12px Rubik", Color(1, 1, 1, .6), 0, 1); y += 18
+		return y
+	if fissa:
+		var y0: float = titolo_fn.call(r0.position.y + 18)
+		if lato: lato.draw.call(r0.position.x + 18, y0, lw - 18, hh - (y0 - r0.position.y) - 14)
+		for r in testa: r.draw.call(cx + 18, y0, w - 36); y0 += r.h
+	var ay := r0.position.y + th  # inizio della parte che scorre
+	x.save(); x.begin_path()
+	if fissa: x.rect(cx, ay, w, vis)
+	else: x.round_rect(r0.position.x, r0.position.y, w, vis, 16)
+	x.clip()
+	_clip = Rect2(cx, ay, w, vis)
+	var y := ay + 18.0 * (0 if fissa else 1) - sc
+	if not fissa: y = titolo_fn.call(y)
 	for r in righe:
-		if y + r.h > r0.position.y and y < r0.position.y + vis: r.draw.call(r0.position.x + 18, y, w - 36)
+		if y + r.h > ay and y < ay + vis: r.draw.call(cx + 18, y, w - 36)
 		y += r.h
 	x.restore(); _clip = Rect2()
 	if h > vis:  # barra di scorrimento: si capisce che sotto c'è altro
-		var bh := maxf(24.0, vis * vis / h); var by := r0.position.y + 6 + (vis - 12 - bh) * sc / maxf(1.0, h - vis)
+		var bh := maxf(24.0, vis * vis / h); var by := ay + 6 + (vis - 12 - bh) * sc / maxf(1.0, h - vis)
 		rr(Rect2(r0.end.x - 6, by, 3, bh), 1.5, "rgba(255,255,255,.25)")
 	if piede:
-		x.fill_style = "rgba(255,255,255,.08)"; x.fill_rect(r0.position.x + 12, r0.position.y + vis, w - 24, 1)
-		piede.draw.call(r0.position.x + 18, r0.position.y + vis + 2, w - 36)
+		x.fill_style = "rgba(255,255,255,.08)"; x.fill_rect(cx + 12, ay + vis, w - 24, 1)
+		piede.draw.call(cx + 18, ay + vis + 2, w - 36)
+	if fissa and vis > 0:
+		x.fill_style = "rgba(255,255,255,.08)"; x.fill_rect(cx + 12, ay, w - 24, 1)
 var _clip := Rect2()  # parte visibile della scheda che scorre
 ## altezza della tastiera del telefono, nelle unità dell'HUD (0 se chiusa)
 func tastiera_h() -> float:
@@ -987,11 +1010,16 @@ func _menu() -> void:
 func _creatore() -> void:
 	x.fill_style = "rgba(8,8,8,.86)"; x.fill_rect(0, 0, W, H)
 	var L: Dictionary = G.player.look
-	var w := minf(W * .92, 420.0)
-	var righe: Array = []
 	var in3d: bool = G.citta3d > 0
-	if in3d:
-		righe.append({h = 268.0, draw = func(px: float, py: float, cw: float) -> void: _anteprima3d(Rect2(px, py, cw, 258))})
+	var land := in3d and W > H * 1.15  # G0.12: in orizzontale anteprima a sinistra e scelte a destra
+	var lato_w := minf(W * .36, 330.0) if land else 0.0
+	var w := minf(W * .92 - lato_w, 420.0)
+	var righe: Array = []
+	if land:
+		righe.append({testa = true, lato_w = lato_w, h = 0.0, draw = func(px: float, py: float, cw: float, ch: float) -> void: _anteprima3d(Rect2(px, py, cw, ch))})
+	elif in3d:  # G0.12: anteprima ferma in alto, più bassa se lo spazio è poco (tastiera aperta)
+		var hp := clampf((H - maxf(ins.w, tastiera_h()) - ins.y - 16 - 52 - 66 - 70) * .5, 100.0, 258.0)
+		righe.append({testa = true, h = hp + 10, draw = func(px: float, py: float, cw: float) -> void: _anteprima3d(Rect2(px, py, cw, hp))})
 	else:
 		righe.append({h = 20.0, draw = func(px: float, py: float, _cw: float) -> void: t("Nel gioco lo vedi dall'alto, come qui sotto.", px, py + 4, "12px Rubik", MUTED, 0, 1)})
 		righe.append({h = 162.0, draw = func(px: float, py: float, cw: float) -> void: _anteprima(px + cw / 2, py + 75)})
@@ -1069,7 +1097,7 @@ func _anteprima3d(r: Rect2) -> void:
 		var ts := Vector2(ant3d.size)
 		x.draw_image_region(ant3d.get_texture(), (v.position.x - d.position.x) / d.size.x * ts.x, (v.position.y - d.position.y) / d.size.y * ts.y,
 			v.size.x / d.size.x * ts.x, v.size.y / d.size.y * ts.y, v.position.x, v.position.y, v.size.x, v.size.y)
-	t("trascina per girare", r.get_center().x, r.end.y - 12, "11px Rubik", "rgba(255,255,255,.8)", 1, 1)
+	t("trascina per girare", r.get_center().x, r.position.y + 13, "11px Rubik", "rgba(255,255,255,.8)", 1, 1)  # in alto: sotto lo coprivano i piedi
 	hit(r, func(p) -> void: _giro_x = p.x; slider_drag = true; _trascina = func(q: Vector2) -> void: ant3d.giro += (q.x - _giro_x) * .02; _giro_x = q.x)
 func _slider(p: Vector2) -> void:
 	var v := clampf((p.x - _slider_rect.position.x) / maxf(1, _slider_rect.size.x), 0, 1)

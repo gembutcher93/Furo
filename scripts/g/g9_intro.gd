@@ -1031,6 +1031,10 @@ func debug_prepara(a: Dictionary) -> void:
 	if a.get("fai", "") == "creatore":
 		show_menu(); hide_menu(); open_creator()
 		if a.has("seme"): seed(int(a.seme)); creator_casuale()  # G0.11: un personaggio a caso ma sempre lo stesso (foto)
+		if a.has("look"):  # G0.12: --look=top:maglietta,build:magra,h:1.105 (valori del look da provare)
+			for kv in str(a.look).split(","):
+				var q := kv.split(":"); player.look[q[0]] = float(q[1]) if q[1].is_valid_float() else q[1]
+			look_changed(player.look)
 		return
 	if a.has("intro"):
 		hide_menu(); drone_stop(); start_intro(); _intro_seek = float(a.intro); IV.freeze = true; return

@@ -104,7 +104,7 @@ func _process(dt: float) -> void:
 			if G.c3d.attiva: print("DebugShot: triangoli 3D per tipo %s · qualità %d" % [str(G.c3d.triangoli()), G.c3d.qualita])
 			var P3 = preload("res://scripts/Personaggio3D.gd")
 			for k in P3._unite.keys().slice(0, 3):
-				var su: Dictionary = RenderingServer.mesh_get_surface(P3._unite[k].get_rid(), 0); var lv: Array = su.get("lods", [])
+				var su: Dictionary = RenderingServer.mesh_get_surface(P3._unite[k][0].get_rid(), 0); var lv: Array = su.get("lods", [])
 				print("DebugShot: mesh unita %d triangoli, livelli %s" % [su.get("index_count", 0) / 3, str(lv.map(func(l): return l.index_data.size() / (2 if su.get("vertex_count", 0) < 65536 else 4) / 3))])
 			if G.c3d.gem and G.c3d.gem.visible:
 				var vp := G.c3d.get_viewport(); var sp: Vector2 = vp.get_camera_3d().unproject_position(G.c3d.gem.global_position); var vs := vp.get_visible_rect().size

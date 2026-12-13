@@ -75,6 +75,7 @@ static func prepara(c: String) -> void:
 	var t: Node = _scene[c].instantiate(); var pz := {}
 	for mi: MeshInstance3D in t.find_children("*", "MeshInstance3D", true, false):
 		pz[_pezzo(String(mi.name))] = mi.mesh
+		for si in mi.mesh.get_surface_count(): _livelli(mi.mesh, si); _arrays(mi.mesh, si)
 		if not _skin.has(c): _skin[c] = mi.skin
 		mi.get_parent().remove_child(mi); mi.free()
 	_pezzi[c] = pz
@@ -139,76 +140,66 @@ func imposta(R: Dictionary) -> void:
 
 ## G0.11: tutti i pezzi visibili (pelle, vestiti, capelli, accessori) uniti in una mesh sola con un materiale solo: una
 ## chiamata di disegno per personaggio (più il contorno e l'ombra) invece di una per pezzo (9 personaggi facevano 480 draw
-## call nel bar Taras). Il livello di dettaglio da lontano si calcola sulla mesh unita (sotto i 1.500 triangoli).
-## Le mesh unite si tengono per combinazione di pezzi (i colori sono nel materiale), al massimo UNITE_MAX.
+## call nel bar Taras). Le mesh unite si tengono per combinazione di pezzi (i colori sono nel materiale), al massimo UNITE_MAX.
+## G0.12: i livelli di dettaglio sono quelli di ogni pezzo (fatti all'importazione) messi insieme. Nella G0.11 si
+## ricalcolavano sulla mesh unita e la semplificazione toglieva pezzi interi: prima le maniche, poi il busto (sul telefono
+## l'anteprima della creazione prendeva un livello basso e le maniche sparivano). Per i lontani il primo livello sotto 1.500 triangoli.
 const UNITE_MAX := 48
-static var _unite := {}
+static var _unite := {}  # chiave -> [mesh coi livelli, mesh leggera]
 static var _unite_ordine: Array = []
 var unito: MeshInstance3D
 static var UNISCI := true  # false: i pezzi separati come nella G0.10 (prove)
-static var _lavori := {}  # chiave -> id del lavoro nel WorkerThreadPool (livelli di dettaglio in corso)
-static var _risultati := {}  # chiave -> ArrayMesh coi livelli di dettaglio, pronta (scritta dal thread)
-static var _mx := Mutex.new()
-static var _attesa: Array = []  # personaggi che aspettano la mesh coi livelli di dettaglio
 func _unisci(vis: Array) -> void:
 	if not UNISCI:
 		for p in vis: _mesh[p].visible = true
 		return
 	vis.sort()
 	_chiave = corpo + "|" + ",".join(vis)
-	var m: ArrayMesh = _unite.get(_chiave)
-	if m == null:
-		# subito la mesh unita senza livelli di dettaglio (pochi ms), i livelli si calcolano in un thread e poi si cambia
-		var t0 := Time.get_ticks_usec()
-		var PZ: Dictionary = _pezzi[corpo]
-		var arr := arrays_uniti(vis.map(func(p): return PZ[p]))
-		m = ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		t_unione = (Time.get_ticks_usec() - t0) / 1000.0
-		if not _lavori.has(_chiave):
-			var k := _chiave
-			_lavori[k] = WorkerThreadPool.add_task(func() -> void: _con_lod(k, arr), false, "lod personaggio")
-		if not _attesa.has(self): _attesa.append(self)
+	var mm: Array = _unite.get(_chiave, [])
+	if mm.is_empty() and not _lavori.has(_chiave):
+		# G0.12: l'unione si fa tutta in un thread (sul thread principale costava 9–38 ms); il personaggio compare appena è pronta
+		var PZ: Dictionary = _pezzi[corpo]; var ms: Array = vis.map(func(p): return PZ[p]); var k := _chiave
+		_lavori[k] = WorkerThreadPool.add_task(func() -> void:
+			var t0 := Time.get_ticks_usec(); var ap := arrays_uniti(ms); var r := mesh_unite(ap[0], ap[1])
+			t_unione = (Time.get_ticks_usec() - t0) / 1000.0; _finito.call_deferred(k, r), false, "unione personaggio")
 	if not unito:
 		unito = MeshInstance3D.new(); unito.name = "unito"; radice.find_child("Skeleton3D", true, false).add_child(unito)
 		unito.skeleton = NodePath(".."); unito.skin = _skin[corpo]; unito.material_override = mat
-	unito.mesh = _lontane[_chiave] if _lontano and _lontane.has(_chiave) else m
+	unito.mesh = null if mm.is_empty() else (mm[1] if _lontano else mm[0])
 var _chiave := ""
-static func _con_lod(k: String, arr: Array) -> void:
-	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr)
-	im.generate_lods(25, 60, [])
-	var m := im.get_mesh()
-	# G0.11: per i passanti lontani una mesh a parte col primo livello sotto 1.500 triangoli (lod_bias non basta a sceglierlo)
-	var lo := ArrayMesh.new(); var a2 := arr.duplicate()
-	for i in im.get_surface_lod_count(0):
-		var ix := im.get_surface_lod_indices(0, i)
-		a2[Mesh.ARRAY_INDEX] = ix
-		if ix.size() / 3 <= LONTANO_TRI: break
-	lo.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
-	_mx.lock(); _risultati[k] = [m, lo]; _mx.unlock()
-const LONTANO_TRI := 1500
-static var _lontane := {}  # chiave -> ArrayMesh leggera
-## dal thread principale (Citta3D, ogni fotogramma): le mesh coi livelli di dettaglio pronte vanno al loro posto
-static func raccogli_lod() -> void:
-	if _lavori.is_empty(): return
-	_mx.lock(); var pronte := _risultati.duplicate(); _risultati.clear(); _mx.unlock()
-	for k in pronte:
-		WorkerThreadPool.wait_for_task_completion(_lavori[k]); _lavori.erase(k)
-		_unite[k] = pronte[k][0]; _lontane[k] = pronte[k][1]; _unite_ordine.append(k)
-		if _unite_ordine.size() > UNITE_MAX: var via = _unite_ordine.pop_front(); _unite.erase(via); _lontane.erase(via)
-	if pronte.is_empty(): return
-	for p in _attesa.duplicate():
-		if not is_instance_valid(p): _attesa.erase(p); continue
-		if pronte.has(p._chiave):
-			if p.unito: p.unito.mesh = pronte[p._chiave][1 if p._lontano else 0]
-			_attesa.erase(p)
-## prima di uscire: i thread dei livelli di dettaglio devono finire (uscendo con un lavoro a metà Godot si chiudeva male)
+const LONTANO_TRI := 3000  # G0.12: sotto, maniche e pancia si bucano
+static var _lavori := {}  # chiave -> lavoro nel WorkerThreadPool
+## nel thread principale, a lavoro finito: la mesh coi livelli va a chi ha quella combinazione
+static func _finito(k: String, r: Array) -> void:
+	if _lavori.has(k): WorkerThreadPool.wait_for_task_completion(_lavori[k]); _lavori.erase(k)
+	_unite[k] = r; _unite_ordine.append(k)
+	if _unite_ordine.size() > UNITE_MAX: _unite.erase(_unite_ordine.pop_front())
+	for p in _vivi:
+		if is_instance_valid(p) and p._chiave == k and p.unito: p.unito.mesh = r[1 if p._lontano else 0]
+static var _vivi: Array = []  # personaggi esistenti (per _finito)
+func _enter_tree() -> void: if not _vivi.has(self): _vivi.append(self)
+func _exit_tree() -> void: _vivi.erase(self)
+## prima di uscire: i lavori a metà devono finire (uscendo con un lavoro in corso Godot si chiudeva male)
 static func aspetta_lavori() -> void:
 	for k in _lavori: WorkerThreadPool.wait_for_task_completion(_lavori[k])
-	_lavori.clear(); _risultati.clear(); _attesa.clear()
-static var t_unione := 0.0  # ms dell'ultima unione (per le misure)
+	_lavori.clear()
+## [mesh coi livelli di dettaglio, mesh leggera per i lontani] (nel thread)
+static func mesh_unite(arr: Array, parti: Array) -> Array:
+	var lv := _livelli_uniti(parti)  # [[bordo, indici]...] dal livello 1 in giù
+	var lods := {}
+	for l in lv: lods[l[0]] = l[1]
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods)
+	var a2 := arr.duplicate()
+	for l in lv:
+		a2[Mesh.ARRAY_INDEX] = l[1]
+		if (l[1] as PackedInt32Array).size() / 3 <= LONTANO_TRI: break
+	var lo := ArrayMesh.new(); lo.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+	return [m, lo]
+static var t_unione := 0.0  # ms dell'ultima unione, nel thread (per le misure)
 static func arrays_uniti(meshes: Array) -> Array:
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var T := PackedFloat32Array(); var C := PackedColorArray(); var U := PackedVector2Array()
 	var B := PackedInt32Array(); var W := PackedFloat32Array(); var I := PackedInt32Array()
+	var parti: Array = []  # [scarto, indici, livelli del pezzo]
 	for me: Mesh in meshes:
 		for si in me.get_surface_count():
 			var a := _arrays(me, si); var o := V.size(); var n: int = a[Mesh.ARRAY_VERTEX].size()
@@ -225,11 +216,44 @@ static func arrays_uniti(meshes: Array) -> Array:
 			B.append_array(a[Mesh.ARRAY_BONES]); W.append_array(a[Mesh.ARRAY_WEIGHTS])
 			var idx: PackedInt32Array = (a[Mesh.ARRAY_INDEX] as PackedInt32Array).duplicate()
 			if o: for k in idx.size(): idx[k] += o
-			I.append_array(idx)
+			I.append_array(idx); parti.append([o, idx, _livelli(me, si)])
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_TANGENT] = T; arr[Mesh.ARRAY_COLOR] = C; arr[Mesh.ARRAY_TEX_UV] = U
 	arr[Mesh.ARRAY_BONES] = B; arr[Mesh.ARRAY_WEIGHTS] = W; arr[Mesh.ARRAY_INDEX] = I
-	return arr
+	return [arr, parti]
+## livello i della mesh unita = per ogni pezzo il suo livello i (o l'ultimo che ha)
+static func _livelli_uniti(parti: Array) -> Array:
+	var LV: Array = []
+	var nl := 0
+	for q in parti: nl = maxi(nl, (q[2] as Array).size())
+	for i in nl:
+		var ix := PackedInt32Array(); var bordo := 0.0
+		for q in parti:
+			var L: Array = q[2]
+			if L.is_empty(): ix.append_array(q[1]); continue
+			var l: Array = L[mini(i, L.size() - 1)]
+			bordo = maxf(bordo, l[0])  # anche chi è già all'ultimo livello: così il bordo cresce sempre col livello
+			var o: int = q[0]; var d: PackedInt32Array = (l[1] as PackedInt32Array).duplicate()
+			if o: for k in d.size(): d[k] += o
+			ix.append_array(d)
+		LV.append([bordo + i * 1e-6, ix])
+	return LV
+## livelli di dettaglio di un pezzo, fatti all'importazione: [[bordo, indici]...] (letti una volta)
+static var _liv_pezzi := {}
+static func _livelli(me: Mesh, si: int) -> Array:
+	var k := me.get_instance_id() * 8 + si
+	if not _liv_pezzi.has(k):
+		var s: Dictionary = RenderingServer.mesh_get_surface(me.get_rid(), si); var o: Array = []
+		var u16: bool = int(s.get("vertex_count", 0)) <= 65535
+		for l in s.get("lods", []):
+			var b: PackedByteArray = l.index_data
+			var ix := b.to_int32_array() if not u16 else PackedInt32Array()
+			if u16:
+				ix.resize(b.size() / 2)
+				for j in ix.size(): ix[j] = b.decode_u16(j * 2)
+			o.append([float(l.edge_length), ix])
+		_liv_pezzi[k] = o
+	return _liv_pezzi[k]
 ## gli array di un pezzo si leggono una volta sola (poi restano in memoria)
 static var _arr_pezzi := {}
 static func _arrays(me: Mesh, si: int) -> Array:
@@ -316,9 +340,7 @@ var _lontano := false
 func lontano(on: bool) -> void:
 	if not at or on == _lontano: return
 	_lontano = on
-	if unito:
-		if on and _lontane.has(_chiave): unito.mesh = _lontane[_chiave]
-		elif not on and _unite.has(_chiave): unito.mesh = _unite[_chiave]
+	if unito and _unite.has(_chiave): unito.mesh = _unite[_chiave][1 if on else 0]
 	if mat: mat.next_pass = null if on or not con_contorno else contorno_mat()
 	at.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if on else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 var _acc := 0.0
