@@ -165,8 +165,12 @@ func _unisci(vis: Array) -> void:
 	if not unito:
 		unito = MeshInstance3D.new(); unito.name = "unito"; radice.find_child("Skeleton3D", true, false).add_child(unito)
 		unito.skeleton = NodePath(".."); unito.skin = _skin[corpo]; unito.material_override = mat
+		unito.lod_bias = dettaglio
 	unito.mesh = null if mm.is_empty() else (mm[1] if _lontano else mm[0])
 var _chiave := ""
+## G0.12: in gioco il livello di dettaglio scende prima (nel bar Taras 9 personaggi facevano 167 mila triangoli); 1 = come Godot
+## (anteprima della creazione e vetrina)
+var dettaglio := 0.4
 const LONTANO_TRI := 3000  # G0.12: sotto, maniche e pancia si bucano
 static var _lavori := {}  # chiave -> lavoro nel WorkerThreadPool
 ## nel thread principale, a lavoro finito: la mesh coi livelli va a chi ha quella combinazione

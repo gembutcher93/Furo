@@ -1009,7 +1009,9 @@ func render() -> void:
 	_pt("r_alberi")
 	var xg: Ctx = dyn[Z_GIOCATORE]
 	if not player.in_car and not p_under: draw_ped(xg, player, true)
+	_pt("r_giocatore")
 	story_draw_top(xg)
+	_pt("r_storia")
 	if not d3: draw_labels(dyn[Z_ETICHETTE])
 	_pt("r_sopra")
 	for zz in dyn: (dyn[zz] as Ctx).flush()

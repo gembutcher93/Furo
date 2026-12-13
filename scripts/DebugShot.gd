@@ -109,6 +109,7 @@ func _process(dt: float) -> void:
 			if G.c3d.gem and G.c3d.gem.visible:
 				var vp := G.c3d.get_viewport(); var sp: Vector2 = vp.get_camera_3d().unproject_position(G.c3d.gem.global_position); var vs := vp.get_visible_rect().size
 				print("DebugShot: giocatore 3D sullo schermo a %.0f%% · %.0f%% (centro 50 · 50)" % [sp.x / vs.x * 100, sp.y / vs.y * 100])
+			print("DebugShot: auto %d (fuori vista %d, traffico %d) · pedoni %d (fuori vista %d)" % [G.cars.size(), G.cars.filter(func(c): return G.lontano(c)).size(), G.cars.filter(func(c): return c.ai == "traffic").size(), G.peds.size(), G.peds.filter(func(c): return G.lontano(c)).size()])
 			print("DebugShot: personaggi 3D %d · passanti %d (pedoni nel gioco %d) · altri: %s" % [G.c3d.n_pers, G.c3d.passanti.size(), G.peds.size(), ", ".join(G.c3d.fissi.map(func(f): return f.nome if f.nome != "" else "senza nome"))])
 		for k in G.pp: print("  %s %.2f ms" % [k, G.pp[k] / 1000.0 / n])
 		get_tree().quit()
@@ -117,6 +118,8 @@ func _prepara() -> void:
 	G.debug_prepara(_args)
 	if _args.has("citta3d"): G.citta3d = int(_args.citta3d)  # 1 giorno, 2 tramonto (non si salva)
 	if _args.has("qualita"): G.LS["furo_qualita3d"] = int(_args.qualita)  # 0 bassa, 1 media, 2 alta (G0.11)
+	if _args.has("prova"):  # G0.12: Prova prestazioni (con --wait=4000 o più: dura 60 s) e pannello di debug acceso
+		var hud = get_tree().root.get_node("Main/HUD/Hud"); hud.dbg_on = true; hud.prova_prestazioni().avvia()
 	if _args.has("impost"): get_tree().root.get_node("Main/HUD/Hud").impost_open = true
 	if _args.has("missione"): _missione(_args.missione)
 	if _args.has("scorri"): get_tree().root.get_node("Main/HUD/Hud").scroll["creatore"] = float(_args.scorri)  # scheda della creazione scorsa in fondo

@@ -31,6 +31,6 @@ func _process(_dt: float) -> void:
 	var k := P3D.chiave_look(L)
 	if not p:
 		if G.c3d: G.c3d.pronti_personaggi()
-		p = P3D.new(); add_child(p)
+		p = P3D.new(); p.dettaglio = 1.0; add_child(p)
 	if k != _k: _k = k; p.imposta(P3D.da_creatore(L, G.SKINS, G.HAIRCOLS, G.CLOTHES, G.PANTS))
 	p.rotation.y = giro

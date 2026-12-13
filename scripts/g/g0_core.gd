@@ -1492,14 +1492,28 @@ func update(dt: float) -> void:
 		player.x = c.x; player.y = c.y; player.a = c.a; player.lv = c.lv; player.br = c.br
 	else: step_foot(dt)
 	var _t0 := Time.get_ticks_usec()
+	# G0.12: auto e pedoni fuori dalla vista (con 250 px di margine) si aggiornano a fotogrammi alterni col passo doppio:
+	# metà del lavoro (sul telefono la logica pesava più del disegno); vicino al giocatore tutto resta come la web app
+	var turno := Engine.get_process_frames() % 2; var kk := 0
 	for c in cars:
+		kk += 1
 		if c == player.in_car: continue
-		var inp: Dictionary = ai_traffic(c) if c.ai == "traffic" else (ai_police(c, dt) if c.ai == "police" else (ai_goon(c, dt) if c.ai == "goon" else {throttle = 0.0, steer = 0.0, hand = true}))
-		step_car(c, inp, dt)
+		var d2 := dt
+		if lontano(c):
+			if kk % 2 == turno: continue
+			d2 = dt * 2
+		var inp: Dictionary = ai_traffic(c) if c.ai == "traffic" else (ai_police(c, d2) if c.ai == "police" else (ai_goon(c, d2) if c.ai == "goon" else {throttle = 0.0, steer = 0.0, hand = true}))
+		step_car(c, inp, d2)
 	var _t1 := Time.get_ticks_usec()
 	collisions()
 	var _t2 := Time.get_ticks_usec()
-	for p in peds: update_ped(p, dt); upd_lv(p)
+	kk = 0
+	for p in peds:
+		kk += 1
+		if lontano(p):
+			if kk % 2 == turno: continue
+			update_ped(p, dt * 2); upd_lv(p)
+		else: update_ped(p, dt); upd_lv(p)
 	var _t3 := Time.get_ticks_usec()
 	update_animals(dt)
 	var _t4 := Time.get_ticks_usec()

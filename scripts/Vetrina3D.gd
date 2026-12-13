@@ -118,7 +118,7 @@ func _cam() -> void:
 	if args.has("fov"): cam.fov = float(args.fov)
 
 func _pers(R: Dictionary, pos: Vector3, ang: float, cont: bool) -> Node3D:
-	var p: Node3D = P3D.new(); mondo.add_child(p); p.imposta(R); p.contorno(cont); p.position = pos; p.rotation.y = ang; gente.append(p)
+	var p: Node3D = P3D.new(); p.dettaglio = 1.0; mondo.add_child(p); p.imposta(R); p.contorno(cont); p.position = pos; p.rotation.y = ang; gente.append(p)
 	if args.has("senza-pelle"):  # prova: solo i vestiti (con --senza-unire); --senza-pelle=a,b lascia quei pezzi di pelle
 		var tieni: Array = Array(str(args["senza-pelle"]).split(","))
 		for n in p._mesh:

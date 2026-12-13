@@ -197,8 +197,31 @@ func _scritte3d() -> void:
 				var f := "800 13px Rubik" if e.tipo == "nome" else "800 12px Rubik"
 				x.font(f); x.line_width = 4; x.stroke_style = "rgba(0,0,0,.8)"; x.stroke_text(e.t, p.x, p.y)
 				t(e.t, p.x, p.y, f, e.col if e.col != "" else "#fff", 1, 1)
+## il rapporto dell'ultima prova, in alto a destra
+func _rapporto(pv: Node) -> void:
+	var righe: PackedStringArray = pv.rapporto.split("\n")
+	var w := minf(W - 20, 560.0); var lh := 11.0; var h := minf(H - 20, righe.size() * lh + 12)
+	var r := Rect2(W - w - 10 - ins.z, 10 + ins.y, w, h)
+	rr(r, 8, "rgba(0,0,0,.82)")
+	for k in righe.size():
+		var y := r.position.y + 8 + k * lh
+		if y > r.end.y - 4: break
+		t(righe[k], r.position.x + 8, y + 4, "500 9px Rubik", "#e8e8e8", 0, 1)
 ## tasti del pannello di debug (dal basso verso l'alto, sopra il pannello)
+var prova: Node  # G0.12: Prova prestazioni (scripts/ProvaPrestazioni.gd)
+func prova_prestazioni() -> Node:
+	if not prova: prova = preload("res://scripts/ProvaPrestazioni.gd").new(); add_child(prova)
+	return prova
 func _debug_tasti(p: Vector2) -> void:
+	var pv := prova_prestazioni()
+	if pv.attiva:
+		t("Prova prestazioni: tappa %d di %d · %s" % [pv.i + 1, pv.TAPPE.size(), pv.TAPPE[mini(pv.i, pv.TAPPE.size() - 1)].n], p.x, p.y - 14, "700 12px Rubik", "#7be38f", 0, 1); return
+	if pv.rapporto != "": _rapporto(pv)
+	var L0 := [["Prova prestazioni (60 s)", func(_q) -> void: pv.avvia()]]
+	if pv.rapporto != "": L0.append(["Condividi rapporto", func(_q) -> void: pv.condividi()])
+	for i in L0.size():
+		var r := Rect2(p.x + 240, p.y - (i + 1) * 30, 200, 26)
+		rr(r, 8, "rgba(0,0,0,.7)", SUN); t(L0[i][0], r.get_center().x, r.get_center().y, "700 11px Rubik", SUN, 1, 1); hit(r, L0[i][1])
 	if not G.c3d: return
 	var L := [["Manichino 3D: " + ("sì" if G.c3d.dbg_manichino else "no"), func(_q) -> void: G.c3d.dbg_manichino = not G.c3d.dbg_manichino],
 		["GemButcher a caso", func(_q) -> void: G.c3d.gem_casuale()], ["GemButcher vero", func(_q) -> void: G.c3d.gem_vero()],

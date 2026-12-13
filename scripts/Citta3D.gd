@@ -18,9 +18,10 @@ const MAX_BLOCCHI := 16  # con la qualità alta (G0.11: max_blocchi segue la qua
 ## scala = risoluzione del 3D; ombre e loro distanza (in multipli della distanza della camera) e atlante; aa; blocchi tenuti;
 ## suolo = risoluzione del disegno 2D sotto il 3D; ogg = metri oltre i quali le cose piccole non si disegnano; lontano = nebbia e fondo
 const QUALITA := [
-	{scala = .65, ombre = false, ombra_d = 0.0, atlante = 1024, aa = 0, blocchi = 9, suolo = .6, ogg = 150.0, lontano = 3.6},
-	{scala = .85, ombre = true, ombra_d = 1.7, atlante = 2048, aa = 0, blocchi = 12, suolo = .75, ogg = 200.0, lontano = 4.2},
-	{scala = 1.0, ombre = true, ombra_d = 2.6, atlante = 4096, aa = 2, blocchi = 16, suolo = .85, ogg = 260.0, lontano = 5.0}]
+	{scala = .65, ombre = false, ombra_d = 0.0, atlante = 1024, aa = 0, blocchi = 9, suolo = .6, ogg = 150.0, lontano = 3.6, ombre_alberi = false},
+	{scala = .78, ombre = true, ombra_d = 1.7, atlante = 2048, aa = 0, blocchi = 12, suolo = .75, ogg = 200.0, lontano = 4.2, ombre_alberi = false},
+	{scala = 1.0, ombre = true, ombra_d = 2.6, atlante = 4096, aa = 2, blocchi = 16, suolo = .85, ogg = 260.0, lontano = 5.0, ombre_alberi = true}]
+## G0.12: media al 78% (prima 85%) e senza le ombre degli alberi (sono quasi tutti i triangoli, e le ombre li disegnano due volte)
 var qualita := -1
 var Q: Dictionary = QUALITA[1]
 func _qualita() -> void:
@@ -36,6 +37,8 @@ func _qualita() -> void:
 	for b in blocchi.values():
 		for mi in (b.n as Node).get_children():
 			if mi is MultiMeshInstance3D and mi.visibility_range_end > 0: mi.visibility_range_end = Q.ogg
+			if mi is MultiMeshInstance3D and mi.multimesh.mesh == mesh_ogg.get("albero"):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Q.ombre_alberi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 ## triangoli per tipo (pannello di debug, DebugShot): quelli della geometria in scena, senza contare le ombre
 func triangoli() -> Dictionary:
 	var t := {palazzi = 0, tetti = 0, suolo = 0, oggetti = 0, personaggi = 0, auto = 0}
@@ -76,7 +79,24 @@ var M := {}  # materiali: suolo, facciata, tetto, colore
 var q0 := 0.0
 var attiva := false
 var sera := false
-var blocchi := {}   # chiave -> {n: Node3D, t: ultimo fotogramma in cui serviva}
+var blocchi := {}   # chiave -> {n: Node3D, t: ultimo fotogramma in cui serviva, buco: coi puntini}
+var PIENI := {}  # materiale coi puntini -> lo stesso senza (G0.12)
+## G0.12: i puntini servono solo nei blocchi vicini al giocatore (tra lui e la camera); gli altri usano i materiali pieni
+func _pieni() -> void:
+	var o = G.player.in_car if G.player.in_car else G.player
+	for k in blocchi:
+		var bx: int = k % 100000; var by: int = k / 100000
+		var r := Rect2(bx * BLK, by * BLK, BLK, BLK).grow(80 * G.PXM)
+		var buco := r.has_point(Vector2(o.x, o.y))
+		if blocchi[k].get("buco", true) == buco: continue
+		blocchi[k].buco = buco
+		for c in (blocchi[k].n as Node).get_children():
+			if c is MeshInstance3D and (c as MeshInstance3D).mesh:
+				var m: Material = (c as MeshInstance3D).mesh.surface_get_material(0)
+				if PIENI.has(m): c.material_override = null if buco else PIENI[m]
+			elif c is MultiMeshInstance3D and (c.has_meta("m") or PIENI.has(c.material_override)):
+				if not c.has_meta("m"): c.set_meta("m", c.material_override)
+				c.material_override = c.get_meta("m") if buco else PIENI[c.get_meta("m")]
 var compiti := {}   # chiave -> id del compito
 var fatti: Array = []
 var mutex := Mutex.new()
@@ -141,6 +161,11 @@ func _ready() -> void:
 	M.colore = ShaderMaterial.new(); M.colore.shader = load("res://shaders/c3d_colore.gdshader")
 	M.lucido = ShaderMaterial.new(); M.lucido.shader = M.colore.shader; M.lucido.set_shader_parameter("lucido", 1.0)
 	M.sud = ShaderMaterial.new(); M.sud.shader = M.colore.shader; M.sud.set_shader_parameter("opaco", 0.3)  # muro verso la camera negli interni
+	# G0.12: le stesse senza i puntini (niente discard): sulle GPU dei telefoni (Adreno) un discard nello shader spegne il test
+	# di profondità anticipato per tutto quello che lo usa. I blocchi lontani dal giocatore usano queste (_pieni)
+	for k in ["facciata", "tetto", "colore"]:
+		var sh := Shader.new(); sh.code = (M[k].shader as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define PIENO")
+		var m := ShaderMaterial.new(); m.shader = sh; PIENI[M[k]] = m
 	vignetta = MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(1, 1); vignetta.mesh = qm
 	var mv := ShaderMaterial.new(); mv.shader = load("res://shaders/c3d_vignetta.gdshader"); vignetta.material_override = mv
 	vignetta.extra_cull_margin = 16384.0; vignetta.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -197,6 +222,7 @@ func _lavora(dt: float) -> void:
 	_effetti()
 	if not in_int:
 		_blocchi()
+		if Engine.get_process_frames() % 10 == 0: _pieni()
 		_auto()
 		_velivoli()
 		_muovi_manichino(dt)
@@ -359,6 +385,7 @@ func _raccogli() -> void:
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = null if veri.has(nome) else M.colore
 		if veri.has(nome) and veri[nome] != 1.0:
 			for i in tr.size(): mm.set_instance_transform(i, (tr[i][0] as Transform3D).scaled_local(Vector3.ONE * veri[nome]))
+		if nome == "albero" and not Q.ombre_alberi: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if nome != "albero":
 			mi.visibility_range_end = Q.ogg  # LOD: le cose piccole lontane (camera molto alta) si saltano
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # G0.11: niente ombre dagli oggetti piccoli

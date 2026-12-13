@@ -7,7 +7,9 @@ uniform float lucido = 0.0;
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
+#ifndef PIENO
 	if (scarta(wpos, FRAGCOORD.xy)) discard;
+#endif
 	ALBEDO = lin(COLOR.rgb);
 	ROUGHNESS = mix(0.9, 0.3, lucido);
 	SPECULAR = mix(0.25, 0.6, lucido);

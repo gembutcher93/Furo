@@ -299,8 +299,10 @@ func cnt_park2(g: Ctx, R: Rnd, blob: Callable) -> void:
 ## ombrelloni sopra le persone: trasparenti se ci sei sotto
 func osp_draw_top(x: Ctx) -> void:
 	super(x)
-	if INT or CNT_OMBR.is_empty() or Vector2(player.x - CNT.cx, player.y - CNT.cy).length() > 2500: return
+	# G0.12: con la città 3D sono in 3D; in 2D solo quelli che si vedono (prima 1,5 ms a fotogramma anche dalla piazza)
+	if INT or CNT_OMBR.is_empty() or vista3d.has_area() or Vector2(player.x - CNT.cx, player.y - CNT.cy).length() > 2500: return
 	for o in CNT_OMBR:
+		if o.x + o.r < vx0 or o.x - o.r > vx1 or o.y + o.r < vy0 or o.y - o.r > vy1: continue
 		var under: bool = not player.in_car and Vector2(player.x - o.x, player.y - o.y).length() < o.r
 		x.global_alpha = .3 if under else .95
 		x.fill_style = "rgba(0,0,0,.25)"; x.begin_path(); x.arc(o.x + 8, o.y + 12, o.r, 0, TAU); x.fill()

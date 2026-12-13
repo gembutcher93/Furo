@@ -28,7 +28,9 @@ vec3 persiana(float s) {
 	return vec3(0.52, 0.16, 0.12);                  // rosse
 }
 void fragment() {
+#ifndef PIENO
 	if (scarta(wpos, FRAGCOORD.xy)) discard;
+#endif
 	float seed = par.x, piani = par.y;
 	float y = UV.y, bx = floor(UV.x), cx = fract(UV.x) - 0.5;
 	float top = piani * HP;

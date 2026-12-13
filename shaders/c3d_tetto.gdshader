@@ -5,7 +5,9 @@ render_mode cull_back, specular_schlick_ggx;
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
+#ifndef PIENO
 	if (scarta(wpos, FRAGCOORD.xy)) discard;
+#endif
 	float u = UV.x / 0.27, ci = floor(u), fx = fract(u);
 	float v = UV.y / 0.42 + h1(ci) * 0.4, ri = floor(v), fv = fract(v);
 	float aa = clamp(1.4 - fwidth(u) * 1.6, 0.0, 1.0);

@@ -919,7 +919,9 @@ func int_free(x: float, y: float, r: float, for_car := false) -> bool:
 		if not _in(I, px, py): return false
 	return true
 ## gli uffici, la banca, il Comune e le caserme ora si aprono anche loro
-func enterable(p: Dictionary) -> bool: return super(p) or ((p.c == 5 or p.c == 6) and not _re("(?i)commissariato", p.n))
+func enterable(p: Dictionary) -> bool:  # G0.12: il risultato resta nel POI (la RegEx si compilava a ogni fotogramma per ogni locale)
+	if not p.has("_ent"): p._ent = super(p) or ((p.c == 5 or p.c == 6) and not _re("(?i)commissariato", p.n))
+	return p._ent
 ## vita: commessi e camerieri che girano, il barista che asciuga i bicchieri, i clienti che bevono
 func osp_tick(dt: float) -> void:
 	super(dt); _prefetch_tick(dt)

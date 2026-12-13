@@ -231,7 +231,7 @@ func near_door():
 	if INT or player.in_car: return null
 	if Vector2(player.x - STUDIO.x, player.y - STUDIO.y).length() < 34: return {kind = "studio"}
 	for p in POIS:
-		if not enterable(p) or absf(p.x - player.x) > 500 or absf(p.y - player.y) > 500: continue
+		if absf(p.x - player.x) > 500 or absf(p.y - player.y) > 500 or not enterable(p): continue  # G0.12: la distanza prima (enterable costava)
 		var d = door_of(p)
 		if d and Vector2(player.x - d.x, player.y - d.y).length() < 30: return {kind = "poi", p = p}
 	return null
@@ -245,16 +245,20 @@ func draw_doors(x: Ctx) -> void:
 	if cam_z < 0.35: return
 	x.text_align = 1; x.text_baseline = 1
 	for p in POIS:
-		if not enterable(p) or absf(p.x - cam_x) > 1400 or absf(p.y - cam_y) > 1400: continue
+		if absf(p.x - cam_x) > 1400 or absf(p.y - cam_y) > 1400 or not enterable(p): continue
 		var d = door_of(p)
-		if not d or not vis(d): continue
-		x.save(); x.translate(d.x, d.y); x.rotate(d.a + PI / 2); x.fill_style = "rgba(0,0,0,.35)"; x.fill_rect(-9, -3, 18, 8); x.fill_style = "#4a3424"; x.fill_rect(-8, -4, 16, 7)
-		x.fill_style = DCOL[p.c] if p.c < DCOL.size() else "#555"; x.fill_rect(-11, -9, 22, 5); x.fill_style = "rgba(255,255,255,.55)"
-		var k := -9
-		while k < 10: x.fill_rect(k, -9, 2, 5); k += 4
-		x.restore()
+		if not d: continue
+		# G0.12: la porta si disegna una volta sola (elemento fisso): ridisegnarle tutte a ogni fotogramma costava 2–3 ms
+		if not p.has("door_it"): p.door_it = _fisso(Z_PAV, 2, func(xf: Ctx) -> void: _porta(xf, p, d))
 		if Vector2(d.x - player.x, d.y - player.y).length() < 260:
 			x.font("700 9px Rubik, sans-serif"); x.line_width = 3; x.stroke_style = "rgba(0,0,0,.8)"; x.stroke_text(p.n, d.x, d.y - 16); x.fill_style = "#fff"; x.fill_text(p.n, d.x, d.y - 16)
+
+func _porta(x: Ctx, p: Dictionary, d: Dictionary) -> void:
+	x.save(); x.translate(d.x, d.y); x.rotate(d.a + PI / 2); x.fill_style = "rgba(0,0,0,.35)"; x.fill_rect(-9, -3, 18, 8); x.fill_style = "#4a3424"; x.fill_rect(-8, -4, 16, 7)
+	x.fill_style = DCOL[p.c] if p.c < DCOL.size() else "#555"; x.fill_rect(-11, -9, 22, 5); x.fill_style = "rgba(255,255,255,.55)"
+	var k := -9
+	while k < 10: x.fill_rect(k, -9, 2, 5); k += 4
+	x.restore()
 
 # ------------------------------------------------------------------ servizi dentro i locali
 func near_service():
