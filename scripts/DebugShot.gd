@@ -57,6 +57,7 @@ func _process(dt: float) -> void:
 	_picco()
 	if _frame > 2 + _attesa / 3 and dt > 0.025: _picchi += 1
 	if _args.has("scrivi"): _prova_scrittura()
+	if _args.has("mappa-dita"): _prova_mappa_dita()
 	# --seq=N: un fotogramma ogni N salvato accanto a --shot (nome_000.png…): per vedere il parallasse della città 3D
 	if _args.has("seq") and _frame > (0 if _args.has("seq0") else 2 + _attesa / 3) and _frame % int(_args.seq) == 0:
 		get_viewport().get_texture().get_image().save_png(_args.shot.get_basename() + "_%03d.png" % (_frame / int(_args.seq)))
@@ -189,6 +190,19 @@ func _prepara() -> void:
 	if _args.has("pannello"):  # come 5 tocchi sulla versione
 		var hud = get_tree().root.get_node("Main/HUD/Hud")
 		hud.dbg_on = true; RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+
+## --mappa-dita (con --fai=mappa --touch): due dita che si allargano sulla mappa grande, poi un dito che la sposta (G0.13)
+func _prova_mappa_dita() -> void:
+	var hud = get_tree().root.get_node("Main/HUD/Hud")
+	var k: Transform2D = get_viewport().get_final_transform() * hud.get_global_transform_with_canvas()
+	var c := Vector2(hud.W / 2, hud.H / 2)
+	var tocca := func(i: int, q: Vector2, su: bool) -> void: var t := InputEventScreenTouch.new(); t.index = i; t.position = k * q; t.pressed = su; Input.parse_input_event(t)
+	var trascina := func(i: int, q: Vector2) -> void: var t := InputEventScreenDrag.new(); t.index = i; t.position = k * q; Input.parse_input_event(t)
+	if _frame == 30: print("MAPPA prima: scala %.4f centro %d,%d" % [G.bv.s, G.bv.cx, G.bv.cy]); tocca.call(0, c - Vector2(30, 0), true); tocca.call(1, c + Vector2(30, 0), true)
+	if _frame > 30 and _frame < 40: var d := 30 + (_frame - 30) * 12; trascina.call(0, c - Vector2(d, 0)); trascina.call(1, c + Vector2(d, 0))
+	if _frame == 40: tocca.call(0, c, false); tocca.call(1, c, false); print("MAPPA dopo le due dita: scala %.4f" % G.bv.s); tocca.call(0, c, true)
+	if _frame > 40 and _frame < 46: trascina.call(0, c + Vector2((_frame - 40) * 20, 0))
+	if _frame == 46: tocca.call(0, c + Vector2(100, 0), false); print("MAPPA dopo il dito: centro %d,%d" % [G.bv.cx, G.bv.cy])
 
 ## --fai=creatore --scrivi=Nome: tocca il campo del nome come un dito, scrive con la tastiera e controlla che il fuoco resti
 func _prova_scrittura() -> void:
