@@ -428,7 +428,7 @@ class Arr:
 	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, col: Color, ua := Vector2.ZERO, ub := Vector2.ZERO, uc := Vector2.ZERO, ud := Vector2.ZERO, u2 := Vector2.ZERO) -> void:
 		tri(a, b, c, n, col, ua, ub, uc, u2); tri(a, c, d, n, col, ua, uc, ud, u2)
 	## scatola orientata: centro della base, mezze misure, angolo
-	func scatola(c: Vector3, hx: float, hz: float, h: float, ang: float, col: Color) -> void:
+	func scatola(c: Vector3, hx: float, hz: float, h: float, ang: float, col: Color, scuro := 0.08) -> void:
 		var u := Vector3(cos(ang), 0, sin(ang)); var w := Vector3(-sin(ang), 0, cos(ang))
 		var P := func(sx: float, sz: float, y: float) -> Vector3: return c + u * sx * hx + w * sz * hz + Vector3(0, y, 0)
 		var top := [P.call(-1, -1, h), P.call(1, -1, h), P.call(1, 1, h), P.call(-1, 1, h)]
@@ -437,7 +437,7 @@ class Arr:
 		for i in 4:
 			var j := (i + 1) % 4
 			var n: Vector3 = ((bot[i] + bot[j]) / 2 - c); n.y = 0; n = n.normalized()
-			quad(bot[i], bot[j], top[j], top[i], n, col.darkened(0.08))
+			quad(bot[i], bot[j], top[j], top[i], n, col.darkened(scuro))
 	func arrays() -> Array:
 		var a := []; a.resize(Mesh.ARRAY_MAX)
 		if V.is_empty(): return []
@@ -466,6 +466,7 @@ func _calcola_blocco(k: int) -> void:
 	_cantaro(bx, by, piatti, d.ogg)
 	_sseb(bx, by, piatti)
 	d.pezzi = _editor3d(bx, by, piatti, d.ogg)
+	_scale3d(bx, by, piatti)
 	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays()
 	mutex.lock(); fatti.append(d); mutex.unlock()
 
@@ -839,22 +840,53 @@ func _editor3d(bx: int, by: int, piatti: Arr, ogg: Dictionary) -> Array:
 		elif cosa == "pezzo" and G.PEZZI.has(c.get("pezzo", "")):
 			# i kit sono in metri con l'asse lungo su X e Y in alto (come i modelli veri): l'angolo del 2D gira intorno a Y
 			pezzi.append([G.PEZZI[c.pezzo].file, t])
-	for c in G.CORR:  # scale nuove con i gradini (strada classe steps): le quote alle due estremità dalla città 3D
-		if c.get("tipo") != "strada" or c.get("classe") != "steps" or not c.get("gradini") or c.get("elimina", false): continue
-		var P: Array = c.get("punti", [])
-		if P.size() < 2: continue
-		var A := Vector2(P[0][0], P[0][1]) * M; var B := Vector2(P[P.size() - 1][0], P[P.size() - 1][1]) * M
-		if dentro.call((A.x + B.x) / 2, (A.y + B.y) / 2): _scala(piatti, A, B, float(c.get("larghezza", 2.5)), int(c.gradini))
 	return pezzi
-## scala da A a B (px): n gradini, larghezza in metri, alzate dalla quota delle due estremità; sotto pieno fino al più basso
-func _scala(a: Arr, A: Vector2, B: Vector2, larg: float, n: int) -> void:
-	n = clampi(n, 2, 80)
-	var ha := _alt(A.x, A.y); var hb := _alt(B.x, B.y); var ang := atan2(B.y - A.y, B.x - A.x); var L := A.distance_to(B) / G.PXM
-	var lo := minf(ha, hb) - 0.3
-	for k in n:
-		var t := (k + 0.5) / n; var p := A.lerp(B, t); var h := lerpf(ha, hb, (k + 1.0) / n if hb > ha else float(k) / n)
-		var c := Vector3(p.x / G.PXM - O.x, lo, p.y / G.PXM - O.y)
-		a.scatola(c, L / n / 2 + 0.01, larg / 2, h - lo, ang, Color("#b9b2a4") if k % 2 == 0 else Color("#aaa395"))
+
+## G0.13: scale vere (profili in go_scale.gd): un blocco per gradino, dal terreno (o dal gradino sotto) fino alla pedata, e un
+## muretto ai lati dove la scala sta più di 60 cm sopra il terreno di fianco
+const PIETRA := Color("#b9b2a4")
+func _scale3d(bx: int, by: int, a: Arr) -> void:
+	for S in G.SCALE:
+		if floori(S.cx / BLK) != bx or floori(S.cy / BLK) != by: continue
+		var P: Array = S.P; var w: float = maxf(1.2, S.w)
+		for i in range(1, P.size()):
+			var A: Vector2 = P[i - 1]; var B: Vector2 = P[i]; var Lm: float = S.cum[i] - S.cum[i - 1]
+			if Lm < 0.05: continue
+			var d := (B - A) / (Lm * G.PXM); var ang := atan2(d.y, d.x); var nrm := Vector2(-d.y, d.x)
+			var s0: float = S.cum[i - 1]; var t := 0.0
+			var lati := [[], []]
+			while t < Lm - 0.001:
+				var ped: Array = G.scala_pedata(S, s0 + t + 0.001)
+				var t2 := clampf(float(ped[1]) - s0, t + 0.02, Lm)
+				var hs: float = G.scala_h(S, s0 + t + 0.001)
+				var mid := A + d * ((t + t2) / 2) * G.PXM
+				var h: float = hs - q0
+				var lo := minf(_alt(mid.x, mid.y), h) - 0.5
+				var col := PIETRA.lerp(Color("#a49c8c"), G.h2(roundi(hs * 10), 7) * 0.5)  # pedate chiare, alzate scure
+				a.scatola(Vector3(mid.x / G.PXM - O.x, lo, mid.y / G.PXM - O.y), (t2 - t) / 2 + 0.005, w / 2, h - lo, ang, col, 0.38)
+				for k in 2:  # muretti: punti lungo i lati, poi un muro continuo con la cima in pendenza
+					var lato := -1.0 if k == 0 else 1.0
+					var q: Vector2 = mid + nrm * lato * (w / 2 + 0.6) * G.PXM
+					var c: Vector2 = mid + nrm * lato * (w / 2 + 0.12) * G.PXM
+					lati[k].append([c, h + 0.85, lo, h - _alt(q.x, q.y) > 0.6, nrm * lato])
+				t = t2
+			for L in lati: _parapetto(a, L)
+
+## muro continuo da una lista di punti [centro px, cima, fondo, serve, normale]: solo dove serve, cima che segue i gradini
+func _parapetto(a: Arr, L: Array) -> void:
+	var col := Color("#a59d8c")
+	for j in range(1, L.size()):
+		var p0: Array = L[j - 1]; var p1: Array = L[j]
+		if not (p0[3] or p1[3]): continue
+		var n: Vector2 = p1[4]; var off := Vector3(n.x, 0, n.y) * 0.12
+		var b0 := Vector3(p0[0].x / G.PXM - O.x, 0, p0[0].y / G.PXM - O.y); var b1 := Vector3(p1[0].x / G.PXM - O.x, 0, p1[0].y / G.PXM - O.y)
+		var lo := minf(p0[2], p1[2])
+		var t0 := b0 + Vector3(0, p0[1], 0); var t1 := b1 + Vector3(0, p1[1], 0)
+		var f0 := b0 + Vector3(0, lo, 0); var f1 := b1 + Vector3(0, lo, 0)
+		var on := Vector3(n.x, 0, n.y)
+		a.quad(f0 + off, f1 + off, t1 + off, t0 + off, on, col.darkened(0.1))       # fuori
+		a.quad(f1 - off, f0 - off, t0 - off, t1 - off, -on, col.darkened(0.05))     # dentro
+		a.quad(t0 + off, t1 + off, t1 - off, t0 - off, Vector3.UP, col.lightened(0.08))  # cima
 
 # ------------------------------------------------------------------ G0.11: parco del Cantaro e piazza San Sebastiano (dati di ge_cantaro e gm_sansebastiano)
 func _muretto(a: Arr, x0: float, y0: float, x1: float, y1: float, larg: float, alt: float, col: Color) -> void:
@@ -1385,7 +1417,7 @@ func da_schermo(s: Vector2, dim: Vector2) -> Vector2:
 		y = _alt((p.x + O.x) * G.PXM, (p.z + O.y) * G.PXM)
 	return Vector2((p.x + O.x) * G.PXM, (p.z + O.y) * G.PXM)
 func _pp(xpx: float, ypx: float, su := 0.0) -> Vector3:
-	return Vector3(xpx / G.PXM, Y_INT + su, ypx / G.PXM) if in_int else _p3(xpx, ypx, su)
+	return Vector3(xpx / G.PXM, Y_INT + su, ypx / G.PXM) if in_int else _p3(xpx, ypx, su + G.scala_su(xpx, ypx))  # G0.13: sui gradini
 
 func _stanza() -> void:
 	var I = G.INT
