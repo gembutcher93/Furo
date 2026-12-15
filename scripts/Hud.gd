@@ -354,7 +354,8 @@ func _big_input(pos: Vector2, premuto: bool, rilascio: bool, trascina: bool, idx
 	if premuto:
 		for i in range(hits.size() - 1, -1, -1):
 			var h: Array = hits[i]
-			if h.size() == 2 and (h[0] as Rect2).has_point(pos): h[1].call(pos); return
+			# G0.13: il riquadro che copre tutto lo schermo (ferma i tocchi verso il gioco) non conta: lì si sposta e si zooma la mappa
+			if h.size() == 2 and (h[0] as Rect2).size.x < W - 1 and (h[0] as Rect2).has_point(pos): h[1].call(pos); return
 		big_ptr[idx] = pos; _moved = 0; big_last = null
 	elif trascina and big_ptr.has(idx):
 		var old: Vector2 = big_ptr[idx]; big_ptr[idx] = pos
