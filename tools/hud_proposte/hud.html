@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: Bungee; src: url(Bungee.ttf); }
+@font-face { font-family: Rubik; src: url(Rubik.ttf); font-weight: 300 900; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --ocra: #f1b75b; --ocra2: #f3d078; --notte: #141319; --marrone: #7f684f; --mattone: #b5432c; --ape: #8fb3c9; --crema: #efe2c4; --oliva: #7d9a4b; }
+body { font-family: Rubik, sans-serif; overflow: hidden; }
+#s { position: relative; background-size: cover; overflow: hidden; }
+.a { position: absolute; }
+svg { display: block; }
+.dim::after { content: ""; position: absolute; inset: 0; background: rgba(10,8,12,.55); }
+
+/* ------------------------------------------------ A: Stemma */
+.A .pan { background: linear-gradient(#1d1a22ee, #121016ee); border: 2px solid var(--ocra); border-radius: 12px; box-shadow: 0 0 0 1px #000, inset 0 0 0 2px #00000066, 0 4px 10px #0008; color: var(--crema); }
+.A .tit { font-family: Bungee; color: var(--ocra); text-shadow: 0 2px 0 #000, 0 0 1px #000; letter-spacing: .5px; }
+.A .stelle { color: var(--ocra); font-size: 15px; letter-spacing: 2px; text-shadow: 0 1px 0 #000; }
+.A .stelle i { color: #4a4250; font-style: normal; }
+.A .vita { height: 8px; border-radius: 4px; background: #2a2530; border: 1px solid #000; overflow: hidden; }
+.A .vita b { display: block; height: 100%; width: 78%; background: linear-gradient(90deg, var(--mattone), var(--ocra)); }
+.A .soldi { font-family: Bungee; color: var(--ocra2); font-size: 15px; text-shadow: 0 2px 0 #000; }
+.A .mini { border: 2px solid var(--ocra); border-radius: 50%; box-shadow: 0 0 0 2px #000, 0 0 0 5px #1a171f, 0 0 0 6px var(--marrone); overflow: hidden; }
+.A .ic { width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(#2a2530, #141319); border: 2px solid var(--ocra); box-shadow: 0 0 0 1.5px #000, 0 3px 6px #0009; display: grid; place-items: center; }
+.A .bt { border-radius: 50%; display: grid; place-items: center; font-family: Bungee; font-size: 11px; color: var(--crema); text-shadow: 0 1.5px 0 #000; border: 3px solid var(--ocra); box-shadow: 0 0 0 2px #000, inset 0 -6px 0 #0005, 0 5px 10px #000a; }
+.A .obj { padding: 7px 14px 7px 12px; display: flex; gap: 10px; align-items: center; }
+.A .obj .k { font-family: Bungee; font-size: 9px; color: var(--notte); background: var(--ocra); border-radius: 4px; padding: 2px 6px; }
+.A .obj .t { font-weight: 700; font-size: 12.5px; white-space: nowrap; }
+.A .vers { color: #f1b75b99; font: 700 10px Rubik; }
+.A .menu { padding: 18px 20px; }
+.A .menu .tit { font-size: 30px; }
+.A .menu .sub { font: 500 11px Rubik; color: #cdbf9f; margin: 2px 0 12px; letter-spacing: 1px; }
+.A .vb { height: 40px; margin-bottom: 8px; border-radius: 10px; display: flex; align-items: center; gap: 12px; padding: 0 14px; font: 800 15px Rubik; color: var(--crema); background: #221e27; border: 1.5px solid #5b4b39; }
+.A .vb.on { background: linear-gradient(var(--ocra2), var(--ocra)); color: #1a1408; border: 2px solid #000; box-shadow: 0 3px 0 #000; }
+.A .vb .n { margin-left: auto; font-size: 11px; color: var(--ocra); }
+
+/* ------------------------------------------------ B: Cartolina */
+.B .pan { background: var(--crema); border: 2.5px solid #2b1d12; border-radius: 14px; box-shadow: 3px 4px 0 #2b1d12cc; color: #2b1d12; }
+.B .tit { font-family: Bungee; color: var(--mattone); }
+.B .stelle { color: var(--mattone); font-size: 15px; letter-spacing: 2px; }
+.B .stelle i { color: #c9b998; font-style: normal; }
+.B .vita { height: 9px; border-radius: 5px; background: #d6c6a2; border: 1.5px solid #2b1d12; overflow: hidden; }
+.B .vita b { display: block; height: 100%; width: 78%; background: repeating-linear-gradient(90deg, var(--mattone) 0 8px, #c55a40 8px 10px); }
+.B .soldi { font-family: Bungee; color: #3e6b2c; font-size: 15px; }
+.B .mini { border: 2.5px solid #2b1d12; border-radius: 14px; box-shadow: 3px 4px 0 #2b1d12cc; overflow: hidden; outline: 4px solid var(--crema); outline-offset: -6px; }
+.B .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--crema); border: 2.5px solid #2b1d12; box-shadow: 2px 3px 0 #2b1d12cc; display: grid; place-items: center; }
+.B .bt { border-radius: 50%; display: grid; place-items: center; font-family: Bungee; font-size: 11px; color: #fff8e6; text-shadow: 0 1.5px 0 #2b1d12; border: 3px solid #2b1d12; box-shadow: 3px 4px 0 #2b1d12cc, inset 0 4px 0 #ffffff40; }
+.B .obj { padding: 0; display: flex; align-items: stretch; overflow: hidden; }
+.B .obj .k { font-family: Bungee; font-size: 9px; color: #fff8e6; background: var(--mattone); padding: 8px 8px; display: grid; place-items: center; border-right: 2px solid #2b1d12; }
+.B .obj .t { font-weight: 700; font-size: 12.5px; padding: 7px 12px; white-space: nowrap; }
+.B .vers { color: #2b1d1299; font: 700 10px Rubik; }
+.B .menu { padding: 0 0 14px; overflow: hidden; }
+.B .menu .testa { background: var(--mattone); border-bottom: 2.5px solid #2b1d12; padding: 12px 20px 10px; margin-bottom: 12px; }
+.B .menu .tit { font-size: 28px; color: #fff3d6; text-shadow: 2px 2px 0 #2b1d12; }
+.B .menu .sub { font: 600 11px Rubik; color: #ffe2bf; letter-spacing: 1px; }
+.B .vb { height: 40px; margin: 0 20px 8px; border-radius: 10px; display: flex; align-items: center; gap: 12px; padding: 0 14px; font: 800 15px Rubik; color: #2b1d12; background: #f7eed8; border: 2px solid #2b1d12; box-shadow: 2px 3px 0 #2b1d1299; }
+.B .vb.on { background: var(--ocra); }
+.B .vb .n { margin-left: auto; font-size: 11px; color: var(--mattone); }
+
+/* ------------------------------------------------ C: Vetro scuro */
+.C .pan { background: rgba(20,19,25,.55); backdrop-filter: blur(8px); border: 1px solid #ffffff22; border-radius: 16px; color: #f6f1e4; }
+.C .tit { font-family: Rubik; font-weight: 900; color: #fff; letter-spacing: -.5px; }
+.C .stelle { color: var(--ocra); font-size: 12px; letter-spacing: 1px; }
+.C .stelle i { color: #ffffff30; font-style: normal; }
+.C .vita { height: 4px; border-radius: 2px; background: #ffffff22; overflow: hidden; }
+.C .vita b { display: block; height: 100%; width: 78%; background: var(--ocra); }
+.C .soldi { font: 800 14px Rubik; color: #fff; }
+.C .mini { border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px rgba(20,19,25,.6), 0 0 0 4px #ffffff33; }
+.C .ic { width: 38px; height: 38px; border-radius: 50%; background: rgba(20,19,25,.55); backdrop-filter: blur(8px); border: 1px solid #ffffff22; display: grid; place-items: center; }
+.C .bt { border-radius: 50%; display: grid; place-items: center; font: 800 9px Rubik; letter-spacing: .5px; color: #fff; background: rgba(20,19,25,.5) !important; backdrop-filter: blur(6px); border: 2px solid var(--c); box-shadow: inset 0 0 0 4px rgba(0,0,0,.15); }
+.C .bt span { display: grid; place-items: center; gap: 2px; }
+.C .obj { padding: 6px 14px; display: flex; gap: 8px; align-items: center; border-radius: 999px; }
+.C .obj .k { width: 8px; height: 8px; border-radius: 50%; background: var(--ocra); box-shadow: 0 0 8px var(--ocra); font-size: 0; }
+.C .obj .t { font-weight: 600; font-size: 12px; }
+.C .vers { color: #ffffff55; font: 600 10px Rubik; }
+.C .menu { padding: 20px; }
+.C .menu .tit { font-size: 28px; }
+.C .menu .sub { font: 500 11px Rubik; color: #ffffff88; margin: 0 0 14px; }
+.C .vb { height: 40px; margin-bottom: 6px; border-radius: 12px; display: flex; align-items: center; gap: 12px; padding: 0 14px; font: 600 15px Rubik; color: #f6f1e4; background: #ffffff0d; }
+.C .vb.on { background: var(--ocra); color: #141319; font-weight: 800; }
+.C .vb .n { margin-left: auto; font-size: 11px; color: var(--ocra); }
+</style></head><body>
+<div id="s"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const P = q.get('p'), O = q.get('o'), S = q.get('s');
+const W = O === 'o' ? 915 : 412, H = O === 'o' ? 412 : 915;
+const s = document.getElementById('s');
+s.className = P + (S === 'pausa' ? ' dim' : ''); s.style.width = W + 'px'; s.style.height = H + 'px';
+s.style.backgroundImage = `url(fondo-${O}.png)`;
+const add = (html) => s.insertAdjacentHTML('beforeend', html);
+const ink = P === 'B' ? '#2b1d12' : (P === 'A' ? '#f1b75b' : '#f6f1e4');
+const ico = {
+  zaino: `<svg width=22 height=22 viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"><rect x="5" y="7" width="14" height="14" rx="4"/><path d="M9 7V5a3 3 0 0 1 6 0v2M8 14h8"/></svg>`,
+  tel: `<svg width=22 height=22 viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="2.2"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg>`,
+  pausa: `<svg width=22 height=22 viewBox="0 0 24 24" fill="${ink}"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></svg>`,
+  piu: `<svg width=20 height=20 viewBox="0 0 24 24" stroke="${ink}" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
+  meno: `<svg width=20 height=20 viewBox="0 0 24 24" stroke="${ink}" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg>`,
+  pugno: (c) => `<svg width=22 height=22 viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round"><path d="M6 10V7a1.5 1.5 0 0 1 3 0v3M9 9V6a1.5 1.5 0 0 1 3 0v3M12 9V6.5a1.5 1.5 0 0 1 3 0V10M15 10V8a1.5 1.5 0 0 1 3 0v6a6 6 0 0 1-6 6h-1a5 5 0 0 1-5-5v-5"/></svg>`,
+  auto: (c) => `<svg width=22 height=22 viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round"><path d="M4 15v-3l2-5h12l2 5v3zM4 15v3h3v-3M17 15v3h3v-3M4 12h16"/></svg>`,
+  corri: (c) => `<svg width=22 height=22 viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="4.5" r="2"/><path d="M8 21l3-6 3 3v4M7 12l3-4h4l2 4 3 1M11 8l-1 7"/></svg>`,
+  mano: (c) => `<svg width=22 height=22 viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10V4.5a1.5 1.5 0 0 1 3 0V11M14 10.5V6a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-7 7 6 6 0 0 1-5-3l-2-4a1.5 1.5 0 0 1 2.5-1.5L8 13"/></svg>`,
+};
+const pan = (x, y, w, h, inner, extra = '') => add(`<div class="a pan" style="left:${x}px;top:${y}px;width:${w}px;${h ? 'height:' + h + 'px;' : ''}${extra}">${inner}</div>`);
+const ic = (x, y, k) => add(`<div class="a ic" style="left:${x}px;top:${y}px">${ico[k]}</div>`);
+const colori = { A: { colpisci: '#b5432c', azione: '#7d9a4b', sali: '#5d7f93', corri: '#7f684f' }, B: { colpisci: '#c24d33', azione: '#7f9e45', sali: '#7aa3bb', corri: '#e0a640' }, C: { colpisci: '#ff6b4f', azione: '#9fd36b', sali: '#8fc3e0', corri: '#f1b75b' } }[P];
+const bt = (x, y, d, k, t, ik) => {
+  const c = colori[k];
+  const bg = P === 'A' ? `radial-gradient(circle at 50% 35%, ${c}, ${c}cc 60%, #00000099)` : c;
+  const label = P === 'C' ? `<span>${ico[ik](c)}${t}</span>` : (d > 60 ? t : ico[ik]('#fff8e6'));
+  add(`<div class="a bt" style="left:${x - d / 2}px;top:${y - d / 2}px;width:${d}px;height:${d}px;background:${bg};--c:${c}">${label}</div>`);
+};
+
+if (S === 'gioco') {
+  // stato in alto a sinistra
+  const sw = O === 'o' ? 158 : 150;
+  const stelle = '★★<i>★★★</i>';
+  pan(10, 10, sw, null, `<div style="padding:9px 12px 10px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><div class="stelle">${stelle}</div>${ico.pugno(ink).replace('width=22 height=22', 'width=18 height=18')}</div>
+    <div class="vita" style="margin:7px 0 6px"><b></b></div>
+    <div class="soldi">1.250 €</div></div>`);
+  // obiettivo
+  const ow = O === 'o' ? 300 : 280, ox = O === 'o' ? (W - ow) / 2 : 10, oy = O === 'o' ? 10 : 118;
+  add(`<div class="a pan obj" style="left:${ox}px;top:${oy}px;max-width:${W - 20}px"><div class="k">OBIETTIVO</div><div class="t">Porta le pizze da Supio in via Roma</div></div>`);
+  // minimappa
+  const md = O === 'o' ? 112 : 96, mx = W - md - 12, my = 12;
+  add(`<div class="a mini" style="left:${mx}px;top:${my}px;width:${md}px;height:${md}px;background:url(mini.png) center/cover"></div>`);
+  // icone: sotto la minimappa, in colonna (orizzontale) o in riga (verticale)
+  if (O === 'o') { ic(mx - 52, 14, 'zaino'); ic(mx - 52, 62, 'tel'); ic(mx - 52, 110 - 0, 'pausa'); ic(W - 52, md + 26, 'piu'); ic(W - 52, md + 72, 'meno'); }
+  else { const y0 = md + 66; ic(W - 52, y0, 'pausa'); ic(W - 52, y0 + 46, 'tel'); ic(W - 52, y0 + 92, 'zaino'); ic(W - 52, y0 + 150, 'piu'); ic(W - 52, y0 + 196, 'meno'); }
+  // pulsanti di gioco a ventaglio, in basso a destra
+  const bx = W - 62, by = H - 62;
+  bt(bx, by, 78, 'colpisci', 'COLPISCI', 'pugno');
+  bt(bx - 92, by + 6, 62, 'azione', 'AZIONE', 'mano');
+  bt(bx - 8, by - 92, 62, 'sali', 'SALI', 'auto');
+  bt(bx - 82, by - 70, 50, 'corri', 'CORRI', 'corri');
+  // joystick (fantasma) e versione
+  add(`<div class="a" style="left:${O === 'o' ? 70 : 50}px;top:${H - (O === 'o' ? 150 : 190)}px;width:110px;height:110px;border-radius:50%;border:2px dashed ${P === 'B' ? '#2b1d1255' : '#ffffff30'};"></div>`);
+  add(`<div class="a vers" style="left:12px;bottom:8px">v0.13.0</div>`);
+} else {
+  const mw = O === 'o' ? 380 : 340, voci = ['Riprendi', 'Cellulare', 'Codici', 'Salva partita', 'Comandi', 'Impostazioni', 'Esci al menu'];
+  const nota = { Cellulare: '2 nuove' };
+  let righe = voci.map((v, i) => `<div class="vb ${i ? '' : 'on'}">${v}${nota[v] ? `<span class="n">${nota[v]}</span>` : ''}</div>`).join('');
+  if (O === 'o') righe = `<div style="display:grid;grid-template-columns:1fr 1fr;column-gap:8px">${righe}</div>`;
+  const testa = P === 'B' ? `<div class="testa"><div class="tit">PAUSA</div><div class="sub">FURO · OTHIERI · 0.13.0</div></div>` : `<div class="tit">PAUSA</div><div class="sub">FURO · OTHIERI · 0.13.0</div>`;
+  const w = O === 'o' ? 560 : mw;
+  add(`<div class="a pan menu" style="left:${(W - w) / 2}px;top:${O === 'o' ? 30 : 170}px;width:${w}px;z-index:2">${testa}${P === 'B' ? righe : righe}</div>`);
+}
+</script></body></html>
