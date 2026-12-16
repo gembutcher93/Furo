@@ -24,6 +24,20 @@ const BTN := {
 	"radiooff": [44, 76, 128, "#2a2433", "#f6ead0", 18],
 }
 
+## G0.13: disposizione nuova a ventaglio (diametro, destra, basso), stile e grandezza dal tema dell'HUD
+const BTN_NUOVA := {
+	"car": [66, 26, 112], "hand": [80, 16, 18], "atk": [80, 16, 18], "act": [66, 110, 16],
+	"wpn": [50, 106, 98], "radio": [44, 108, 100], "radiooff": [44, 158, 96],
+}
+var tema := {}
+var SUN := "#f2b632"
+func _misure(nome: String) -> Array:
+	var b: Array = BTN[nome]
+	if int(tema.get("disp", 0)) == 1: b = BTN_NUOVA[nome]
+	var k: float = Tema.DIM[int(tema.get("dim", 1))][1]
+	return [b[0] * k, b[1], b[2]]
+const Tema := preload("res://scripts/Tema.gd")
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	touch = DisplayServer.is_touchscreen_available() or "--touch" in OS.get_cmdline_user_args()
@@ -40,7 +54,7 @@ func _area_sicura() -> void:
 	if not DisplayServer.is_touchscreen_available(): ins = Vector4.ZERO
 
 func _centro(nome: String) -> Vector2:
-	var b: Array = BTN[nome]
+	var b := _misure(nome)
 	var d: float = b[0]
 	return Vector2(size.x - ins.z - b[1] - d / 2, size.y - ins.w - b[2] - d / 2)
 
@@ -57,7 +71,7 @@ func _input(e: InputEvent) -> void:
 		var pos: Vector2 = get_global_transform_with_canvas().affine_inverse() * e.position
 		if e.pressed:
 			for nome in BTN:
-				if visibile(nome) and pos.distance_to(_centro(nome)) <= BTN[nome][0] / 2.0:
+				if visibile(nome) and pos.distance_to(_centro(nome)) <= _misure(nome)[0] / 2.0:
 					_btn_dito[e.index] = nome
 					G.premi(nome)
 					queue_redraw()
@@ -93,26 +107,81 @@ func _draw() -> void:
 		draw_arc(Vector2(bx, by), 59, 0, TAU, 64, Color(1, 1, 1, .35), 2, true)
 		draw_circle(Vector2(bx + kx, by + ky + 2), 27, Color(0, 0, 0, .25))
 		draw_circle(Vector2(bx + kx, by + ky), 25, Color(242 / 255.0, 182 / 255.0, 50 / 255.0, .85))
+	var st := int(tema.get("stile", 0))
 	for nome in BTN:
 		if not visibile(nome): continue
 		var b: Array = BTN[nome]
-		var r: float = b[0] / 2.0
+		var r: float = _misure(nome)[0] / 2.0
+		var kf: float = r * 2.0 / b[0]
 		var c := _centro(nome)
 		var premuto: bool = nome in _btn_dito.values()
 		var off := 2.0 if premuto else 0.0
 		var lab: Array = G.btn_testo(nome)  # [testo, colore sfondo, colore testo]
 		var bg: Color = Ctx.col(lab[1]) if lab[1] != "" else Ctx.col(b[3])
 		var fg: Color = Ctx.col(lab[2]) if lab[2] != "" else Ctx.col(b[4])
-		draw_circle(c + Vector2(0, 4), r, Color(0, 0, 0, .45))
-		draw_circle(c + Vector2(0, off), r, bg)
-		draw_arc(c + Vector2(0, off), r - 1, 0, TAU, 64, Color(1, 1, 1, .4), 2, true)
-		if nome == "wpn": draw_arc(c + Vector2(0, off), r - 1, 0, TAU, 64, Ctx.col("#f2b632"), 2, true)
+		var co := c + Vector2(0, off)
+		match st:
+			1:  # Stemma: medaglia con l'anello d'accento
+				draw_circle(c + Vector2(0, 5), r + 2, Color(0, 0, 0, .55)); draw_circle(co, r + 2, Color.BLACK)
+				draw_circle(co, r, bg.darkened(0.25)); draw_circle(co - Vector2(0, r * 0.12), r * 0.82, bg)
+				draw_arc(co, r - 1.5, 0, TAU, 64, Ctx.col(SUN), 3, true)
+				fg = Ctx.col("#fff8e6") if bg.get_luminance() < 0.6 else Ctx.col("#1a1408")
+			2:  # Cartolina: colore pieno, bordo marrone e ombra piena
+				draw_circle(c + Vector2(3, 4), r, Ctx.col("rgba(43,29,18,.8)")); draw_circle(co, r, bg)
+				draw_arc(co, r - 1.5, 0, TAU, 64, Ctx.col("#2b1d12"), 3, true)
+				draw_arc(co, r - 5, PI * 1.1, PI * 1.6, 16, Color(1, 1, 1, .35), 2.5, true)
+			3:  # Vetro scuro: scuro trasparente con l'anello del colore
+				draw_circle(co, r, Color(0.08, 0.07, 0.1, 0.55)); draw_arc(co, r - 1, 0, TAU, 64, bg, 2, true)
+				fg = Color(1, 1, 1) if nome != "wpn" else fg
+			_:
+				draw_circle(c + Vector2(0, 4), r, Color(0, 0, 0, .45))
+				draw_circle(co, r, bg)
+				draw_arc(co, r - 1, 0, TAU, 64, Color(1, 1, 1, .4), 2, true)
+		if nome == "wpn": draw_arc(co, r - 1, 0, TAU, 64, Ctx.col(SUN), 2, true)
 		var f := Furo.font_rubik(800) if nome != "wpn" else Furo.font_rubik(400)
-		var fs: int = b[5]
+		var fs: int = roundi(b[5] * kf)
 		var t: String = lab[0]
+		if bool(tema.get("icone", false)) and _icona(nome, t, co - Vector2(0, r * 0.18), r * 0.36, bg if st == 3 else fg):
+			fs = roundi(minf(fs, 10) * kf); f = Furo.font_rubik(800)
+			var sw0 := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			if sw0 > r * 1.7: fs = maxi(7, roundi(fs * r * 1.7 / sw0))
+			sw0 = f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			draw_string(f, Vector2(co.x - sw0 / 2, co.y + r * 0.42 + f.get_ascent(fs) / 2), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, fg)
+			continue
 		var righe := t.split("\n")
+		if st != 0:  # G0.13: negli stili nuovi la scritta sta sempre dentro il cerchio
+			var lw := 0.0
+			for rg in righe: lw = maxf(lw, f.get_string_size(rg, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+			if lw > r * 1.7: fs = maxi(7, floori(fs * r * 1.7 / lw))
 		var h := f.get_height(fs)
 		for i in righe.size():
 			var sw := f.get_string_size(righe[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			var y := c.y + off + f.get_ascent(fs) - h * righe.size() / 2.0 + i * h
 			draw_string(f, Vector2(c.x - sw / 2, y), righe[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, fg)
+
+## icone semplici disegnate a linee (pulsanti con icone, G0.13): true se il pulsante ne ha una
+func _icona(nome: String, t: String, c: Vector2, s: float, col: Color) -> bool:
+	var w := maxf(2.0, s * 0.22)
+	var P := func(pts: Array) -> void:
+		var v := PackedVector2Array()
+		for q in pts: v.append(c + Vector2(q[0], q[1]) * s)
+		draw_polyline(v, col, w, true)
+	match nome:
+		"atk":  # pugno: quattro dita piegate e il pollice davanti
+			for i in 4: draw_arc(c + Vector2(-0.6 + i * 0.4, -0.35) * s, s * 0.2, PI, TAU, 8, col, w, true)
+			P.call([[-0.8, -0.35], [-0.8, 0.45], [-0.45, 0.85], [0.55, 0.85], [0.8, 0.45], [0.8, -0.35]])
+			P.call([[-0.8, 0.15], [0.15, 0.15], [0.35, -0.05]])
+		"car":
+			if t == "ENTRA":  # porta
+				P.call([[-0.55, 0.9], [-0.55, -0.9], [0.55, -0.9], [0.55, 0.9]]); draw_circle(c + Vector2(0.3, 0.05) * s, w * 0.7, col)
+			elif t in ["SALI", "SCENDI"]:  # auto
+				P.call([[-0.95, 0.35], [-0.95, -0.05], [-0.6, -0.6], [0.6, -0.6], [0.95, -0.05], [0.95, 0.35], [-0.95, 0.35]])
+				draw_circle(c + Vector2(-0.55, 0.5) * s, s * 0.2, col); draw_circle(c + Vector2(0.55, 0.5) * s, s * 0.2, col)
+			else: return false
+		"hand":  # freno: cerchio con la barra
+			draw_arc(c, s * 0.8, 0, TAU, 32, col, w, true); P.call([[-0.4, 0], [0.4, 0]])
+		"act":  # mano aperta
+			P.call([[-0.7, 0.0], [-0.7, 0.5], [-0.2, 0.9], [0.5, 0.9], [0.75, 0.2], [0.75, -0.6]])
+			for i in 3: P.call([[-0.5 + i * 0.4, 0.1], [-0.5 + i * 0.4, -0.85]])
+		_: return false
+	return true

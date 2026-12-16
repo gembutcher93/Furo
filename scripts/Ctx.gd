@@ -704,6 +704,18 @@ func draw_image(tex: Texture2D, dx: float, dy: float, dw := -1.0, dh := -1.0) ->
 func draw_image_region(tex: Texture2D, sx: float, sy: float, sw: float, sh: float, dx: float, dy: float, dw: float, dh: float) -> void:
 	if tex == null: return
 	flush()
+	if not _clip.is_empty():  # G0.13: come nel browser, l'immagine rispetta il ritaglio (minimappa tonda)
+		var q := PackedVector2Array([t * Vector2(dx, dy), t * Vector2(dx + dw, dy), t * Vector2(dx + dw, dy + dh), t * Vector2(dx, dy + dh)])
+		if not _nel_clip(_bbox(q)):
+			var inv := t.affine_inverse(); var ts := Vector2(tex.get_width(), tex.get_height())
+			for c: PackedVector2Array in _clip:
+				for pz: PackedVector2Array in Geometry2D.intersect_polygons(c, q):
+					var uv := PackedVector2Array(); uv.resize(pz.size())
+					for i in pz.size():
+						var l := inv * pz[i]
+						uv[i] = (Vector2(sx, sy) + (l - Vector2(dx, dy)) / Vector2(dw, dh) * Vector2(sw, sh)) / ts
+					RenderingServer.canvas_item_add_polygon(_target(), pz, PackedColorArray([Color(1, 1, 1, global_alpha)]), uv, tex.get_rid())
+			return
 	RenderingServer.canvas_item_add_set_transform(_target(), t)
 	RenderingServer.canvas_item_add_texture_rect_region(_target(), Rect2(dx, dy, dw, dh), tex.get_rid(), Rect2(sx, sy, sw, sh), Color(1, 1, 1, global_alpha))
 	RenderingServer.canvas_item_add_set_transform(_target(), Transform2D.IDENTITY)

@@ -3,11 +3,31 @@ extends Control
 ## con le misure CSS: la finestra base è alta 412 come il telefono, quindi 1 unità = 1 px CSS.
 ## Ogni fotogramma si ridisegna tutto (come hud() e storyDrawScreen) e si registrano le zone toccabili.
 
-const PANEL := "rgba(16,19,24,.74)"
-const LINE := "rgba(255,255,255,.16)"
-const SUN := "#f2b632"
-const FG := "#f6f1e4"
-const MUTED := "#b9b2a2"
+# G0.13: colori dal tema scelto (scripts/Tema.gd); quelli della web app sono lo stile "Classica"
+var PANEL := "rgba(16,19,24,.74)"
+var LINE := "rgba(255,255,255,.16)"
+var SUN := "#f2b632"
+var FG := "#f6f1e4"
+var MUTED := "#b9b2a2"
+var OK := "#7be38f"
+var TENUE := "rgba(255,255,255,.65)"
+var CARTA := "#16181b"
+var CELLA := "#22252a"
+var CELLA2 := "#0e0f11"
+var SU_ACC := "#111"   # testo sopra il colore d'accento
+var TITOLO := "Bungee"
+var RAGGIO := 1.0
+const Tema := preload("res://scripts/Tema.gd")
+var tema := {}         # configurazione (Tema.pulisci)
+func applica_tema(c = null) -> void:
+	tema = Tema.pulisci(c if c != null else G.ls_get("furo_tema", null))
+	var k := Tema.colori(tema)
+	PANEL = k.PANEL; LINE = k.LINE; SUN = k.SUN; FG = k.FG; MUTED = k.MUTED; OK = k.OK; TENUE = k.TENUE
+	CARTA = k.CARTA; CELLA = k.CELLA; CELLA2 = k.CELLA2; SU_ACC = k.TESTO_SU_ACC; TITOLO = k.TITOLO; RAGGIO = k.RAGGIO
+	var cm = get_node_or_null("../Comandi")
+	if cm: cm.tema = tema; cm.SUN = SUN
+func salva_tema() -> void: G.ls_set("furo_tema", tema.duplicate()); applica_tema(tema)
+func nuova_disp() -> bool: return int(tema.get("disp", 0)) == 1
 const DANGER := "#ff4a3d"
 
 var x: Ctx
@@ -109,6 +129,7 @@ func _ridisegna() -> void:
 		nome_edit.visible = _nome_vis
 		if not _nome_vis: nome_edit.release_focus()
 func _disegna() -> void:
+	if tema.is_empty(): applica_tema()
 	if not G.loaded:
 		if G.menu_on(): _menu()  # schermata iniziale, intro e menu mentre la mappa si carica
 		return
@@ -128,11 +149,15 @@ var _it_mini: RID
 var xm: Ctx
 var _mini_on := false
 var _mini_r := Rect2()
+var _mini_tonda := false
 func _disegna_mini() -> void:
 	RenderingServer.canvas_item_clear(_it_mini); xm.reset()
 	if not _mini_on: return
 	var mr := _mini_r
-	xm.save(); xm.begin_path(); xm.round_rect(mr.position.x, mr.position.y, mr.size.x, mr.size.y, 14); xm.clip()
+	xm.save(); xm.begin_path()
+	if _mini_tonda: xm.arc(mr.get_center().x, mr.get_center().y, mr.size.x / 2, 0, TAU)
+	else: xm.round_rect(mr.position.x, mr.position.y, mr.size.x, mr.size.y, 14 * RAGGIO)
+	xm.clip()
 	xm.translate(mr.position.x, mr.position.y); G.draw_mini(xm, mr.size.x); xm.restore()
 	xm.flush()
 
@@ -284,13 +309,28 @@ func a_capo(s: String, spec: String, w: float) -> Array:
 	return out
 func ombra_testo(s: String, px: float, py: float, spec: String, col, ox: float, oy: float, al := 1) -> void:
 	t(s, px + ox, py + oy, spec, "#000", al, 1); t(s, px - 1, py - 1, spec, "#000", al, 1); t(s, px, py, spec, col, al, 1)
+## pannello dell'HUD (stato, obiettivo, icone) nello stile scelto
+func pannello(r: Rect2, rad := 12.0, bg = null) -> void:
+	rad *= RAGGIO
+	var f = bg if bg != null else PANEL
+	match int(tema.get("stile", 0)):
+		1: rr(r.grow(1), rad + 1, "#000"); rr(r, rad, f, LINE, 2)
+		2: rr(Rect2(r.position + Vector2(3, 4), r.size), rad, "rgba(43,29,18,.8)"); rr(r, rad, f, LINE, 2.5)
+		3: rr(r, rad, f, LINE, 1)
+		_: rr(r, rad, f, LINE)
 ## pulsante come .card button / #menu button
 func bottone(r: Rect2, label: String, fn: Callable, primario := false, spec := "800 17px Rubik") -> void:
+	var st := int(tema.get("stile", 0)); var rad := 12.0 * RAGGIO
 	if primario:
-		rr(Rect2(r.position + Vector2(0, 4), r.size), 12, "#000")
-		rr(r, 12, SUN, "#000", 2); t(label, r.get_center().x, r.get_center().y, spec, "#111", 1, 1)
+		if st != 3: rr(Rect2(r.position + Vector2(0, 4 if st != 2 else 3), r.size), rad, "#000" if st != 2 else "rgba(43,29,18,.8)")
+		rr(r, rad, SUN, null if st == 3 else ("#000" if st != 2 else LINE), 2); t(label, r.get_center().x, r.get_center().y, spec, SU_ACC, 1, 1)
 	else:
-		rr(r, 12, "rgba(16,14,12,.78)", "rgba(255,255,255,.18)", 2); t(label, r.get_center().x, r.get_center().y, spec, FG, 1, 1)
+		match st:
+			1: rr(r, rad, CELLA, "#5b4b39", 1.5)
+			2: rr(Rect2(r.position + Vector2(2, 3), r.size), rad, "rgba(43,29,18,.6)"); rr(r, rad, CELLA, LINE, 2)
+			3: rr(r, rad, CELLA)
+			_: rr(r, rad, "rgba(16,14,12,.78)", "rgba(255,255,255,.18)", 2)
+		t(label, r.get_center().x, r.get_center().y, spec, FG, 1, 1)
 	hit(r, fn)
 
 # ------------------------------------------------------------------ input
@@ -418,26 +458,27 @@ func _hud() -> void:
 	if tl_open: hpan += 6 + 2 + 20 + 18 + 18
 	hpan += 7
 	var r := Rect2(px, py, 150, hpan)
-	rr(r, 12, PANEL, LINE)
-	var stelle := ""
+	pannello(r)
+	var carta := int(tema.get("stile", 0)) == 2
+	var spento := "rgba(43,29,18,.22)" if carta else "rgba(255,255,255,.18)"
 	for i in 5:
 		var on: bool = i < G.wanted
 		var lamp: bool = G.wanted > 0 and G.time - G.last_crime < 16 and int(_t * 4) % 2 == 1
-		var col := (("#4aa3ff" if lamp else SUN) if on else "rgba(255,255,255,.18)")
+		var col := (("#4aa3ff" if lamp else SUN) if on else spento)
 		t("★", px + 9 + i * 22, py + 7 + 10, "20px Rubik", col, 0, 1)
 	var ic := Vector2(px + 150 - 9 - 10, py + 7 + 10)
 	x.fill_style = SUN if tl_open else Color(0, 0, 0, 0); x.circle(ic.x, ic.y, 10)
 	x.stroke_style = SUN if tl_open else MUTED; x.line_width = 1.5; x.begin_path(); x.arc(ic.x, ic.y, 9.25, 0, TAU); x.stroke()
 	t("i", ic.x, ic.y, "800 12px Georgia, serif", "#111" if tl_open else MUTED, 1, 1)
 	var hy := py + 7 + 20 + 7
-	rr(Rect2(px + 9, hy, 132, 7), 4, "rgba(255,255,255,.12)")
+	rr(Rect2(px + 9, hy, 132, 7), 4, "rgba(43,29,18,.18)" if carta else "rgba(255,255,255,.12)")
 	var hw := clampf(G.player.hp, 0, 100) / 100.0 * 132
 	if hw > 0:
 		var g := Ctx.linear(px + 9, 0, px + 141, 0); g.add_color_stop(0, "#e8473b"); g.add_color_stop(1, SUN)
 		x.save(); x.begin_path(); x.round_rect(px + 9, hy, 132, 7, 4); x.clip(); x.fill_style = g; x.fill_rect(px + 9, hy, hw, 7); x.restore()
 	var yy := hy + 7
 	if show_money:
-		yy += 5; t(_euro(G.player.money) + " €", px + 9, yy + 12, "800 12px Rubik", "#7be38f", 0, 0); yy += 15
+		yy += 5; t(_euro(G.player.money) + " €", px + 9, yy + 12, "800 12px Rubik", OK, 0, 0); yy += 15
 	if tl_open:
 		yy += 6; x.fill_style = LINE; x.fill_rect(px + 9, yy, 132, 1); yy += 2
 		if G.player.in_car:
@@ -449,28 +490,57 @@ func _hud() -> void:
 		t(_taglia(st, "12px Rubik", 132), px + 9, yy + 14, "12px Rubik", FG, 0, 0); yy += 18
 		t(G.weapon_label(), px + 9, yy + 14, "700 12px Rubik", SUN, 0, 0)
 	hit(r, func(_p) -> void: tl_open = not tl_open; G.sfx("tick"))
-	# obiettivo
-	_obiettivo(px, py + (150.0 if tl_open else 84.0) - 10 + 10)
+	# obiettivo (G0.13: con la disposizione nuova, in orizzontale sta in alto al centro)
+	var oriz := W > H
+	if nuova_disp() and oriz: _obiettivo(W / 2, 10 + ins.y, true)
+	else: _obiettivo(px, py + (150.0 if tl_open else 84.0) - 10 + 10)
 	# minimappa
+	var tonda := int(tema.get("mappa", 0)) == 1
+	var md := 118.0 if not nuova_disp() else (112.0 if oriz else 96.0)
+	var mr := Rect2(W - ins.z - (10.0 if not nuova_disp() else 12.0) - md, (10.0 if not nuova_disp() else 12.0) + ins.y, md, md)
 	if not inside:
-		var mr := Rect2(W - ins.z - 10 - 118, 10 + ins.y, 118, 118)
-		_mini_on = true; _mini_r = mr  # la minimappa si disegna nel fotogramma dopo, sul suo elemento
-		rr(mr, 14, null, "rgba(255,255,255,.35)", 2)
+		_mini_on = true; _mini_r = mr; _mini_tonda = tonda  # la minimappa si disegna nel fotogramma dopo, sul suo elemento
+		var cm := mr.get_center()
+		match int(tema.get("stile", 0)):
+			1:
+				if tonda: x.stroke_style = "#000"; x.line_width = 5; x.begin_path(); x.arc(cm.x, cm.y, md / 2 + 2, 0, TAU); x.stroke(); x.stroke_style = SUN; x.line_width = 2.5; x.begin_path(); x.arc(cm.x, cm.y, md / 2, 0, TAU); x.stroke()
+				else: rr(mr.grow(1), 15, null, "#000", 3); rr(mr, 14 * RAGGIO, null, SUN, 2.5)
+			2:
+				if tonda: x.stroke_style = "#2b1d12"; x.line_width = 3; x.begin_path(); x.arc(cm.x, cm.y, md / 2, 0, TAU); x.stroke()
+				else: rr(mr, 14 * RAGGIO, null, "#2b1d12", 3)
+			_:
+				if tonda: x.stroke_style = "rgba(255,255,255,.35)"; x.line_width = 2; x.begin_path(); x.arc(cm.x, cm.y, md / 2 - 1, 0, TAU); x.stroke()
+				else: rr(mr, 14 * RAGGIO, null, "rgba(255,255,255,.35)", 2)
 		hit(mr, func(_p) -> void: G.toggle_big())
-	# zaino, pausa, zoom
+	# zaino, pausa, zoom: posti [x, y] in unità dell'HUD
+	var bx := W - ins.z - 10 - 40
+	var p_zaino: Vector2; var p_pausa: Vector2; var p_zoom: Vector2
+	if not nuova_disp():
+		var top_b := (10.0 if inside else 136.0) + ins.y
+		p_zaino = Vector2(W - ins.z - 58 - 40, top_b); p_pausa = Vector2(bx, top_b); p_zoom = Vector2(bx, (58.0 if inside else 184.0) + ins.y)
+	else:
+		bx = W - ins.z - 12 - 40
+		if inside: p_pausa = Vector2(bx, 12 + ins.y); p_zaino = Vector2(bx, 58 + ins.y); p_zoom = Vector2(bx, 116 + ins.y)
+		elif oriz: p_zaino = Vector2(mr.position.x - 52, 14 + ins.y); p_pausa = Vector2(mr.position.x - 52, 62 + ins.y); p_zoom = Vector2(bx, mr.end.y + 14)
+		else: p_pausa = Vector2(bx, mr.end.y + 16); p_zaino = Vector2(bx, mr.end.y + 62); p_zoom = Vector2(bx, mr.end.y + 120)
+	var tondi := nuova_disp() and int(tema.get("stile", 0)) != 2
+	var icona := func(r2: Rect2) -> void:
+		if tondi:
+			var c2 := r2.get_center()
+			if int(tema.get("stile", 0)) == 1: x.fill_style = "#000"; x.circle(c2.x, c2.y, 21.5)
+			x.fill_style = PANEL; x.circle(c2.x, c2.y, 20); x.stroke_style = LINE; x.line_width = 2.0 if int(tema.get("stile", 0)) == 1 else 1.0; x.begin_path(); x.arc(c2.x, c2.y, 19, 0, TAU); x.stroke()
+		else: pannello(r2)
 	if not dlg:
-		var top_b := 10.0 if inside else 136.0
-		var br := Rect2(W - ins.z - 58 - 40, top_b + ins.y, 40, 40)
-		rr(br, 12, PANEL, LINE); t("🎒", br.get_center().x, br.get_center().y, "19px Rubik", FG, 1, 1)
+		var br := Rect2(p_zaino, Vector2(40, 40))
+		icona.call(br); t("🎒", br.get_center().x, br.get_center().y, "19px Rubik", FG, 1, 1)
 		var n: int = G.bag_count()
-		if n > 0: x.fill_style = SUN; x.circle(br.end.x - 5 + 3, br.position.y - 5 + 8, 8); t(str(n), br.end.x - 2, br.position.y + 3, "800 10px Rubik", "#111", 1, 1)
+		if n > 0: x.fill_style = SUN; x.circle(br.end.x - 5 + 3, br.position.y - 5 + 8, 8); t(str(n), br.end.x - 2, br.position.y + 3, "800 10px Rubik", SU_ACC, 1, 1)
 		hit(br, func(_p) -> void: G.bag_apri())
-	var pr := Rect2(W - ins.z - 10 - 40, (10.0 if inside else 136.0) + ins.y, 40, 40)
-	rr(pr, 12, PANEL, LINE); t("II", pr.get_center().x, pr.get_center().y, "800 14px Rubik", FG, 1, 1); hit(pr, func(_p) -> void: G.set_pause(true))
-	var zt := (58.0 if inside else 184.0) + ins.y
+	var pr := Rect2(p_pausa, Vector2(40, 40))
+	icona.call(pr); t("II", pr.get_center().x, pr.get_center().y, "800 14px Rubik", FG, 1, 1); hit(pr, func(_p) -> void: G.set_pause(true))
 	for k in 2:
-		var zr := Rect2(W - ins.z - 10 - 40, zt + k * 46, 40, 40)
-		rr(zr, 12, PANEL, LINE); t("+" if k == 0 else "−", zr.get_center().x, zr.get_center().y, "800 20px Rubik", FG, 1, 1)
+		var zr := Rect2(p_zoom + Vector2(0, k * 46), Vector2(40, 40))
+		icona.call(zr); t("+" if k == 0 else "−", zr.get_center().x, zr.get_center().y, "800 20px Rubik", FG, 1, 1)
 		hit(zr, func(_p) -> void: G.set_zoom(G.user_zoom * 1.2 if k == 0 else G.user_zoom / 1.2))
 	# zona
 	if G.district_st:
@@ -498,7 +568,7 @@ func _taglia(s: String, spec: String, w: float) -> String:
 	while s.length() > 1 and tw(s + "…", spec) > w: s = s.substr(0, s.length() - 1)
 	return s + "…"
 func _fmt_d(d: float) -> String: return ("%.1f" % (d / 1000)).replace(".", ",") + " km" if d >= 1000 else str(roundi(d)) + " m"
-func _obiettivo(px: float, py: float) -> void:
+func _obiettivo(px: float, py: float, centra := false) -> void:
 	var side: String = G.SIDE.text if G.SIDE else ""
 	if G.main_obj == "" and side == "": return
 	var mn: bool = G.obj_min
@@ -520,20 +590,23 @@ func _obiettivo(px: float, py: float) -> void:
 		var sd := ""
 		if G.SIDE.has("timer"): sd += " · " + str(ceili(G.SIDE.timer)) + " s"
 		if not G.INT: sd += " · " + _fmt_d(Vector2(G.SIDE.target.x - G.player.x, G.SIDE.target.y - G.player.y).length() / G.PXM)
-		lines.append(["💼 " + G.SIDE.t, "600 13px Rubik", "#7be38f", sd]); h += 17.5
+		lines.append(["💼 " + G.SIDE.t, "600 13px Rubik", OK, sd]); h += 17.5
 		if not mn:
-			for l in a_capo(side, "600 13px Rubik", cw): lines.append([l, "600 13px Rubik", "#7be38f", ""]); h += 17.5
+			for l in a_capo(side, "600 13px Rubik", cw): lines.append([l, "600 13px Rubik", OK, ""]); h += 17.5
 	h += pady
 	var wmax := 0.0
 	for l in lines: wmax = maxf(wmax, tw(l[0], l[1]) + (tw(l[3], "800 12px Rubik") + 4 if l[3] != "" else 0.0))
 	var w := minf(maxw, wmax + 2 * padx + 3)
+	if centra: px -= w / 2
 	var r := Rect2(px, py, w, h)
-	rr(r, 8, PANEL); x.fill_style = DANGER; x.fill_rect(px, py + 3, 3, h - 6)
+	if int(tema.get("stile", 0)) == 0: rr(r, 8, PANEL)
+	else: pannello(r, 8)
+	x.fill_style = DANGER if int(tema.get("stile", 0)) != 1 else SUN; x.fill_rect(px + (1.0 if int(tema.get("stile", 0)) == 2 else 0.0), py + 3, 3, h - 6)
 	var yy := py + pady
 	var prima_side := true
 	for l in lines:
-		if l[2] == "#7be38f" and prima_side and G.main_obj != "": yy += 5; x.fill_style = LINE; x.fill_rect(px + 3 + padx, yy - 3, w - 3 - 2 * padx, 1); yy += 4
-		if l[2] == "#7be38f": prima_side = false
+		if l[2] == OK and prima_side and G.main_obj != "": yy += 5; x.fill_style = LINE; x.fill_rect(px + 3 + padx, yy - 3, w - 3 - 2 * padx, 1); yy += 4
+		if l[2] == OK: prima_side = false
 		var lh := 13.0 if l[1].begins_with("800 10") else 17.5
 		t(l[0], px + 3 + padx, yy + lh / 2, l[1], l[2], 0, 1)
 		if l[3] != "": t(l[3], px + 3 + padx + tw(l[0], l[1]) + 4, yy + lh / 2, "800 12px Rubik", SUN, 0, 1)
@@ -587,6 +660,7 @@ func _sovrapposti() -> void:
 	if G.pause_open: _pausa()
 	if G.help_open: _aiuto()
 	if impost_open: _impostazioni()
+	if scelta_open: _scelta_tema()
 	if cr_open: _crediti()
 	if G.big_open: _mappa_grande()
 	if G.fade_txt != "":
@@ -620,11 +694,16 @@ func scheda(key: String, w: float, titolo: String, righe: Array, sotto := "") ->
 	var cx := r0.position.x + lw  # colonna delle righe
 	var vis := maxf(0.0, hh - ph - th)
 	var sc: float = clampf(scroll.get(key, 0.0), 0, maxf(0, h - vis)); scroll[key] = sc
-	rr(r0, 16, "#16181b", LINE)
+	match int(tema.get("stile", 0)):
+		0: rr(r0, 16, CARTA, LINE)
+		_: pannello(r0, 16, CARTA)
 	hits.append([r0, func(_p) -> void: pass, key])
 	var titolo_fn := func(y: float) -> float:
-		t(titolo, r0.position.x + 18, y + 11, "22px Bungee", SUN, 0, 1); y += 22 + 12
-		if sotto != "": t(sotto, r0.position.x + 18, y + 2, "12px Rubik", Color(1, 1, 1, .6), 0, 1); y += 18
+		var tc := SUN if int(tema.get("stile", 0)) != 2 else "#b5432c"
+		if TITOLO == "Bungee": t(titolo, r0.position.x + 18, y + 11, "22px Bungee", tc, 0, 1)
+		else: t(titolo, r0.position.x + 18, y + 11, "900 24px Rubik", FG, 0, 1)
+		y += 22 + 12
+		if sotto != "": t(sotto, r0.position.x + 18, y + 2, "12px Rubik", TENUE, 0, 1); y += 18
 		return y
 	if fissa:
 		var y0: float = titolo_fn.call(r0.position.y + 18)
@@ -644,7 +723,7 @@ func scheda(key: String, w: float, titolo: String, righe: Array, sotto := "") ->
 	x.restore(); _clip = Rect2()
 	if h > vis:  # barra di scorrimento: si capisce che sotto c'è altro
 		var bh := maxf(24.0, vis * vis / h); var by := ay + 6 + (vis - 12 - bh) * sc / maxf(1.0, h - vis)
-		rr(Rect2(r0.end.x - 6, by, 3, bh), 1.5, "rgba(255,255,255,.25)")
+		rr(Rect2(r0.end.x - 6, by, 3, bh), 1.5, TENUE)
 	if piede:
 		x.fill_style = "rgba(255,255,255,.08)"; x.fill_rect(cx + 12, ay + vis, w - 24, 1)
 		piede.draw.call(cx + 18, ay + vis + 2, w - 36)
@@ -691,6 +770,7 @@ func _impostazioni() -> void:
 			bottone(Rect2(px, py, cw - 104, 43), c[1] + ": " + ("sì · %d%%" % roundi(G.AUD[k] * 100) if on else "no"), func(_p) -> void: G.aud_cambia(k, 0))
 			bottone(Rect2(px + cw - 96, py, 44, 43), "−", func(_p) -> void: G.aud_cambia(k, -.1))
 			bottone(Rect2(px + cw - 44, py, 44, 43), "+", func(_p) -> void: G.aud_cambia(k, .1))})
+	_righe_interfaccia(righe, b)
 	righe.append({h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("GRAFICA", px, py + 12, "800 11px Rubik", SUN, 0, 1)})
 	righe.append(b.call("Città 3D (prova): " + G.CITTA3D[G.citta3d], func(_p) -> void: G.set_citta3d((G.citta3d + 1) % 3)))
 	righe.append(b.call("Qualità 3D: " + ["bassa", "media", "alta"][clampi(int(G.ls_get("furo_qualita3d", 1)), 0, 2)], func(_p) -> void:
@@ -702,10 +782,77 @@ func _impostazioni() -> void:
 	for f in FONTI:
 		var ll := a_capo(f, "12px Rubik", w - 36)
 		righe.append({h = ll.size() * 16.0 + 6, draw = func(px: float, py: float, _cw: float) -> void:
-			for k in ll.size(): t(ll[k], px, py + 8 + k * 16, "12px Rubik", Color(1, 1, 1, .7), 0, 1)})
+			for k in ll.size(): t(ll[k], px, py + 8 + k * 16, "12px Rubik", TENUE, 0, 1)})
 	if G.started: righe.append(b.call("Editor della mappa", func(_p) -> void: ed.apri()))
 	righe.append(b.call("Chiudi", func(_p) -> void: impost_open = false, true))
 	scheda("impost", w, "Impostazioni", righe)
+# ------------------------------------------------------------------ G0.13: interfaccia personalizzabile (scripts/Tema.gd)
+func _cambia(k: String, v) -> void: G.sfx("tick"); tema[k] = v; salva_tema()
+func _righe_interfaccia(righe: Array, b: Callable) -> void:
+	righe.append({h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("INTERFACCIA", px, py + 12, "800 11px Rubik", SUN, 0, 1)})
+	righe.append(b.call("Stile: " + Tema.STILI[tema.stile], func(_p) -> void: G.sfx("tick"); applica_tema(Tema.base((int(tema.stile) + 1) % Tema.STILI.size())); salva_tema()))
+	righe.append({h = 52.0, draw = func(px: float, py: float, cw: float) -> void:
+		var a: Array = Tema.ACCENTI[tema.accento]
+		bottone(Rect2(px, py, cw - 52, 43), "Colore: " + a[0], func(_p) -> void: _cambia("accento", (int(tema.accento) + 1) % Tema.ACCENTI.size()))
+		x.fill_style = a[1]; x.circle(px + cw - 22, py + 21, 16); x.stroke_style = FG; x.line_width = 2; x.begin_path(); x.arc(px + cw - 22, py + 21, 16, 0, TAU); x.stroke()})
+	righe.append({h = 52.0, draw = func(px: float, py: float, cw: float) -> void:
+		bottone(Rect2(px, py, cw - 104, 43), "Pannelli: %d%%" % roundi(float(tema.opac) * 100), func(_p) -> void: pass)
+		bottone(Rect2(px + cw - 96, py, 44, 43), "−", func(_p) -> void: _cambia("opac", clampf(float(tema.opac) - 0.1, 0.35, 1.0)))
+		bottone(Rect2(px + cw - 44, py, 44, 43), "+", func(_p) -> void: _cambia("opac", clampf(float(tema.opac) + 0.1, 0.35, 1.0)))})
+	righe.append(b.call("Angoli: " + ("tondi" if tema.angoli == 0 else "squadrati"), func(_p) -> void: _cambia("angoli", 1 - int(tema.angoli))))
+	righe.append(b.call("Pulsanti: " + ("con icone" if tema.icone else "con scritte"), func(_p) -> void: _cambia("icone", not tema.icone)))
+	righe.append(b.call("Grandezza pulsanti: " + Tema.DIM[tema.dim][0], func(_p) -> void: _cambia("dim", (int(tema.dim) + 1) % Tema.DIM.size())))
+	righe.append(b.call("Minimappa: " + ("tonda" if tema.mappa == 1 else "quadrata"), func(_p) -> void: _cambia("mappa", 1 - int(tema.mappa))))
+	righe.append(b.call("Disposizione: " + ("nuova" if tema.disp == 1 else "classica (web)"), func(_p) -> void: _cambia("disp", 1 - int(tema.disp))))
+	righe.append(b.call("Scegli fra gli stili di base", func(_p) -> void: G.sfx("tick"); scelta_open = true))
+
+## scelta fra i tre stili di base: al primo avvio (dopo "Tocca per iniziare", mentre la mappa carica) e dalle Impostazioni
+var scelta_open := false
+var _anteprime: Array = []
+func _scelta_tema(prima := false) -> void:
+	if _anteprime.is_empty():
+		for i in 3: _anteprime.append(load("res://assets/interfaccia/stile_%d.jpg" % (i + 1)))
+	if prima:
+		var g := Ctx.radial(W / 2, H * .38, 0, W / 2, H * .38, maxf(W, H) * .62)
+		g.add_color_stop(0, "#5a2410"); g.add_color_stop(.45, "#2a0f08"); g.add_color_stop(1, "#0b0606")
+		x.fill_style = g; x.fill_rect(0, 0, W, H); hit(Rect2(0, 0, W, H), func(_p) -> void: pass)
+	else: _velo("rgba(8,8,8,.9)")
+	var oriz := W > H
+	var top := ins.y + (14.0 if oriz else 40.0)
+	t("Scegli l'interfaccia", W / 2, top + 14, ("24px Bungee" if TITOLO == "Bungee" else "900 26px Rubik"), SUN, 1, 1)
+	var sott := a_capo("Colori, pulsanti e minimappa si cambiano quando vuoi in Impostazioni → Interfaccia.", "13px Rubik", W - ins.x - ins.z - 30)
+	for i in sott.size(): t(sott[i], W / 2, top + 40 + i * 17, "13px Rubik", "#e8dcc4", 1, 1)
+	top += (sott.size() - 1) * 17
+	var n := 3; var gap := 14.0
+	var cw := minf((W - ins.x - ins.z - 40 - gap * 2) / 3.0, 290.0) if oriz else minf(W - 40, 360.0)
+	var ih := cw * 0.45
+	var ch := ih + 48
+	var y0 := top + 62
+	var sel := int(tema.get("stile", 0))
+	for i in n:
+		var r := Rect2(W / 2 - (cw * 3 + gap * 2) / 2 + i * (cw + gap), y0, cw, ch) if oriz else Rect2(W / 2 - cw / 2, y0 + i * (ch + 12), cw, ch)
+		var on := sel == i + 1
+		rr(r.grow(3), 14, SUN if on else "rgba(255,255,255,.12)")
+		rr(r, 12, "#141319")
+		x.save(); x.begin_path(); x.round_rect(r.position.x, r.position.y, cw, ih, 12); x.clip()
+		x.draw_image(_anteprime[i], r.position.x, r.position.y, cw, ih); x.restore()
+		t(Tema.STILI[i + 1], r.position.x + 12, r.position.y + ih + 16, "800 15px Rubik", "#f6f1e4", 0, 1)
+		t(Tema.DESCR[i + 1], r.position.x + 12, r.position.y + ih + 35, "12px Rubik", "#b9b2a2", 0, 1)
+		if on: x.fill_style = SUN; x.circle(r.end.x - 18, r.position.y + ih + 24, 10); t("✓", r.end.x - 18, r.position.y + ih + 24, "900 13px Rubik", SU_ACC, 1, 1)
+		hit(r, func(_p) -> void: G.sfx("tick"); applica_tema(Tema.base(i + 1)))
+	var yb := (y0 + ch + 16) if oriz else (y0 + 3 * (ch + 12) + 6)
+	var bw := minf(W - 40, 330.0)
+	bottone(Rect2(W / 2 - bw / 2, yb, bw, 44), "Va bene questa" if sel > 0 else "Scegli uno stile", func(_p) -> void:
+		if int(tema.get("stile", 0)) == 0: return
+		salva_tema(); scelta_open = false
+		if prima: G.tema_scelto(), sel > 0)
+	var cl := "Tieni la classica (come la web app)"
+	var cr := Rect2(W / 2 - tw(cl, "600 13px Rubik") / 2 - 10, yb + 50, tw(cl, "600 13px Rubik") + 20, 30)
+	t(cl, W / 2, cr.get_center().y, "600 13px Rubik", "#e8dcc4", 1, 1); x.fill_style = "rgba(232,220,196,.5)"; x.fill_rect(cr.position.x + 10, cr.end.y - 6, cr.size.x - 20, 1)
+	hit(cr, func(_p) -> void:
+		G.sfx("tick"); applica_tema(Tema.base(0)); salva_tema(); scelta_open = false
+		if prima: G.tema_scelto())
+
 # ------------------------------------------------------------------ impostazioni.js (0.24): fps e crediti
 func fps_on() -> bool: return bool(G.ls_get("furo_mostra_fps", false))
 var _fps_txt := "… fps"; var _fps_t := 0; var _fps_acc := 0.0; var _fps_n := 0
@@ -785,7 +932,7 @@ func _zaino() -> void:
 	_velo()
 	var w := minf(W * .92, 360.0)
 	var righe: Array = [{h = 52.0, draw = func(px: float, py: float, cw: float) -> void:
-		rr(Rect2(px, py, cw, 44), 10, "#0e0f11", LINE); t("💶", px + 25, py + 22, "24px Rubik", FG, 1, 1)
+		rr(Rect2(px, py, cw, 44), 10, CELLA2, LINE); t("💶", px + 25, py + 22, "24px Rubik", FG, 1, 1)
 		t(_euro(G.player.money) + " €", px + 50, py + 15, "800 13px Rubik", FG, 0, 1); t("Contanti", px + 50, py + 31, "11px Rubik", MUTED, 0, 1)}]
 	if G.player.inv.is_empty():
 		righe.append({h = 24.0, draw = func(px: float, py: float, _cw: float) -> void: t("Lo zaino è vuoto.", px, py + 10, "13px Rubik", MUTED, 0, 1)})
@@ -795,7 +942,7 @@ func _zaino() -> void:
 		var dl = a_capo(it.d, "11px Rubik", w - 36 - 60 - (60 if it.get("use") else 0))
 		var hh := maxf(44, 20 + dl.size() * 14 + 10)
 		righe.append({h = hh + 8, draw = func(px: float, py: float, cw: float) -> void:
-			rr(Rect2(px, py, cw, hh), 10, "#0e0f11", LINE); _icona(it.ic, px + 25, py + hh / 2, 24)
+			rr(Rect2(px, py, cw, hh), 10, CELLA2, LINE); _icona(it.ic, px + 25, py + hh / 2, 24)
 			t(it.n + (" ×" + str(nn) if nn > 1 else ""), px + 50, py + 15, "800 13px Rubik", FG, 0, 1)
 			for i in dl.size(): t(dl[i], px + 50, py + 31 + i * 14, "11px Rubik", MUTED, 0, 1)
 			if it.get("use"): bottone(Rect2(px + cw - 64, py + hh / 2 - 15, 54, 30), "Usa", func(_p) -> void: G.use_item(k), false, "800 12px Rubik")})
@@ -832,7 +979,7 @@ func _codici() -> void:
 		var bw := (cw2 - 8) / 2
 		for k in 2:
 			var r := Rect2(px + k * (bw + 8), py, bw, 36); var on := cod_tab == k
-			rr(r, 10, SUN if on else "#22252a", null if on else LINE); t(["In gioco · " + str(G.code_count()) + "/20", "Dal vero · " + str(G.cv_trovati.size()) + "/" + str(G.CV.size())][k], r.get_center().x, r.get_center().y, "700 14px Rubik", "#111" if on else FG, 1, 1)
+			rr(r, 10, SUN if on else CELLA, null if on else LINE); t(["In gioco · " + str(G.code_count()) + "/20", "Dal vero · " + str(G.cv_trovati.size()) + "/" + str(G.CV.size())][k], r.get_center().x, r.get_center().y, "700 14px Rubik", "#111" if on else FG, 1, 1)
 			hit(r, func(_p) -> void: G.sfx("tick"); cod_tab = k; G.cv_msg = "")})
 	if cod_tab == 1: _codici_vero(righe, w, cw); return
 	for row in 10:
@@ -846,7 +993,7 @@ func _codici() -> void:
 		righe.append({h = hh + 7, draw = func(px: float, py: float, _cw: float) -> void:
 			for k in 2:
 				var ce: Array = celle[k]; var on: bool = ce[2]; var cx := px + k * (cw + 7)
-				rr(Rect2(cx, py, cw, hh), 10, "#f4f2ec" if on else "#22252a", "#111" if on else LINE)
+				rr(Rect2(cx, py, cw, hh), 10, "#f4f2ec" if on else CELLA, "#111" if on else LINE)
 				t("#" + str(ce[0] + 1), cx + 8, py + 7 + 8, "800 12px Rubik", "#c0392b" if on else MUTED, 0, 1)
 				var yy := py + 7 + 18
 				for l in ce[4]: t(l, cx + 8, yy + 6, "11px Rubik", "#555" if on else MUTED, 0, 1); yy += 14
@@ -860,11 +1007,11 @@ func _codici_vero(righe: Array, w: float, cw: float) -> void:
 	righe.append({h = 54.0, draw = func(px: float, py: float, cw2: float) -> void:
 		var bw := 110.0
 		if G.cv_found.is_empty() and py + 4 > H * .04 + 40: _campo(Rect2(px, py + 4, cw2 - bw - 8, 42), "codice", "Codice", 12)
-		else: rr(Rect2(px, py + 4, cw2 - bw - 8, 42), 10, "#0e0f11", LINE)
+		else: rr(Rect2(px, py + 4, cw2 - bw - 8, 42), 10, CELLA2, LINE)
 		bottone(Rect2(px + cw2 - bw, py + 4, bw, 42), "Sblocca", func(_p) -> void:
 			if G.cv_submit(nome_edit.text): nome_edit.text = "", true, "800 15px Rubik")})
 	if G.cv_msg != "":
-		righe.append({h = 24.0, draw = func(px: float, py: float, _cw: float) -> void: t(G.cv_msg, px, py + 8, "600 13px Rubik", "#7be38f" if G.cv_msg_ok else DANGER, 0, 1)})
+		righe.append({h = 24.0, draw = func(px: float, py: float, _cw: float) -> void: t(G.cv_msg, px, py + 8, "600 13px Rubik", OK if G.cv_msg_ok else DANGER, 0, 1)})
 	var sel = G.ls_get(G.LS_CVPANDA, null)
 	var celle: Array = []
 	for i in G.CV.size(): celle.append(i)
@@ -886,14 +1033,14 @@ func _codici_vero(righe: Array, w: float, cw: float) -> void:
 		righe.append({h = hh + 7, draw = func(px: float, py: float, _cw: float) -> void:
 			for k in info.size():
 				var ce: Array = info[k]; var on: bool = ce[1]; var cx := px + k * (cw + 7)
-				rr(Rect2(cx, py, cw, hh), 10, "#f4f2ec" if on else "#22252a", SUN if ce[0] < 0 else ("#111" if on else LINE))
+				rr(Rect2(cx, py, cw, hh), 10, "#f4f2ec" if on else CELLA, SUN if ce[0] < 0 else ("#111" if on else LINE))
 				var yy := py + 7
 				for l in ce[2]: t(l, cx + 8, yy + 7, "800 12px Rubik", "#c0392b" if on else MUTED, 0, 1); yy += 14
 				for l in ce[3]: t(l, cx + 8, yy + 7, "italic 11px Rubik", "#111" if on else "#8d8a82", 0, 1); yy += 14
 				for l in ce[4]: t(l, cx + 8, yy + 7, "11px Rubik", "#555", 0, 1); yy += 14
 				if ce[5] != "":
 					var att: bool = ce[5] == "Sulla Panda" or ce[5] == "Indossata"; var br := Rect2(cx + 8, py + hh - 36, cw - 16, 28)
-					rr(br, 8, SUN if att else "#22252a", null if att else LINE); t(ce[5], br.get_center().x, br.get_center().y, "700 12px Rubik", "#111" if att else FG, 1, 1)
+					rr(br, 8, SUN if att else CELLA, null if att else LINE); t(ce[5], br.get_center().x, br.get_center().y, "700 12px Rubik", "#111" if att else FG, 1, 1)
 					var i: int = ce[0]
 					hit(br, func(_p) -> void:
 						if i >= 0 and ce[6].r.tipo == "coppola": G.cv_coppola()
@@ -925,7 +1072,7 @@ func _bus() -> void:
 	if lst.is_empty(): righe.append({h = 30.0, draw = func(px: float, py: float, _cw: float) -> void: t("Da qui non parte nessuna linea.", px, py + 12, "14px Rubik", MUTED, 0, 1)})
 	for o in lst:
 		righe.append({h = 46.0, draw = func(px: float, py: float, cw: float) -> void:
-			var r := Rect2(px, py, cw, 40); rr(r, 10, "#22252a", LINE)
+			var r := Rect2(px, py, cw, 40); rr(r, 10, CELLA, LINE)
 			t(o.n, px + 12, py + 20, "600 14px Rubik", FG, 0, 1); t(_fmt_d(Vector2(o.x - s.x, o.y - s.y).length() / G.PXM), px + cw - 12, py + 20, "14px Rubik", MUTED, 2, 1)
 			hit(r, func(_p) -> void: G.bus_go(o, "Chilivani – Olbia" if treno else G.bus_linea(o), treno))})
 	righe.append({h = 52.0, draw = func(px: float, py: float, cw: float) -> void: bottone(Rect2(px, py + 6, cw, 43), "Resto qui", func(_p) -> void: G.close_bus())})
@@ -1026,7 +1173,7 @@ func _menu() -> void:
 	var g := Ctx.linear(0, 0, 0, H); g.add_color_stop(0, "rgba(8,4,4,.35)"); g.add_color_stop(.3, "rgba(8,4,4,0)"); g.add_color_stop(.55, "rgba(8,4,4,0)"); g.add_color_stop(1, "rgba(8,4,4,.55)")
 	x.fill_style = g; x.fill_rect(0, 0, W, H)
 	var dw := tw("DEMO · " + Furo.VERSIONE, "800 11px Rubik") + 18
-	rr(Rect2(W - 12 - dw, 10 + ins.y + 2, dw, 22), 6, "#000"); rr(Rect2(W - 12 - dw, 10 + ins.y, dw, 22), 6, SUN); t("DEMO · " + Furo.VERSIONE, W - 12 - dw / 2, 10 + ins.y + 11, "800 11px Rubik", "#111", 1, 1)
+	rr(Rect2(W - 12 - dw, 10 + ins.y + 2, dw, 22), 6, "#000"); rr(Rect2(W - 12 - dw, 10 + ins.y, dw, 22), 6, SUN); t("DEMO · " + Furo.VERSIONE, W - 12 - dw / 2, 10 + ins.y + 11, "800 11px Rubik", SU_ACC, 1, 1)
 	var bw := minf(W * .84, 330.0)
 	var labels: Array = [["Nuova partita", func(_p) -> void: G.menu_nuova(), true]]
 	if G.load_save(): labels.append(["Continua", func(_p) -> void: G.menu_continua(), false])
@@ -1049,6 +1196,7 @@ func _menu() -> void:
 	t((Furo.GIOCO + " · " + Furo.CAPITOLO + " · versione " + Furo.VERSIONE).to_upper(), W / 2, H - ins.w - 7 - 6, "600 11px Rubik", "rgba(242,197,138,.6)", 1, 1)
 	if G.help_open: _aiuto()
 	if impost_open: _impostazioni()
+	if scelta_open: _scelta_tema()
 	if cr_open: _crediti()
 
 func _creatore() -> void:
@@ -1083,7 +1231,7 @@ func _creatore() -> void:
 				var cx := px + 100
 				for it in lines[li]:
 					var o: Array = it[0]; var r := Rect2(cx, py + li * 34, it[1], 30); var on: bool = str(get_.call()) == str(o[1])
-					rr(r, 15, SUN if on else "#0e0f11", LINE); t(o[0], r.get_center().x, r.get_center().y, "700 12px Rubik", "#111" if on else FG, 1, 1)
+					rr(r, 15, SUN if on else CELLA2, LINE); t(o[0], r.get_center().x, r.get_center().y, "700 12px Rubik", "#111" if on else FG, 1, 1)
 					hit(r, func(_p) -> void: set_.call(o[1]); G.look_changed(G.player.look); G.sfx("tick"))
 					cx += it[1] + 6}
 	var riga_sw := func(lab: String, cols: Array, key: String) -> Dictionary:
@@ -1135,7 +1283,7 @@ func _anteprima3d(r: Rect2) -> void:
 	if not ant3d: ant3d = preload("res://scripts/Anteprima3D.gd").new(); add_child(ant3d)
 	var sc := float(get_viewport().get_visible_rect().size.y) / H  # pixel veri per unità dell'HUD
 	ant3d.size = Vector2i(int(r.size.x * sc), int(r.size.y * sc)); ant3d.usata = true
-	rr(r, 14, "#22252a", LINE)
+	rr(r, 14, CELLA, LINE)
 	var d := r.grow(-2); var v := d.intersection(_clip) if _clip.has_area() else d  # l'immagine non passa dal ritaglio: si taglia a mano
 	if v.has_area():
 		var ts := Vector2(ant3d.size)

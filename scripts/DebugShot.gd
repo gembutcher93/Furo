@@ -180,6 +180,11 @@ func _prepara() -> void:
 	if _args.has("qualita"): G.LS["furo_qualita3d"] = int(_args.qualita)  # 0 bassa, 1 media, 2 alta (G0.11)
 	if _args.has("prova"):  # G0.12: Prova prestazioni (con --wait=4000 o più: dura 60 s) e pannello di debug acceso
 		var hud = get_tree().root.get_node("Main/HUD/Hud"); hud.dbg_on = true; hud.prova_prestazioni().avvia()
+	if _args.has("tema"):  # G0.13: --tema=0..3 (stile di base) [--tema-var=icone:1,dim:2,mappa:0,...]
+		var hud = get_tree().root.get_node("Main/HUD/Hud"); var c: Dictionary = preload("res://scripts/Tema.gd").base(int(_args.tema))
+		if _args.has("tema-var"):
+			for kv in str(_args["tema-var"]).split(","): var q := kv.split(":"); c[q[0]] = float(q[1]) if "." in q[1] else int(q[1])
+		hud.applica_tema(c)
 	if _args.has("impost"): get_tree().root.get_node("Main/HUD/Hud").impost_open = true
 	if _args.has("missione"): _missione(_args.missione)
 	if _args.has("scorri"): get_tree().root.get_node("Main/HUD/Hud").scroll["creatore"] = float(_args.scorri)  # scheda della creazione scorsa in fondo

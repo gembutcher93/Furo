@@ -12,8 +12,9 @@ var boot_open := false
 var ix: Ctx   # il Ctx dell'HUD durante l'intro e il menu
 var _vecchie: Array = []  # tele da liberare
 
-func intro_on() -> bool: return intro_attiva or boot_open
-func menu_on() -> bool: return super() or boot_open
+func intro_on() -> bool: return intro_attiva or boot_open or scelta_tema
+func menu_on() -> bool: return super() or boot_open or scelta_tema
+var scelta_tema := false  # G0.13: al primo avvio si sceglie l'interfaccia dopo "Tocca per iniziare" (intanto la mappa carica)
 
 static func iease(v: float) -> float:
 	v = clampf(v, 0, 1); return v * v * (3 - 2 * v)
@@ -989,11 +990,16 @@ func avvio() -> void:
 	else: menu_aperto = true
 func boot_tocca() -> void:
 	boot_open = false
+	if ls_get("furo_tema", null) == null: scelta_tema = true; return
+	_dopo_boot()
+func _dopo_boot() -> void:
 	if str(ls_get(INTRO_KEY, "")) == "1": show_menu()
 	else: start_intro()
+func tema_scelto() -> void: scelta_tema = false; _dopo_boot()
 func intro_draw_screen(x: Ctx, w: float, h: float, hud) -> void:
 	ix = x; hud_stemma = hud.stemma
 	if boot_open: _boot(x, w, h, hud); return
+	if scelta_tema: hud._scelta_tema(true); return
 	if _intro_size_pending or absf(IV.W - w) > 1 or absf(IV.H - h) > 1: intro_resize(w, h); _intro_size_pending = false
 	intro_frame_seek()
 	intro_frame(get_process_delta_time() if not IV.freeze else 0.0)
@@ -1025,6 +1031,7 @@ func _boot(x: Ctx, w: float, h: float, hud) -> void:
 # ------------------------------------------------------------------ prove: --intro=<s> salta a quell'istante (introSeek), --boot lascia la schermata iniziale
 func debug_prepara(a: Dictionary) -> void:
 	if a.has("boot"): return
+	if a.get("fai", "") == "interfaccia": boot_open = false; scelta_tema = true; return  # G0.13: scelta dell'interfaccia del primo avvio
 	if a.has("bench"): debug_bench()
 	boot_open = false
 	if a.has("menu"): show_menu()
