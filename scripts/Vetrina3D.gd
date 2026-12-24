@@ -44,6 +44,20 @@ func _initialize() -> void:
 				_pers({corpo = "donna" if donna else "uomo", pezzi = pz, colori = col}, Vector3((i % 11 - 5) * .8, 0, int(i / 11) * 2.4), 0.0, cont)
 				_etichetta(pezzi[i], Vector3((i % 11 - 5) * .8, 2.05, int(i / 11) * 2.4))
 			cam.look_at_from_position(Vector3(0, 7.5, 12.5), Vector3(0, .6, 3.6)); cam.fov = 45
+		"capelli":  # G0.13: tutti i tagli su uomo e donna (riga 1–2) e la canotta (riga 3), di tre quarti dall'alto
+			var tagli := ["capelli_rasati", "capelli_riga", "capelli_indietro", "capelli_stempiati", "capelli_cresta", "capelli_codino", "capelli_treccine",
+				"capelli_lunghi", "capelli_caschetto", "capelli_chignon", "capelli_coda", "capelli_corti"]
+			var col := {pelle = "#d9b08c", capelli = args.get("colore", "#3b2414"), maglia1 = "#b8312f", maglia2 = "#b8312f", pantaloni = "#24262b", scarpe = "#1b1b1b", suola = "#f0eee8", calzini = "#f2f2ee"}
+			for r in 2:
+				for i in tagli.size():
+					var pos := Vector3((i - 5.5) * .62, 0, r * 1.3)
+					_pers({corpo = "uomo" if r == 0 else "donna", pezzi = [tagli[i], "maglietta", "jeans", "scarpe_ginnastica"], colori = col}, pos, 0.5, cont)
+					if r == 0: _etichetta(tagli[i].trim_prefix("capelli_"), pos + Vector3(0, 2.05, 0))
+			for i in 4:
+				var pos := Vector3((i - 1.5) * .9, 0, 2.6)
+				_pers({corpo = "uomo" if i < 2 else "donna", pezzi = ["capelli_riga" if i < 2 else "capelli_coda", "canotta", "jeans", "scarpe_ginnastica"], colori = col}, pos, 0.0 if i % 2 == 0 else PI, cont)
+			cam.look_at_from_position(Vector3(0, 4.2, 6.8), Vector3(0, .9, 1.2)); cam.fov = 48
+			if args.has("teste"): cam.look_at_from_position(Vector3(float(args.teste), 2.6, 1.6), Vector3(float(args.teste), 1.6, 0.5)); cam.fov = 40
 		"fissi":
 			var nomi := ["gembutcher", "rai", "manunta", "alessia", "luca", "vicky", "aldo", "luciennn", "bachisia", "gavinu"]
 			var etich := {gembutcher = "GemButcher", rai = "Rai", manunta = "Dott. Antonio Manunta", alessia = "Alessia", luca = "Luca", vicky = "Vicky", aldo = "Aldo",

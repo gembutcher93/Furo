@@ -165,12 +165,13 @@ func _unisci(vis: Array) -> void:
 	if not unito:
 		unito = MeshInstance3D.new(); unito.name = "unito"; radice.find_child("Skeleton3D", true, false).add_child(unito)
 		unito.skeleton = NodePath(".."); unito.skin = _skin[corpo]; unito.material_override = mat
-		unito.lod_bias = dettaglio
+		unito.lod_bias = dettaglio if LOD_PROVA < 0 else LOD_PROVA
 	unito.mesh = null if mm.is_empty() else (mm[1] if _lontano else mm[0])
 var _chiave := ""
 ## G0.12: in gioco il livello di dettaglio scende prima (nel bar Taras 9 personaggi facevano 167 mila triangoli); 1 = come Godot
 ## (anteprima della creazione e vetrina)
 var dettaglio := 0.4
+static var LOD_PROVA := -1.0  # G0.13: DebugShot --lod=x (livelli bassi anche a camera vicina, per le prove)
 const LONTANO_TRI := 3000  # G0.12: sotto, maniche e pancia si bucano
 static var _lavori := {}  # chiave -> lavoro nel WorkerThreadPool
 ## nel thread principale, a lavoro finito: la mesh coi livelli va a chi ha quella combinazione
@@ -282,8 +283,11 @@ func _albero() -> void:
 	for g in GESTI: po.add_input(g)
 	bt.add_node("posa", po); bt.connect_node("posa", 0, "ts")
 	for i in GESTI.size(): bt.add_node("g_" + GESTI[i], _an(GESTI[i])); bt.connect_node("posa", i + 1, "g_" + GESTI[i])
-	var tr := AnimationNodeTransition.new(); tr.add_input("piedi"); tr.add_input("terra"); tr.xfade_time = .3
+	var tr := AnimationNodeTransition.new(); tr.add_input("piedi"); tr.add_input("terra"); tr.add_input("lettino"); tr.xfade_time = .3
 	bt.add_node("stato", tr); bt.add_node("terra", _an("morte")); bt.connect_node("stato", 0, "posa"); bt.connect_node("stato", 1, "terra")
+	# G0.13: sdraiato sul lettino (clienti dello studio, letti dell'ospedale): il primo fotogramma di "rialzati", fermo
+	bt.add_node("lettino_ts", AnimationNodeTimeScale.new()); bt.add_node("lettino_a", _an("rialzati"))
+	bt.connect_node("lettino_ts", 0, "lettino_a"); bt.connect_node("stato", 2, "lettino_ts")
 	for o in [["colpito", "stato", "colpito"], ["pugno", "colpito", "jab"], ["azione", "pugno", "tocca"]]:
 		var os := AnimationNodeOneShot.new(); os.fadein_time = .08; os.fadeout_time = .2
 		bt.add_node(o[0], os); bt.connect_node(o[0], 0, o[1])
@@ -316,6 +320,13 @@ func a_terra(on: bool) -> void:
 	if on == _terra or not at: return
 	_terra = on; at.set("parameters/stato/transition_request", "terra" if on else "piedi")
 	if not on: azione("rialzati")
+## G0.13: sdraiato a pancia in su sul lettino, braccia lungo i fianchi (non la posa della caduta, che ha le braccia sopra la testa)
+var _letto := false
+func sdraiato(on: bool) -> void:
+	if on == _letto or not at: return
+	_letto = on; _terra = false
+	at.set("parameters/lettino_ts/scale", 0.0)
+	at.set("parameters/stato/transition_request", "lettino" if on else "piedi")
 ## pugni in combinazione: jab, diretto, gancio se arrivano entro 0,9 s l'uno dall'altro
 func pugno() -> void:
 	if not at: return

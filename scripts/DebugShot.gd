@@ -92,6 +92,7 @@ func _process(dt: float) -> void:
 	if _args.has("vicino") and _frame == 10:
 		var o = G.get(_args.vicino)
 		if o is Dictionary: G.player.x = o.x; G.player.y = o.y + 30; G.player.a = -PI / 2
+		elif _args.vicino == "BAGNO" and G.INT: var q: Array = G.IP(255, 420); G.player.x = q[0]; G.player.y = q[1]; G.player.a = -PI / 2  # G0.13
 	if _frame > 2:
 		_t += dt
 		if _args.has("joy"):
@@ -181,6 +182,13 @@ func _prepara() -> void:
 	if _args.has("prova"):  # G0.12: Prova prestazioni (con --wait=4000 o più: dura 60 s) e pannello di debug acceso
 		var hud = get_tree().root.get_node("Main/HUD/Hud"); hud.dbg_on = true; hud.prova_prestazioni().avvia()
 	if _args.has("elenco-ul"): _elenco_ul()
+	if _args.has("look"):  # G0.13: --look=shirt:2,pants:0,style:1,top:maglietta (aspetto del giocatore)
+		for kv in String(_args.look).split(","):
+			var p := kv.split(":"); G.player.look[p[0]] = int(p[1]) if p[1].is_valid_int() else p[1]
+		G.look_changed(G.player.look)
+	if _args.has("separati"): preload("res://scripts/Personaggio3D.gd").UNISCI = false  # G0.13: pezzi non uniti (prove)
+	if _args.has("lod"): preload("res://scripts/Personaggio3D.gd").LOD_PROVA = float(_args.lod)
+	if _args.has("arma"): G.player.inv[["", "leppa", "revolver", "resolza"][int(_args.arma)]] = 1; G.player.weapon = int(_args.arma)  # G0.13
 	if _args.has("vista"): G.LS["furo_vista3d"] = int(_args.vista)  # G0.13: 0 dall'alto, 1 media, 2 inclinata
 	if _args.has("vista") and G.c3d: G.c3d.vista_i = int(_args.vista); G.c3d.azzera_camera()
 	if _args.has("tema"):  # G0.13: --tema=0..3 (stile di base) [--tema-var=icone:1,dim:2,mappa:0,...]

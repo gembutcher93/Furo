@@ -1457,12 +1457,16 @@ func _fissi(dt: float) -> void:
 		if atk > f.atk + .01: p.pugno()
 		f.atk = atk
 		var steso: bool = o.get("lying", false)
-		p.a_terra(steso)
+		p.sdraiato(steso)  # G0.13: sul lettino a pancia in su (prima la posa della caduta, con le braccia sopra la testa)
 		if f.nome != "" and G.dlg_open and G.dlg_who == f.nome: p.posa("parla")  # parla e guarda il giocatore (il 2D lo gira già)
 		elif f.nome != "" and f.v < .15: p.posa(P3D.dati().personaggi[f.nome].get("posa", ""))
 		elif o.get("sit", false): p.posa("seduto")
 		p.muovi(f.v)
-		p.position = _pp(pos.x, pos.y, .55 if steso else 0.0); p.rotation.y = PI / 2 - e[1]
+		if steso:  # G0.13: la testa dalla parte dell'angolo come nel 2D, il corpo un po' verso i piedi (la testa resta sul cuscino),
+			# la schiena sul piano del lettino (0,6 m): prima testa e braccia entravano nel muro e le gambe nel lettino
+			var d := Vector2(cos(e[1]), sin(e[1])) * 0.5 * G.PXM
+			p.position = _pp(pos.x - d.x, pos.y - d.y, .64); p.rotation.y = PI / 2 - e[1] + PI
+		else: p.position = _pp(pos.x, pos.y); p.rotation.y = PI / 2 - e[1]
 		var lont := Vector2(pos.x - pl.x, pos.y - pl.y).length() / G.PXM > PERS_LONTANO
 		p.lontano(lont)
 		if lont: p.avanza_lontano(dt)
@@ -1526,7 +1530,7 @@ const INTONACI_INT := ["#efe3c4", "#e9dcc4", "#e6d3a3", "#f0d9b5", "#e3cbb4", "#
 const MOBILI := {  # altezza in m, colore dei fianchi
 	lettino = [.6, "#2e2e35"], carrello = [.9, "#9aa0a8"], cucina = [.9, "#8f949b"], divano = [.45, "#3a3a42"], poltrona = [.45, "#3a3a42"],
 	teca = [1.0, "#7fb0c2"], libri = [1.9, "#5a4636"], banco = [1.0, "#4a3020"], bottiglie = [1.8, "#5a4636"], scaffale = [1.8, "#5a4636"],
-	tavolo = [.75, "#8a7a64"], lavandino = [.85, "#c9d0d6"], stender = [1.2, "#8a8f96"], letto = [.55, "#d8d4cc"]}
+	tavolo = [.75, "#8a7a64"], lavandino = [.85, "#c9d0d6"], lavello = [.86, "#dfe3e6"], stender = [1.2, "#8a8f96"], letto = [.55, "#d8d4cc"]}
 var in_int := false
 var interno3d: Node3D
 var _int_di = null
@@ -1654,7 +1658,14 @@ func _interno(I: Dictionary) -> Node3D:
 				for j in 4: fianchi.quad(pts[j], pts[(j + 1) % 4], pts[(j + 1) % 4] + su, pts[j] + su, ((pts[j] + pts[(j + 1) % 4]) / 2 - _pp(cx, cy)).normalized(), Color("#2a2522"))
 				piani.quad(pts[0] + su, pts[1] + su, pts[2] + su, pts[3] + su, Vector3.UP, Color.WHITE)
 			continue
-		if k == "wc" or k == "vuoto" or k == "scale": continue
+		if k == "wc":  # G0.13: water (cassetta in alto e vaso, come il disegno 2D) o, se è più largo che alto, lavandino a mobiletto
+			var bianco := Color("#eef0f2")
+			if r[3] >= r[2]:
+				_blocco(fianchi, piani, r[0] + 1, r[1], r[0] + r[2] - 1, r[1] + r[3] * .32, .8, bianco)
+				_cilindro(fianchi, _pp(r[0] + r[2] / 2.0, r[1] + r[3] * .62), r[2] * .4 / G.PXM, .42, bianco, 10)
+			else: _blocco(fianchi, piani, r[0], r[1], r[0] + r[2], r[1] + r[3], .86, bianco)
+			continue
+		if k == "vuoto" or k == "scale": continue
 		var m: Array = MOBILI.get(k, [.8, "#7a6a58"])
 		var c := Color(o.c) if o.get("c") is String and not MOBILI.has(k) else Color(m[1])
 		if k == "tavolo" and not o.get("sq"):  # tavolo tondo

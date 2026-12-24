@@ -133,3 +133,11 @@ C:\Godot\Godot.exe --path . --resolution 1600x900 --script res://scripts/Vetrina
 Gli abiti di *Modular Character Outfits – Fantasy* di Quaternius usano lo stesso scheletro dei Regular. Si appendono allo `Skeleton3D` del personaggio e seguono tutte le animazioni senza ritocchi; la pelle sotto si nasconde come per i nostri vestiti. Foto: `docs/prova10/abito-fantasy.png`.
 
 Per rifarla, copia `Male_Peasant.*`, `Female_Ranger.*` e le texture `T_Peasant_*`/`T_Ranger_*` da `scaricati/estratti/…/glTF (Godot-Unreal)/Outfits/` in `scripts/_tmp/fantasy/` (fuori da git), importa e lancia `--vetrina=fantasy`. Nel gioco non ci sono: sono un altro stile (PBR con normal map) ma la licenza è CC0 come gli altri, quindi si possono usare se servono (versione Standard: solo Peasant e Ranger).
+
+## G0.13
+
+- **Contorno**: lo spessore del guscio si divide per la scala del modello (prima veniva 1,8 volte il voluto) e non supera 6 mm; sul telefono, a zoom normale, le mani diventavano due palle nere. Sui capelli (posto 1 della tavolozza) niente contorno: le lamine sottili mostravano il retro come fili neri ("doppia parrucca", si vedeva coi capelli chiari).
+- **Canotta** (`canotta()` in `genera_vestiti.py`): spalline larghe 5 cm dal bordo del collo, giromanica dritta fino a 3,5 cm sotto l'ascella con l'angolo arrotondato, scollo a U (più basso davanti), lunga fino ai fianchi.
+- **Sdraiati** (clienti dello studio, pazienti): stato `lettino` = primo fotogramma di `rialzati` fermo (`sdraiato()`), braccia lungo i fianchi; in `Citta3D._fissi` girati come il 2D e appoggiati sul piano a 0,64 m.
+- Tavola dei tagli e della canotta: `--vetrina=capelli [--teste=x] [--colore=#d8c890]`.
+- DebugShot: `--look=shirt:2,pants:0,style:1`, `--arma=1`, `--lod=x` (livelli bassi anche a camera vicina), `--separati` (pezzi non uniti), `--vicino=BAGNO`.
