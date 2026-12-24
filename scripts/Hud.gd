@@ -972,10 +972,10 @@ func _zaino() -> void:
 	righe.append({h = 52.0, draw = func(px: float, py: float, cw: float) -> void: bottone(Rect2(px, py + 6, cw, 43), "Chiudi", func(_p) -> void: G.bag_close())})
 	scheda("zaino", w, "Zaino", righe)
 	hits.insert(0, [Rect2(0, 0, W, H), func(_p) -> void: G.bag_close()])
-func _icona(ic: String, cx: float, cy: float, sz: float) -> void:
+func _icona(ic: String, cx: float, cy: float, sz: float, col := "") -> void:
 	if ic == "leppa" or ic == "resolza":
 		x.save(); x.translate(cx, cy); x.rotate(-PI / 4); x.scale(sz / 22.0 * 1.6, sz / 22.0 * 1.6); x.translate(-1.6 if ic == "leppa" else -.4, 0); G.paint_knife(x, ic); x.restore()
-	else: t(ic, cx, cy, "%dpx Rubik" % int(sz), FG, 1, 1)
+	else: t(ic, cx, cy, "%dpx Rubik" % int(sz), col if col != "" else FG, 1, 1)
 func _ruota() -> void:
 	x.fill_style = "rgba(0,0,0,.45)"; x.fill_rect(0, 0, W, H)
 	hit(Rect2(0, 0, W, H), func(_p) -> void: G.wheel_close())
@@ -987,9 +987,10 @@ func _ruota() -> void:
 		x.global_alpha = 1.0 if own else .4
 		x.fill_style = "rgba(20,18,15,.95)"; x.circle(p.x, p.y, 38)
 		x.stroke_style = SUN if i == G.player.weapon else LINE; x.line_width = 2; x.begin_path(); x.arc(p.x, p.y, 37, 0, TAU); x.stroke()
-		if own: _icona(w.ic, p.x, p.y - 7, 28)
-		else: t("🔒", p.x, p.y - 7, "28px Rubik", FG, 1, 1)
-		t(w.n.split(" ")[0], p.x, p.y + 20, "700 10px Rubik", FG, 1, 1)
+		if own: _icona(w.ic, p.x, p.y - 7, 28, "#f6f1e4")
+		else: t("🔒", p.x, p.y - 7, "28px Rubik", "#f6f1e4", 1, 1)
+		# G0.13: il cerchio è sempre scuro: il nome sempre chiaro (nello stile Cartolina FG è marrone e non si leggeva)
+		t(w.n.split(" ")[0], p.x, p.y + 20, "800 11px Rubik", "#f6f1e4", 1, 1)
 		x.global_alpha = 1
 		hit(Rect2(p - Vector2(38, 38), Vector2(76, 76)), func(_p) -> void:
 			if G.set_weapon(i): G.wheel_close())

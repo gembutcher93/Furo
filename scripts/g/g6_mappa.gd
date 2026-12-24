@@ -247,7 +247,7 @@ func btn_visibile(n: String) -> bool:
 	return false
 func btn_testo(n: String) -> Array:
 	if n == "act": return [ACT.label if ACT else "", "", ""]
-	if n == "wpn": return [WEAPONS[player.weapon].ic if WEAPONS[player.weapon].ic.length() <= 2 else "🔪", "", ""]
+	if n == "wpn": return [WEAPONS[player.weapon].ic, "", ""]  # G0.13: "leppa"/"resolza" li disegna Comandi come la ruota (prima un 🔪 fisso)
 	if n == "car" and INT and near_service(): return [near_service().label, "#7be38f", ""]
 	return super(n)
 func premi(n: String) -> void:

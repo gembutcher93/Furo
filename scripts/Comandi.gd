@@ -141,6 +141,11 @@ func _draw() -> void:
 		var f := Furo.font_rubik(800) if nome != "wpn" else Furo.font_rubik(400)
 		var fs: int = roundi(b[5] * kf)
 		var t: String = lab[0]
+		if nome == "wpn" and (t == "leppa" or t == "resolza"):  # G0.13: lo stesso disegno della ruota delle armi
+			var tx := _coltello(t)
+			var lato := r * 1.25
+			draw_texture_rect(tx, Rect2(co - Vector2(lato, lato) / 2, Vector2(lato, lato)), false)
+			continue
 		if bool(tema.get("icone", false)) and _icona(nome, t, co - Vector2(0, r * 0.18), r * 0.36, bg if st == 3 else fg):
 			fs = roundi(minf(fs, 10) * kf); f = Furo.font_rubik(800)
 			var sw0 := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -159,6 +164,15 @@ func _draw() -> void:
 			var y := c.y + off + f.get_ascent(fs) - h * righe.size() / 2.0 + i * h
 			draw_string(f, Vector2(c.x - sw / 2, y), righe[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, fg)
 
+## G0.13: leppa e resolza dipinte una volta con G.paint_knife in una tela (come Hud._icona nella ruota)
+var _coltelli := {}
+func _coltello(k: String) -> Texture2D:
+	if not _coltelli.has(k):
+		var tl := Tela.nuova(self, 96, 96)
+		tl.dipingi(func(x: Ctx) -> void:
+			x.translate(48, 48); x.rotate(-PI / 4); x.scale(64 / 22.0 * 1.6, 64 / 22.0 * 1.6); x.translate(-1.6 if k == "leppa" else -.4, 0); G.paint_knife(x, k))
+		_coltelli[k] = tl
+	return (_coltelli[k] as Tela).get_texture()
 ## icone semplici disegnate a linee (pulsanti con icone, G0.13): true se il pulsante ne ha una
 func _icona(nome: String, t: String, c: Vector2, s: float, col: Color) -> bool:
 	var w := maxf(2.0, s * 0.22)

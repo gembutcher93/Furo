@@ -13,6 +13,7 @@ func debug_moduli(a: Dictionary) -> void:
 		"codici": open_codes()
 		"fine": open_end("fine")
 		"zaino": bag_apri()
+		"ruota": wheel_apri()  # G0.13
 		"sbronzo": NT.alc = .8
 		"secondarie": M1_step = 6
 		"furgone": M1_step = 6; sq_fatte.vicky_visto = 1; talk_vicky(); dlg_open = false; dlg_queue = []
