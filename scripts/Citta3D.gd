@@ -974,7 +974,17 @@ func _scale3d(bx: int, by: int, a: Arr) -> void:
 			while t < Lm - 0.001:
 				var ped: Array = G.scala_pedata(S, s0 + t + 0.001)
 				var t2 := clampf(float(ped[1]) - s0, t + 0.02, Lm)
-				var hs: float = G.scala_h(S, s0 + t + 0.001)
+				# G0.13: solo i tratti fuori dalle strade (S.pezzi); i muretti si interrompono dove la scala è tagliata
+				var pz = null
+				for q in S.pezzi:
+					if q[1] > s0 + t + 0.001 and q[0] < s0 + t2 - 0.001: pz = q; break
+				if pz == null:
+					for L in lati: _parapetto(a, L)
+					lati = [[], []]; t = t2; continue
+				var ta: float = maxf(t, float(pz[0]) - s0); var tb: float = minf(t2, float(pz[1]) - s0)
+				if tb < t2 - 0.001: t2 = tb  # il pezzo finisce dentro questa pedata: si riprende da lì
+				var t_ := t; t = ta
+				var hs: float = G.scala_h(S, s0 + (t + t2) / 2)
 				var mid := A + d * ((t + t2) / 2) * G.PXM
 				var h: float = hs - q0
 				var lo := minf(_alt(mid.x, mid.y), h) - 0.5
@@ -985,7 +995,7 @@ func _scale3d(bx: int, by: int, a: Arr) -> void:
 					var q: Vector2 = mid + nrm * lato * (w / 2 + 0.6) * G.PXM
 					var c: Vector2 = mid + nrm * lato * (w / 2 + 0.12) * G.PXM
 					lati[k].append([c, h + 0.85, lo, h - _alt(q.x, q.y) > 0.6, nrm * lato])
-				t = t2
+				t = t2 if t2 > t_ + 0.001 else t_ + 0.02
 			for L in lati: _parapetto(a, L)
 
 ## muro continuo da una lista di punti [centro px, cima, fondo, serve, normale]: solo dove serve, cima che segue i gradini

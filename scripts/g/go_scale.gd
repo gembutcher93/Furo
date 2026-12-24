@@ -8,17 +8,23 @@ const PIANEROTTOLO := 0.7      # m prima e dopo ogni curva (più di 30°)
 var SCALE: Array = []          # profili (Dictionary), uno per scala
 var SCALA_DI := {}             # F -> profilo
 
+const SCALA_MIN := 1.5         # m: un pezzo di scala più corto, dopo il taglio alle strade, non si disegna
+const NON_CARRABILI := ["footway", "path", "steps", "cycleway", "pedestrian", "track"]
+
 func dopo_core() -> void:
 	super()
 	SCALE.clear(); SCALA_DI.clear()
 	var piatte := 0
+	var auto: Array = ROADS.filter(func(f: F) -> bool: return f.L == 2 and not NON_CARRABILI.has(f.cls))
 	for f in ROADS:
 		if f.cls != "steps" or f.p.size() < 4: continue
 		var S := _profilo_scala(f)
 		if S.is_empty(): continue
+		_taglia_scala(S, auto)
 		SCALE.append(S); SCALA_DI[f] = S
 		if S.piatta: piatte += 1
 	print("G: %d scale (%d quasi in piano: dislivello sotto 30 cm)" % [SCALE.size(), piatte])
+	if _prova and Array(OS.get_cmdline_user_args()).has("--prova-scale"): _prova_scale(auto)
 	if _prova and Array(OS.get_cmdline_user_args()).has("--elenco-scale"):  # le scale vicino a piazza Garibaldi, per le prove
 		var v := SCALE.filter(func(S) -> bool: return Vector2(S.cx, S.cy).distance_to(Vector2(303420, 252620)) < 6000)
 		v.sort_custom(func(a, b) -> bool: return absf(a.hb - a.ha) > absf(b.hb - b.ha))
@@ -41,12 +47,107 @@ func _profilo_scala(f: F) -> Dictionary:
 	var ha := quota(P[0].x, P[0].y); var hb := quota(P[-1].x, P[-1].y); var dh := hb - ha
 	var n := 0
 	var c = CORR_IDX.R.get(f.rdi) if f.rdi >= 0 else null
+	var a_mano := false
 	if c is String:
-		for cc in CORR: if cc.get("id") == c and cc.get("gradini"): n = int(cc.gradini)
+		for cc in CORR: if cc.get("id") == c and cc.get("gradini"): n = int(cc.gradini); a_mano = true
 	if n == 0: n = clampi(roundi(absf(dh) / ALZATA), 2, 400)
 	var corsa := maxf(0.5, L - piano)
-	return {f = f, P = P, cum = cum, L = L, ha = ha, hb = hb, n = n, piani = piani, corsa = corsa, w = f.pw * 2 / PXM, piatta = absf(dh) < 0.3,
+	return {f = f, P = P, cum = cum, L = L, ha = ha, hb = hb, n = n, piani = piani, corsa = corsa, w = f.pw * 2 / PXM, piatta = absf(dh) < 0.3, a_mano = a_mano,
 		cx = (P[0].x + P[-1].x) / 2, cy = (P[0].y + P[-1].y) / 2}
+
+## G0.13: le scale di OSM finiscono sulla mezzeria della strada. Si tengono solo i tratti fuori dalla strada carrabile
+## (carreggiata vera, f.w con le correzioni, più il marciapiede se c'è): S.pezzi = [[s0, s1], ...] in m lungo la scala.
+## Una scala che attraversa una strada diventa due pezzi; sotto SCALA_MIN non si disegna. Le scale corrette a mano
+## con l'editor (gradini scelti) restano intere. Il taglio vale solo per il disegno 3D e l'altezza dei piedi.
+func _taglia_scala(S: Dictionary, auto: Array) -> void:
+	S.pezzi = [[0.0, S.L]]; S.tagli = []
+	if S.a_mano: return
+	var P: Array = S.P
+	var bb := Rect2(P[0], Vector2.ZERO)
+	for q: Vector2 in P: bb = bb.expand(q)
+	var vicine: Array = []
+	for r: F in auto:
+		var m := r.w / 2 + _marciapiede(r) + 2
+		if Rect2(r.bb[0] - m, r.bb[1] - m, r.bb[2] - r.bb[0] + 2 * m, r.bb[3] - r.bb[1] + 2 * m).intersects(bb): vicine.append(r)
+	if vicine.is_empty(): return
+	var fuori := func(s: float) -> bool: return _strada_a(scala_punto(S, s), vicine, true) == null
+	var passo := 0.2; var n := maxi(2, ceili(S.L / passo))
+	var pezzi: Array = []; var a := -1.0
+	var prima: bool = fuori.call(0.0)
+	if prima: a = 0.0
+	for i in range(1, n + 1):
+		var sv: float = S.L * i / n
+		var ora: bool = fuori.call(sv)
+		if ora != prima:
+			var lo: float = S.L * (i - 1) / n; var hi := sv
+			for k in 7:  # bordo preciso a pochi cm
+				var mid := (lo + hi) / 2
+				if fuori.call(mid) == prima: lo = mid
+				else: hi = mid
+			var b := (lo + hi) / 2
+			S.tagli.append(_strada_a(scala_punto(S, hi if prima else lo), vicine, true))
+			if ora: a = b
+			else: pezzi.append([a, b])
+		prima = ora
+	if prima: pezzi.append([a, S.L])
+	S.pezzi = pezzi.filter(func(q) -> bool: return q[1] - q[0] >= SCALA_MIN)
+	S.corti = pezzi.size() - S.pezzi.size()
+	if S.tagli.is_empty(): S.tagli.append(_strada_a(scala_punto(S, S.L / 2), vicine, true))
+func _marciapiede(r: F) -> float:
+	if r.marc > 0: return r.marc
+	return 11.0 if r.marc < 0 and r.urb and r.pr >= 2 and r.cls != "pedestrian" else 0.0
+## la strada carrabile che contiene il punto (con o senza marciapiede), null se nessuna
+func _strada_a(p: Vector2, strade: Array, marc: bool):
+	for r: F in strade:
+		var m := r.w / 2 + (_marciapiede(r) if marc else 0.0)
+		if _seg_vicino(r.p, p.x, p.y, m * m): return r
+	return null
+func scala_dentro(S: Dictionary, s: float) -> bool:
+	for q in S.pezzi:
+		if s >= q[0] and s <= q[1]: return true
+	return false
+
+## prova (DebugShot --prova-scale): metri di scala rimasti in carreggiata (deve essere 0) e scale dubbie in docs/scale-da-sistemare.md
+func _prova_scale(auto: Array) -> void:
+	var dentro := 0.0; var entrano := 0; var attraversano := 0; var righe: Array = []
+	for S in SCALE:
+		var P: Array = S.P
+		var vicine: Array = auto.filter(func(r: F) -> bool:
+			var bb := Rect2(P[0], Vector2.ZERO)
+			for q: Vector2 in P: bb = bb.expand(q)
+			return Rect2(r.bb[0] - 60, r.bb[1] - 60, r.bb[2] - r.bb[0] + 120, r.bb[3] - r.bb[1] + 120).intersects(bb))
+		var tocca := false; var giri := 0; var era := false
+		var s := 0.0
+		while s <= S.L:
+			var r = _strada_a(scala_punto(S, s), vicine, false)
+			if r != null:
+				tocca = true
+				if scala_dentro(S, s): dentro += 0.1
+			if r != null and not era and s > 0.3 and s < S.L - 0.3: giri += 1
+			era = r != null
+			s += 0.1
+		if tocca: entrano += 1
+		var attraversa: bool = S.pezzi.size() >= 2
+		if attraversa: attraversano += 1
+		var tenuto := 0.0
+		for q in S.pezzi: tenuto += q[1] - q[0]
+		if S.a_mano: continue
+		var perche := ""
+		if S.pezzi.is_empty(): perche = "tolta: dopo il taglio restava meno di %.1f m" % SCALA_MIN
+		elif attraversa: perche = "attraversa la strada: divisa in %d pezzi" % S.pezzi.size()
+		elif tenuto < S.L * 0.5: perche = "tagliata più di metà (restano %.1f m su %.1f)" % [tenuto, S.L]
+		elif S.get("corti", 0) > 0: perche = "tolto un pezzo corto"
+		if perche == "": continue
+		var vie := {}
+		for r in S.tagli: if r != null and r.name != "": vie[r.name] = true
+		righe.append("| %s | %d, %d | %.1f m | %s |" % [", ".join(vie.keys()) if vie.size() else "(senza nome)", S.cx / PXM, S.cy / PXM, S.L, perche])
+	print("PROVA SCALE: %d scale, %d toccano una carreggiata (%d la attraversano), metri di scala rimasti in carreggiata: %.1f" % [SCALE.size(), entrano, attraversano, dentro])
+	var f := FileAccess.open("res://docs/scale-da-sistemare.md", FileAccess.WRITE)
+	if f == null: return
+	f.store_string("# Scale da sistemare (G0.13)\n\nScritto da `DebugShot --prova-scale`. Le scale di OSM che finiscono sulle strade sono tagliate al bordo della strada (marciapiede compreso); queste sono quelle dubbie, da guardare con l'editor. Coordinate in metri come `--at`.\n\n")
+	f.store_string("Totale: %d scale, %d toccano una carreggiata, %d la attraversano; metri rimasti in carreggiata: %.1f.\n\n| Via | --at | Lunghezza | Cosa |\n|---|---|---|---|\n" % [SCALE.size(), entrano, attraversano, dentro])
+	for r in righe: f.store_string(r + "\n")
+	print("PROVA SCALE: %d scale dubbie in docs/scale-da-sistemare.md" % righe.size())
 
 ## posizione lungo la scala (m dal primo punto) del punto più vicino a (x, y) px
 func scala_s(S: Dictionary, x: float, y: float) -> float:
@@ -83,10 +184,15 @@ func scala_pedata(S: Dictionary, s: float) -> Array:
 	return [clampf(da.call(ua), 0, S.L), clampf(da.call(ub), 0, S.L)]
 ## altezza (quota vera, m) della pedata che contiene s: il terreno più alto della pedata, così la scala segue il pendio vero
 ## e non finisce mai sotto terra (le quote a 40 m curvano: una retta tra le due estremità ci passava dentro)
+## G0.13: anche ai due bordi (il terreno che pende di traverso spuntava a triangoli scuri lungo i lati)
 func scala_h(S: Dictionary, s: float) -> float:
 	var q := scala_pedata(S, s)
 	var a := scala_punto(S, q[0]); var b := scala_punto(S, q[1]); var m := scala_punto(S, (q[0] + q[1]) / 2)
-	return maxf(maxf(quota(a.x, a.y), quota(b.x, b.y)), quota(m.x, m.y)) + 0.04
+	var d := (b - a).normalized() if b.distance_squared_to(a) > 0.01 else Vector2.RIGHT
+	var lat := Vector2(-d.y, d.x) * (maxf(1.2, S.w) / 2 + 0.1) * PXM
+	var h := -INF
+	for p: Vector2 in [a, b, m, a + lat, a - lat, b + lat, b - lat, m + lat, m - lat]: h = maxf(h, quota(p.x, p.y))
+	return h + 0.04
 ## quanto alzare chi cammina sopra una scala rispetto al terreno (m); 0 fuori dalle scale
 func scala_su(x: float, y: float) -> float:
 	if SCALE.is_empty(): return 0.0
@@ -94,7 +200,9 @@ func scala_su(x: float, y: float) -> float:
 	if f == null or f.cls != "steps": return 0.0
 	var S = SCALA_DI.get(f)
 	if S == null: return 0.0
-	return scala_h(S, scala_s(S, x, y)) - quota(x, y)
+	var s := scala_s(S, x, y)
+	if not scala_dentro(S, s): return 0.0  # G0.13: tratto tagliato (sulla strada)
+	return scala_h(S, s) - quota(x, y)
 
 # ------------------------------------------------------------------ G0.13: vista della città 3D (tasto V)
 func tasto(e: InputEvent) -> void:
