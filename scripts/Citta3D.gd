@@ -475,9 +475,9 @@ func _camera() -> void:
 	G.vista3d = rp.grow(rp.size.x * 0.03)  # il 2D disegna un po' di più: il riquadro del prossimo fotogramma si sposta di poco
 	M.suolo.set_shader_parameter("vista_rect", Vector4(a.x, a.y, sz.x, sz.y))
 	M.suolo.set_shader_parameter("vista_on", 1.0)
-	if not M.has("mappa") and G.m3d and G.m3d.mat_terra and G.m3d.mat_terra.albedo_texture:
+	if not M.has("mappa") and G.m3d and G.m3d.tex_mappa:
 		M.mappa = true
-		M.suolo.set_shader_parameter("mappa", G.m3d.mat_terra.albedo_texture)
+		M.suolo.set_shader_parameter("mappa", G.m3d.tex_mappa)
 		M.suolo.set_shader_parameter("mappa_rect", Vector4(-O.x, -O.y, G.WX / G.PXM, G.WY / G.PXM))
 
 # ------------------------------------------------------------------ blocchi da 250 m

@@ -10,24 +10,46 @@ const EXAG := 1.25  # quote un po' esagerate: la V si legge meglio dall'alto
 const R_FINE := 3000.0  # griglia del terreno a 40 m entro questa distanza, poi 160 m fino a R_MEDIO, poi 640 m
 const R_MEDIO := 8000.0
 const R_EDIFICI := 2300.0
-const SCALA := 0.6  # risoluzione del 3D rispetto allo schermo
-const GIRO := 160.0  # secondi per un giro
+const SCALA := 0.5  # risoluzione del 3D rispetto allo schermo (G0.13: 0,5 e niente MSAA, per gli alberi e il terreno più fitto)
+# G0.13
+const R_PAESE := 700.0  # griglia a 20 m e alberi del gioco entro questa distanza; più in là alberi radi e semplici
+const R_ALBERI := 4500.0
+const R_ALB_VICINI := 500.0  # alberi del gioco (G.alberi_cella) entro questa distanza dal paese
+const TX := 30400.0  # il paese da inquadrare (tra piazza Garibaldi e la Cattedrale), m del gioco
+const TY := 25250.0
+const R_TEX := 1500.0  # texture nitida del paese: quadrato di 3 km a 2,9 m per pixel
+## tre inquadrature al tramonto (G0.13, foto in docs/prova13/menu/): r distanza dal paese, h quota sopra il paese
+## ([verticale, orizzontale]), giro secondi per un giro (0 = arco avanti e indietro di `arco` radianti in `periodo`
+## secondi attorno all'angolo `az`). L'altezza vera non scende mai sotto la tabella `_minimo` (colline e alberi).
+const INQ := [
+	{n = "orbita bassa", r = [1650.0, 1900.0], h = [330.0, 230.0], giro = 260.0},
+	{n = "da est", r = [1500.0, 1700.0], h = [300.0, 210.0], giro = 0.0, az = 0.2, arco = 0.5, periodo = 150.0},
+	{n = "alta lenta", r = [1800.0, 2100.0], h = [650.0, 480.0], giro = 220.0},
+]
+static var inq := 1  # quella scelta; --inq=N in DebugShot
 
 var vp: SubViewport
 var cam: Camera3D
 var sole: DirectionalLight3D
 var env: Environment
 var cielo: ProceduralSkyMaterial
-var mat_terra: StandardMaterial3D
+var mat_terra: ShaderMaterial
 var pronto := false
 var _id := -1
 var _dati := {}
 var _t := 0.0
 var _tex_mappa := false
 var q0 := 0.0  # quota del centro
+var tex_mappa: Texture2D  # la mappa piccola con le mipmap (la usa anche Citta3D fuori dal riquadro)
+var _hT := 0.0  # altezza del paese inquadrato
+var _minimo := {}  # [inquadratura, verticale] -> PackedFloat32Array di 360 altezze minime della camera
 var usato := -100  # ultimo fotogramma in cui il menu l'ha disegnato
 
 func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--inq="): inq = clampi(int(a.substr(6)), 0, INQ.size() - 1)
+		if a.begins_with("--menut="): _t = float(a.substr(8))  # DebugShot: secondi di volo già passati
+		if a.begins_with("--menutele="): _tele = float(a.substr(11))
 	_id = WorkerThreadPool.add_task(_calcola, false, "menu3d")
 
 func _process(dt: float) -> void:
@@ -39,15 +61,18 @@ func _process(dt: float) -> void:
 	attivo(Engine.get_process_frames() - usato < 3)  # il menu l'ha chiesto in questi fotogrammi
 	if not _tex_mappa and G.map_img(): _metti_mappa()
 	_mappa_pronta()
+	_paese_pronto()
 	_t += dt
 	_vola()
 	if _misura and vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS:  # DebugShot: tempo della GPU per il 3D
 		_nf += 1
 		if _nf == 30: RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
 		if _nf > 40: _gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid())
-		if _nf == 160: print("Menu3D: GPU %.2f ms per fotogramma a %s" % [_gpu / 120.0, vp.size])
+		if _nf == 160: print("Menu3D: GPU %.2f ms per fotogramma a %s · inquadratura %d (%s)" % [_gpu / 120.0, vp.size, inq, INQ[inq].n])
 var _misura: bool = Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--shot"))
 var _nf := 0
+var _tele := 1.0  # DebugShot --menutele=N: teleobiettivo (prove)
+var _msaa := "--menu-msaa" in OS.get_cmdline_user_args()  # prova: con l'MSAA 2× (+0,8 ms sul PC in orizzontale)
 var _gpu := 0.0
 
 ## true se il menu lo sta mostrando (altrimenti il viewport non si aggiorna: niente lavoro per la GPU durante la partita)
@@ -63,7 +88,7 @@ func misura(px: Vector2) -> void:
 		vp.size = s
 		# in verticale si tiene la larghezza: il paese resta tutto dentro
 		cam.keep_aspect = Camera3D.KEEP_WIDTH if s.y > s.x else Camera3D.KEEP_HEIGHT
-		cam.fov = 62.0 if s.y > s.x else 42.0
+		cam.fov = (58.0 if s.y > s.x else 40.0) / _tele
 
 # ------------------------------------------------------------------ nel thread: solo array
 func _h(xm: float, ym: float) -> float: return (G.quota(xm * G.PXM, ym * G.PXM) - q0) * EXAG
@@ -75,7 +100,7 @@ static func _passi(da: float, a: float, c: float) -> PackedFloat32Array:
 	while v < a:
 		o.append(v)
 		var d := absf(v - c)
-		v += 40.0 if d < R_FINE else (160.0 if d < R_MEDIO else 640.0)
+		v += 20.0 if d < R_PAESE else (40.0 if d < R_FINE else (160.0 if d < R_MEDIO else 640.0))
 	o.append(a)
 	return o
 
@@ -93,9 +118,12 @@ func _calcola() -> void:
 		for i in nx:
 			var x := xs[i]; var y := ys[j]; var k := j * nx + i
 			V[k] = Vector3(x - CX, _h(x, y), y - CY)
-			var e := 20.0 if absf(x - CX) < R_FINE and absf(y - CY) < R_FINE else 80.0
-			N[k] = Vector3(_h(x - e, y) - _h(x + e, y), 2 * e, _h(x, y - e) - _h(x, y + e)).normalized()
 			UV[k] = Vector2(x / WXm, y / WYm)
+	for j in ny:  # G0.13: normali dai vicini della griglia (prima quattro quote in più per vertice: metà del tempo)
+		for i in nx:
+			var i0 := maxi(i - 1, 0); var i1 := mini(i + 1, nx - 1); var j0 := maxi(j - 1, 0); var j1 := mini(j + 1, ny - 1)
+			var dx := (V[j * nx + i1].y - V[j * nx + i0].y) / (xs[i1] - xs[i0]); var dz := (V[j1 * nx + i].y - V[j0 * nx + i].y) / (ys[j1] - ys[j0])
+			N[j * nx + i] = Vector3(-dx, 1.0, -dz).normalized()
 	var I := PackedInt32Array(); I.resize((nx - 1) * (ny - 1) * 6)
 	var p := 0
 	for j in ny - 1:
@@ -103,14 +131,97 @@ func _calcola() -> void:
 			var a := j * nx + i
 			I[p] = a; I[p + 1] = a + 1; I[p + 2] = a + nx; I[p + 3] = a + 1; I[p + 4] = a + nx + 1; I[p + 5] = a + nx; p += 6
 	_dati.terra = [V, N, UV, I]
+	var t1 := Time.get_ticks_msec()
 	_dati.edifici = _edifici()
+	var t2 := Time.get_ticks_msec()
+	var al := _alberi()
+	_dati.alberi = [_buffer_alberi(al[0]), _buffer_alberi(al[1])]
+	var t3 := Time.get_ticks_msec()
+	_hT = _h(TX, TY)
+	for v in 2: _minimo[[inq, v == 1]] = _tabella(INQ[inq], v == 1)  # le altre inquadrature solo se servono (_vola)
+	print("Menu3D: thread terreno %d ms, edifici %d, alberi %d, tabelle %d" % [t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_msec() - t3])
 	_ms_thread = Time.get_ticks_msec() - t0
+
+## G0.13: altezza minima della camera per ogni grado attorno al paese: 70 m sopra il terreno nel raggio di 150 m
+## e la vista libera fino al paese (25 m sopra colline e alberi), con il raggio che oscilla; poi ammorbidita.
+func _tabella(q: Dictionary, vert: bool) -> PackedFloat32Array:
+	var t := PackedFloat32Array(); t.resize(360)
+	var r0: float = q.r[0 if vert else 1]
+	for g in 360:
+		var a := deg_to_rad(g); var d := Vector2(cos(a), sin(a)); var m := -1e9
+		for rr in [r0 - 250.0, r0, r0 + 250.0]:
+			var c: Vector2 = Vector2(TX, TY) + d * rr
+			for o in [Vector2.ZERO, Vector2(150, 0), Vector2(-150, 0), Vector2(0, 150), Vector2(0, -150)]: m = maxf(m, _h(c.x + o.x, c.y + o.y) + 70.0)
+			for k in range(1, 17):  # fino all'80% della strada, con il margine che cala verso il paese (si mira 20 m sopra)
+				var sv := k / 20.0; var pz := c.lerp(Vector2(TX, TY), sv)
+				m = maxf(m, (_h(pz.x, pz.y) + 25.0 * (1.0 - sv) - (_hT + 20.0) * sv) / (1.0 - sv))
+		t[g] = m
+	var u := PackedFloat32Array(); u.resize(360)
+	for g in 360:  # massimo su ±12° e media su ±6°: niente scatti
+		var mm := -1e9
+		for k in range(-12, 13): mm = maxf(mm, t[(g + k + 360) % 360])
+		u[g] = mm
+	for g in 360:
+		var sm := 0.0
+		for k in range(-6, 7): sm += u[(g + k + 360) % 360]
+		t[g] = sm / 13.0
+	return t
+
+## buffer della MultiMesh (12 numeri di trasformazione e 4 di colore per albero), fatto nel thread
+func _buffer_alberi(l: PackedFloat32Array) -> PackedFloat32Array:
+	var b := PackedFloat32Array(); b.resize(l.size() / 5 * 16)
+	var col := [Color("#2c4f26"), Color("#46632f"), Color("#5a8238")]
+	for i in l.size() / 5:
+		var k := i * 5; var r := l[k + 3]; var h := r * (1.0 + 0.3 * G.h2(l[k], l[k + 2]))
+		var bs := Basis.from_scale(Vector3(r, h, r)).rotated(Vector3.UP, l[k] * 1.7); var o := Vector3(l[k], l[k + 1] - 0.5, l[k + 2])
+		var c: Color = (col[int(l[k + 4] * 2)] as Color).lightened(0.12 * G.h2(l[k + 2], l[k]))
+		var j := i * 16
+		b[j] = bs.x.x; b[j + 1] = bs.y.x; b[j + 2] = bs.z.x; b[j + 3] = o.x
+		b[j + 4] = bs.x.y; b[j + 5] = bs.y.y; b[j + 6] = bs.z.y; b[j + 7] = o.y
+		b[j + 8] = bs.x.z; b[j + 9] = bs.y.z; b[j + 10] = bs.z.z; b[j + 11] = o.z
+		b[j + 12] = c.r; b[j + 13] = c.g; b[j + 14] = c.b; b[j + 15] = c.a
+	return b
+
+## G0.13: alberi come nel gioco (G.alberi_cella) vicino al paese; più in là uno ogni 30 m nei boschi e nella macchia.
+## [x, y, z, raggio, tipo] per albero (tipo 0 bosco, 0,5 macchia, 1 sparso); i vicini a parte (mesh più fine)
+func _alberi() -> Array:
+	var vic := PackedFloat32Array(); var lon := PackedFloat32Array()
+	var cs: float = G.CS
+	var c0 := Vector2(TX, TY) * G.PXM
+	for cy in range(floori((c0.y - R_ALB_VICINI * G.PXM) / cs), floori((c0.y + R_ALB_VICINI * G.PXM) / cs) + 1):
+		for cx in range(floori((c0.x - R_ALB_VICINI * G.PXM) / cs), floori((c0.x + R_ALB_VICINI * G.PXM) / cs) + 1):
+			if cx < 0 or cy < 0: continue
+			var l: PackedFloat32Array = G.alberi_cella(G.gi(cx, cy), cx, cy)
+			for i in range(0, l.size(), 4):
+				var x := l[i] / G.PXM; var y := l[i + 1] / G.PXM
+				if Vector2(x - TX, y - TY).length() > R_ALB_VICINI: continue
+				var tipo := l[i + 3]
+				if tipo == 0 and G.h2(x, y) < 0.55: continue  # nei boschi uno su due: da lassù basta e la GPU ringrazia
+				vic.append_array([x - CX, _h(x, y), y - CY, l[i + 2] / G.PXM, 0.0 if tipo == 0 else (0.5 if tipo == 1 else 1.0)])
+	var passo := 40.0
+	var y := TY - R_ALBERI
+	while y < TY + R_ALBERI:
+		var x := TX - R_ALBERI
+		while x < TX + R_ALBERI:
+			var jx := x + G.h2(x, y + 7) * passo; var jy := y + G.h2(y, x + 3) * passo
+			var d := Vector2(jx - TX, jy - TY).length()
+			if d > R_ALB_VICINI and d < R_ALBERI:
+				var px := jx * G.PXM; var py := jy * G.PXM
+				var fv: float = G.forest_v(px, py)
+				if fv > 0.5 or (G.veg_c(px, py) == 2 and G.h2(jx, jy) < 0.4):
+					lon.append_array([jx - CX, _h(jx, jy), jy - CY, 5.0 + 3.0 * G.h2(jy, jx), 0.0 if fv > 0.5 else 0.5])
+			x += passo
+		y += passo
+	return [vic, lon]
+
 
 ## edifici: pareti chiare e tetti con i colori del gioco. OpenStreetMap a Ozieri non ha le altezze: 2–4 piani,
 ## sempre gli stessi per ogni edificio (hash dell'indice); le chiese (k = 1) più alte. Tetto a padiglione se rettangolare.
 func _edifici() -> Array:
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray()
 	var muro := Color("#e4d6bb"); var muro_om := Color("#b9a98e")
+	var catt = _cattedrale()
+	print("Menu3D: Cattedrale %s" % ("trovata, edificio %d" % catt.id if catt else "non trovata"))
 	for f in G.BLDS:
 		var cxm: float = f.cx / G.PXM; var cym: float = f.cy / G.PXM
 		if Vector2(cxm - CX, cym - CY).length() > R_EDIFICI: continue
@@ -120,6 +231,7 @@ func _edifici() -> Array:
 		var base := _h(cxm, cym) - 1.0
 		var piani := 2 + int(G.h2(f.id, 3) * 3)
 		var hh := (14.0 + 6 * G.h2(f.id, 5)) if f.k == 1 else piani * 3.1
+		if f == catt: hh = 24.0; _campanile(f, base, V, N, C)  # G0.13: la Cattedrale si deve notare
 		var top := base + 1.0 + hh
 		var tetto := Color(G.ROOFS[f.ri]) if f.ri < G.ROOFS.size() else Color("#c79a72")
 		var cen := Vector2.ZERO
@@ -145,6 +257,34 @@ func _edifici() -> Array:
 				for q in vv: V.append(q); N.append(Vector3.UP); C.append(tetto)
 	return [V, N, C]
 
+## G0.13: l'edificio della Cattedrale (dove sta la sua etichetta, o la chiesa più vicina entro 60 m)
+func _cattedrale():
+	var p := Vector2.ZERO
+	for l in G.LBL:
+		if String(l.t).begins_with("Cattedrale"): p = Vector2(l.x, l.y); break
+	if p == Vector2.ZERO: return null
+	var best = null; var bd := 600.0
+	for f in G.BLDS:
+		if absf(f.cx - p.x) > 1500 or absf(f.cy - p.y) > 1500: continue
+		if f.bb[0] < p.x and p.x < f.bb[2] and f.bb[1] < p.y and p.y < f.bb[3] and G.pip_f(f, p.x, p.y): return f
+		var d := Vector2(f.cx - p.x, f.cy - p.y).length()
+		if f.k == 1 and d < bd: bd = d; best = f
+	return best
+## campanile quadrato di 8 m, alto 40 (più la cuspide), accanto a un capo del lato lungo, con la cuspide
+func _campanile(f, base: float, V: PackedVector3Array, N: PackedVector3Array, C: PackedColorArray) -> void:
+	var ux := Vector2(cos(f.ang), sin(f.ang)); var uy := Vector2(-ux.y, ux.x)
+	var hl: float = maxf(f.hl / G.PXM, 6.0); var hw: float = maxf(f.hw / G.PXM, 6.0)
+	var c := Vector2(f.cx, f.cy) / G.PXM - Vector2(CX, CY) + ux * (hl - 4.0) + uy * (hw + 4.0)
+	var top := base + 40.0; var muro := Color("#efe3c8")
+	var k := [c + (ux + uy) * 4, c + (ux - uy) * 4, c + (-ux - uy) * 4, c + (-ux + uy) * 4]
+	for i in 4:
+		var a: Vector2 = k[i]; var b: Vector2 = k[(i + 1) % 4]; var n := Vector3((a + b).x / 2 - c.x, 0, (a + b).y / 2 - c.y).normalized()
+		var cm := muro.darkened(.12 * (i % 2))
+		for q in [Vector3(a.x, base, a.y), Vector3(b.x, base, b.y), Vector3(b.x, top, b.y), Vector3(a.x, base, a.y), Vector3(b.x, top, b.y), Vector3(a.x, top, a.y)]: V.append(q); N.append(n); C.append(cm)
+		var tri := [Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), Vector3(c.x, top + 9.0, c.y)]
+		var nn: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized()
+		if nn.y < 0: tri = [tri[0], tri[2], tri[1]]; nn = -nn
+		for q in tri: V.append(q); N.append(nn); C.append(Color("#b86a45"))
 ## tetto a padiglione sul rettangolo orientato dell'edificio (come draw_roof: colmo lungo il lato lungo)
 func _padiglione(f, top: float, col: Color, V: PackedVector3Array, N: PackedVector3Array, C: PackedColorArray) -> void:
 	var hl: float = f.hl / G.PXM; var hw: float = f.hw / G.PXM
@@ -165,16 +305,18 @@ func _padiglione(f, top: float, col: Color, V: PackedVector3Array, N: PackedVect
 # ------------------------------------------------------------------ nel thread principale: la scena
 func _costruisci() -> void:
 	vp = SubViewport.new(); vp.own_world_3d = true; vp.size = Vector2i(640, 360)
-	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; vp.msaa_3d = Viewport.MSAA_2X
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; vp.msaa_3d = Viewport.MSAA_2X if _msaa else Viewport.MSAA_DISABLED
 	add_child(vp)
 	var mi := MeshInstance3D.new(); var m := ArrayMesh.new()
 	var a := []; a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = _dati.terra[0]; a[Mesh.ARRAY_NORMAL] = _dati.terra[1]; a[Mesh.ARRAY_TEX_UV] = _dati.terra[2]; a[Mesh.ARRAY_INDEX] = _dati.terra[3]
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	mat_terra = StandardMaterial3D.new(); mat_terra.albedo_color = Color("#8f8c55"); mat_terra.roughness = 1.0; mat_terra.metallic_specular = 0.0; mat_terra.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat_terra = ShaderMaterial.new(); mat_terra.shader = load("res://shaders/menu_terra.gdshader")
+	mat_terra.set_shader_parameter("paese_rect", Vector4(TX - R_TEX - CX, TY - R_TEX - CY, 2 * R_TEX, 2 * R_TEX))
 	m.surface_set_material(0, mat_terra); mi.mesh = m; vp.add_child(mi)
 	var e: Array = _dati.edifici
-	print("Menu3D: terreno %d vertici, %d triangoli · edifici %d triangoli" % [(_dati.terra[0] as PackedVector3Array).size(), (_dati.terra[3] as PackedInt32Array).size() / 3, (e[0] as PackedVector3Array).size() / 3])
+	var al: Array = _dati.alberi
+	print("Menu3D: terreno %d vertici, %d triangoli · edifici %d triangoli · alberi %d vicini, %d lontani" % [(_dati.terra[0] as PackedVector3Array).size(), (_dati.terra[3] as PackedInt32Array).size() / 3, (e[0] as PackedVector3Array).size() / 3, al[0].size() / 16, al[1].size() / 16])
 	_dati = {}
 	_luci()
 	await get_tree().process_frame  # gli edifici al fotogramma dopo: due salti piccoli invece di uno grande
@@ -185,15 +327,41 @@ func _costruisci() -> void:
 		var mm := StandardMaterial3D.new(); mm.vertex_color_use_as_albedo = true; mm.cull_mode = BaseMaterial3D.CULL_DISABLED; mm.roughness = 1.0; mm.metallic_specular = 0.1
 		mb.surface_set_material(0, mm)
 		var mbi := MeshInstance3D.new(); mbi.mesh = mb; vp.add_child(mbi)
+	await get_tree().process_frame
+	_metti_alberi(al[0], 6, 1); _metti_alberi(al[1], 4, 0)
+
+## G0.13: alberi in MultiMesh: chioma a palla bassa (vicini: 6 spicchi e 2 anelli; lontani: 4 e 1), colore per tipo
+func _metti_alberi(buf: PackedFloat32Array, seg: int, anelli: int) -> void:
+	var n := buf.size() / 16
+	if n == 0: return
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var giri: Array = [[0.0, 1.0]]  # [altezza, raggio] dal basso in su (0 anelli: piramide, 1: palla bassa)
+	if anelli == 1: giri = [[0.0, 0.35], [0.45, 1.0]]
+	var cima := Vector3(0, 1.45 if anelli else 1.2, 0)
+	var P := func(g: int, i: int) -> Vector3: var a := TAU * (i + 0.5 * (g % 2)) / seg; return Vector3(cos(a) * giri[g][1], giri[g][0] + 0.2, sin(a) * giri[g][1])
+	var T := func(a: Vector3, b: Vector3, c: Vector3) -> void:
+		var nn := (b - a).cross(c - a).normalized()
+		if nn.y < -0.01 or (absf(nn.y) <= 0.01 and nn.dot(a + b + c) < 0): var t := b; b = c; c = t; nn = -nn
+		for v in [a, b, c]: st.set_normal(nn); st.add_vertex(v)
+	for g in giri.size() - 1:
+		for i in seg:
+			var a: Vector3 = P.call(g, i); var b: Vector3 = P.call(g, (i + 1) % seg); var c: Vector3 = P.call(g + 1, i); var d: Vector3 = P.call(g + 1, (i + 1) % seg)
+			T.call(a, b, d); T.call(a, d, c)
+	for i in seg: T.call(P.call(giri.size() - 1, i), P.call(giri.size() - 1, (i + 1) % seg), cima)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = st.commit(); mm.instance_count = n
+	mm.buffer = buf
+	var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.roughness = 1.0; mat.metallic_specular = 0.0
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	vp.add_child(mi)
 func _luci() -> void:
 	sole = DirectionalLight3D.new()
 	# luce da in alto a sinistra dello schermo della mappa (nord-ovest), bassa e calda
-	sole.rotation = Vector3(deg_to_rad(-38), deg_to_rad(-135), 0); sole.light_energy = 1.15
+	sole.rotation = Vector3(deg_to_rad(-18), deg_to_rad(-45), 0); sole.light_energy = 1.25  # G0.13: sole basso da ovest, tramonto
 	vp.add_child(sole)
 	env = Environment.new(); cielo = ProceduralSkyMaterial.new()
 	var sky := Sky.new(); sky.sky_material = cielo; env.sky = sky; env.background_mode = Environment.BG_SKY
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_energy = 0.7
-	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_EXPONENTIAL; env.fog_density = 0.00005; env.fog_sky_affect = 0.0
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_energy = 0.95
+	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_EXPONENTIAL; env.fog_density = 0.00011; env.fog_sky_affect = 0.0
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	var we := WorldEnvironment.new(); we.environment = env; vp.add_child(we)
 	cam = Camera3D.new(); cam.far = 40000.0; cam.near = 5.0; vp.add_child(cam); cam.current = true
@@ -220,28 +388,92 @@ func _mappa_pronta() -> void:
 	if _mip < 0 or not WorkerThreadPool.is_task_completed(_mip): return
 	WorkerThreadPool.wait_for_task_completion(_mip); _mip = -1
 	var t0 := Time.get_ticks_usec()
-	mat_terra.albedo_color = Color.WHITE; mat_terra.albedo_texture = ImageTexture.create_from_image(_img); _img = null
-	mat_terra.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	tex_mappa = ImageTexture.create_from_image(_img); _img = null
+	mat_terra.set_shader_parameter("mappa", tex_mappa); mat_terra.set_shader_parameter("mappa_on", 1.0)
 	print("Menu3D: texture della mappa %.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
+	_metti_paese()
+
+## G0.13: la mappa del paese più fine (3 km a 2,9 m per pixel): sopra la mappa piccola ingrandita aree, fiumi, strade
+## e impronte degli edifici, con gli stessi colori; dipinta a pezzi da 4 ms, mipmap nel thread
+const PAESE_PX := 1024
+var _pa := -1
+var _pimg: Image
+func _metti_paese() -> void:
+	var t0 := Time.get_ticks_msec()
+	var tl := Tela.nuova(self, PAESE_PX, PAESE_PX, false); tl.msaa_2d = Viewport.MSAA_4X
+	var m := tl.ctx
+	RenderingServer.canvas_item_clear(tl._item); m.reset()
+	var k := PAESE_PX / (2 * R_TEX * G.PXM)  # pixel della tela per px del gioco
+	var x0 := (TX - R_TEX) * G.PXM; var y0 := (TY - R_TEX) * G.PXM
+	var src: Texture2D = G.map_img()
+	m.draw_image(src, -x0 * k, -y0 * k, src.get_width() * k / G.MS, src.get_height() * k / G.MS)
+	m.scale(k, k); m.translate(-x0, -y0); m.cap("round"); m.join("round")
+	var x1 := x0 + 2 * R_TEX * G.PXM; var y1 := y0 + 2 * R_TEX * G.PXM
+	var fs: Array = []; var seen := {}
+	var lim := Time.get_ticks_usec() + 4000
+	for c in G.grid.values():
+		for f in c:
+			if seen.has(f.id): continue
+			seen[f.id] = true
+			var b: Array = f.bb
+			if b.size() == 4 and (b[2] < x0 or b[0] > x1 or b[3] < y0 or b[1] > y1): continue
+			fs.append(f)
+	var ar: Array = fs.filter(func(f) -> bool: return f.L == 0 and f.t != 2 and f.t != 3 and f.t != 10 and f.t != 12 and f.t != 9)
+	ar.sort_custom(func(a, b) -> bool: return a.o < b.o)
+	for f in ar:
+		m.fill_style = G.AREA_COL[f.t]; m.fill_path(f.pv)
+		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + 4000
+	for f in fs:
+		if f.L == 1 and f.t != 2: m.stroke_style = "#4a86ad"; m.line_width = 60.0 if f.t == 1 else 30.0; m.stroke_path(f.pv, false)
+	var ro: Array = fs.filter(func(f) -> bool: return f.L == 2)
+	ro.sort_custom(func(a, b) -> bool: return a.pr < b.pr)
+	for f in ro:
+		if f.pv.is_empty(): f.pv = G.to_v2(f.p)
+		m.stroke_style = "#f4e2a6" if f.pr >= 5 else ("#c3a574" if f.pr == 1 else ("#cbbf9f" if f.pr == 0 else "#e4e0d4"))
+		m.line_width = maxf(f.w * 1.15, 40.0); m.stroke_path(f.pv, false)
+		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + 4000
+	m.fill_style = "#8e5a45"
+	for f in G.BLDS:
+		if f.cx < x0 or f.cx > x1 or f.cy < y0 or f.cy > y1: continue
+		m.fill_path(f.pv)
+		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + 4000
+	m.flush(); tl.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	var img: Image = tl.get_texture().get_image(); tl.queue_free()
+	if img == null: return
+	print("Menu3D: mappa del paese dipinta in %d ms" % (Time.get_ticks_msec() - t0))
+	_pa = WorkerThreadPool.add_task(func() -> void: img.generate_mipmaps(); _pimg = img, false, "menu3d paese")
+func _paese_pronto() -> void:
+	if _pa < 0 or not WorkerThreadPool.is_task_completed(_pa): return
+	WorkerThreadPool.wait_for_task_completion(_pa); _pa = -1
+	mat_terra.set_shader_parameter("paese", ImageTexture.create_from_image(_pimg)); mat_terra.set_shader_parameter("paese_on", 1.0); _pimg = null
 
 ## palette del ciclo: tramonto, oro del pomeriggio, sera viola (come i toni dello sfondo dipinto)
 const TONI := [
 	{su = "#3b2a4a", oriz = "#f0965a", luce = "#ffb070", nebbia = "#d98a62"},
-	{su = "#4a6a9a", oriz = "#f2c98a", luce = "#fff0c8", nebbia = "#e6c59a"},
+	{su = "#5a3f5e", oriz = "#f6b26b", luce = "#ffc98a", nebbia = "#e0a070"},  # G0.13: oro del tramonto (prima azzurro di giorno)
 	{su = "#24203e", oriz = "#b06a7a", luce = "#e8a0a0", nebbia = "#8a5a6e"},
 ]
+## G0.13: inquadratura INQ[inq]; il paese sta in un punto fisso dello schermo: in verticale tra stemma e pulsanti,
+## in orizzontale a sinistra del pannello (che sta al centro). L'altezza non scende sotto la tabella _minimo.
 func _vola() -> void:
-	var a := _t * TAU / GIRO + 2.2
 	var vert := vp.size.y > vp.size.x
-	# in verticale più in alto e più vicino: si guarda giù nella conca e il paese sta tra lo stemma e i pulsanti
-	var r := (1900.0 if vert else 2300.0) + 250.0 * sin(_t * .05)
-	var p := Vector3(cos(a) * r, (1250.0 if vert else 560.0) + 70.0 * sin(_t * .07), sin(a) * r)
-	cam.position = p
-	# il paese non va dietro ai pulsanti: in orizzontale sta a sinistra del pannello, in verticale tra stemma e pannello
-	var verso := Vector3(-p.x, 0, -p.z).normalized(); var lato := verso.cross(Vector3.UP)
-	var bersaglio := Vector3(0, -30, 0)
-	if not vert: bersaglio += lato * 1000.0
-	cam.look_at(bersaglio, Vector3.UP)
+	var q: Dictionary = INQ[inq]; var vi := 0 if vert else 1
+	var a: float = (_t * TAU / q.giro + 2.2) if q.giro > 0 else (q.az + q.arco * sin(_t * TAU / q.periodo))
+	var r: float = q.r[vi] + 120.0 * sin(_t * .05)
+	var T := Vector3(TX - CX, _hT, TY - CY)
+	var gd := fposmod(rad_to_deg(a), 360.0); var g0 := int(gd) % 360
+	if not _minimo.has([inq, vert]): _minimo[[inq, vert]] = _tabella(q, vert)  # inquadratura cambiata a mano
+	var tab: PackedFloat32Array = _minimo[[inq, vert]]
+	var hmin := lerpf(tab[g0], tab[(g0 + 1) % 360], gd - floorf(gd))
+	var y := maxf(_hT + q.h[vi] + 25.0 * sin(_t * .07), hmin)
+	cam.position = Vector3(T.x + cos(a) * r, y, T.z + sin(a) * r)
+	cam.look_at(T, Vector3.UP)
+	var w := float(vp.size.x); var hh := float(vp.size.y); var th: float; var tv: float
+	if cam.keep_aspect == Camera3D.KEEP_WIDTH: th = tan(deg_to_rad(cam.fov / 2)); tv = th * hh / w
+	else: tv = tan(deg_to_rad(cam.fov / 2)); th = tv * w / hh
+	var nx := 0.0 if vert else -0.58; var ny := 0.08 if vert else -0.1  # dove va il paese (coordinate dello schermo da -1 a 1)
+	cam.rotate_object_local(Vector3.UP, atan(nx * th)); cam.rotate_object_local(Vector3.RIGHT, -atan(ny * tv))
 	# ciclo lento dei colori: 3 toni in 90 s
 	var c := fmod(_t / 30.0, 3.0); var i := int(c); var f := smoothstep(0.0, 1.0, c - i)
 	var A: Dictionary = TONI[i]; var B: Dictionary = TONI[(i + 1) % 3]
