@@ -1,6 +1,15 @@
 # FURO – lavoro da fare (versione 0.12 in poi)
 
-> **Dalla 0.20 la web app è congelata come versione di prova.** Qui sotto resta la lista storica: le fasi non ancora fatte passano al gioco in Godot. Sulla web app solo correzioni di bug.
+## Decisioni di Gem in vigore (24 dicembre 2026, dopo la G0.13)
+
+- **Web app in pausa.** Niente 0.34 e niente push sul repo di Resolza finché Gem non lo dice; la web resta online come demo. Le decisioni più vecchie che parlavano di "pubblicare la 0.34" non valgono più.
+- **Il 2D resta com'è**: niente "palazzi in rilievo" né "scale in rilievo" in 2D (proposte tolte). Nella G0.13 l'unico cambio del 2D è l'icona del coltello sul pulsante dell'arma.
+- **Interfaccia personalizzabile** (G0.13, parte 11 del vecchio piano): approvata, non va rifatta.
+- **G0.14** (non ancora iniziata): cellulare con l'app Missioni; risse e carabinieri; missioni 1.2–1.5.
+- **Dopo la G0.14**: terrazze nell'editor (caso San Francesco), poi la web app.
+- **Risse (G0.14)**: partono in **ogni posto con tanta gente**, sia nei locali veri sia in quelli inventati, così non si favorisce e non si prende di mira nessuno. Anche **in strada** e **agli eventi** (concertino in piazza, mercatini). I testi **non danno mai la colpa al locale**: la rissa nasce tra la gente, il posto è solo dove capita.
+
+> **Dalla 0.20 la web app è congelata come versione di prova.** Qui sotto resta la lista storica (scritta per la web app): le fasi non ancora fatte passano al gioco in Godot. Alcune cose sono già fatte in Godot (studio con Vicky, armi e resolza, pullman e San Sebastiano, Armeria…): prima di lavorarci controlla `CLAUDE.md` e il codice.
 
 Fai le fasi in ordine. Alla fine di ogni fase: build, smoke test, screenshot guardati, commit, e un riassunto breve a Gem di cosa è cambiato e cosa provare sul telefono. Se una posizione non è chiara dagli screenshot, chiedi a Gem invece di indovinare.
 
