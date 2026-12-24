@@ -9,6 +9,8 @@ I pacchetti interi (zip, progetti Unity/Unreal/Godot, file .blend) restano in `s
 | Universal Animation Library | Quaternius | CC0 1.0 | 20 animazioni (fermo, cammina, corsa, pugni, colpito, morte, seduto, spinge, guida, parla…) | dentro `assets/personaggi/animazioni.glb` |
 | Universal Animation Library 2 | Quaternius | CC0 1.0 | gancio, spinto via, rialzati, braccia conserte, telefono, no, sì, beve… | dentro `assets/personaggi/animazioni.glb` |
 
+Fatte da noi (G0.13), CC0 1.0 come il resto del progetto: grana del suolo della città 3D (`assets/terreno/erba.png`, `terra.png`, `asfalto.png`, `pietra.png`), generate da `tools/texture_terreno.py` con rumore e pennellate casuali, senza foto né texture di altri. Vedi `assets/terreno/LEGGIMI.md`.
+
 Catalogo di tutti i pezzi dei kit (anche quelli non usati, gli stile vecchio e quelli che stonano): `data/catalogo_pezzi.json`, tavole in `docs/catalogo/`.
 
 CC0 vuol dire dominio pubblico: niente obbligo di citare, ma Quaternius sta comunque nei crediti (Impostazioni → Crediti → Risorse).

@@ -172,6 +172,7 @@ func _ready() -> void:
 	add_child(vista)
 	M.suolo = ShaderMaterial.new(); M.suolo.shader = load("res://shaders/c3d_suolo.gdshader")
 	M.suolo.set_shader_parameter("vista", vista.get_texture())
+	for t in ["erba", "terra", "asfalto", "pietra"]: M.suolo.set_shader_parameter("t_" + t, load("res://assets/terreno/%s.png" % t))  # G0.13
 	M.facciata = ShaderMaterial.new(); M.facciata.shader = load("res://shaders/c3d_facciata.gdshader")
 	M.tetto = ShaderMaterial.new(); M.tetto.shader = load("res://shaders/c3d_tetto.gdshader")
 	M.colore = ShaderMaterial.new(); M.colore.shader = load("res://shaders/c3d_colore.gdshader")
@@ -245,6 +246,7 @@ func _lavora(dt: float) -> void:
 	_personaggi(dt)
 	if not in_int: _portici()
 	var o = G.player.in_car if G.player.in_car else G.player
+	_ciuffi_agg(o.x, o.y)
 	var testa := _pp(o.x, o.y, 1.2)
 	if not in_int: _dirada(dt, testa)
 	var ids := Vector4(-1, -1, -1, -1); var al := Vector4.ONE
@@ -318,6 +320,54 @@ func _luce() -> void:
 func _alt(xpx: float, ypx: float) -> float: return G.quota(xpx, ypx) - q0
 func _p3(xpx: float, ypx: float, su := 0.0) -> Vector3: return Vector3(xpx / G.PXM - O.x, _alt(xpx, ypx) + su, ypx / G.PXM - O.y)
 
+# ------------------------------------------------------------------ ciuffi d'erba (G0.13)
+## celle da 8 m attorno al giocatore (5×5), una nuova per fotogramma; solo qualità media e alta, non negli interni.
+## Se il punto è erba lo decide lo shader col colore del 2D (c3d_ciuffi), come la grana del suolo.
+const CIUFFI_CELLA := 8.0
+const CIUFFI_R := 2
+const CIUFFI_N := 90  # per cella (circa uno ogni metro quadro)
+var _ciuffi := {}
+var _ciuffo: ArrayMesh
+var _mat_ciuffi: ShaderMaterial
+func _ciuffi_agg(xpx: float, ypx: float) -> void:
+	if qualita < 1 or in_int:
+		for k in _ciuffi: _ciuffi[k].queue_free()
+		_ciuffi.clear(); return
+	if not _ciuffo:
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 6:  # sei fili, larghi 5 cm alla base, piegati in fuori; il colore rosso = altezza (0 base, 1 punta)
+			var a := i * TAU / 6 + .4; var d := Vector3(cos(a), 0, sin(a)); var lato := Vector3(-d.z, 0, d.x) * .04
+			var b := d * .05; var punta := d * (.12 + .05 * (i % 2)) + Vector3(0, .22 + .04 * (i % 3), 0)
+			for v in [[b - lato, 0.0], [b + lato, 0.0], [punta, 1.0]]: st.set_color(Color(v[1], 0, 0)); st.set_normal(Vector3.UP); st.add_vertex(v[0])
+		_ciuffo = st.commit()
+		_mat_ciuffi = ShaderMaterial.new(); _mat_ciuffi.shader = load("res://shaders/c3d_ciuffi.gdshader")
+		_mat_ciuffi.set_shader_parameter("vista", vista.get_texture())
+	_mat_ciuffi.set_shader_parameter("vista_rect", M.suolo.get_shader_parameter("vista_rect"))
+	_mat_ciuffi.set_shader_parameter("tempo", G.time)
+	var c := Vector2i(floori(xpx / G.PXM / CIUFFI_CELLA), floori(ypx / G.PXM / CIUFFI_CELLA))
+	for k in _ciuffi.keys():
+		if absi(k.x - c.x) > CIUFFI_R + 1 or absi(k.y - c.y) > CIUFFI_R + 1: _ciuffi[k].queue_free(); _ciuffi.erase(k)
+	for r in CIUFFI_R + 1:  # dalla cella del giocatore in fuori
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var k := c + Vector2i(dx, dy)
+				if _ciuffi.has(k): continue
+				var rng := RandomNumberGenerator.new(); rng.seed = hash(k)
+				var tr: Array[Transform3D] = []
+				for i in CIUFFI_N:
+					var px := (k.x + rng.randf()) * CIUFFI_CELLA * G.PXM; var py := (k.y + rng.randf()) * CIUFFI_CELLA * G.PXM
+					var s := rng.randf_range(.7, 1.35); var ang := rng.randf() * TAU
+					var dentro := false  # niente ciuffi dentro gli edifici (si vedrebbero quando il palazzo si dirada)
+					for f in G.bcell(px, py):
+						var bb: Array = f.bb
+						if px > bb[0] and px < bb[2] and py > bb[1] and py < bb[3] and G.pip_f(f, px, py): dentro = true; break
+					if not dentro: tr.append(Transform3D(Basis(Vector3.UP, ang).scaled(Vector3(s, s, s)), _p3(px, py)))
+				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _ciuffo; mm.instance_count = tr.size()
+				for i in tr.size(): mm.set_instance_transform(i, tr[i])
+				var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _mat_ciuffi
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 40.0
+				add_child(mi); _ciuffi[k] = mi
+				return
 # ------------------------------------------------------------------ camera e riquadro del suolo
 ## sbronza e fumo in 3D (G0.11): niente lettura dello schermo (hint_screen_texture sopra il 3D, su vari telefoni dava lo schermo
 ## nero per tutta la durata). I colori passano dall'ambiente 3D: saturazione, luminosità, contrasto e la tinta che gira con una
@@ -1572,13 +1622,13 @@ func _stanza() -> void:
 		if in_int: _esci_stanza()
 		return
 	if not in_int:
-		in_int = true; _nascosti_int.clear()
+		in_int = true; _nascosti_int.clear(); M.suolo.set_shader_parameter("grana", 0.0)
 		for c in get_children():
 			if c is Node3D and c != cam and c != sole and not (c is P3D) and (c as Node3D).visible: c.visible = false; _nascosti_int.append(c)
 	interno3d = _interno(I); add_child(interno3d)
 	_luce_int(I)
 func _esci_stanza() -> void:
-	in_int = false
+	in_int = false; M.suolo.set_shader_parameter("grana", 1.0)
 	for c in _nascosti_int: if is_instance_valid(c): c.visible = true
 	_nascosti_int.clear()
 	if interno3d: interno3d.queue_free(); interno3d = null
