@@ -95,3 +95,9 @@ func scala_su(x: float, y: float) -> float:
 	var S = SCALA_DI.get(f)
 	if S == null: return 0.0
 	return scala_h(S, scala_s(S, x, y)) - quota(x, y)
+
+# ------------------------------------------------------------------ G0.13: vista della città 3D (tasto V)
+func tasto(e: InputEvent) -> void:
+	super(e)
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_V and started and not dlg_open and c3d and c3d.attiva:
+		c3d.cambia_vista(); sfx("tick")

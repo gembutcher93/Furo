@@ -69,6 +69,22 @@ const INTONACI := ["#e8c77a", "#d9a55b", "#e3a99a", "#efe3c4", "#e9e4d8", "#d99a
 const INTONACI_MODERNI := ["#ddd6c8", "#cfc6b5", "#e2dccf", "#d6c9ae"]
 
 var incl := 18.0  # gradi dalla verticale (Furo.C3D_INCL; --incl= per le prove)
+## G0.13: tre viste (Impostazioni → Grafica, pulsante nell'HUD, tasto V); il passaggio dura circa mezzo secondo
+const VISTE := [["Dall'alto", 14.0], ["Media", 30.0], ["Inclinata", 45.0]]
+var vista_i := 0
+var incl_fisso := false
+var _ty := NAN       # quota del bersaglio ammorbidita
+var _corto := NAN    # metri del lato corto ammorbiditi (zoom)
+var _ult := Vector2.INF
+var _ult_int := false
+var rect_blocchi := Rect2()
+func cambia_vista(i := -1) -> void:
+	vista_i = (vista_i + 1) % VISTE.size() if i < 0 else clampi(i, 0, VISTE.size() - 1)
+	G.ls_set("furo_vista3d", vista_i)
+func incl_voluta() -> float:
+	var v: float = VISTE[vista_i][1]
+	return minf(v, 30.0) if in_int else v  # negli interni i muri coprirebbero il personaggio
+func azzera_camera() -> void: _ty = NAN
 var fov := 38.0   # gradi sul lato corto dello schermo (Furo.C3D_FOV; --fov=)
 var cam: Camera3D
 var sole: DirectionalLight3D
@@ -134,7 +150,7 @@ func _ready() -> void:
 	visible = false
 	incl = Furo.C3D_INCL; fov = Furo.C3D_FOV
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--incl="): incl = float(a.split("=")[1])
+		if a.begins_with("--incl="): incl = float(a.split("=")[1]); incl_fisso = true
 		if a.begins_with("--fov="): fov = float(a.split("=")[1])
 	_leggi_modelli()
 	# G0.11: corpi e animazioni dei personaggi pronti in un thread mentre si vede il menu (prima: picco al primo personaggio)
@@ -184,7 +200,7 @@ var _prep := -1
 func pronti_personaggi() -> void:
 	if _prep >= 0: WorkerThreadPool.wait_for_task_completion(_prep); _prep = -1
 func _accendi(on: bool) -> void:
-	if on: pronti_personaggi()
+	if on: pronti_personaggi(); vista_i = clampi(int(G.ls_get("furo_vista3d", 0)), 0, VISTE.size() - 1); _ty = NAN
 	attiva = on; visible = on; cam.current = on
 	var root := get_tree().root
 	root.set_canvas_cull_mask_bit(STRATO_MONDO - 1, not on)
@@ -194,7 +210,7 @@ func _accendi(on: bool) -> void:
 	G.vista3d = Rect2()
 	for z in G.Z_SOLO_2D: (G.slot[z] as Node2D).visible = not on
 	if not on:
-		G.nascosti_3d.clear()
+		G.nascosti_3d.clear(); _piatti.clear(); _dir.clear()
 		for o in passanti.keys(): _libera(o)
 		for f in fissi: f.p.visible = false; _pool.append(f.p)
 		fissi.clear()
@@ -230,11 +246,56 @@ func _lavora(dt: float) -> void:
 	if not in_int: _portici()
 	var o = G.player.in_car if G.player.in_car else G.player
 	var testa := _pp(o.x, o.y, 1.2)
+	if not in_int: _dirada(dt, testa)
+	var ids := Vector4(-1, -1, -1, -1); var al := Vector4.ONE
+	var j := 0
+	for id in _dir:
+		if j < 4: ids[j] = id; al[j] = _dir[id].a; j += 1
 	for k in ["facciata", "tetto", "colore", "lucido", "sud"]:
 		var m: ShaderMaterial = M[k]
 		m.set_shader_parameter("occhio", cam.global_position); m.set_shader_parameter("bersaglio", testa); m.set_shader_parameter("buco_on", 1.0)
+		m.set_shader_parameter("dir_id", ids); m.set_shader_parameter("dir_a", al)
 	for p in portici:
-		for m: ShaderMaterial in p[2]: m.set_shader_parameter("occhio", cam.global_position); m.set_shader_parameter("bersaglio", testa); m.set_shader_parameter("buco_on", 1.0)
+		for m: ShaderMaterial in p[2]:
+			m.set_shader_parameter("occhio", cam.global_position); m.set_shader_parameter("bersaglio", testa); m.set_shader_parameter("buco_on", 1.0)
+			m.set_shader_parameter("dir_id", ids); m.set_shader_parameter("dir_a", al)
+
+## G0.13: il palazzo che sta tra la camera e il personaggio diventa trasparente tutto intero (circa 25%), con una dissolvenza
+## di 0,25 s; entra dopo 0,08 s che copre ed esce 0,3 s dopo che non copre più (niente lampeggi lungo i bordi)
+var _dir := {}  # numero dell'edificio -> {a, visto, perso}
+const DIR_A := 0.25
+func _dirada(dt: float, testa: Vector3) -> void:
+	var occ := {}
+	var cp := cam.global_position
+	var piedi := testa - Vector3(0, 1.0, 0)
+	var cand: Array = []
+	var box := Rect2(Vector2(cp.x, cp.z), Vector2.ZERO).expand(Vector2(testa.x, testa.z)).grow(1.0)
+	for k in blocchi:
+		var bx: int = k % 100000; var by: int = k / 100000
+		var rb := Rect2(bx * BLK / G.PXM - O.x, by * BLK / G.PXM - O.y, BLK / G.PXM, BLK / G.PXM)
+		if not rb.grow(150.0).intersects(box): continue  # un edificio sta nel blocco del suo centro ma può uscirne
+		for e in blocchi[k].get("edif", []):
+			if (e[3] as Rect2).grow(0.5).intersects(box): cand.append(e)
+	if cand.size():
+		for bersaglio in [testa, piedi]:
+			var L := cp.distance_to(bersaglio); var n := maxi(2, ceili(L / 0.8))
+			for s in range(1, n):  # dal personaggio verso la camera
+				var q: Vector3 = bersaglio.lerp(cp, float(s) / n)
+				for e in cand:
+					if q.y < e[2] + 0.3 and (e[3] as Rect2).has_point(Vector2(q.x, q.z)) and Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), e[1]):
+						occ[e[0]] = true
+	for id in occ:
+		if not _dir.has(id): _dir[id] = {a = 1.0, visto = 0.0, perso = 0.0}
+	for id in _dir.keys():
+		var st: Dictionary = _dir[id]
+		if occ.has(id): st.visto += dt; st.perso = 0.0
+		else: st.perso += dt; st.visto = 0.0 if st.perso > 0.3 else st.visto
+		var voluto := DIR_A if (occ.has(id) and st.visto > 0.08) or (not occ.has(id) and st.perso <= 0.3 and st.a < 1.0) else 1.0
+		st.a = move_toward(st.a, voluto, dt * (1.0 - DIR_A) / 0.25)
+		if st.a >= 1.0 and not occ.has(id): _dir.erase(id)
+	if _dir.size() > 4:  # i più trasparenti restano
+		var ks := _dir.keys(); ks.sort_custom(func(x, y) -> bool: return _dir[x].a < _dir[y].a)
+		for id in ks.slice(4): _dir.erase(id)
 
 ## luce del giorno (calda, da nord-ovest, ombre lunghe) o del tramonto (bassa e arancione, come la foto di Gem)
 func _luce() -> void:
@@ -303,9 +364,23 @@ func _camera() -> void:
 	cam.keep_aspect = Camera3D.KEEP_WIDTH if vert else Camera3D.KEEP_HEIGHT
 	cam.fov = fov
 	# stessa scala del 2D sul bersaglio: il lato corto dello schermo copre gli stessi metri
-	var corto := minf(G.W, G.H) / (G.cam_z * G.camera_scala()) / G.PXM
+	var corto_v := minf(G.W, G.H) / (G.cam_z * G.camera_scala()) / G.PXM
+	var Tv := _pp(G.cam_x, G.cam_y)
+	# G0.13: quota e zoom morbidi (zona morta di 0,4 m, poi 1 - exp(-k dt): uguale a 30 e a 60 fps); di colpo dopo un salto
+	var dt := get_process_delta_time()
+	var pos := Vector2(G.cam_x, G.cam_y)
+	if is_nan(_ty) or pos.distance_to(_ult) > 30.0 * G.PXM or in_int != _ult_int:
+		_ty = Tv.y; _corto = corto_v
+		if not incl_fisso: incl = incl_voluta()
+	else:
+		var e := Tv.y - _ty
+		if absf(e) > 0.4: _ty += (e - signf(e) * 0.4) * (1.0 - exp(-3.0 * dt))
+		_corto += (corto_v - _corto) * (1.0 - exp(-5.0 * dt))
+		if not incl_fisso: incl += (incl_voluta() - incl) * (1.0 - exp(-9.0 * dt))
+	_ult = pos; _ult_int = in_int
+	var corto := _corto
+	var T := Vector3(Tv.x, _ty, Tv.z)
 	var d := corto / 2.0 / tan(deg_to_rad(fov) / 2.0)
-	var T := _pp(G.cam_x, G.cam_y)
 	var i := deg_to_rad(incl)
 	cam.near = maxf(0.5, d * 0.08)
 	cam.position = T + Vector3(0, cos(i), sin(i)) * d
@@ -314,14 +389,24 @@ func _camera() -> void:
 	if r != 0.0: cam.rotate_object_local(Vector3(0, 0, 1), -r)
 	env.fog_depth_begin = d * 1.15; env.fog_depth_end = d * 3.2
 	sole.directional_shadow_max_distance = d * maxf(Q.ombra_d, .5)
-	cam.far = d * Q.lontano
-	# riquadro del suolo: dove i raggi degli angoli dello schermo toccano il piano del bersaglio, più un margine
+	cam.far = d * maxf(Q.lontano, 1.5 + 4.0 * sin(i))
+	if i > deg_to_rad(20.0):  # vista inclinata: la nebbia parte più lontano (il fondo è più distante)
+		env.fog_depth_begin = d * (1.15 + 0.9 * sin(i)); env.fog_depth_end = d * (3.2 + 1.4 * sin(i))
+	# riquadro del suolo: dove i raggi degli angoli dello schermo toccano il piano del bersaglio, più un margine.
+	# G0.13: col disegno 2D si copre al massimo R metri intorno al bersaglio (vicino resta nitido); oltre, la mappa piccola sotto
+	# la nebbia. I blocchi 3D invece arrivano fin dove si vede (rect_blocchi)
 	var a := Vector2(INF, INF); var b := Vector2(-INF, -INF)
-	for c in [Vector2.ZERO, Vector2(vs.x, 0), vs, Vector2(0, vs.y)]:
+	var ab := Vector2(INF, INF); var bb := Vector2(-INF, -INF)
+	var R := corto * 1.7
+	for c in [Vector2.ZERO, Vector2(vs.x, 0), vs, Vector2(0, vs.y), Vector2(vs.x / 2, 0)]:
 		var o := cam.project_ray_origin(c); var n := cam.project_ray_normal(c)
 		var t := (T.y - o.y) / minf(n.y, -0.05)
 		var p := o + n * t
-		a = a.min(Vector2(p.x, p.z)); b = b.max(Vector2(p.x, p.z))
+		var pb := Vector2(clampf(p.x, T.x - 280, T.x + 280), clampf(p.z, T.z - 280, T.z + 280))
+		ab = ab.min(pb); bb = bb.max(pb)
+		var pc := Vector2(clampf(p.x, T.x - R, T.x + R), clampf(p.z, T.z - R, T.z + R))
+		a = a.min(pc); b = b.max(pc)
+	rect_blocchi = Rect2((ab + (Vector2.ZERO if in_int else O)) * G.PXM, (bb - ab) * G.PXM)
 	var m := (b - a) * 0.04 + Vector2(3, 3)
 	a -= m; b += m
 	# il SubViewport ha una misura fissa (cambia solo con lo schermo o l'inclinazione): il riquadro prende le sue proporzioni
@@ -348,7 +433,7 @@ func _camera() -> void:
 # ------------------------------------------------------------------ blocchi da 250 m
 func _blocchi() -> void:
 	var f := Engine.get_process_frames()
-	var r := rect_vista.grow(400.0)
+	var r := (rect_blocchi if rect_blocchi.has_area() else rect_vista).grow(400.0)
 	for by in range(floori(r.position.y / BLK), floori(r.end.y / BLK) + 1):
 		for bx in range(floori(r.position.x / BLK), floori(r.end.x / BLK) + 1):
 			var k := by * 100000 + bx
@@ -386,6 +471,7 @@ func _raccogli() -> void:
 		if veri.has(nome) and veri[nome] != 1.0:
 			for i in tr.size(): mm.set_instance_transform(i, (tr[i][0] as Transform3D).scaled_local(Vector3.ONE * veri[nome]))
 		if nome == "albero" and not Q.ombre_alberi: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if nome == "albero": mi.visibility_range_end = 420.0; mi.visibility_range_end_margin = 40.0  # G0.13: vista inclinata, lontano c'è la nebbia
 		if nome != "albero":
 			mi.visibility_range_end = Q.ogg  # LOD: le cose piccole lontane (camera molto alta) si saltano
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # G0.11: niente ombre dagli oggetti piccoli
@@ -397,14 +483,16 @@ func _raccogli() -> void:
 		var ist: Node3D = sc.instantiate(); ist.transform = pz[1]; n.add_child(ist)
 	for p in d.portici:
 		_portico_mesh(n, p); tri.palazzi += nt.call(p.muri) + nt.call(p.piatti); tri.tetti += nt.call(p.tetti)
-	blocchi[k] = {n = n, t = Engine.get_process_frames(), tri = tri}
+	blocchi[k] = {n = n, t = Engine.get_process_frames(), tri = tri, edif = d.get("edif", [])}
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	if ms > 4.0: print("Città3D: blocco %d messo in scena in %.1f ms" % [k, ms])
 
 
 func _mesh(n: Node3D, a: Array, m: Material, ombra := true) -> void:
 	if a.is_empty() or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty(): return
-	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); am.surface_set_material(0, m)
+	var fl := 0
+	if a.size() > Mesh.ARRAY_CUSTOM0 and a[Mesh.ARRAY_CUSTOM0] != null: fl = Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, fl); am.surface_set_material(0, m)
 	var mi := MeshInstance3D.new(); mi.mesh = am
 	if not ombra: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(mi)
@@ -418,10 +506,12 @@ class Arr:
 	var C := PackedColorArray()
 	var uv := false
 	var uv2 := false
+	var ID := PackedFloat32Array()  # G0.13: numero dell'edificio (f.bi + 1, 0 = niente) per diradare il palazzo che copre
+	var cur := 0.0
 	## triangolo con la faccia davanti verso n (Godot: davanti in senso orario)
 	func tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color, ua := Vector2.ZERO, ub := Vector2.ZERO, uc := Vector2.ZERO, u2 := Vector2.ZERO) -> void:
 		if (b - a).cross(c - a).dot(n) > 0: var t := b; b = c; c = t; var tu := ub; ub = uc; uc = tu
-		V.append(a); V.append(b); V.append(c)
+		V.append(a); V.append(b); V.append(c); ID.append(cur); ID.append(cur); ID.append(cur)
 		for i in 3: N.append(n); C.append(col)
 		if uv: UV.append(ua); UV.append(ub); UV.append(uc)
 		if uv2: UV2.append(u2); UV2.append(u2); UV2.append(u2)
@@ -444,6 +534,7 @@ class Arr:
 		a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_COLOR] = C
 		if uv: a[Mesh.ARRAY_TEX_UV] = UV
 		if uv2: a[Mesh.ARRAY_TEX_UV2] = UV2
+		a[Mesh.ARRAY_CUSTOM0] = ID
 		return a
 
 func _calcola_blocco(k: int) -> void:
@@ -454,12 +545,16 @@ func _calcola_blocco(k: int) -> void:
 	var tetti := Arr.new(); tetti.uv = true
 	var piatti := Arr.new()
 	var B: Dictionary = G.blk_feats.get(k, {})
+	d.edif = []
 	for f in B.get("edifici", []):
 		if f.por: continue
-		_edificio(f, muri, tetti, piatti)
+		var id := float(f.bi + 1); muri.cur = id; tetti.cur = id; piatti.cur = id
+		var top := _edificio(f, muri, tetti, piatti)
+		if top > 0.0: d.edif.append(_ingombro(f, id, top))
+	muri.cur = 0.0; tetti.cur = 0.0; piatti.cur = 0.0
 	for t in B.get("te", []): _tettoia(t, piatti, d.ogg)
 	for P in G.PORTICI:
-		if floori(P.cx / BLK) == bx and floori(P.cy / BLK) == by: d.portici.append(_portico(P))
+		if floori(P.cx / BLK) == bx and floori(P.cy / BLK) == by: d.portici.append(_portico(P)); d.edif.append_array(d.portici[-1].edif)
 	_alberi(bx, by, d.ogg)
 	_strade(B.get("strade", []), d.ogg)
 	_piazza(bx, by, piatti, d.ogg)
@@ -673,12 +768,24 @@ func _padiglione(f, top: float, col: Color, tetti: Arr) -> void:
 	_falda(tetti, k2, k3, r2, r2, col); _falda(tetti, k4, k1, r1, r1, col)
 
 ## portico: case sopra (diradate quando ci passi sotto), la soletta sopra il passaggio e i pilastri sul bordo
+## contorno in metri, quota del tetto e rettangolo: per trovare il palazzo che copre il personaggio (_dirada)
+func _ingombro(f, id: float, top: float) -> Array:
+	var pts := PackedVector2Array()
+	for v: Vector2 in f.pv: pts.append(v / G.PXM - O)
+	var bb := Rect2(pts[0], Vector2.ZERO)
+	for q in pts: bb = bb.expand(q)
+	return [id, pts, top, bb]
 func _portico(P) -> Dictionary:
 	var muri := Arr.new(); muri.uv = true; muri.uv2 = true
 	var tetti := Arr.new(); tetti.uv = true
 	var piatti := Arr.new()
 	var top := 0.0
-	for f in P.blds: top = maxf(top, _edificio(f, muri, tetti, piatti))
+	var ed: Array = []
+	for f in P.blds:
+		var id := float(f.bi + 1); muri.cur = id; tetti.cur = id; piatti.cur = id
+		var tf := _edificio(f, muri, tetti, piatti); top = maxf(top, tf)
+		ed.append(_ingombro(f, id, tf))
+	muri.cur = 0.0; tetti.cur = 0.0; piatti.cur = 0.0
 	var sl: PackedFloat32Array = P.slab
 	var q := [Vector2(sl[0], sl[1]), Vector2(sl[2], sl[3]), Vector2(sl[4], sl[5]), Vector2(sl[6], sl[7])]
 	var gt := -INF
@@ -711,7 +818,7 @@ func _portico(P) -> Dictionary:
 		var g := _alt(x, y)
 		piatti.scatola(Vector3(x / G.PXM - O.x, g - 0.3, y / G.PXM - O.y), 0.35, 0.35, y0 - g + 0.3, P.ang, Color("#e6dac0"))
 		u += P.sp
-	return {P = P, muri = muri.arrays(), tetti = tetti.arrays(), piatti = piatti.arrays()}
+	return {P = P, muri = muri.arrays(), tetti = tetti.arrays(), piatti = piatti.arrays(), edif = ed}
 
 func _portico_mesh(n: Node3D, p: Dictionary) -> void:
 	var mats := [M.facciata.duplicate(), M.tetto.duplicate(), M.colore.duplicate()]
@@ -1017,7 +1124,7 @@ func _crea_oggetti() -> void:
 		if vero: print("Città3D: modello vero per %s" % k); veri[k] = float(modelli[k].get("scala", 1.0))
 
 func _am(a: Arr) -> ArrayMesh:
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a.arrays()); return m
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a.arrays(), [], {}, Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); return m
 
 ## sfera bassa (ciuffo di chioma), facce piatte
 func _palla(a: Arr, c: Vector3, r: Vector3, col: Color, seg := 7, anelli := 4) -> void:
@@ -1265,6 +1372,7 @@ func _anima(p: Node3D, o, dt: float, lont: bool) -> void:
 	p.lontano(lont)
 	if lont: p.avanza_lontano(dt)
 var _gem_k := 0
+var _piatti := {}  # passanti nascosti senza 3D (vista inclinata)
 func _personaggi(dt: float) -> void:
 	var pl = G.player
 	if not gem:
@@ -1292,7 +1400,12 @@ func _personaggi(dt: float) -> void:
 		if vis.has_point(Vector2(o.x, o.y)): c.append([Vector2(o.x - pl.x, o.y - pl.y).length_squared(), o])
 	c.sort_custom(func(a, b): return a[0] < b[0])
 	var tenuti := {}
-	for i in mini(PERS_MAX, c.size()):
+	var pmax: int = [PERS_MAX, PERS_MAX + 4, PERS_MAX + 8][vista_i]  # G0.13: più passanti 3D quando la vista è inclinata
+	for o in _piatti: G.nascosti_3d.erase(o)
+	_piatti.clear()
+	if incl > 20.0:  # oltre i 3D, nella vista inclinata i passanti non si disegnano piatti a terra
+		for i in range(pmax, c.size()): _piatti[c[i][1]] = true; G.nascosti_3d[c[i][1]] = true
+	for i in mini(pmax, c.size()):
 		var o = c[i][1]; tenuti[o] = true
 		if not passanti.has(o):
 			var p := _nuovo(); passanti[o] = p

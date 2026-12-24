@@ -181,6 +181,8 @@ func _prepara() -> void:
 	if _args.has("prova"):  # G0.12: Prova prestazioni (con --wait=4000 o più: dura 60 s) e pannello di debug acceso
 		var hud = get_tree().root.get_node("Main/HUD/Hud"); hud.dbg_on = true; hud.prova_prestazioni().avvia()
 	if _args.has("elenco-ul"): _elenco_ul()
+	if _args.has("vista"): G.LS["furo_vista3d"] = int(_args.vista)  # G0.13: 0 dall'alto, 1 media, 2 inclinata
+	if _args.has("vista") and G.c3d: G.c3d.vista_i = int(_args.vista); G.c3d.azzera_camera()
 	if _args.has("tema"):  # G0.13: --tema=0..3 (stile di base) [--tema-var=icone:1,dim:2,mappa:0,...]
 		var hud = get_tree().root.get_node("Main/HUD/Hud"); var c: Dictionary = preload("res://scripts/Tema.gd").base(int(_args.tema))
 		if _args.has("tema-var"):

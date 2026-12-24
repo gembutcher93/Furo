@@ -248,7 +248,7 @@ func _debug_tasti(p: Vector2) -> void:
 	if pv.attiva:
 		t("Prova prestazioni: tappa %d di %d · %s" % [pv.i + 1, pv.TAPPE.size(), pv.TAPPE[mini(pv.i, pv.TAPPE.size() - 1)].n], p.x, p.y - 14, "700 12px Rubik", "#7be38f", 0, 1); return
 	if pv.rapporto != "": _rapporto(pv)
-	var L0 := [["Prova prestazioni (60 s)", func(_q) -> void: pv.avvia()]]
+	var L0 := [["Prova prestazioni (84 s)", func(_q) -> void: pv.avvia()]]
 	if pv.rapporto != "": L0.append(["Condividi rapporto", func(_q) -> void: pv.condividi()])
 	for i in L0.size():
 		var r := Rect2(p.x + 240, p.y - (i + 1) * 30, 200, 26)
@@ -542,6 +542,12 @@ func _hud() -> void:
 		var zr := Rect2(p_zoom + Vector2(0, k * 46), Vector2(40, 40))
 		icona.call(zr); t("+" if k == 0 else "−", zr.get_center().x, zr.get_center().y, "800 20px Rubik", FG, 1, 1)
 		hit(zr, func(_p) -> void: G.set_zoom(G.user_zoom * 1.2 if k == 0 else G.user_zoom / 1.2))
+	if G.c3d and G.c3d.attiva and not dlg:  # G0.13: vista della città 3D (dall'alto, media, inclinata)
+		var pv := p_zoom + Vector2(0, 92)  # in verticale sotto lo zoom; in orizzontale lì c'è COLPISCI
+		if oriz: pv = (p_zaino - Vector2(48, 0)) if not nuova_disp() else (p_zoom - Vector2(48, 0))
+		var vr := Rect2(pv, Vector2(40, 40))
+		icona.call(vr); _icona_vista(vr.get_center(), G.c3d.vista_i)
+		hit(vr, func(_p) -> void: G.c3d.cambia_vista(); G.sfx("tick"))
 	# zona
 	if G.district_st:
 		var ds: Dictionary = G.district_st; var now := Time.get_ticks_msec(); var a := 1.0
@@ -555,10 +561,21 @@ func _hud() -> void:
 			x.global_alpha = 1
 		elif now > ds.fino + 400: G.district_st = null
 	if not touch:
-		var hint := "WASD muovi · E sali/entra · F colpisci · Q arma · B zaino · Spazio freno · M mappa"
+		var hint := "WASD muovi · E sali/entra · F colpisci · Q arma · B zaino · Spazio freno · M mappa" + (" · V vista" if G.c3d and G.c3d.attiva else "")
 		var hw2 := tw(hint, "12px Rubik") + 20
 		rr(Rect2(12, H - ins.w - 12 - 26, hw2, 26), 8, PANEL); t(hint, 22, H - ins.w - 12 - 13, "12px Rubik", MUTED, 0, 1)
 
+## occhio e raggio inclinato come la vista scelta, col numero dei gradi sotto
+func _icona_vista(c: Vector2, vi: int) -> void:
+	var g: float = [14.0, 30.0, 45.0][vi]
+	var a := deg_to_rad(90.0 - g)  # dalla linea del suolo
+	var o := c + Vector2(-9, 3)
+	x.stroke_style = FG; x.line_width = 2; x.join("round")
+	x.begin_path(); x.move_to(c.x - 12, c.y + 5); x.line_to(c.x + 12, c.y + 5); x.stroke()  # suolo
+	var e := o + Vector2(cos(a), -sin(a)) * 15
+	x.begin_path(); x.move_to(o.x + 4, o.y + 2); x.line_to(e.x + 4, e.y + 2); x.stroke()
+	x.fill_style = SUN; x.circle(e.x + 4, e.y + 2, 3.5)
+	t("%d°" % roundi(g), c.x + 7, c.y + 13, "800 8px Rubik", FG, 1, 1)
 func _euro(n: int) -> String:
 	var s := str(absi(n)); var o := ""
 	while s.length() > 3: o = "." + s.substr(s.length() - 3) + o; s = s.substr(0, s.length() - 3)
@@ -773,6 +790,11 @@ func _impostazioni() -> void:
 	_righe_interfaccia(righe, b)
 	righe.append({h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("GRAFICA", px, py + 12, "800 11px Rubik", SUN, 0, 1)})
 	righe.append(b.call("Città 3D (prova): " + G.CITTA3D[G.citta3d], func(_p) -> void: G.set_citta3d((G.citta3d + 1) % 3)))
+	var vi := clampi(int(G.ls_get("furo_vista3d", 0)), 0, 2)
+	righe.append(b.call("Vista 3D: " + ["Dall'alto", "Media", "Inclinata"][vi], func(_p) -> void:
+		G.sfx("tick")
+		if G.c3d: G.c3d.cambia_vista((vi + 1) % 3)
+		else: G.ls_set("furo_vista3d", (vi + 1) % 3)))
 	righe.append(b.call("Qualità 3D: " + ["bassa", "media", "alta"][clampi(int(G.ls_get("furo_qualita3d", 1)), 0, 2)], func(_p) -> void:
 		G.ls_set("furo_qualita3d", (clampi(int(G.ls_get("furo_qualita3d", 1)), 0, 2) + 1) % 3)))
 	righe.append(b.call("Contorno fumetto: " + ("sì" if G.ls_get("furo_contorno", true) else "no"), func(_p) -> void:
@@ -921,6 +943,7 @@ func _aiuto() -> void:
 	var w := minf(W * .92, 420.0)
 	var testo := ["Telefono: joystick con il pollice sinistro, a destra SALI/SCENDI, COLPISCI (a piedi) e FRENO (in auto). Tocca la minimappa per la mappa grande. Tocca il riquadro dei dialoghi per andare avanti.",
 		"Tastiera: WASD o frecce per muoverti, E per salire e scendere, F per colpire, Spazio per il freno a mano e i dialoghi, M per la mappa."]
+	if G.citta3d > 0: testo = testo + ["Città 3D: V (o il pulsante con l'angolo sotto lo zoom) cambia la vista: dall'alto, media, inclinata."]
 	var righe: Array = []
 	for p in testo:
 		var ls = a_capo(p, "14px Rubik", w - 36)

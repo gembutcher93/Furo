@@ -3,7 +3,7 @@ shader_type spatial;
 render_mode cull_back, specular_schlick_ggx;
 #include "res://shaders/c3d_comune.gdshaderinc"
 varying vec3 wpos;
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; bid = CUSTOM0.r; }
 void fragment() {
 #ifndef PIENO
 	if (scarta(wpos, FRAGCOORD.xy)) discard;

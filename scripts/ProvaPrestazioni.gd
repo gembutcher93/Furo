@@ -1,5 +1,5 @@
-## G0.12: "Prova prestazioni" dal pannello di debug. Un giro fisso di circa 60 s (piazza Garibaldi a piedi, Cantaro a piedi,
-## un tratto in auto, dentro il bar Taras, dentro l'ospedale): 12 s per tappa, i primi 3 non si misurano (si assesta).
+## G0.12: "Prova prestazioni" dal pannello di debug. Un giro fisso di circa 84 s (piazza Garibaldi a piedi, Cantaro a piedi,
+## un tratto in auto, piazza e auto con la vista Inclinata (G0.13), dentro il bar Taras, dentro l'ospedale): 12 s per tappa, i primi 3 non si misurano (si assesta).
 ## Per ogni tappa: fps medio e minimo, ms di CPU (logica, mondo, HUD, motore) e GPU, draw call, triangoli per tipo,
 ## personaggi 3D, qualità. Il rapporto va in user://prova-prestazioni.txt e "Condividi rapporto" lo copia negli appunti
 ## (poi si incolla in una chat o in una mail). Dal PC: DebugShot --prova (scrive anche il rapporto sul terminale).
@@ -11,6 +11,8 @@ const TAPPE := [
 	{n = "Piazza Garibaldi a piedi", at = [30342, 25262]},
 	{n = "Cantaro a piedi", at = [30205, 25300]},
 	{n = "In auto (centro)", at = [30330, 25260], auto = true},
+	{n = "Piazza Garibaldi, vista Inclinata (3D)", at = [30342, 25262], vista = 2},
+	{n = "In auto, vista Inclinata (3D)", at = [30330, 25260], auto = true, vista = 2},
 	{n = "Dentro il bar Taras", poi = "Taras"},
 	{n = "Dentro l'ospedale", ospedale = true}]
 const FILE := "user://prova-prestazioni.txt"
@@ -20,10 +22,11 @@ var rapporto := ""
 var i := -1
 var t := 0.0
 var c: Dictionary = {}  # misure della tappa in corso
+var _vista0 := -1
 
 func avvia() -> void:
 	if attiva or not G.started: return
-	attiva = true; rapporto = ""; i = -1; _prossima()
+	attiva = true; rapporto = ""; i = -1; _vista0 = -1; _prossima()
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 
 func _prossima() -> void:
@@ -31,8 +34,12 @@ func _prossima() -> void:
 	c = {n = 0, dt = 0.0, peg = 0.0, up = 0.0, re = 0.0, hud = 0.0, gpu = 0.0, cpu = 0.0, dc = 0.0, tri = 0.0, pers = 0.0, tipi = {}}
 	if G.INT: G.exit_interior()
 	if G.player.in_car: G.player.in_car = null
+	if G.c3d and _vista0 >= 0: G.c3d.vista_i = _vista0  # G0.13: ogni tappa con la sua vista, poi quella scelta
 	if i >= TAPPE.size(): _fine(); return
 	var T: Dictionary = TAPPE[i]
+	if G.c3d:
+		if _vista0 < 0: _vista0 = G.c3d.vista_i
+		G.c3d.vista_i = int(T.get("vista", 0))
 	if T.has("at"):
 		var p := Vector2(T.at[0] * G.PXM, T.at[1] * G.PXM)
 		if not G.free_circle(p.x, p.y, 7): p = G.debug_libero(p.x, p.y)

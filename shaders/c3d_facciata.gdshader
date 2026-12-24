@@ -6,7 +6,7 @@ render_mode cull_back, specular_schlick_ggx;
 #include "res://shaders/c3d_comune.gdshaderinc"
 varying vec3 wpos;
 varying vec2 par;
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; par = UV2; }
+void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; par = UV2; bid = CUSTOM0.r; }
 
 const float HP = 3.1;
 vec3 intonaco(float s) {

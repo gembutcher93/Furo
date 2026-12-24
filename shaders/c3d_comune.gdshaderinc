@@ -5,7 +5,11 @@ uniform vec3 occhio;
 uniform vec3 bersaglio;
 uniform float buco_on = 0.0;
 uniform float opaco = 1.0;
-uniform float sera = 0.0;  // 0 giorno, 1 tramonto (finestre accese, colori più caldi)
+uniform float sera = 0.0;
+// G0.13: fino a 4 edifici (numero f.bi + 1) diradati tutti interi, con la loro opacità (dissolvenza fatta dalla CPU)
+uniform vec4 dir_id = vec4(-1.0);
+uniform vec4 dir_a = vec4(1.0);
+varying flat float bid;  // 0 giorno, 1 tramonto (finestre accese, colori più caldi)
 
 // i colori (di vertice e scritti qui) sono scelti in sRGB come nel 2D: la luce lavora in lineare
 vec3 lin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
@@ -18,6 +22,9 @@ float bayer4(vec2 p) {
 bool scarta(vec3 w, vec2 fc) {
 	float b = bayer4(fc);
 	if (opaco < 0.999 && b > opaco) return true;
+	if (bid > 0.5) {
+		for (int k = 0; k < 4; k++) { if (abs(bid - dir_id[k]) < 0.5 && b > dir_a[k]) return true; }
+	}
 	if (buco_on < 0.5) return false;
 	vec3 d = bersaglio - occhio; float L = length(d); vec3 u = d / L;
 	vec3 q = w - occhio; float t = dot(q, u);
