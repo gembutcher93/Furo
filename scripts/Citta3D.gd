@@ -609,19 +609,28 @@ func _tetto_contorno(pts: PackedVector2Array, top: float, col: Color, tetti: Arr
 	var tri := Geometry2D.triangulate_delaunay(tutti) if dentro.size() else Geometry2D.triangulate_polygon(pts)
 	for t in range(0, tri.size(), 3):
 		var ii := [tri[t], tri[t + 1], tri[t + 2]]
-		var c2: Vector2 = (tutti[ii[0]] + tutti[ii[1]] + tutti[ii[2]]) / 3.0
-		if dentro.size() and not Geometry2D.is_point_in_polygon(c2, pts): continue
-		var v := []
-		for i in ii: v.append(Vector3(tutti[i].x, top + (rise if i >= no else 0.0), tutti[i].y))
-		var n: Vector3 = (v[1] - v[0]).cross(v[2] - v[0])
+		var w := []; var piatto := PackedVector2Array()
+		for i in ii:
+			w.append(Vector3(tutti[i].x, top + (rise if i >= no else 0.0), tutti[i].y)); piatto.append(tutti[i])
+		var n: Vector3 = (w[1] - w[0]).cross(w[2] - w[0])
 		if n.length() < 1e-5: continue
 		n = n.normalized()
 		if n.y < 0: n = -n
+		if n.y < 1e-4: continue
 		var su := Vector2(-n.x, -n.z)  # verso il colmo
 		if su.length() < 0.05: su = Vector2(0, 1)
 		su = su.normalized(); var lungo := Vector2(-su.y, su.x); var k := 1.0 / maxf(n.y, 0.3)
 		var uv := func(p: Vector3) -> Vector2: return Vector2(Vector2(p.x, p.z).dot(lungo), Vector2(p.x, p.z).dot(su) * k)
-		tetti.tri(v[0], v[1], v[2], n, col, uv.call(v[0]), uv.call(v[1]), uv.call(v[2]))
+		# il triangolo si ritaglia sul contorno: nei palazzi a U o a L una falda non scavalca piu' la via
+		for pezzo in Geometry2D.intersect_polygons(piatto, pts):
+			if Geometry2D.is_polygon_clockwise(pezzo): continue
+			var tt := Geometry2D.triangulate_polygon(pezzo)
+			for j in range(0, tt.size(), 3):
+				var v := []
+				for h in 3:
+					var q: Vector2 = pezzo[tt[j + h]]
+					v.append(Vector3(q.x, w[0].y - (n.x * (q.x - w[0].x) + n.z * (q.y - w[0].z)) / n.y, q.y))
+				tetti.tri(v[0], v[1], v[2], n, col, uv.call(v[0]), uv.call(v[1]), uv.call(v[2]))
 
 func _piano(pts: PackedVector2Array, y: float, col: Color, arr: Arr) -> void:
 	var tri := Geometry2D.triangulate_polygon(pts)

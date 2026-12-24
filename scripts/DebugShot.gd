@@ -180,6 +180,7 @@ func _prepara() -> void:
 	if _args.has("qualita"): G.LS["furo_qualita3d"] = int(_args.qualita)  # 0 bassa, 1 media, 2 alta (G0.11)
 	if _args.has("prova"):  # G0.12: Prova prestazioni (con --wait=4000 o più: dura 60 s) e pannello di debug acceso
 		var hud = get_tree().root.get_node("Main/HUD/Hud"); hud.dbg_on = true; hud.prova_prestazioni().avvia()
+	if _args.has("elenco-ul"): _elenco_ul()
 	if _args.has("tema"):  # G0.13: --tema=0..3 (stile di base) [--tema-var=icone:1,dim:2,mappa:0,...]
 		var hud = get_tree().root.get_node("Main/HUD/Hud"); var c: Dictionary = preload("res://scripts/Tema.gd").base(int(_args.tema))
 		if _args.has("tema-var"):
@@ -209,6 +210,22 @@ func _prova_mappa_dita() -> void:
 	if _frame == 40: tocca.call(0, c, false); tocca.call(1, c, false); print("MAPPA dopo le due dita: scala %.4f" % G.bv.s); tocca.call(0, c, true)
 	if _frame > 40 and _frame < 46: trascina.call(0, c + Vector2((_frame - 40) * 20, 0))
 	if _frame == 46: tocca.call(0, c + Vector2(100, 0), false); print("MAPPA dopo il dito: centro %d,%d" % [G.bv.cx, G.bv.cy])
+
+## --elenco-ul (G0.13): i palazzi a U o a L più grandi entro 600 m dalla piazza (area / inviluppo convesso bassa)
+func _elenco_ul() -> void:
+	var L: Array = []; var piazza := Vector2(30342, 25262)
+	for k in G.blk_feats:
+		for f in G.blk_feats[k].get("edifici", []):
+			var pv: PackedVector2Array = PackedVector2Array(f.pv)
+			if pv.size() < 5 or f.area < 2000: continue
+			var c := Vector2(f.cx, f.cy) / G.PXM
+			if c.distance_to(piazza) > 600: continue
+			var h := Geometry2D.convex_hull(pv); var ah := 0.0
+			for i in h.size() - 1: ah += h[i].x * h[i + 1].y - h[i + 1].x * h[i].y
+			var r: float = f.area / maxf(1.0, absf(ah) / 2)
+			if r < 0.8: L.append([r, c, f.area / 100.0])
+	L.sort_custom(func(a, b) -> bool: return a[0] < b[0])
+	for q in L.slice(0, 12): print("UL %.2f  --at=%d,%d  %d m²" % [q[0], q[1].x, q[1].y, q[2]])
 
 ## --fai=creatore --scrivi=Nome: tocca il campo del nome come un dito, scrive con la tastiera e controlla che il fuoco resti
 func _prova_scrittura() -> void:
