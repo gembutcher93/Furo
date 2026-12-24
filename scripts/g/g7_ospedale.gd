@@ -257,7 +257,7 @@ func osp_draw_int(x: Ctx, I: Dictionary) -> void:
 			var i := 0
 			while i < r[3]:
 				x.fill_style = Color(0, 0, 0, (.3 - .25 * (float(i) / r[3])) if s.get("up") else (.05 + .25 * (float(i) / r[3]))); x.fill_rect(r[0], r[1] + i, r[2], 2); i += 5
-		x.fill_style = "#fff"; x.font("800 5px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text(s.t, r[0] + r[2] / 2, r[1] + r[3] / 2)
+		if not testo3d(s.t, r[0] + r[2] / 2, r[1] + r[3] / 2, "mobile", "", 0.5): x.fill_style = "#fff"; x.font("800 5px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text(s.t, r[0] + r[2] / 2, r[1] + r[3] / 2)
 	if I == ROOF:
 		var c := Vector2(130, 96); x.stroke_style = "#f2f2ee"; x.line_width = 4; x.begin_path(); x.arc(c.x, c.y, 62, 0, PI2); x.stroke(); x.fill_style = "rgba(255,255,255,.08)"; x.fill()
 		x.fill_style = "#f2f2ee"; x.font("900 60px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("H", c.x, c.y + 3)

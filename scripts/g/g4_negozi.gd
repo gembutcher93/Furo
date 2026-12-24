@@ -595,7 +595,9 @@ func draw_interior_extras(x: Ctx, I: Dictionary) -> void:
 		var i := 0
 		while i < r[3]: x.fill_style = Color(0, 0, 0, 0.08 + 0.25 * (float(i) / r[3])); x.fill_rect(r[0], r[1] + i, r[2], 2); i += 6
 		var sop: bool = I.kind == "soppalco"
-		x.fill_style = "rgba(255,255,255,.7)"; x.font("700 5px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 0; x.fill_text("↓ scale" if sop else "↑ scale al soppalco", r[0] + r[2] / 2, r[1] + (r[3] - 4 if sop else 6))
+		var ts := "↓ scale" if sop else "↑ scale al soppalco"
+		if not testo3d(ts, r[0] + r[2] / 2, r[1] + r[3] / 2, "mobile", "", 0.5):
+			x.fill_style = "rgba(255,255,255,.7)"; x.font("700 5px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 0; x.fill_text(ts, r[0] + r[2] / 2, r[1] + (r[3] - 4 if sop else 6))
 	if I.get("bagno"):
 		var b: Dictionary = I.bagno; x.fill_style = "#e7e2d6"; x.fill_rect(b.x, b.y, 3, b.h); x.fill_style = "#6b4a30"; x.fill_rect(b.x, b.y + 1, 4, b.h - 2)
 		x.fill_style = "rgba(255,255,255,.6)"; x.font("600 4px Rubik, sans-serif"); x.text_align = 0; x.text_baseline = 0; x.fill_text("WC", b.x + 6, b.y + b.h / 2 + 1)

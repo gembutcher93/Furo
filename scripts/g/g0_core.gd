@@ -1471,10 +1471,11 @@ var vista3d := Rect2()  # città 3D (G0.8): rettangolo del suolo da disegnare (p
 ## G0.11: con la città 3D fumetti e nomi non si disegnano nel mondo 2D (finirebbero sul suolo sotto il 3D): vanno qui
 ## e l'HUD li scrive sopra la testa proiettando con la camera 3D. tipo: fumetto, nome, testo, excl
 var scritte3d: Array = []
-func testo3d(t: String, px: float, py: float, tipo := "fumetto", col := "") -> bool:
+## su: metri sopra il suolo (-1 = secondo il tipo); G0.13: tipo "mobile" per i nomi di mobili, servizi e scale degli interni
+func testo3d(t: String, px: float, py: float, tipo := "fumetto", col := "", su := -1.0) -> bool:
 	if not vista3d.has_area(): return false
 	if scritte3d.size() > 300: scritte3d = scritte3d.slice(200)  # se l'HUD non le consuma (pannelli aperti)
-	scritte3d.append({t = t, x = px, y = py, tipo = tipo, col = col, f = Engine.get_process_frames()}); return true
+	scritte3d.append({t = t, x = px, y = py, tipo = tipo, col = col, su = su, f = Engine.get_process_frames()}); return true
 var CAMT := {k = 0.0, a = 0.0, ox = 0.0, oy = 0.0}
 var cam_x := 0.0
 var cam_y := 0.0

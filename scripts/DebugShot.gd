@@ -89,6 +89,7 @@ func _process(dt: float) -> void:
 		get_tree().root.get_node("Main").ricarica({x = G.player.x + 300, y = G.player.y, editor = _args.has("editor")}); return
 	if _t_ric and G.started: print("DebugShot: partita ripresa %d ms dopo la ricarica, giocatore a %d,%d m" % [Time.get_ticks_msec() - _t_ric, G.player.x / 10, G.player.y / 10]); _t_ric = 0
 	# --vicino=GEM|LUCA|VICKY|ALDO: al fotogramma 10 il giocatore va accanto a quel personaggio fisso (G0.11, foto)
+	if _args.has("obj") and _frame == 12: G.set_objective(_args.obj)  # G0.13: --obj=testo (riquadro dell'obiettivo)
 	if _args.has("vicino") and _frame == 10:
 		var o = G.get(_args.vicino)
 		if o is Dictionary: G.player.x = o.x; G.player.y = o.y + 30; G.player.a = -PI / 2

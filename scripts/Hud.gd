@@ -208,7 +208,7 @@ func _scritte3d() -> void:
 	if not G.c3d or not G.c3d.attiva: G.scritte3d.clear(); return
 	x.text_align = 1; x.text_baseline = 1
 	for e in L:
-		var su: float = {fumetto = 3.75, nome = 3.5, testo = 3.3, excl = 4.0}[e.tipo]
+		var su: float = e.su if e.get("su", -1.0) >= 0.0 else {fumetto = 3.75, nome = 3.5, testo = 3.3, excl = 4.0, mobile = 1.0}[e.tipo]
 		var p: Vector2 = G.c3d.a_schermo(e.x, e.y, su, Vector2(W, H))
 		if p.x < -80 or p.y < -40 or p.x > W + 80 or p.y > H + 40: continue
 		match e.tipo:
@@ -224,6 +224,9 @@ func _scritte3d() -> void:
 				var py := p.y + sin(G.time * 4) * 3
 				x.fill_style = "#f2b632"; x.circle(p.x, py, 11); x.stroke_style = "#111"; x.line_width = 1.5; x.begin_path(); x.arc(p.x, py, 11, 0, TAU); x.stroke()
 				t("!", p.x, py + 1, "900 16px Rubik", "#111", 1, 1)
+			"mobile":  # G0.13: nomi dei mobili e scritte degli interni, piccoli e chiari sopra il mobile
+				x.font("700 11px Rubik"); x.line_width = 3; x.stroke_style = "rgba(0,0,0,.75)"; x.stroke_text(e.t, p.x, p.y)
+				t(e.t, p.x, p.y, "700 11px Rubik", e.col if e.col != "" else "rgba(255,255,255,.92)", 1, 1)
 			_:
 				var f := "800 13px Rubik" if e.tipo == "nome" else "800 12px Rubik"
 				x.font(f); x.line_width = 4; x.stroke_style = "rgba(0,0,0,.8)"; x.stroke_text(e.t, p.x, p.y)
@@ -599,7 +602,7 @@ func _obiettivo(px: float, py: float, centra := false) -> void:
 	var h := pady
 	var lines: Array = []
 	if G.main_obj != "":
-		lines.append(["OBIETTIVO", "800 10px Rubik", DANGER, dist]); h += 13
+		lines.append(["OBIETTIVO", "800 10px Rubik", DANGER, dist if dist != "" or not mn else "  ▸"]); h += 13  # G0.13: rimpicciolito senza distanza (interni) sembrava vuoto
 		if not mn:
 			for l in a_capo(G.main_obj, "600 13px Rubik", cw): lines.append([l, "600 13px Rubik", FG, ""]); h += 17.5
 	if side != "":

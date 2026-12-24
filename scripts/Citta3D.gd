@@ -1531,6 +1531,11 @@ const MOBILI := {  # altezza in m, colore dei fianchi
 	lettino = [.6, "#2e2e35"], carrello = [.9, "#9aa0a8"], cucina = [.9, "#8f949b"], divano = [.45, "#3a3a42"], poltrona = [.45, "#3a3a42"],
 	teca = [1.0, "#7fb0c2"], libri = [1.9, "#5a4636"], banco = [1.0, "#4a3020"], bottiglie = [1.8, "#5a4636"], scaffale = [1.8, "#5a4636"],
 	tavolo = [.75, "#8a7a64"], lavandino = [.85, "#c9d0d6"], lavello = [.86, "#dfe3e6"], stender = [1.2, "#8a8f96"], letto = [.55, "#d8d4cc"]}
+## altezza del piano di un mobile (m), per scriverci sopra il nome (G0.13)
+func altezza_mobile(k: String) -> float:
+	if k == "reception": return 1.05
+	if k == "wc": return .8
+	return float(MOBILI.get(k, [.8])[0])
 var in_int := false
 var interno3d: Node3D
 var _int_di = null
