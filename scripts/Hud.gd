@@ -46,7 +46,8 @@ var _drag_start := 0.0
 var _press_pos := Vector2.ZERO
 var _moved := 0.0
 # 0.13.1: scorrimento che parte anche da un pulsante, inerzia, fine corsa
-const SUBITO := "!subito"   # terzo elemento di una voce di hits: parte al tocco anche sopra una scheda (giro dell'anteprima 3D, slider)
+const SUBITO := "!subito"
+const BLOCCO := "!blocco"   # terzo elemento di una voce di hits: parte al tocco anche sopra una scheda (giro dell'anteprima 3D, slider)
 var _scroll_max := {}     # chiave -> scorrimento massimo dell'ultimo disegno
 var _premuto_r := Rect2() # pulsante premuto in attesa del rilascio (si illumina)
 var _traccia: Array = [] # [usec, y] degli ultimi 100 ms del trascinamento
@@ -309,6 +310,8 @@ func _alza_per_tastiera() -> void:
 
 # ------------------------------------------------------------------ disegno di base
 func hit(r: Rect2, fn: Callable) -> void: hits.append([r, fn])
+## 0.13.2: fondo di una finestra (ferma il tocco; non è un pulsante dentro la scheda sotto, quindi non la fa scorrere)
+func blocco(r: Rect2) -> void: hits.append([r, func(_p) -> void: pass, BLOCCO])
 func rr(r: Rect2, rad: float, bg, border = null, bw := 1.0) -> void:
 	if bg != null: x.fill_style = bg; x.begin_path(); x.round_rect(r.position.x, r.position.y, r.size.x, r.size.y, rad); x.fill()
 	if border != null: x.stroke_style = border; x.line_width = bw; x.join("round"); x.begin_path(); x.round_rect(r.position.x + bw / 2, r.position.y + bw / 2, r.size.x - bw, r.size.y - bw, maxf(0, rad - bw / 2)); x.stroke()
@@ -417,7 +420,7 @@ func _input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		slider_drag = false; _ferma = false
 func _esegui(h: Array, pos: Vector2) -> void: tap_n += 1; h[1].call(pos)
-func _e_scheda(h: Array) -> bool: return h.size() > 2 and h[2] != SUBITO
+func _e_scheda(h: Array) -> bool: return h.size() > 2 and h[2] != SUBITO and h[2] != BLOCCO
 ## la scheda che scorre sotto il pulsante i; una finestra aperta sopra (un altro riquadro sotto il dito) la blocca
 func _scheda_sotto(i: int, pos: Vector2):
 	for j in range(i - 1, -1, -1):
@@ -746,10 +749,10 @@ func _sovrapposti() -> void:
 	if G.big_open: _mappa_grande()
 	if G.fade_txt != "":
 		x.fill_style = "#000"; x.fill_rect(0, 0, W, H); t(G.fade_txt, W / 2, H / 2, "700 18px Rubik", "#f1e6d2", 1, 1)
-		hit(Rect2(0, 0, W, H), func(_p) -> void: pass)
+		blocco(Rect2(0, 0, W, H))
 
 func _velo(col := "rgba(8,8,8,.8)") -> void:
-	x.fill_style = col; x.fill_rect(0, 0, W, H); hit(Rect2(0, 0, W, H), func(_p) -> void: pass)
+	x.fill_style = col; x.fill_rect(0, 0, W, H); blocco(Rect2(0, 0, W, H))
 ## scheda .card centrata; contenuto: Array di righe {h, draw: Callable(y), tap: Callable}; scorre se è troppo alta
 func scheda(key: String, w: float, titolo: String, righe: Array, sotto := "") -> void:
 	# G0.10: la scheda sta dentro i bordi sicuri (notch, barra dei gesti) e sopra la tastiera; una riga con "fisso" resta in fondo, fuori dallo scorrimento
@@ -862,6 +865,11 @@ func _impostazioni() -> void:
 		else: G.ls_set("furo_vista3d", (vi + 1) % 3)))
 	righe.append(b.call("Camera alle spalle: " + ("sì" if G.ls_get("furo_spalle", true) else "no"), func(_p) -> void:  # 0.13.1: viste Media e Inclinata
 		G.sfx("tick"); G.ls_set("furo_spalle", not bool(G.ls_get("furo_spalle", true)))))
+	var vc := clampi(int(G.ls_get("furo_velcam", 1)), 0, 2)  # 0.13.2
+	righe.append(b.call("Velocità della camera: " + ["lenta", "normale", "veloce"][vc], func(_p) -> void:
+		G.sfx("tick"); G.ls_set("furo_velcam", (vc + 1) % 3)))
+	righe.append(b.call("Camera automatica nei vicoli: " + ("sì" if G.ls_get("furo_vicoli", true) else "no"), func(_p) -> void:
+		G.sfx("tick"); G.ls_set("furo_vicoli", not bool(G.ls_get("furo_vicoli", true)))))
 	righe.append(b.call("Qualità 3D: " + ["bassa", "media", "alta"][clampi(int(G.ls_get("furo_qualita3d", 1)), 0, 2)], func(_p) -> void:
 		G.ls_set("furo_qualita3d", (clampi(int(G.ls_get("furo_qualita3d", 1)), 0, 2) + 1) % 3)))
 	righe.append(b.call("Contorno fumetto: " + ("sì" if G.ls_get("furo_contorno", true) else "no"), func(_p) -> void:
@@ -904,7 +912,7 @@ func _scelta_tema(prima := false) -> void:
 	if prima:
 		var g := Ctx.radial(W / 2, H * .38, 0, W / 2, H * .38, maxf(W, H) * .62)
 		g.add_color_stop(0, "#5a2410"); g.add_color_stop(.45, "#2a0f08"); g.add_color_stop(1, "#0b0606")
-		x.fill_style = g; x.fill_rect(0, 0, W, H); hit(Rect2(0, 0, W, H), func(_p) -> void: pass)
+		x.fill_style = g; x.fill_rect(0, 0, W, H); blocco(Rect2(0, 0, W, H))
 	else: _velo("rgba(8,8,8,.9)")
 	var oriz := W > H
 	var top := ins.y + (14.0 if oriz else 40.0)
@@ -1004,7 +1012,7 @@ func _crediti() -> void:
 		y += l[3]; t(l[0], cx, y + 11, l[1], l[2], 1, 1); y += 22
 	x.restore()
 	hits.append([area, func(_p) -> void: cr_auto = false, "crediti"])
-	hit(Rect2(0, area.size.y, W, H - area.size.y), func(_p) -> void: pass)
+	blocco(Rect2(0, area.size.y, W, H - area.size.y))
 	bottone(Rect2(cx - 90, H - ins.w - 14 - 44, 180, 44), "Chiudi", func(_p) -> void: cr_open = false; cr_auto = false, true)
 func _aiuto() -> void:
 	_velo("rgba(8,8,8,.86)")
@@ -1228,7 +1236,7 @@ func _telefonata() -> void:
 # ------------------------------------------------------------------ mappa grande
 func _mappa_grande() -> void:
 	x.save(); G.draw_big(x); x.restore()
-	hit(Rect2(0, 0, W, H), func(_p) -> void: pass)
+	blocco(Rect2(0, 0, W, H))
 	var bx := W - ins.z - 10; var by := 10 + ins.y
 	for b in [["Chiudi", func(_p) -> void: G.toggle_big(), true], ["Dove sono", func(_p) -> void: G.big_dove(), false], ["Missione", func(_p) -> void: G.big_missione(), false]]:
 		var bw := tw(b[0], "700 13px Rubik") + 28; bx -= bw

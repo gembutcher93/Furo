@@ -118,16 +118,42 @@ func _gira(dt: float, salto: bool) -> void:
 		giro = atan2(-cos(a0), -sin(a0)); _insegue = false; return
 	if is_nan(h): _insegue = false; return  # da fermo non gira
 	var df := wrapf(atan2(-cos(h), -sin(h)) - giro, -PI, PI); var ad := absf(df)
-	var vmax := deg_to_rad(150.0)
+	var vk: float = VEL_CAM[clampi(int(G.ls_get("furo_velcam", 1)), 0, 2)]  # 0.13.2: Impostazioni → Velocità della camera
+	var vmax := deg_to_rad(150.0) * vk
 	if not G.player.in_car:
 		if ad > deg_to_rad(135.0): _insegue = false; return  # cammina verso la camera: non gira
-		vmax = deg_to_rad(110.0)
+		vmax = deg_to_rad(110.0) * vk
 	# joystick di lato: la direzione voluta gira con la camera, quindi oltre 40° la camera rallenta (curva larga, niente trottola)
 	var f := lerpf(1.0, 0.2, clampf((ad - deg_to_rad(40)) / deg_to_rad(40), 0.0, 1.0))
 	if ad > deg_to_rad(12.0): _insegue = true
 	elif ad < deg_to_rad(2.0): _insegue = false
 	if not _insegue: return
-	giro = wrapf(giro + clampf(df * (1.0 - exp(-3.0 * dt)), -vmax * f * dt, vmax * f * dt), -PI, PI)
+	giro = wrapf(giro + clampf(df * (1.0 - exp(-3.0 * vk * dt)), -vmax * f * dt, vmax * f * dt), -PI, PI)
+const VEL_CAM := [0.6, 1.0, 1.5]  # lenta, normale, veloce
+
+## 0.13.2: nei vicoli e nei cortili, se un palazzo copre il personaggio, la camera si alza (incl più bassa) solo di quanto basta,
+## al massimo 18°: sale in circa 0,6 s, aspetta 0,5 s e scende in 1,2 s. La trasparenza resta come ultima difesa.
+## Impostazioni → "Camera automatica nei vicoli" (furo_vicoli). Prova ogni 3 fotogrammi da 0 a 18° a passi di 3°.
+const ALZA_MAX := 18.0
+var alza := 0.0        # gradi tolti all'inclinazione (ammorbiditi)
+var _alza_v := 0.0     # gradi che bastano a liberare il personaggio
+var _alza_att := 0.0   # da quanto il valore voluto è più basso di quello attuale
+func _alzata(dt: float, T: Vector3, fw: Vector3, d: float, gb: Basis, salto: bool) -> void:
+	var on := vista_i >= 1 and not in_int and not G.ed_on and not incl_fisso and bool(G.ls_get("furo_vicoli", true))
+	if not on: _alza_v = 0.0
+	elif salto or Engine.get_process_frames() % 3 == 0:
+		var o = G.player.in_car if G.player.in_car else G.player
+		var testa := _pp(o.x, o.y, 1.2)
+		_alza_v = ALZA_MAX
+		for k in 7:
+			var i := deg_to_rad(maxf(incl - k * 3.0, 0.0))
+			var cp := T + fw / maxf(cos(i), 0.3) + gb * (Vector3(0, cos(i), sin(i)) * d)
+			if not coperto(testa, cp) and not coperto(testa - Vector3(0, 0.7, 0), cp): _alza_v = k * 3.0; break
+	if salto: alza = _alza_v; _alza_att = 0.0; return
+	if _alza_v >= alza: _alza_att = 0.0; alza = move_toward(alza, _alza_v, ALZA_MAX / 0.6 * dt)
+	else:
+		_alza_att += dt
+		if _alza_att > 0.5: alza = move_toward(alza, _alza_v, ALZA_MAX / 1.2 * dt)
 var fov := 38.0   # gradi sul lato corto dello schermo (Furo.C3D_FOV; --fov=)
 var cam: Camera3D
 var sole: DirectionalLight3D
@@ -345,8 +371,8 @@ func _dirada(dt: float, testa: Vector3) -> void:
 		for id in ks.slice(4): _dir.erase(id)
 
 ## 0.13.1: un palazzo sta tra la camera e il punto p (m del 3D)? Per le scritte dei locali
-func coperto(p: Vector3) -> bool:
-	var cp := cam.global_position
+func coperto(p: Vector3, cp := Vector3.INF) -> bool:
+	if cp == Vector3.INF: cp = cam.global_position
 	var box := Rect2(Vector2(cp.x, cp.z), Vector2.ZERO).expand(Vector2(p.x, p.z)).grow(1.0)
 	var L := cp.distance_to(p); var n := maxi(2, ceili(L / 1.0))
 	for k in blocchi:
@@ -497,12 +523,13 @@ func _camera() -> void:
 	var corto := _corto
 	var T := Vector3(Tv.x, _ty, Tv.z)
 	var d := corto / 2.0 / tan(deg_to_rad(fov) / 2.0)
-	var i := deg_to_rad(incl)
-	cam.near = maxf(0.5, d * 0.08)
 	var gb := Basis(Vector3.UP, giro)
-	if _avanti > 0.001:  # il bersaglio va avanti lungo lo schermo: il personaggio scende al 63% dell'altezza
-		var hm := corto * (vs.y / vs.x if vert else 1.0)
-		T += gb * Vector3(0, 0, -1) * (_avanti * 0.13 * hm / maxf(cos(i), 0.3))
+	# il bersaglio va avanti lungo lo schermo: il personaggio scende al 63% dell'altezza
+	var fw := gb * Vector3(0, 0, -1) * (_avanti * 0.13 * corto * (vs.y / vs.x if vert else 1.0))
+	_alzata(dt, T, fw, d, gb, salto)
+	var i := deg_to_rad(maxf(incl - alza, 0.0))
+	cam.near = maxf(0.5, d * 0.08)
+	T += fw / maxf(cos(i), 0.3)
 	cam.position = T + gb * (Vector3(0, cos(i), sin(i)) * d)
 	cam.look_at(T, gb * Vector3(0, 0, -1))
 	var r := G.camera_rot()

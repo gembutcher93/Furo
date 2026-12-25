@@ -60,6 +60,8 @@ func _process(dt: float) -> void:
 	if _args.has("mappa-dita"): _prova_mappa_dita()
 	if _args.has("prova-scorri"): _prova_scorri()
 	if _args.has("sovrapposti"): _sovrapposti()
+	if _args.has("prova-salti"): _prova_salti()
+	if _args.has("prova-finestra"): _prova_finestra()
 	if _args.has("senza-hud"): get_tree().root.get_node("Main/HUD").visible = false
 	# --seq=N: un fotogramma ogni N salvato accanto a --shot (nome_000.png…): per vedere il parallasse della città 3D
 	if _args.has("seq") and _frame > (0 if _args.has("seq0") else 2 + _attesa / 3) and _frame % int(_args.seq) == 0:
@@ -107,7 +109,7 @@ func _process(dt: float) -> void:
 				_log_t = float(_args.log)
 				var o = G.player.in_car if G.player.in_car else G.player
 				print("CAM %.1f,%.1f z=%.3f W=%.0f H=%.0f" % [G.cam_x / G.PXM, G.cam_y / G.PXM, G.cam_z, G.W, G.H])
-				print("LOG t=%.2f x=%.1f y=%.1f a=%.3f v=%.1f giro=%.1f°" % [_t, o.x / G.PXM, o.y / G.PXM, o.a, Vector2(o.vx, o.vy).length() / G.PXM, rad_to_deg(G.giro_cam)])
+				print("LOG t=%.2f x=%.1f y=%.1f a=%.3f v=%.1f giro=%.1f° alza=%.1f°" % [_t, o.x / G.PXM, o.y / G.PXM, o.a, Vector2(o.vx, o.vy).length() / G.PXM, rad_to_deg(G.giro_cam), G.c3d.alza if G.c3d else 0.0])
 	if _frame == _attesa + 2:
 		await RenderingServer.frame_post_draw
 		if _args.has("shot"):
@@ -194,6 +196,8 @@ func _prepara() -> void:
 	if _args.has("lod"): preload("res://scripts/Personaggio3D.gd").LOD_PROVA = float(_args.lod)
 	if _args.has("arma"): G.player.inv[["", "leppa", "revolver", "resolza"][int(_args.arma)]] = 1; G.player.weapon = int(_args.arma)  # G0.13
 	if _args.has("vista"): G.LS["furo_vista3d"] = int(_args.vista)  # G0.13: 0 dall'alto, 1 media, 2 inclinata
+	if _args.has("velcam"): G.LS["furo_velcam"] = int(_args.velcam)  # 0.13.2: 0 lenta, 1 normale, 2 veloce
+	if _args.has("vicoli-no"): G.LS["furo_vicoli"] = false
 	if _args.has("vista") and G.c3d: G.c3d.vista_i = int(_args.vista); G.c3d.azzera_camera()
 	if _args.has("tema"):  # G0.13: --tema=0..3 (stile di base) [--tema-var=icone:1,dim:2,mappa:0,...]
 		var hud = get_tree().root.get_node("Main/HUD/Hud"); var c: Dictionary = preload("res://scripts/Tema.gd").base(int(_args.tema))
@@ -279,6 +283,63 @@ func _prova_scorri() -> void:
 	if _ps.has("p3") and f > 70 and f <= 75: trascina.call(_ps.p3 + Vector2(12 * (f - 70), 0))
 	if _ps.has("p3") and f == 76: tocca.call(_ps.p3 + Vector2(60, 0), false)
 	if _ps.has("p3") and f == 78: print("SCORRI giro dell'anteprima: %.2f rad, scheda spostata di %.0f px" % [hud.ant3d.giro - _ps.g0, hud.scroll.get(_ps.key, 0.0) - _ps.s9])
+
+## --prova-salti (0.13.2, con --citta3d=1 --vista=1): viaggio, porta (entra ed esce) e arresto; dopo ognuno la camera deve essere
+## subito alle spalle (giro = dietro al personaggio, senza girare piano) e negli interni a 0. Stampa SALTI
+func _prova_salti() -> void:
+	var dietro := func() -> float:
+		var o = G.player.in_car if G.player.in_car else G.player
+		return rad_to_deg(atan2(-cos(o.a), -sin(o.a)))
+	var ok := func(cosa: String, voluto: float) -> void:
+		var e := absf(wrapf(rad_to_deg(G.giro_cam) - voluto, -180, 180))
+		print("SALTI %s: giro=%.1f° voluto=%.1f° int=%s %s" % [cosa, rad_to_deg(G.giro_cam), voluto, G.c3d.in_int, "OK" if e < 1.0 else "DIVERSO"])
+	match _frame - 200:
+		0:
+			G.player.a = 1.0; G.player.x = 30342 * G.PXM; G.player.y = 25262 * G.PXM; G.cam_x = G.player.x; G.cam_y = G.player.y
+		3: ok.call("viaggio", dietro.call())
+		6: G.player.x = G.STUDIO.x; G.player.y = G.STUDIO.y + 20; G.cam_x = G.player.x; G.cam_y = G.player.y
+		10:
+			var d = G.near_door()
+			print("SALTI porta: ", d)
+			if d: G.enter_door(d)
+		30: ok.call("dentro", 0.0)
+		40: if G.INT: G.exit_interior()
+		44: ok.call("uscita", dietro.call())
+		60: G.after_respawn("ARRESTATO")
+		64: ok.call("arresto", dietro.call())
+
+## --prova-finestra (0.13.2, con --touch --impost): apre i Crediti sopra le Impostazioni e trascina da 8 punti della finestra;
+## la scheda delle Impostazioni sotto non deve muoversi. Stampa FINESTRA
+var _pf := {}
+func _prova_finestra() -> void:
+	var hud = get_tree().root.get_node("Main/HUD/Hud")
+	var k: Transform2D = get_viewport().get_final_transform() * hud.get_global_transform_with_canvas()
+	var ev := func(q: Vector2, su: int) -> void:
+		var e: InputEvent
+		if su == 2: e = InputEventScreenDrag.new()
+		else: e = InputEventScreenTouch.new(); e.pressed = su == 1
+		e.position = k * q; Input.parse_input_event(e)
+	var f := _frame - 40
+	if f == 0:
+		for kk in hud.scroll: hud.scroll[kk] = 40.0 if kk != "crediti" else 0.0
+		hud.cr_open = true; hud.cr_auto = false
+	if f < 4 or f >= 4 + 8 * 6: 
+		if f == 4 + 8 * 6:
+			var mosse := 0
+			for kk in hud.scroll: if kk != "crediti" and absf(hud.scroll[kk] - 40.0) > 0.5: mosse += 1; print("FINESTRA mossa la scheda sotto: %s = %.0f" % [kk, hud.scroll[kk]])
+			print("FINESTRA fine: %d schede sotto mosse, crediti %.0f" % [mosse, hud.scroll.get("crediti", 0.0)])
+		return
+	var i := (f - 4) / 6; var j := (f - 4) % 6
+	var pts := [Vector2(hud.W * .5, hud.H * .3), Vector2(hud.W * .2, hud.H * .6), Vector2(hud.W * .8, hud.H * .5), Vector2(20, hud.H - 30),
+		Vector2(hud.W - 20, hud.H - 30), Vector2(hud.W * .5, hud.H - 40), Vector2(hud.W * .3, hud.H - 70), Vector2(hud.W * .7, hud.H - 20)]
+	var p: Vector2 = pts[i]
+	if j == 0:
+		ev.call(p, 1)
+	elif j < 4: ev.call(p - Vector2(0, 20 * j), 2)
+	elif j == 4: ev.call(p - Vector2(0, 60), 0)
+	elif j == 5:
+		hud.cr_open = true; hud.cr_auto = false  # "Chiudi" li chiude: si riaprono per il punto dopo
+		print("FINESTRA punto %d %s: impost %.0f crediti %.0f" % [i, p, hud.scroll.get("impost", 0.0), hud.scroll.get("crediti", 0.0)])
 
 ## --sovrapposti (0.13.1, con --touch): per ogni stile, disposizione e grandezza controlla che i pulsanti tondi (a piedi e in auto,
 ## "act" sempre) non tocchino i riquadri dell'HUD (minimappa, zaino, pausa, zoom, vista) né tra loro. Una combinazione ogni 4 fotogrammi
