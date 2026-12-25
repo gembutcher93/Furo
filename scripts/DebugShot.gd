@@ -189,6 +189,15 @@ func _prepara() -> void:
 	if _args.has("elenco-ul"): _elenco_ul()
 	if _args.has("vicoli"): _vicoli()
 	if _args.has("porte") or _args.has("porta"): _porte()
+	if _args.has("alb-prova") and G.c3d: G.c3d.alb_prova = _args["alb-prova"]
+	if _args.has("bosco"):  # 0.13.2: un punto in un bosco fitto vicino al paese (prove degli alberi)
+		var rng := RandomNumberGenerator.new(); rng.seed = 3
+		for i in 20000:
+			var p := Vector2(30342, 25262) * G.PXM + Vector2(rng.randf_range(-15000, 15000), rng.randf_range(-15000, 15000))
+			var ok := true
+			for dx in [-400, 0, 400]:
+				for dy in [-400, 0, 400]: ok = ok and G.forest_v(p.x + dx, p.y + dy) > 0.62
+			if ok and not G.solid_at(p.x, p.y): print("BOSCO --at=%d,%d" % [p.x / G.PXM, p.y / G.PXM]); break
 	if _args.has("look"):  # G0.13: --look=shirt:2,pants:0,style:1,top:maglietta (aspetto del giocatore)
 		for kv in String(_args.look).split(","):
 			var p := kv.split(":"); G.player.look[p[0]] = int(p[1]) if p[1].is_valid_int() else p[1]

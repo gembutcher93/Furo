@@ -34,9 +34,14 @@ func _qualita() -> void:
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if Q.aa == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 	sole.shadow_enabled = Q.ombre
 	RenderingServer.directional_shadow_atlas_set_size(Q.atlante, true)
+	for k in blocchi.keys():  # 0.13.2: tra bassa e le altre cambiano gli alberi: i blocchi si rifanno
+		if (blocchi[k].get("q", q) == 0) != (q == 0): (blocchi[k].n as Node).queue_free(); blocchi.erase(k)
 	for b in blocchi.values():
 		for mi in (b.n as Node).get_children():
-			if mi is MultiMeshInstance3D and mi.visibility_range_end > 0: mi.visibility_range_end = Q.ogg
+			if mi is MultiMeshInstance3D and mi.has_meta("albero"):
+				if mi.material_override != M.cesp: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Q.ombre_alberi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				continue
+			if mi is MultiMeshInstance3D and mi.visibility_range_end > 0 and mi.multimesh.mesh != mesh_ogg.get("albero"): mi.visibility_range_end = Q.ogg
 			if mi is MultiMeshInstance3D and mi.multimesh.mesh == mesh_ogg.get("albero"):
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Q.ombre_alberi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 ## triangoli per tipo (pannello di debug, DebugShot): quelli della geometria in scena, senza contare le ombre
@@ -44,6 +49,7 @@ func triangoli() -> Dictionary:
 	var t := {palazzi = 0, tetti = 0, suolo = 0, oggetti = 0, personaggi = 0, auto = 0}
 	for b in blocchi.values():
 		for k in b.tri: t[k] += b.tri[k]
+	t.oggetti += tri_alberi_vicini()
 	for p in _tutti_pers():
 		if p.visible and p.unito and p.unito.mesh: t.personaggi += _tri(p.unito.mesh)
 	for mi in auto3d.values(): if mi.mesh: t.auto += _tri(mi.mesh)
@@ -185,6 +191,8 @@ func _pieni() -> void:
 var compiti := {}   # chiave -> id del compito
 var fatti: Array = []
 var mutex := Mutex.new()
+var mesh_alb: Array = []   # 0.13.2: per forma [piena, leggera]
+var mesh_cesp3d: Mesh
 var mesh_ogg := {}  # albero, cespuglio, lampione, panchina, tavolino, cassonetto -> Mesh
 var auto3d := {}    # E -> MeshInstance3D
 var mesh_auto := {} # modello+colore -> Mesh
@@ -249,9 +257,16 @@ func _ready() -> void:
 	M.sud = ShaderMaterial.new(); M.sud.shader = M.colore.shader; M.sud.set_shader_parameter("opaco", 0.3)  # muro verso la camera negli interni
 	# G0.12: le stesse senza i puntini (niente discard): sulle GPU dei telefoni (Adreno) un discard nello shader spegne il test
 	# di profondità anticipato per tutto quello che lo usa. I blocchi lontani dal giocatore usano queste (_pieni)
-	for k in ["facciata", "tetto", "colore"]:
+	var sa: Shader = load("res://shaders/c3d_albero.gdshader"); var fo = load("res://assets/pezzi/natura/tex/Leaves_NormalTree_C.png")
+	var sp := Shader.new(); sp.code = sa.code.replace("shader_type spatial;", "shader_type spatial;\n#define PIENA").replace("cull_disabled", "cull_back")
+	for k in ["albero", "albero_l", "cesp"]:
+		M[k] = ShaderMaterial.new(); M[k].shader = sp if k == "albero_l" else sa; M[k].set_shader_parameter("foglie", fo)
+		M[k].set_shader_parameter("lontano", {albero = 0.0, albero_l = 1.0, cesp = -1.0}[k])
+	for k in ["facciata", "tetto", "colore", "albero", "albero_l", "cesp"]:
 		var sh := Shader.new(); sh.code = (M[k].shader as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define PIENO")
 		var m := ShaderMaterial.new(); m.shader = sh; PIENI[M[k]] = m
+		if k.begins_with("albero") or k == "cesp":
+			for pn in ["foglie", "lontano"]: m.set_shader_parameter(pn, M[k].get_shader_parameter(pn))
 	vignetta = MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(1, 1); vignetta.mesh = qm
 	var mv := ShaderMaterial.new(); mv.shader = load("res://shaders/c3d_vignetta.gdshader"); vignetta.material_override = mv
 	vignetta.extra_cull_margin = 16384.0; vignetta.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -326,7 +341,9 @@ func _lavora(dt: float) -> void:
 	var j := 0
 	for id in _dir:
 		if j < 4: ids[j] = id; al[j] = _dir[id].a; j += 1
-	for k in ["facciata", "tetto", "colore", "lucido", "sud"]:
+	for m: ShaderMaterial in [M.albero, M.albero_l, PIENI[M.albero], PIENI[M.albero_l]]: m.set_shader_parameter("centro", _pp(G.cam_x, G.cam_y))
+	if Engine.get_process_frames() % 10 == 5: _alberi_vicini()
+	for k in ["facciata", "tetto", "colore", "lucido", "sud", "albero", "albero_l", "cesp"]:
 		var m: ShaderMaterial = M[k]
 		m.set_shader_parameter("occhio", cam.global_position); m.set_shader_parameter("bersaglio", testa); m.set_shader_parameter("buco_on", 1.0)
 		m.set_shader_parameter("dir_id", ids); m.set_shader_parameter("dir_a", al)
@@ -616,9 +633,12 @@ func _raccogli() -> void:
 	_mesh(n, d.get("vetri", []), M.lucido, false)
 	var nt := func(a: Array) -> int: return 0 if a.is_empty() else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	var tri := {suolo = nt.call(d.terra), palazzi = nt.call(d.muri) + nt.call(d.piatti), tetti = nt.call(d.tetti), oggetti = 0}
+	var tess: Array = []
 	for nome in d.ogg:
 		var tr: Array = d.ogg[nome]
 		if tr.is_empty(): continue
+		if (nome == "albero" or nome == "cespuglio") and qualita >= 1:  # 0.13.2: alberi a carte (in qualità bassa i vecchi)
+			tri.oggetti += _alberi_nuovi(n, nome, tr, tess); continue
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true
 		mm.mesh = mesh_ogg[nome]; mm.instance_count = tr.size()
 		for i in tr.size(): mm.set_instance_transform(i, tr[i][0]); mm.set_instance_color(i, tr[i][1])
@@ -638,10 +658,77 @@ func _raccogli() -> void:
 		var ist: Node3D = sc.instantiate(); ist.transform = pz[1]; n.add_child(ist)
 	for p in d.portici:
 		_portico_mesh(n, p); tri.palazzi += nt.call(p.muri) + nt.call(p.piatti); tri.tetti += nt.call(p.tetti)
-	blocchi[k] = {n = n, t = Engine.get_process_frames(), tri = tri, edif = d.get("edif", [])}
+	blocchi[k] = {n = n, t = Engine.get_process_frames(), tri = tri, edif = d.get("edif", []), tess = tess, q = qualita}
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	if ms > 4.0: print("Città3D: blocco %d messo in scena in %.1f ms" % [k, ms])
 
+
+## 0.13.2: alberi nuovi del blocco. La versione leggera è una MultiMesh per forma su tutto il blocco; quella piena va a quadrati da
+## 50 m (TESSERA), accesi solo vicino al bersaglio (_alberi_vicini); lo shader le scambia a puntini tra r0 e r1
+const TESSERA := 500.0
+const ALB_R1 := 26.0
+func _alberi_nuovi(n: Node3D, nome: String, tr: Array, tess: Array) -> int:
+	if nome == "cespuglio":
+		return _mm_alberi(n, mesh_cesp3d, M.cesp, tr.map(func(e) -> Array: return [e[0], e[2]]), 0.0)
+	var lontani := [[], [], []]; var vicini := {}
+	for e in tr:
+		lontani[e[3]].append([e[4], e[2]])
+		var tk := Vector2i(floori(e[5] / TESSERA), floori(e[6] / TESSERA))
+		if not vicini.has(tk): vicini[tk] = []
+		vicini[tk].append([e[4], e[2], e[3], Vector2(e[5], e[6])])
+	var tot := 0
+	for f in 3:
+		if lontani[f].size(): tot += _mm_alberi(n, mesh_alb[f][1], M.albero_l, lontani[f], 420.0)
+	for tk in vicini: tess.append([Rect2(tk.x * TESSERA, tk.y * TESSERA, TESSERA, TESSERA), vicini[tk]])
+	return tot
+func _mm_alberi(n: Node3D, mesh: Mesh, mat: Material, lista: Array, fine: float) -> int:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
+	mm.mesh = mesh; mm.instance_count = lista.size()
+	for i in lista.size(): mm.set_instance_transform(i, lista[i][0]); mm.set_instance_custom_data(i, lista[i][1])
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.set_meta("albero", true)
+	if fine > 0.0: mi.visibility_range_end = fine; mi.visibility_range_end_margin = 40.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Q.ombre_alberi and mat != M.cesp else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(mi)
+	return _tri(mesh) * lista.size()
+## accende la mesh piena degli alberi solo nei quadrati vicini al bersaglio della camera (ogni 10 fotogrammi)
+var alb_prova := ""  # DebugShot --alb-prova=lontani|vicini|nessuno|cespugli: misura delle parti degli alberi
+var _carte: Array = []          # per forma: MultiMeshInstance3D con le carte degli alberi vicini
+var _carte_c := Vector2.INF     # dove stava il bersaglio all'ultimo aggiornamento
+var _carte_n := -1              # numero di blocchi all'ultimo aggiornamento
+## le carte di foglie solo per gli alberi entro r1 (+3 m) dal bersaglio: una MultiMesh per forma, rifatta ogni 10 fotogrammi
+## se il bersaglio si è spostato di 2 m o sono cambiati i blocchi
+func _alberi_vicini() -> void:
+	if _carte.is_empty():
+		for f in 3:
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh_alb[f][0]
+			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = M.albero; mi.set_meta("albero", true)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); _carte.append(mi)
+	for b in blocchi.values():
+		if alb_prova != "":
+			for mi in (b.n as Node).get_children():
+				if mi is MultiMeshInstance3D and mi.has_meta("albero"):
+					var cesp: bool = mi.material_override == M.cesp or mi.material_override == PIENI[M.cesp]
+					mi.visible = (alb_prova == "lontani" and not cesp) or (alb_prova == "cespugli" and cesp)
+	for mi in _carte: mi.visible = (alb_prova == "" or alb_prova == "vicini") and not in_int
+	var c := Vector2(G.cam_x, G.cam_y)
+	if c.distance_to(_carte_c) < 20.0 and blocchi.size() == _carte_n: return
+	_carte_c = c; _carte_n = blocchi.size()
+	var g := (ALB_R1 + 3.0) * G.PXM
+	var L := [[], [], []]
+	for b in blocchi.values():
+		for t in b.get("tess", []):
+			if not (t[0] as Rect2).grow(g).has_point(c): continue
+			for e in t[1]:
+				if (e[3] as Vector2).distance_squared_to(c) < g * g: L[e[2]].append(e)
+	for f in 3:
+		var mm: MultiMesh = _carte[f].multimesh
+		mm.instance_count = L[f].size()
+		for i in L[f].size(): mm.set_instance_transform(i, L[f][i][0]); mm.set_instance_custom_data(i, L[f][i][1])
+## triangoli delle carte degli alberi vicini (pannello di debug, DebugShot)
+func tri_alberi_vicini() -> int:
+	var n := 0
+	for mi in _carte: if mi.visible: n += _tri(mi.multimesh.mesh) * mi.multimesh.instance_count
+	return n
 
 func _mesh(n: Node3D, a: Array, m: Material, ombra := true) -> void:
 	if a.is_empty() or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty(): return
@@ -1026,6 +1113,20 @@ func _tettoia(t, piatti: Arr, ogg: Dictionary) -> void:
 func _tr(x: float, y: float, ang: float, s: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, -ang).scaled(Vector3(s, s, s)), _p3(x, y))
 
+## 0.13.2: specie e forma per zona, sempre uguali per lo stesso albero: boschi leccio e sughera, campagna olivo, paese verde acido
+## e leccio, qualche giallo secco sparso. Torna (specie, forma)
+func _specie(x: float, y: float, tipo: int) -> Vector2i:
+	var h := G.h2(int(x) + 3, int(y) + 9); var h4 := G.h2(int(x) + 21, int(y))
+	var sp := 0
+	if tipo == 0: sp = 0 if h < 0.6 else 3
+	elif (Vector2(x, y) / G.PXM - O).length() < 900.0: sp = 1 if h < 0.5 else 0
+	else: sp = 2 if h < 0.8 else 0
+	if tipo != 0 and G.h2(int(y) + 7, int(x)) < 0.06: sp = 4
+	var forma := 0
+	if sp == 2 or sp == 3: forma = 1
+	elif sp == 1: forma = 2 if h4 < 0.5 else 0
+	elif sp == 0: forma = 2 if h4 < 0.3 else 0
+	return Vector2i(sp, forma)
 func _alberi(bx: int, by: int, ogg: Dictionary) -> void:
 	var cs: float = G.CS
 	var x0 := bx * BLK; var y0 := by * BLK
@@ -1038,10 +1139,18 @@ func _alberi(bx: int, by: int, ogg: Dictionary) -> void:
 				if x < x0 or x >= x0 + BLK or y < y0 or y >= y0 + BLK: continue
 				var r := l[i + 2] / G.PXM; var tipo := int(l[i + 3]); var hh := G.h2(int(x), int(y))
 				if tipo == 1:
-					ogg.cespuglio.append([_tr(x, y, hh * TAU, clampf(r * 0.7, 0.8, 2.5)), Color(0.85 + hh * 0.2, 0.95, 0.8)])
+					ogg.cespuglio.append([_tr(x, y, hh * TAU, clampf(r * 0.7, 0.8, 2.5)), Color(0.85 + hh * 0.2, 0.95, 0.8), Color(5 / 8.0, hh, 0, 0)])
 				else:
 					var c := Color(0.75 + hh * 0.3, 0.85 + hh * 0.2, 0.7 + hh * 0.2) if tipo == 2 else Color(0.62, 0.72 + hh * 0.15, 0.62)
-					ogg.albero.append([_tr(x, y, hh * TAU, clampf(r, 1.4, 6.5)), c])
+					var sf := _specie(x, y, tipo)
+					var sc := clampf(r, 1.4, 6.5); var h3 := G.h2(int(y), int(x) + 11)
+					var t := Transform3D(Basis(Vector3.UP, -hh * TAU).scaled(Vector3(sc, sc * (0.85 + 0.35 * h3), sc)), _p3(x, y))
+					ogg.albero.append([_tr(x, y, hh * TAU, sc), c, Color(sf.x / 8.0, G.h2(int(x) + 5, int(y)), 0, 0), sf.y, t, x, y])
+					# più macchia bassa ai bordi dei boschi
+					if tipo == 0 and G.forest_v(x, y) < 0.6 and h3 < 0.25:
+						var bx2 := x + (hh - 0.5) * 60; var by2 := y + (h3 - 0.5) * 60
+						if not G.solid_at(bx2, by2) and not G.on_road_at(bx2, by2):
+							ogg.cespuglio.append([_tr(bx2, by2, h3 * TAU, 0.9 + hh * 1.2), Color(0.85, 0.95, 0.8), Color(5 / 8.0, h3, 0, 0)])
 	# cespugli nelle aiuole e nei giardini
 	var st := 70.0
 	var y := y0 + st / 2
@@ -1052,7 +1161,7 @@ func _alberi(bx: int, by: int, ogg: Dictionary) -> void:
 			if G.h2(int(xx), int(yy)) < 0.22:
 				var a: int = G.area_at(xx, yy)
 				if (a == 1 or a == 5 or a == 12) and not G.on_road_at(xx, yy) and not G.solid_at(xx, yy):
-					ogg.cespuglio.append([_tr(xx, yy, G.h2(int(yy), 1) * TAU, 0.6 + G.h2(int(xx), 2) * 0.7), Color(0.9, 1, 0.85)])
+					ogg.cespuglio.append([_tr(xx, yy, G.h2(int(yy), 1) * TAU, 0.6 + G.h2(int(xx), 2) * 0.7), Color(0.9, 1, 0.85), Color((5 if G.h2(int(xx), 4) < 0.6 else 1) / 8.0, G.h2(int(yy), 3), 0, 0)])
 			x += st
 		y += st
 
@@ -1452,6 +1561,8 @@ func _modello(nome: String) -> Mesh:
 	return m
 
 func _crea_oggetti() -> void:
+	for f in 3: mesh_alb.append([_m_albero3d(f), _m_albero3d(f, true)])
+	mesh_cesp3d = _m_cespuglio3d()
 	var gen := {albero = _m_albero(), cespuglio = _m_cespuglio(), lampione = _m_lampione(), panchina = _m_panchina(), tavolino = _m_tavolino(), cassonetto = _m_cassonetto(), ombrellone = _m_ombrellone()}
 	for k in gen:
 		var vero := _modello(k)
@@ -1488,6 +1599,95 @@ func _m_albero() -> ArrayMesh:
 	var v := Color("#4f7a34")
 	for q in [[0, 1.2, 0, .66], [.45, 1.0, .2, .52], [-.4, 1.0, .25, .52], [.05, 0.98, -.45, .52]]:  # 4 ciuffi da 30 triangoli: ~130 a albero
 		_palla(a, Vector3(q[0], q[1], q[2]), Vector3(q[3], q[3] * 0.85, q[3]), v.lightened(q[1] * 0.08), 6, 3)
+	return _am(a)
+## 0.13.2: albero a carte di foglie (prova di Gem, 170 triangoli). Tre forme: 0 tonda (leccio, verde acido, giallo), 1 larga e
+## bassa col tronco storto (olivo, sughera), 2 ovale alta. leggero = versione lontana (meno carte, più grandi, tronco a 3 lati).
+## Misure ridotte di 0,32 per stare sulla scala dei vecchi alberi (r di alberi_cella).
+const FORME_ALBERO := [  # [raggi della chioma, centro della chioma, tronco: altezza, piega]
+	[Vector3(1.45, 1.15, 1.45), 3.9, 2.6, 0.0],
+	[Vector3(1.75, 0.85, 1.75), 3.2, 2.1, 0.55],
+	[Vector3(1.15, 1.55, 1.15), 4.4, 2.9, 0.1]]
+func _m_albero3d(forma: int, leggero := false) -> ArrayMesh:
+	var a := Arr.new(); a.uv = true
+	var F: Array = FORME_ALBERO[forma]; var R: Vector3 = F[0]; var cy: float = F[1]; var th: float = F[2]; var pg: float = F[3]
+	var r := RandomNumberGenerator.new(); r.seed = 4 + forma * 17
+	var s := 0.32
+	var tr := Color(1, 0, 0, 0.5)
+	# tronco: due tratti (storto per olivi e sughere)
+	var seg := 3 if leggero else 5
+	var p0 := Vector3.ZERO; var p1 := Vector3(pg * 0.5, th * 0.55, pg * 0.2); var p2 := Vector3(pg * 0.15, th, -pg * 0.25)
+	for t in [[p0, p1, 0.3, 0.22], [p1, p2, 0.22, 0.16]]:
+		if leggero and t[0] != p0: break
+		var A: Vector3 = t[0]; var B: Vector3 = t[1] if not leggero else p2
+		for i in seg:
+			var a0 := TAU * i / seg; var a1 := TAU * (i + 1) / seg
+			var q := [A + Vector3(cos(a0), 0, sin(a0)) * t[2], A + Vector3(cos(a1), 0, sin(a1)) * t[2], B + Vector3(cos(a1), 0, sin(a1)) * t[3], B + Vector3(cos(a0), 0, sin(a0)) * t[3]]
+			var nn := Vector3(cos((a0 + a1) / 2), 0, sin((a0 + a1) / 2))
+			a.quad(q[0] * s, q[1] * s, q[2] * s, q[3] * s, nn, tr)
+	var c := Vector3(p2.x, cy, p2.z)
+	var lobi := [[Vector3(0, .5, 0), 1.0], [Vector3(1.15, -.35, .5), .74], [Vector3(-1.1, -.3, .55), .76], [Vector3(.1, -.35, -1.2), .74]]
+	if leggero:  # chioma piena: quattro ciuffi a sfera (5 spicchi, 3 anelli: 80 triangoli) dentro le carte, UV per la grana delle foglie
+		for li in 4:
+			var lb: Array = lobi[li]
+			var Rl: Vector3 = R * float(lb[1]) * 1.0
+			var cc: Vector3 = c + lb[0] * Vector3(R.x / 1.45, R.y / 1.15, R.z / 1.45)
+			var zona: float = [.75, .3, .55, .2][li]
+			var P := func(i: int, j: int) -> Vector3:
+				var t := PI * j / 3.0; var ph := TAU * i / 5.0 + li
+				return Vector3(sin(t) * cos(ph), cos(t), sin(t) * sin(ph))
+			for j in 3:
+				for i in 5:
+					var d := [P.call(i, j), P.call(i + 1, j), P.call(i + 1, j + 1), P.call(i, j + 1)]
+					var q: Array = d.map(func(x: Vector3) -> Vector3: return (cc + x * Rl) * s)
+					var uvs: Array = [Vector2(i, j), Vector2(i + 1, j), Vector2(i + 1, j + 1), Vector2(i, j + 1)].map(func(x: Vector2) -> Vector2: return x * Vector2(0.9, 0.7))
+					var cols: Array = d.map(func(x: Vector3) -> Color: return Color(0, 0, zona, clampf(((cc + x * Rl).y - cy + 1.6) / 3.4, 0, 1)))
+					var nm: Array = d.map(func(x: Vector3) -> Vector3: return (x + Vector3(0, .3, 0)).normalized())  # normali morbide
+					if j > 0: _tri_c(a, q[0], q[1], q[2], [nm[0], nm[1], nm[2]], cols[0], cols[1], cols[2], uvs[0], uvs[1], uvs[2])
+					if j < 2: _tri_c(a, q[0], q[2], q[3], [nm[0], nm[2], nm[3]], cols[0], cols[2], cols[3], uvs[0], uvs[2], uvs[3])
+		return _am(a)
+	for i in 40:  # carte di foglie (senza nucleo: il nucleo è la chioma piena, sempre disegnata)
+		var lb: Array = lobi[i % 4]
+		var y := 1 - 2 * (i / 4 + .5) / 10.0; var ph := (i / 4) * 2.39996 + (i % 4) * 1.3; var rr := sqrt(maxf(0.0, 1 - y * y))
+		var n := Vector3(cos(ph) * rr, y, sin(ph) * rr); var bz := 1 + .16 * sin(ph * 1.7 + y * 4)
+		var lo: Vector3 = lb[0] * Vector3(R.x / 1.45, R.y / 1.15, R.z / 1.45)
+		var o: Vector3 = c + lo + n * R * float(lb[1]) * bz * .85
+		var u := n.cross(Vector3(.2, 1, .1)).normalized(); var v := n.cross(u); var ro := r.randf() * TAU
+		var uu := (u * cos(ro) + v * sin(ro)) * 1.05; var vv := (v * cos(ro) - u * sin(ro)) * 1.05
+		var k := 2.4  # foglie piccole: la texture si ripete
+		var q := [[o - uu - vv, Vector2(0, 0)], [o + uu - vv, Vector2(k, 0)], [o + uu + vv, Vector2(k, k)], [o - uu + vv, Vector2(0, k)]]
+		var col := Color(0, 0, clampf([.75, .3, .55, .2][i % 4] + sin(i * 2.1) * .2, 0, 1), clampf((o.y - cy + 1.6) / 3.4, 0, 1))
+		var nr := (n + Vector3(0, .35, 0)).normalized()
+		a.tri(q[0][0] * s, q[1][0] * s, q[2][0] * s, nr, col, q[0][1], q[1][1], q[2][1])
+		a.tri(q[0][0] * s, q[2][0] * s, q[3][0] * s, nr, col, q[0][1], q[2][1], q[3][1])
+	return _am(a)
+## triangolo con colore, UV e normale per vertice (Arr.tri ne ha uno solo)
+func _tri_c(a: Arr, p0: Vector3, p1: Vector3, p2: Vector3, n: Array, c0: Color, c1: Color, c2: Color, u0: Vector2, u1: Vector2, u2: Vector2) -> void:
+	var n0: Vector3 = n[0]; var n1: Vector3 = n[1]; var n2: Vector3 = n[2]
+	if (p1 - p0).cross(p2 - p0).dot(n0 + n1 + n2) > 0: var t := p1; p1 = p2; p2 = t; var tc := c1; c1 = c2; c2 = tc; var tu := u1; u1 = u2; u2 = tu; var tn := n1; n1 = n2; n2 = tn
+	a.V.append_array([p0, p1, p2]); a.N.append_array([n0, n1, n2]); a.C.append_array([c0, c1, c2]); a.ID.append_array([a.cur, a.cur, a.cur])
+	if a.uv: a.UV.append_array([u0, u1, u2])
+	if a.uv2: a.UV2.append_array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+## cespuglio (macchia) con la stessa tecnica: due ciuffi di carte e il nucleo, circa 60 triangoli
+func _m_cespuglio3d() -> ArrayMesh:
+	var a := Arr.new(); a.uv = true
+	var r := RandomNumberGenerator.new(); r.seed = 11
+	for b in [[Vector3(0, .32, 0), Vector3(.62, .42, .62)], [Vector3(.38, .24, .22), Vector3(.42, .32, .42)]]:
+		var c: Vector3 = b[0]; var R: Vector3 = b[1]
+		var nb := 7 if R.x > .5 else 5
+		for i in nb:
+			var y := 1 - 2 * (i + .5) / float(nb); var ph := i * 2.39996; var rr := sqrt(maxf(0.0, 1 - y * y))
+			var n := Vector3(cos(ph) * rr, maxf(y, -0.3), sin(ph) * rr).normalized()
+			var o: Vector3 = c + n * R * .8
+			var u := n.cross(Vector3(.2, 1, .1)).normalized(); var v := n.cross(u); var ro := r.randf() * TAU
+			var uu := (u * cos(ro) + v * sin(ro)) * .34; var vv := (v * cos(ro) - u * sin(ro)) * .34
+			var col := Color(0, 0, clampf(.5 + sin(i * 2.1) * .3, 0, 1), clampf(o.y / .8, 0, 1))
+			var nr := (n + Vector3(0, .35, 0)).normalized()
+			a.tri(o - uu - vv, o + uu - vv, o + uu + vv, nr, col, Vector2(0, 0), Vector2(1.6, 0), Vector2(1.6, 1.6))
+			a.tri(o - uu - vv, o + uu + vv, o - uu + vv, nr, col, Vector2(0, 0), Vector2(1.6, 1.6), Vector2(0, 1.6))
+		for kk in 5:
+			var a0 := TAU * kk / 5; var a1 := TAU * (kk + 1) / 5
+			var w := [c + Vector3(cos(a0), 0, sin(a0)) * R * .8, c + Vector3(0, R.y * .8, 0), c + Vector3(cos(a1), 0, sin(a1)) * R * .8]
+			a.tri(w[0], w[1], w[2], Vector3.UP, Color(0, 1, .3, .3), Vector2(.5, .5), Vector2(.5, .5), Vector2(.5, .5))
 	return _am(a)
 func _m_cespuglio() -> ArrayMesh:
 	var a := Arr.new()
