@@ -1009,22 +1009,110 @@ func intro_draw_screen(x: Ctx, w: float, h: float, hud) -> void:
 		hud.rr(r, 17, "rgba(16,19,24,.74)", "rgba(255,255,255,.16)"); hud.t("Salta ›", r.get_center().x, r.get_center().y, "700 13px Rubik", "#f6f1e4", 1, 1)
 		hud.hit(r, func(_p) -> void: end_intro(true))
 var boot_logo: Texture2D
+var _logo_grigio: Texture2D
 var _detto := false
+## 0.13.2: caricamento vero prima di "Tocca per iniziare". Pesi = secondi misurati sul PC (0.13.2, GTX 1060); la fase in corso
+## avanza col tempo verso il 90% (1 − e^(−t/peso), col peso allungato se il telefono è più lento della mappa sul PC), quella
+## finita vale 1; la barra non torna mai indietro e arriva in fondo solo quando tutto è pronto. Una fase che non finisce entro
+## 4 volte il suo tempo (almeno 40 s) si salta e si scrive nel log: lo schermo non resta mai fermo.
+const FASI := [
+	["mappa", 12.0, "Leggo le strade di Othieri…"],
+	["mappa piccola", 3.9, "Dipingo la mappa…"],
+	["menu 3D", 4.5, "Alzo le colline e le case…"],
+	["personaggi", 1.6, "Sveglio la gente del paese…"],
+	["materiali", 0.3, "Preparo i colori…"],
+	["partenza", 6.0, "Sistemo le vie dove comincerai…"],
+]
+var car_fine := {}      # fase -> ms dall'apertura a cui è finita
+var car_saltate: Array = []
+var car_p := 0.0        # avanzamento (mai indietro)
+var car_vis := 0.0      # quello disegnato (insegue car_p)
+var car_pronto := false
+var _car_3d := false
+var _car_t0 := 0      # primo fotogramma della schermata (prima c'è solo l'avvio del motore)    # blocchi 3D della partenza già chiesti
+func _fase_pronta(nome: String) -> bool:
+	match nome:
+		"mappa": return loaded and c3d != null  # letta e attaccata (avvio fatto)
+		"mappa piccola": return _map_pronta
+		"menu 3D": return m3d != null and m3d.pronto
+		"personaggi": return c3d != null and c3d.personaggi_pronti() and (citta3d == 0 or c3d.scalda_personaggi())
+		"materiali": return citta3d == 0 or (c3d != null and c3d.scalda())
+		"partenza":
+			if not partenza_2d: return false
+			if citta3d == 0: return true
+			if c3d == null or not c3d.porte_fatte: return false
+			if not _car_3d: _car_3d = true; c3d.prepara_partenza3d(punti_partenza())
+			return c3d.partenza_avanza() >= 1.0
+	return true
+func _caricamento() -> void:
+	if car_pronto: return
+	var ora := Time.get_ticks_msec()
+	if _car_t0 == 0: _car_t0 = ora
+	var t_map: float = car_fine.get("mappa", 0)
+	var lento := maxf(1.0, ((t_map - _car_t0) / 1000.0) / FASI[0][1]) if t_map > 0 else 1.0
+	var tot := 0.0; var fatto := 0.0; var tutte := true
+	for f in FASI:
+		var nome: String = f[0]; var peso: float = f[1]
+		tot += peso
+		if car_fine.has(nome): fatto += peso; continue
+		var inizio := float(_car_t0) if nome == "mappa" else t_map
+		if nome != "mappa" and t_map == 0: tutte = false; continue
+		if _fase_pronta(nome):
+			car_fine[nome] = ora; fatto += peso
+			print("CARICAMENTO %s pronta a %d ms (%d ms)" % [nome, ora, ora - int(inizio)])
+			continue
+		var dt := (ora - inizio) / 1000.0
+		if dt > maxf(40.0, peso * lento * 4.0):
+			car_fine[nome] = ora; car_saltate.append(nome); fatto += peso
+			push_warning("Caricamento: fase \"%s\" saltata dopo %.0f s" % [nome, dt]); print("CARICAMENTO %s SALTATA a %d ms" % [nome, ora])
+			continue
+		tutte = false
+		fatto += peso * 0.9 * (1.0 - exp(-dt / (peso * lento)))
+	car_p = maxf(car_p, minf(fatto / tot, 0.995))
+	if tutte:
+		car_p = 1.0; car_pronto = true
+		var d := ""
+		for f in FASI: d += "%s %.1f s · " % [f[0], (car_fine[f[0]] - (float(_car_t0) if f[0] == "mappa" else float(car_fine.mappa))) / 1000.0]
+		print("CARICAMENTO pronto a %d ms dall'apertura · %s%s" % [ora, d, ("saltate: " + ", ".join(car_saltate)) if car_saltate else "nessuna saltata"])
+func _frase() -> String:
+	for f in FASI:
+		if not car_fine.has(f[0]): return f[2]
+	return ""
 func _boot(x: Ctx, w: float, h: float, hud) -> void:
+	_caricamento()
+	car_vis = minf(car_p, car_vis + get_process_delta_time() * (0.6 if car_p >= 1.0 else 0.35))
+	if car_p >= 1.0 and car_vis > 0.985: car_vis = 1.0
 	var g := Ctx.radial(w / 2, h * .38, 0, w / 2, h * .38, maxf(w, h) * .62)
 	g.add_color_stop(0, "#5a2410"); g.add_color_stop(.45, "#2a0f08"); g.add_color_stop(.8, "#0b0606"); g.add_color_stop(1, "#0b0606")
 	x.fill_style = g; x.fill_rect(0, 0, w, h)
-	if boot_logo == null: boot_logo = load("res://assets/logo/furo-simbolo-boot.png")
+	if boot_logo == null:
+		boot_logo = load("res://assets/logo/furo-simbolo-boot.png")
+		var im: Image = boot_logo.get_image()
+		if im:
+			if im.is_compressed(): im.decompress()
+			im.adjust_bcs(1.0, 0.9, 0.0); _logo_grigio = ImageTexture.create_from_image(im)
 	var lw := minf(minf(w * .7, h * .46), 360.0); var tot := lw + 6 + 18 + 22 + 24 + 6 + 16
 	var y := h / 2 - tot / 2
-	x.composite("lighter"); x.global_alpha = .35; x.draw_image(soft("255,140,40"), w / 2 - lw * .7, y - lw * .2, lw * 1.4, lw * 1.4); x.global_alpha = 1; x.composite("source-over")
-	if boot_logo: x.draw_image(boot_logo, w / 2 - lw / 2, y, lw, lw)
+	var pronto := car_vis >= 1.0 and _intro_pronta and SC.size() > 0
+	x.composite("lighter"); x.global_alpha = .35 * (0.3 + 0.7 * car_vis); x.draw_image(soft("255,140,40"), w / 2 - lw * .7, y - lw * .2, lw * 1.4, lw * 1.4); x.global_alpha = 1; x.composite("source-over")
+	if boot_logo:
+		# stemma spento (12%, grigio) che si riempie di colore dal basso; anello sottile ocra attorno
+		if _logo_grigio: x.global_alpha = .12; x.draw_image(_logo_grigio, w / 2 - lw / 2, y, lw, lw); x.global_alpha = 1
+		var tw := float(boot_logo.get_width()); var th := float(boot_logo.get_height())
+		var p := car_vis
+		if p > 0.002: x.draw_image_region(boot_logo, 0, th * (1 - p), tw, th * p, w / 2 - lw / 2, y + lw * (1 - p), lw, lw * p)
+		if not pronto:
+			var rr := lw * .53
+			x.line_width = 2.0; x.stroke_style = "rgba(242,197,138,.16)"; x.begin_path(); x.arc(w / 2, y + lw / 2, rr, 0, TAU); x.stroke()
+			x.stroke_style = "#d9a441"; x.begin_path(); x.arc(w / 2, y + lw / 2, rr, -PI / 2, -PI / 2 + TAU * maxf(p, 0.005)); x.stroke()
 	y += lw + 6
 	hud.t("O T H I E R I", w / 2, y + 9, "700 15px Rubik", "#f2c58a", 1, 1); y += 18 + 22
-	var pronto := _intro_pronta and SC.size() > 0
-	x.global_alpha = .35 + .65 * (.5 + .5 * cos(Time.get_ticks_msec() / 1000.0 * TAU / 1.4))
-	hud.t("Tocca per iniziare" if pronto else "Caricamento della mappa…", w / 2, y + 12, "700 18px Rubik", "#f6f1e4", 1, 1); x.global_alpha = 1
-	y += 30; hud.t("Meglio con l'audio acceso", w / 2, y + 8, "13px Rubik", "#b9b2a2", 1, 1)
+	if pronto:
+		x.global_alpha = .35 + .65 * (.5 + .5 * cos(Time.get_ticks_msec() / 1000.0 * TAU / 1.4))
+		hud.t("Tocca per iniziare", w / 2, y + 12, "700 18px Rubik", "#f6f1e4", 1, 1); x.global_alpha = 1
+	else:
+		hud.t("%d%%" % int(car_vis * 100), w / 2, y + 12, "700 18px Rubik", "#f6f1e4", 1, 1)
+	y += 30; hud.t("Meglio con l'audio acceso" if pronto else _frase(), w / 2, y + 8, "13px Rubik", "#b9b2a2", 1, 1)
 	if pronto: hud.hit(Rect2(0, 0, w, h), func(_p) -> void: boot_tocca())
 	if pronto and not _detto: _detto = true; print("G: \"Tocca per iniziare\" a %d ms dall'apertura" % Time.get_ticks_msec())
 

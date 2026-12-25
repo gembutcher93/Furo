@@ -552,6 +552,20 @@ func _avanza_cantiere(need: Array, budget: int) -> void:
 			blk_items[k] = _cantiere[k].items; _cantiere.erase(k); blk_lru.append(k)
 		if Time.get_ticks_usec() > fino: return
 ## prima di giocare (menu, intro): prepara i blocchi intorno a un punto, con lo stesso cantiere a pezzi
+## 0.13.2: portici e decorazioni fisse (disegnate una volta, al primo sguardo) attorno a (x, y) entro r px, a pezzi da budget µs.
+## Col 3D il suolo copre molto più del 2D: al primo fotogramma di gioco costavano 190 ms. true a lavoro finito
+func prepara_fissi(x: float, y: float, r: float, budget := 4000) -> bool:
+	if slot.is_empty(): return true
+	var lim := Time.get_ticks_usec() + budget
+	for P: Portico in PORTICI:
+		if not P.it_pav.is_valid() and absf(P.cx - x) < r + P.r and absf(P.cy - y) < r + P.r:
+			P.it_pav = _fisso(Z_PAV, 0, draw_portico_floor.bind(P))
+			if Time.get_ticks_usec() > lim: return false
+	for d in DECOR:
+		if d.get("fisso") and d.has("lo") and not d.has("it") and absf(d.x - x) < r + d.r and absf(d.y - y) < r + d.r:
+			d.it = _fisso(Z_PAV, 1, d.lo)
+			if Time.get_ticks_usec() > lim: return false
+	return true
 func prepara_intorno(x: float, y: float, z: float, budget := 3000) -> bool:
 	if not blocchi_pronti or slot.is_empty(): return true
 	var hw := W / (2 * z); var hh := H / (2 * z)

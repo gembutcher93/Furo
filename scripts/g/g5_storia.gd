@@ -352,12 +352,19 @@ func begin_game(step: int, pos = null) -> void:
 	cur_district = district_at(player.x, player.y); show_district(cur_district)
 	if step == 0: banner(player.name, "Ozieri, Logudoro", 2600)
 ## mentre intro e menu coprono lo schermo: prepara i blocchi dove si comincerà (nuova partita e partita salvata)
-func prepara_partenza() -> void:
-	var z: float = base_z * 1.3
-	if not prepara_intorno(SPAWN.x, SPAWN.y, z): return
+var partenza_2d := false
+## torna true quando sono pronti tutti e due (0.13.2: il caricamento aspetta questo prima di "Tocca per iniziare")
+func prepara_partenza() -> bool:
+	var z: float = base_z * (0.5 if citta3d > 0 else 1.3)  # col 3D il suolo disegnato copre molto di più
+	var pp := punti_partenza()
+	var r := 3000.0 if citta3d > 0 else 1200.0
+	return prepara_intorno(pp[0].x, pp[0].y, z) and prepara_intorno(pp[1].x, pp[1].y, z) and prepara_fissi(pp[0].x, pp[0].y, r) and prepara_fissi(pp[1].x, pp[1].y, r)
+## dove si comincia: nuova partita e partita salvata (o accanto allo studio), in px
+func punti_partenza() -> Array:
 	var s = load_save()
-	if s and s.get("pos") is Dictionary and float(s.pos.get("x", 0)) > 0: prepara_intorno(float(s.pos.x), float(s.pos.y), z)
-	else: prepara_intorno(STUDIO.x + 40, STUDIO.y + 40, z)
+	var q := Vector2(STUDIO.x + 40, STUDIO.y + 40)
+	if s and s.get("pos") is Dictionary and float(s.pos.get("x", 0)) > 0: q = Vector2(float(s.pos.x), float(s.pos.y))
+	return [Vector2(SPAWN.x, SPAWN.y), q]
 func set_pause(v: bool) -> void:
 	if not started: return
 	pause_open = v; pause_msg = ""

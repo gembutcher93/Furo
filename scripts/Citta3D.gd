@@ -283,6 +283,70 @@ func _exit_tree() -> void:
 	compiti.clear()
 	if _prep >= 0: WorkerThreadPool.wait_for_task_completion(_prep); _prep = -1
 
+# ------------------------------------------------------------------ 0.13.2: caricamento (prima di "Tocca per iniziare")
+func personaggi_pronti() -> bool: return _prep < 0 or WorkerThreadPool.is_task_completed(_prep)
+## un uomo e una donna fatti e messi da parte durante il caricamento (uno per fotogramma): il primo personaggio costava 180 ms;
+## poi il giocatore della partita salvata (con Continua non si rifà: stessa chiave dell'aspetto), altri 90 ms
+var _scaldati := 0
+func scalda_personaggi() -> bool:
+	if _scaldati >= 3: return true
+	if not personaggi_pronti(): return false
+	pronti_personaggi()
+	if _scaldati < 2:
+		var p := _nuovo(); p.imposta(P3D.casuale(7 + _scaldati, _scaldati == 1)); p.visible = false; _pool.append(p)
+	else:
+		var sv = G.load_save()
+		if sv and sv.get("look") is Dictionary and not gem:
+			gem = P3D.new(); add_child(gem); gem.scale = Vector3.ONE * PERS_SCALA; gem.scala = PERS_SCALA; gem.con_contorno = contorno_on()
+			gem.visible = false; _gem_k = P3D.chiave_look(sv.look)
+			gem.imposta(P3D.da_creatore(sv.look, G.SKINS, G.HAIRCOLS, G.CLOTHES, G.PANTS))
+	_scaldati += 1
+	return false
+var _partenza: Array = []  # chiavi dei blocchi attorno ai punti di partenza
+## blocchi 3D attorno ai punti di partenza (px), da fare dopo le porte (i muri si dividono dove c'è una porta)
+func prepara_partenza3d(punti: Array) -> void:
+	_qualita()
+	for p: Vector2 in punti:
+		var r := Rect2(p - Vector2(1500, 1500), Vector2(3000, 3000)).grow(400.0)
+		for by in range(floori(r.position.y / BLK), floori(r.end.y / BLK) + 1):
+			for bx in range(floori(r.position.x / BLK), floori(r.end.x / BLK) + 1):
+				if not _partenza.has(by * 100000 + bx): _partenza.append(by * 100000 + bx)
+## frazione dei blocchi della partenza già in scena; intanto ne calcola 3 alla volta (_raccogli li mette in scena anche spenta)
+func partenza_avanza() -> float:
+	if _partenza.is_empty(): return 0.0
+	var n := 0
+	for k in _partenza:
+		if blocchi.has(k): n += 1; blocchi[k].t = Engine.get_process_frames()
+		elif not compiti.has(k) and compiti.size() < 3: compiti[k] = WorkerThreadPool.add_task(_calcola_blocco.bind(k), false, "città 3D")
+	return float(n) / _partenza.size()
+## compila prima del tocco gli shader della città e dei personaggi: ogni materiale su una mesh e su una MultiMesh, con ombre,
+## in un SubViewport piccolo per 3 fotogrammi (prima il primo fotogramma in 3D si fermava a compilare)
+var scaldato := false
+var _sv: SubViewport
+var _sv_n := 0
+func scalda() -> bool:
+	if scaldato: return true
+	if _sv == null:
+		_sv = SubViewport.new(); _sv.size = Vector2i(64, 64); _sv.own_world_3d = true; _sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(_sv)
+		var c := Camera3D.new(); c.position = Vector3(0, 2, 6); _sv.add_child(c); c.current = true
+		var l := DirectionalLight3D.new(); l.shadow_enabled = true; l.rotation = Vector3(-0.8, 0.6, 0); _sv.add_child(l)
+		var mats: Array = []
+		for k in M: if M[k] is Material: mats.append(M[k])
+		for m in PIENI.values(): mats.append(m)
+		for sp in ["personaggio", "personaggio_contorno"]:
+			var pm := ShaderMaterial.new(); pm.shader = load("res://shaders/%s.gdshader" % sp); mats.append(pm)
+		var q := QuadMesh.new(); q.size = Vector2(0.2, 0.2)
+		for i in mats.size():
+			var mi := MeshInstance3D.new(); mi.mesh = q; mi.material_override = mats[i]; mi.position = Vector3(i % 8 * 0.3 - 1.2, i / 8 * 0.3, 0); _sv.add_child(mi)
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = 1
+			mm.set_instance_transform(0, Transform3D(Basis(), mi.position + Vector3(0, 0, 0.5)))
+			var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.material_override = mats[i]; _sv.add_child(mmi)
+	_sv_n += 1
+	if _sv_n < 4: return false
+	_sv.queue_free(); _sv = null; scaldato = true
+	return true
+
 # ------------------------------------------------------------------ accensione
 var _prep := -1
 func pronti_personaggi() -> void:
@@ -1889,6 +1953,13 @@ func gem_casuale() -> void:  # tasto di debug: un aspetto a caso per GemButcher 
 func gem_vero() -> void:
 	gem_ricetta = P3D.gembutcher()
 	if gem: gem.imposta(gem_ricetta)
+## 0.13.2: personaggi nuovi al massimo per 6 ms a fotogramma (almeno uno): entrando in partita nascevano tutti insieme (160 ms)
+var _nascite_f := -1
+var _nascite_t := 0
+func _puo_nascere() -> bool:
+	var f := Engine.get_process_frames()
+	if f != _nascite_f: _nascite_f = f; _nascite_t = Time.get_ticks_usec(); return true
+	return Time.get_ticks_usec() - _nascite_t < 6000
 func _nuovo() -> Node3D:
 	var p: Node3D = _pool.pop_back() if _pool.size() else P3D.new()
 	if not p.get_parent(): add_child(p)
@@ -1946,6 +2017,7 @@ func _personaggi(dt: float) -> void:
 	for i in mini(pmax, c.size()):
 		var o = c[i][1]; tenuti[o] = true
 		if not passanti.has(o):
+			if not _puo_nascere(): continue  # 0.13.2: resta piatto (2D) finché non tocca a lui
 			var p := _nuovo(); passanti[o] = p
 			p.imposta(P3D.da_look(o.look if o.look else {}, int(o.seed * 1000) + i, G.SKINS) if o.look is Dictionary else P3D.casuale(int(o.seed * 1000)))
 		G.nascosti_3d[o] = true
@@ -1973,6 +2045,7 @@ func _fissi(dt: float) -> void:
 			var d: float = (fissi[i].pos as Vector2).distance_squared_to(pos)
 			if d < bd: bd = d; bi = i
 		if bi < 0:
+			if not _puo_nascere(): continue  # 0.13.2: compare al prossimo fotogramma
 			var nome := _nome_fisso(L)
 			var p := _nuovo()
 			p.imposta(P3D.ricetta(nome) if nome != "" else P3D.da_look(L if L is Dictionary else {}, hash(L), G.SKINS))

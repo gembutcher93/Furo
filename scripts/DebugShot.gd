@@ -34,10 +34,27 @@ func _ready() -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 
 var _toccato := false
+var _t_tocco := 0
+var _ft := 0
+var _gioca_da := -1
+var _peggiore := 0.0
 func _process(dt: float) -> void:
-	# --tocca: tocca "Tocca per iniziare" appena compare, prima che la mappa sia pronta (prova dell'avvio anticipato)
-	if _args.has("tocca") and not _toccato and G.boot_open and G._intro_pronta:
-		_toccato = true; G.boot_tocca(); print("DebugShot: toccato prima della mappa (caricata: %s)" % G.loaded)
+	if _args.has("citta3d") and not _toccato and G.boot_open: G.citta3d = int(_args.citta3d)  # 0.13.2: già durante il caricamento
+	# --tocca: tocca "Tocca per iniziare" appena compare (0.13.2: compare solo a caricamento finito)
+	# --gioca: poi salta l'intro ed entra in partita (Continua, o Nuova partita e Inizia); stampa DOPO-TOCCO col fotogramma peggiore
+	if _args.has("tocca") and not _toccato and G.boot_open and G.car_pronto and G.car_vis >= 1.0:
+		_toccato = true; _t_tocco = Time.get_ticks_msec(); G.boot_tocca(); print("DebugShot: toccato a %d ms (caricata: %s)" % [_t_tocco, G.loaded])
+	if _args.has("gioca") and _toccato:
+		_ft += 1
+		if _ft > 5 and _ft < 400 and not G.started:
+			if G.intro_attiva: G.end_intro(true)
+			elif G.scelta_tema: G.tema_scelto()
+			elif G.creator_open: G.creator_start("Prova")
+			elif G.menu_aperto and _ft % 10 == 0: (G.menu_continua() if G.load_save() else G.menu_nuova())
+		elif G.started and _ft < 400:
+			if _gioca_da < 0: _gioca_da = _ft; print("DebugShot: in partita %d ms dopo il tocco (3D: %s)" % [Time.get_ticks_msec() - _t_tocco, G.citta3d])
+			_peggiore = maxf(_peggiore, dt * 1000.0)
+			if _ft == _gioca_da + 180: print("DOPO-TOCCO: primi 3 s di partita, fotogramma peggiore %.1f ms" % _peggiore)
 	if not G.loaded or G.tele == null or G.dyn.is_empty(): return
 	if not G._map_pronta and not _args.has("boot"): return  # come sul telefono: la mappa piccola si dipinge dietro intro e menu
 	_frame += 1

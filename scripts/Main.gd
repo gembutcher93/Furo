@@ -46,7 +46,7 @@ func _process(delta: float) -> void:
 	var coperto: bool = G.intro_on() or (G.menu_aperto and not G.started)  # intro e menu coprono tutto lo schermo
 	mondo.visible = not coperto
 	if not coperto: G.render()
-	elif G.loaded: G.prepara_partenza()
+	elif G.loaded: G.partenza_2d = G.prepara_partenza()
 	var t2 := Time.get_ticks_usec()
 	G.prof[0] += t1 - t0; G.prof[1] += t2 - t1; G.prof[2] += 1
 	G.ultimo_us = Vector2i(t1 - t0, t2 - t1)
