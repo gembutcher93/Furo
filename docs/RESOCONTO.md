@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (24 dicembre 2026)
+# FURO – resoconto per stare al passo (25 dicembre 2026)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -68,6 +68,18 @@ Il piano a 14 parti è stato rivisto da Gem (`furo-0.13-prompt/PROMPT.md`, sul P
 | 9 | **Sfondo del menu** | tramonto, alberi in MultiMesh, Cattedrale col campanile, paese nitido, tre inquadrature (`Menu3D.INQ`, scelta la 1) |
 | 10 | **Chiusura** | versione 0.13.0, due APK, documenti |
 
+## 0.13.1 (ritocchi dopo la prova di Gem)
+
+Prompt "camera alle spalle, scorrimento dei menu e ritocchi". Foto in `docs/prova131/`.
+
+| # | Parte | Cosa |
+|---|---|---|
+| 1 | **Scorrimento dei menu** | si trascina la scheda anche partendo da un pulsante (scatta solo se ci si muove meno di 8 px); cursori e anteprima 3D girano subito; pulsante illuminato quando lo premi; inerzia uguale a 30 e 60 fps; un tocco la ferma. Prova `--prova-scorri` |
+| 2 | **Camera alle spalle** | nelle viste Media e Inclinata la camera gira dietro al giocatore (a piedi 110°/s, in auto 150°/s, zona morta 12°, niente trottola col joystick di lato, niente giro in retromarcia o quando vieni verso la camera); Dall'alto resta col nord in alto. Impostazioni → "Camera alle spalle" (`furo_spalle`, sì di base). Joystick girato con la camera, nomi dei negozi dritti sopra la porta (nascosti dietro i palazzi), minimappa col nord in alto |
+| 3 | **Palazzi trasparenti** | il palazzo si dirada solo entro 8–11 m dalla linea camera–giocatore, con bordo morbido |
+| 4 | **Ritocchi** | alberi del menu visibili (boschi, macchie, siepi), terreno vicino più nitido; pulsanti in orizzontale che non si toccano (`--sovrapposti`: tutti gli stili, disposizioni e grandezze); canotta chiusa ai fianchi, niente macchie scure; ciuffi d'erba del colore del prato e più fitti vicino al giocatore |
+| 5 | **Chiusura** | versione 0.13.1 (code 14), due APK, documenti |
+
 ### Interfaccia personalizzabile (fatta prima del PROMPT, approvata)
 
 Gem non ha voluto uno stile unico: ha chiesto un'interfaccia che ognuno regola come vuole.
@@ -86,8 +98,9 @@ Gem non ha voluto uno stile unico: ha chiesto un'interfaccia che ognuno regola c
 
 ## Dove siamo adesso
 
-- **Versione 0.13.0** su `main`, spinta su GitHub. APK in `build/furo-debug.apk` (Mobile) e `build/furo-debug-compat.apk` (Compatibility).
-- **Prova di guida** automatica (Godot contro web): OK, il 2D è rimasto identico al web.
+- **Versione 0.13.1** su `main`, spinta su GitHub. APK in `build/furo-debug.apk` (Mobile) e `build/furo-debug-compat.apk` (Compatibility).
+- **Prova di guida** automatica (Godot contro web): nella 0.13.1 dice DIVERSO perché la web app, col PC carico (Apex aperto), andava più piano (41,9 m/s contro 46); Godot dà lo stesso risultato di prima della 0.13.1. Da rifare a PC libero.
+- **Fps della 0.13.1 non validi**: misurati con Apex Legends aperto. Da rifare a PC libero e sul telefono.
 - **Da misurare sul telefono**: GPU dello sfondo del menu (sul PC 0,84 ms in orizzontale, come la G0.12) e la vista Inclinata nei posti pieni.
 - **Problema noto**: all'uscita dopo certe prove compare un errore "Attempted to free invalid ID". C'era già nella G0.12 e non dà fastidio in gioco.
 
