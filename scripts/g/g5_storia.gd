@@ -269,14 +269,15 @@ func story_draw(x: Ctx) -> void:
 		draw_person(x, f.look, {walk = f.walk, atk = 0.15 if f.wind > 0 else f.atk, weapon = 2, bandana = f.x_.bandana, a = f.a}); x.global_alpha = 1; x.restore()
 func story_draw_top(x: Ctx) -> void:
 	x.text_align = 1; x.text_baseline = 1; x.font("700 11px Rubik, sans-serif")
-	if Vector2(STUDIO.x - player.x, STUDIO.y - player.y).length() < 1400:
+	var s3: bool = citta3d > 0 and STUDIO_3D.size() > 0  # 0.13.2: col 3D la porta dello studio è un oggetto vero
+	if Vector2(STUDIO.x - player.x, STUDIO.y - player.y).length() < 1400 and not s3:
 		var p := 0.6 + 0.4 * sin(time * 3); x.save(); x.translate(STUDIO_DOOR.x, STUDIO_DOOR.y); x.rotate(STUDIO_DOOR.a)
 		x.fill_style = Color(242 / 255.0, 182 / 255.0, 50 / 255.0, 0.16 * p); x.begin_path(); x.arc(8, 0, 22, -1.4, 1.4); x.fill()
 		x.fill_style = "#d8cdb8"; x.fill_rect(-1, -15, 4, 30); x.fill_style = "#2e1f16"; x.fill_rect(-1, -13, 4, 26)
 		for s: int in [-1, 1]:
 			x.fill_style = "#5a3a24"; x.fill_rect(0, .5 if s > 0 else -12.5, 3, 12); x.fill_style = "rgba(255,230,190,.18)"; x.fill_rect(0, .5 if s > 0 else -12.5, 1, 12); x.fill_style = "#e8c46a"; x.fill_rect(2.6, s * 2 - .6, 1.4, 1.2)
 		x.stroke_style = Color(242 / 255.0, 182 / 255.0, 50 / 255.0, 0.5 + 0.5 * p); x.line_width = 1.2; x.stroke_rect(-1, -13, 4, 26); x.restore()
-	if Vector2(STUDIO.x - player.x, STUDIO.y - player.y).length() < 700 and not testo3d("PODERE 173 TATTOO", STUDIO.x, STUDIO.y, "insegna", "#ff5ea8", 3.0):
+	if Vector2(STUDIO.x - player.x, STUDIO.y - player.y).length() < 700 and not testo3d("PODERE 173 TATTOO", STUDIO_3D.x if s3 else STUDIO.x, STUDIO_3D.y if s3 else STUDIO.y, "insegna", "#ff5ea8", 3.6 if s3 else 3.0):
 		x.font("800 9px Rubik, sans-serif"); x.line_width = 3; x.stroke_style = "rgba(0,0,0,.85)"; x.stroke_text("PODERE 173 TATTOO", STUDIO.x, STUDIO.y - 14)
 		x.fill_style = "#ff5ea8"; x.fill_text("PODERE 173 TATTOO", STUDIO.x, STUDIO.y - 14); x.font("700 11px Rubik, sans-serif")
 	for f in foes:
@@ -1014,7 +1015,6 @@ func set_schermo(v: int) -> void: schermo = v; ls_set("furo_schermo", v); _appli
 func set_ombre(v: bool) -> void: ombre = v; ls_set("furo_ombre", v); ombre_cambiate()
 ## città 3D di prova (G0.8): 0 spenta, 1 di giorno, 2 al tramonto
 const CITTA3D := ["no", "di giorno", "al tramonto"]
-var citta3d := 0
 func set_citta3d(v: int) -> void: citta3d = v; ls_set("furo_citta3d", v)
 func _applica_schermo() -> void:
 	# sensore: segue la rotazione del telefono; verticale e orizzontale si girano anche di 180°

@@ -29,7 +29,9 @@ bool scarta(vec3 w, vec2 fc) {
 				vec3 d0 = bersaglio - occhio; float L0 = length(d0); vec3 u0 = d0 / L0;
 				vec3 q0 = w - occhio; float t0 = dot(q0, u0);
 				float r0 = length(q0 - u0 * t0);
-				float vicino = (t0 > 0.0 && t0 < L0 + 1.0) ? 1.0 - smoothstep(8.0, 11.0, r0) : 0.0;
+				// 0.13.2: in pianta solo fino a mezzo metro oltre il personaggio (la porta davanti a lui resta piena)
+				vec2 dh = d0.xz; float Lh = max(length(dh), 0.01); float th = dot(q0.xz, dh / Lh);
+				float vicino = (t0 > 0.0 && t0 < L0 + 1.0 && th < Lh + 0.5) ? 1.0 - smoothstep(8.0, 11.0, r0) : 0.0;
 				if (b > mix(1.0, dir_a[k], vicino)) return true;
 			}
 		}

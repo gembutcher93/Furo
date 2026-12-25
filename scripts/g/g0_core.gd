@@ -449,6 +449,7 @@ class Portico:
 	var blds: Array = []
 	var slab := PackedFloat32Array()
 var PORTICI: Array = []
+var citta3d := 0  # 0 = 2D, 1 = città 3D di giorno, 2 = al tramonto (Impostazioni; prima in g5_storia)
 var PU := 0.0
 var PV := 0.0
 func portico_at(x: float, y: float):

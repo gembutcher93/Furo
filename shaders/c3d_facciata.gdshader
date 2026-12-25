@@ -40,7 +40,8 @@ void fragment() {
 	if (scarta(wpos, FRAGCOORD.xy)) discard;
 #endif
 	float PK = floor(par.x / 10.0);
-	float seed = par.x - PK * 10.0, piani = par.y;
+	bool libera = par.y > 50.0;  // 0.13.2: parete della porta 3D (piani + 100): al piano terra niente finestre, portoni o vetrine
+	float seed = par.x - PK * 10.0, piani = libera ? par.y - 100.0 : par.y;
 	float y = UV.y, bx = floor(UV.x), cx = fract(UV.x) - 0.5;
 	float top = piani * HP;
 	bool moderno = piani >= 4.5;
@@ -60,7 +61,7 @@ void fragment() {
 	} else if (y > top - 0.4 && y < top + 0.02) {
 		c = mix(c, vec3(0.92, 0.89, 0.82), 0.6);
 		if (y < top - 0.28) c *= 0.72;
-	} else if (y < top - 0.4 && abs(cx) < 0.49) {
+	} else if (y < top - 0.4 && abs(cx) < 0.49 && !(libera && y < HP)) {
 		float r = h1(bx * 1.7 + f * 5.3 + seed * 11.0);
 		float hw = moderno ? 0.22 : 0.16;
 		vec3 vetro = vec3(0.10, 0.12, 0.15);

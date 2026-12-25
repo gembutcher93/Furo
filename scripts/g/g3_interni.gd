@@ -227,19 +227,27 @@ func door_of(p: Dictionary):
 		s += 6
 	p.door = {x = x, y = y, a = atan2(dy, dx)}
 	return p.door
+## 0.13.2: con la città 3D accesa vale la porta 3D (davanti al muro), se c'è; altrimenti il punto 2D
+func porta_vera(p: Dictionary):
+	if citta3d > 0 and p.has("door3d"): return p.door3d
+	return door_of(p)
 func near_door():
 	if INT or player.in_car: return null
 	if Vector2(player.x - STUDIO.x, player.y - STUDIO.y).length() < 34: return {kind = "studio"}
+	if citta3d > 0 and STUDIO_3D.size() and Vector2(player.x - STUDIO_3D.x, player.y - STUDIO_3D.y).length() < 30: return {kind = "studio"}
 	for p in POIS:
 		if absf(p.x - player.x) > 500 or absf(p.y - player.y) > 500 or not enterable(p): continue  # G0.12: la distanza prima (enterable costava)
-		var d = door_of(p)
+		var d = porta_vera(p)
 		if d and Vector2(player.x - d.x, player.y - d.y).length() < 30: return {kind = "poi", p = p}
 	return null
 func enter_door(d) -> void:
-	if d.kind == "studio": enter_interior(STUDIO_INT, {x = STUDIO.x, y = STUDIO.y}); return
+	if d.kind == "studio":
+		var s3: bool = citta3d > 0 and STUDIO_3D.size() > 0
+		enter_interior(STUDIO_INT, {x = STUDIO_3D.x if s3 else STUDIO.x, y = STUDIO_3D.y if s3 else STUDIO.y}); return
 	var p: Dictionary = d.p
 	if not p.get("int"): p.int = make_shop_interior(p)
-	enter_interior(p.int, {x = p.door.x, y = p.door.y})
+	var pv = porta_vera(p)
+	enter_interior(p.int, {x = pv.x, y = pv.y})
 const DCOL := ["#c0392b", "#e67e22", "#2c5aa0", "#888", "#2f9e57"]
 func draw_doors(x: Ctx) -> void:
 	if cam_z < 0.35: return
@@ -249,8 +257,11 @@ func draw_doors(x: Ctx) -> void:
 		var d = door_of(p)
 		if not d: continue
 		# G0.12: la porta si disegna una volta sola (elemento fisso): ridisegnarle tutte a ogni fotogramma costava 2–3 ms
-		if not p.has("door_it"): p.door_it = _fisso(Z_PAV, 2, func(xf: Ctx) -> void: _porta(xf, p, d))
-		if Vector2(d.x - player.x, d.y - player.y).length() < 260 and not testo3d(p.n, d.x, d.y, "insegna", "", 2.7):  # 0.13.1: col 3D dritta sopra la porta
+		if not p.has("door_it"): p.door_it = _fisso(Z_PAV, 2, func(xf: Ctx) -> void: _porta(xf, p, d)); p.door_vis = true
+		var v3: bool = citta3d > 0 and p.has("door3d")  # 0.13.2: col 3D la porta è un oggetto vero, a terra non si disegna
+		if p.door_vis == v3: p.door_vis = not v3; RenderingServer.canvas_item_set_visible(p.door_it, not v3)
+		if v3: d = p.door3d
+		if Vector2(d.x - player.x, d.y - player.y).length() < 260 and not testo3d(p.n, d.x, d.y, "insegna", "", 3.6 if v3 else 2.7):  # 0.13.1: col 3D dritta sopra la porta
 			x.font("700 9px Rubik, sans-serif"); x.line_width = 3; x.stroke_style = "rgba(0,0,0,.8)"; x.stroke_text(p.n, d.x, d.y - 16); x.fill_style = "#fff"; x.fill_text(p.n, d.x, d.y - 16)
 
 func _porta(x: Ctx, p: Dictionary, d: Dictionary) -> void:
@@ -621,6 +632,7 @@ func enter_garage(Ee: Dictionary) -> void:
 
 # agganci dei moduli successivi
 var STUDIO := {x = 0.0, y = 0.0}
+var STUDIO_3D := {}  # 0.13.2: davanti alla porta 3D dello studio (Citta3D._prepara_porte)
 func m1_step() -> int: return 0
 func free_spot_near(x: float, y: float) -> Dictionary:
 	if free_circle(x, y, 10): return {x = x, y = y}

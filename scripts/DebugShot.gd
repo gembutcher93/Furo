@@ -188,6 +188,7 @@ func _prepara() -> void:
 		var hud = get_tree().root.get_node("Main/HUD/Hud"); hud.dbg_on = true; hud.prova_prestazioni().avvia()
 	if _args.has("elenco-ul"): _elenco_ul()
 	if _args.has("vicoli"): _vicoli()
+	if _args.has("porte") or _args.has("porta"): _porte()
 	if _args.has("look"):  # G0.13: --look=shirt:2,pants:0,style:1,top:maglietta (aspetto del giocatore)
 		for kv in String(_args.look).split(","):
 			var p := kv.split(":"); G.player.look[p[0]] = int(p[1]) if p[1].is_valid_int() else p[1]
@@ -390,6 +391,39 @@ func _vicoli() -> void:
 		if scelti.all(func(s) -> bool: return (s[1] as Vector2).distance_to(q[1]) > 80): scelti.append(q)
 		if scelti.size() >= 6: break
 	for q in scelti: print("VICOLO largo %.1f m --at=%d,%d --ang=%.2f" % [q[0], q[1].x, q[1].y, q[2]])
+
+## --porte (0.13.2): porte 3D dubbie (muro oltre 3 m dal punto 2D) e conteggi; --porta=Nome: giocatore 3 m davanti alla porta 3D
+## di quel locale (Nome = "studio" per lo studio), girato verso la porta
+func _porte() -> void:
+	if not G.c3d: return
+	if not G.c3d.porte_fatte: G.c3d._prepara_porte()
+	if _args.has("porte"):
+		var tot := 0; var con := 0
+		for p in G.POIS:
+			if G.enterable(p) and G.door_of(p): tot += 1; con += 1 if p.has("door3d") else 0
+		print("PORTE ingressi %d, con la porta 3D %d" % [tot, con])
+		var tipi := {}
+		for k in G.c3d.PORTE:
+			for w in G.c3d.PORTE[k]:
+				if not tipi.has(w.tipo): tipi[w.tipo] = []
+				tipi[w.tipo].append(w.nome)
+		for t in tipi: print("PORTE tipo %s: %d (%s)" % [t, tipi[t].size(), ", ".join(tipi[t].slice(0, 5))])
+		for d in G.c3d.porte_dubbie: print("PORTE dubbia: %s a %.1f m%s --at=%d,%d" % [d[0], d[2], " (portico)" if d[3] else "", d[1].x, d[1].y])
+	if _args.has("porta"):
+		var d = null
+		if _args.porta == "studio": d = G.STUDIO_3D
+		else:
+			for p in G.POIS: if p.get("n", "") == _args.porta and p.has("door3d"): d = p.door3d; break
+		if d == null or d.is_empty(): print("PORTE: %s senza porta 3D" % _args.porta); return
+		var n := Vector2(cos(d.a), sin(d.a))
+		G.player.x = d.x; G.player.y = d.y
+		var nd = G.near_door()
+		print("PORTE entra davanti alla porta 3D: %s" % ("sì (" + str(nd.get("p", {}).get("n", nd.kind)) + ")" if nd else "NO"))
+		G.player.x = d.x + n.x * 30; G.player.y = d.y + n.y * 30; G.player.a = d.a + PI; G.cam_x = G.player.x; G.cam_y = G.player.y
+		print("PORTE %s: ingresso %.1f,%.1f" % [_args.porta, d.x / G.PXM, d.y / G.PXM])
+		for k in G.c3d.PORTE:
+			for w in G.c3d.PORTE[k]:
+				if (w.P0 as Vector2).distance_to(Vector2(d.x, d.y)) < 12: print("PORTE   muro %s id %d tipo %s portico %s blocco %d edificio %s" % [w.P0 / G.PXM, w.id, w.tipo, w.portico, k, w.get("info", "")])
 
 ## --elenco-ul (G0.13): i palazzi a U o a L più grandi entro 600 m dalla piazza (area / inviluppo convesso bassa)
 func _elenco_ul() -> void:

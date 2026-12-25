@@ -270,6 +270,7 @@ var _prep := -1
 func pronti_personaggi() -> void:
 	if _prep >= 0: WorkerThreadPool.wait_for_task_completion(_prep); _prep = -1
 func _accendi(on: bool) -> void:
+	if on and not porte_fatte: _prepara_porte()
 	if on: pronti_personaggi(); vista_i = clampi(int(G.ls_get("furo_vista3d", 0)), 0, VISTE.size() - 1); _ty = NAN
 	attiva = on; visible = on; cam.current = on
 	giro = 0.0; G.giro_cam = 0.0; _avanti = 0.0
@@ -300,7 +301,9 @@ func _lavora(dt: float) -> void:
 	var coperto: bool = G.intro_on() or (G.menu_aperto and not G.started)
 	var on: bool = G.citta3d > 0 and G.loaded and not G.dyn.is_empty() and not coperto and not (G.INT and G.INT.get("garage", false))
 	if on != attiva: _accendi(on)
-	if not attiva: return
+	if not attiva:
+		if G.loaded and not porte_fatte: _prepara_porte(3.0)  # 0.13.2: dietro il menu
+		return
 	_qualita()
 	_stanza()
 	if sera != (G.citta3d == 2) and not in_int: _luce()
@@ -610,6 +613,7 @@ func _raccogli() -> void:
 	_mesh(n, d.muri, M.facciata)
 	_mesh(n, d.tetti, M.tetto)
 	_mesh(n, d.piatti, M.colore)
+	_mesh(n, d.get("vetri", []), M.lucido, false)
 	var nt := func(a: Array) -> int: return 0 if a.is_empty() else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	var tri := {suolo = nt.call(d.terra), palazzi = nt.call(d.muri) + nt.call(d.piatti), tetti = nt.call(d.tetti), oggetti = 0}
 	for nome in d.ogg:
@@ -713,7 +717,9 @@ func _calcola_blocco(k: int) -> void:
 	_sseb(bx, by, piatti)
 	d.pezzi = _editor3d(bx, by, piatti, d.ogg)
 	_scale3d(bx, by, piatti)
-	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays()
+	var vetri := Arr.new()
+	_porte3d(bx, by, piatti, vetri)
+	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays(); d.vetri = vetri.arrays()
 	mutex.lock(); fatti.append(d); mutex.unlock()
 
 ## terreno del blocco: griglia a 5 m sulle quote vere (il colore lo dà il suolo 2D)
@@ -809,10 +815,27 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 			# campate intere per lato: le finestre stanno al centro e non tagliano gli spigoli
 			var nb := roundi(L / (2.9 + 0.6 * seme)) if L > 1.8 else 0
 			var u1 := u0 + nb
-			var A := Vector3(a.x, base, a.y); var Bv := Vector3(b.x, base, b.y)
-			var A2 := Vector3(a.x, top + para, a.y); var B2 := Vector3(b.x, top + para, b.y)
-			muri.quad(A, Bv, B2, A2, n, col, Vector2(u0, base - gmax), Vector2(u1, base - gmax), Vector2(u1, top + para - gmax), Vector2(u0, top + para - gmax), Vector2(seme, piani))
-			if para > 0: piatti.quad(Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), B2, A2, -n, Color("#c9c2b4"))
+			# 0.13.2: dove c'è una porta 3D il muro si divide e quel pezzo resta liscio (piani + 100: niente finestre né portoni)
+			var pezzi_m: Array = [[0.0, L, 0.0]]
+			for w in PORTE_ID.get(muri.cur, []):
+				var pm: Vector2 = w.P0 / G.PXM - O
+				var t := (pm - a).dot(e / L)
+				if absf((pm - a).cross(e / L)) > 0.3 or t < 0.0 or t > L: continue
+				var s0 := maxf(0.0, t - w.hw - 0.6); var s1 := minf(L, t + w.hw + 0.6)
+				var nt: Array = []
+				for tg in pezzi_m:
+					if s1 <= tg[0] or s0 >= tg[1] or tg[2] > 0.0: nt.append(tg); continue
+					if s0 > tg[0]: nt.append([tg[0], s0, 0.0])
+					nt.append([maxf(s0, tg[0]), minf(s1, tg[1]), 100.0])
+					if s1 < tg[1]: nt.append([s1, tg[1], 0.0])
+				pezzi_m = nt
+			for tg in pezzi_m:
+				var pa: Vector2 = a + e * (tg[0] / L); var pb: Vector2 = a + e * (tg[1] / L)
+				var ua := lerpf(u0, u1, tg[0] / L); var ub := lerpf(u0, u1, tg[1] / L)
+				var A := Vector3(pa.x, base, pa.y); var Bv := Vector3(pb.x, base, pb.y)
+				var A2 := Vector3(pa.x, top + para, pa.y); var B2 := Vector3(pb.x, top + para, pb.y)
+				muri.quad(A, Bv, B2, A2, n, col, Vector2(ua, base - gmax), Vector2(ub, base - gmax), Vector2(ub, top + para - gmax), Vector2(ua, top + para - gmax), Vector2(seme, piani + tg[2]))
+			if para > 0: piatti.quad(Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), Vector3(b.x, top + para, b.y), Vector3(a.x, top + para, a.y), -n, Color("#c9c2b4"))
 			u0 = u1 + 0.5
 	var tcol := Color(G.ROOFS[f.ri]) if f.ri < G.ROOFS.size() else Color("#c79a72")
 	match fo.tetto:
@@ -1112,6 +1135,157 @@ func _editor3d(bx: int, by: int, piatti: Arr, ogg: Dictionary) -> Array:
 ## G0.13: scale vere (profili in go_scale.gd): un blocco per gradino, dal terreno (o dal gradino sotto) fino alla pedata, e un
 ## muretto ai lati dove la scala sta più di 60 cm sopra il terreno di fianco
 const PIETRA := Color("#b9b2a4")
+## 0.13.2: porte 3D dei locali (dal prototipo di Gem). Calcolate una volta sola sul thread principale dopo il caricamento
+## (_prepara_porte): la porta va sul muro più vicino al punto 2D (door_of), entro 6 m; sotto i portici sul muro in fondo.
+## Il punto davanti alla porta diventa l'ingresso con la città 3D accesa (p.door3d); la facciata lì resta libera (niente finestre).
+## Tipi: legno (bar e ristoranti), vetrina (negozi, farmacie), arco (uffici, banca, Comune, caserme), ospedale, studio.
+var PORTE := {}      # chiave del blocco -> [porta]
+var PORTE_ID := {}   # numero dell'edificio -> [porta] (per lasciare libera la facciata)
+var porte_dubbie: Array = []
+var porte_fatte := false
+const PORTA_LARGA := {legno = 0.8, vetrina = 1.35, arco = 0.85, ospedale = 1.5, studio = 0.7}  # mezza larghezza (m)
+func _tipo_porta(p) -> String:
+	if p == null: return "studio"
+	if p.get("custom", "") == "ps" or p.get("t", "") in ["hospital", "clinic"]: return "ospedale"
+	if p.c == 0 or p.c == 1: return "legno"
+	if p.c == 2 or p.c == 4: return "vetrina"
+	return "arco"
+## a pezzi (budget in ms, 0 = tutto): durante il menu 3 ms a fotogramma, prima di accendere il 3D quello che manca
+var _porte_i := -1
+var _porte_ms := 0.0
+func _prepara_porte(budget := 0.0) -> void:
+	if porte_fatte: return
+	var t0 := Time.get_ticks_usec()
+	if _porte_i < 0: PORTE.clear(); PORTE_ID.clear(); porte_dubbie.clear(); _porte_i = 0
+	while _porte_i <= G.POIS.size():
+		var o = null
+		if _porte_i == G.POIS.size(): o = {p = null, q = Vector2(G.STUDIO.x, G.STUDIO.y), nome = "Podere 173", col = Color("#d11f7a"), tipo = "studio"}
+		else:
+			var p: Dictionary = G.POIS[_porte_i]
+			if G.enterable(p):
+				var d = G.door_of(p)
+				if d: o = {p = p, q = Vector2(d.x, d.y), nome = p.n, col = Color(G.DCOL[p.c] if p.c < G.DCOL.size() else "#555555"), tipo = _tipo_porta(p)}
+		_porte_i += 1
+		if o: _porta_di(o)
+		if budget > 0.0 and Time.get_ticks_usec() - t0 > budget * 1000.0: break
+	_porte_ms += (Time.get_ticks_usec() - t0) / 1000.0
+	if _porte_i > G.POIS.size():
+		porte_fatte = true
+		print("Città3D: %d porte 3D in %.1f ms (%d dubbie)" % [PORTE.values().reduce(func(a, l) -> int: return a + l.size(), 0), _porte_ms, porte_dubbie.size()])
+func _porta_di(o: Dictionary) -> void:
+	var q: Vector2 = o.q
+	var bx := floori(q.x / BLK); var by := floori(q.y / BLK)
+	var hw: float = PORTA_LARGA[o.tipo] + 0.25
+	var bd := INF; var P0 := Vector2.ZERO; var u := Vector2.RIGHT; var id := 0.0; var portico := false; var info := ""
+	# prima i contorni interi (veloce), poi per i palazzi con un muro entro 9 m i pezzi davvero disegnati (senza il corridoio
+	# delle strade, come _edificio): un lato tagliato via non ha muro
+	var cand: Array = []
+	for ox in range(-1, 2):
+		for oy in range(-1, 2):
+			for f in G.blk_feats.get((by + oy) * 100000 + bx + ox, {}).get("edifici", []):
+				# i palazzi dei portici valgono: il loro muro è il fondo del portico (la soletta sta fuori dalla facciata)
+				if absf(f.cx - q.x) > 1000.0 or absf(f.cy - q.y) > 1000.0 or f.pv.size() < 3 or f.area < 600: continue
+				for i in f.pv.size():
+					if Geometry2D.get_closest_point_to_segment(q, f.pv[i], f.pv[(i + 1) % f.pv.size()]).distance_to(q) < 120.0: cand.append(f); break
+	for f in cand:
+		var pezzi: Array = G.senza_corridoio(f)
+		if pezzi.is_empty(): pezzi = [f.pv]
+		for pv in pezzi:
+			for i in pv.size():
+				var A: Vector2 = pv[i]; var B2: Vector2 = pv[(i + 1) % pv.size()]
+				var Lm := A.distance_to(B2)
+				if Lm < (hw * 2 + 0.4) * G.PXM: continue
+				var c := Geometry2D.get_closest_point_to_segment(q, A, B2); var dd := c.distance_to(q)
+				if dd < bd:
+					bd = dd; u = (B2 - A) / Lm; id = float(f.bi + 1); portico = f.por != null; info = "%.0f,%.0f %.0f m² k%d" % [f.cx / G.PXM, f.cy / G.PXM, f.area / 100.0, f.k]
+					var m := minf((hw + 0.3) * G.PXM, Lm / 2); P0 = A + u * clampf((c - A).dot(u), m, Lm - m)
+	var dm := bd / G.PXM
+	if dm > 3.0: porte_dubbie.append([o.nome, q / G.PXM, dm, portico])
+	if bd > 90.0: return  # oltre 9 m resta solo la porta 2D
+	var n := Vector2(-u.y, u.x)
+	if n.dot(q - P0) < 0: n = -n
+	var w := {P0 = P0, u = u, n = n, id = id, tipo = o.tipo, col = o.col, nome = o.nome, hw = PORTA_LARGA[o.tipo], portico = portico, info = info}
+	var ing := P0 + n * 9.0  # 0,9 m davanti alla porta
+	if o.p: o.p.door3d = {x = ing.x, y = ing.y, a = atan2(n.y, n.x)}
+	else: G.STUDIO_3D = {x = ing.x, y = ing.y, a = atan2(n.y, n.x)}
+	var k := floori(P0.y / BLK) * 100000 + floori(P0.x / BLK)
+	if not PORTE.has(k): PORTE[k] = []
+	PORTE[k].append(w)
+	if not PORTE_ID.has(id): PORTE_ID[id] = []
+	PORTE_ID[id].append(w)
+
+func _porte3d(bx: int, by: int, a: Arr, vetri: Arr) -> void:
+	for w in PORTE.get(by * 100000 + bx, []):
+		var P0: Vector2 = w.P0; var u: Vector2 = w.u; var n: Vector2 = w.n
+		var an := atan2(u.y, u.x); a.cur = w.id; vetri.cur = w.id
+		var g := _p3(P0.x + n.x * 4, P0.y + n.y * 4).y
+		var pp := func(lu: float, ln: float, y: float) -> Vector3:
+			var q: Vector2 = P0 + (u * lu + n * ln) * G.PXM
+			var h := _p3(q.x, q.y); return Vector3(h.x, g + y, h.z)
+		var col: Color = w.col
+		var pie := Color("#cfc3a8"); var hw: float = w.hw
+		a.scatola(pp.call(0, .22, -.25), hw + .15, .28, .33, an, Color("#a89f8d"))  # gradino
+		match w.tipo:
+			"legno":
+				var leg := Color("#6b4527")
+				for k in [-1, 1]: a.scatola(pp.call(k * hw, .06, 0), .11, .13, 2.45, an, pie)
+				a.scatola(pp.call(0, .06, 2.35), hw + .15, .16, .22, an, pie)
+				a.scatola(pp.call(0, .02, 0), hw - .11, .04, 2.35, an, Color("#20160e"))
+				for k in [-1, 1]:
+					a.scatola(pp.call(k * (hw - .11) / 2, .07, .08), (hw - .11) / 2 - .02, .035, 2.24, an, leg)
+					a.scatola(pp.call(k * (hw - .11) / 2, .11, .3), .22, .02, .7, an, leg.lightened(.12))
+					vetri.scatola(pp.call(k * (hw - .11) / 2, .11, 1.2), .22, .02, .9, an, Color("#7fa3b5"))
+				a.scatola(pp.call(.07, .14, 1.08), .025, .03, .12, an, Color("#d8b25a"))
+				_tendina(a, pp, an, hw + .35, col)
+			"vetrina":
+				var tel := Color("#3a3d40")
+				a.scatola(pp.call(0, .05, 0), hw + .08, .12, .45, an, tel)            # zoccolo
+				a.scatola(pp.call(0, .05, 2.55), hw + .08, .12, .2, an, tel)          # architrave
+				for k in [-1, 0, 1]: a.scatola(pp.call(k * hw, .05, .45), .05, .1, 2.1, an, tel)
+				vetri.scatola(pp.call(-hw / 2, .04, .45), hw / 2 - .05, .03, 2.1, an, Color(0.45, 0.6, 0.68, 0.97))
+				vetri.scatola(pp.call(hw / 2, .04, 0), hw / 2 - .05, .03, 2.55, an, Color(0.45, 0.6, 0.68, 0.97))  # la porta a vetri
+				a.scatola(pp.call(hw / 2 - .1, .1, 1.05), .02, .04, .5, an, Color("#c9c9c9"))  # maniglione
+				_tendina(a, pp, an, hw + .3, col)
+			"arco":
+				var leg := Color("#4a2f1b")
+				for k in [-1, 1]: a.scatola(pp.call(k * (hw + .05), .08, 0), .16, .16, 2.6, an, pie)
+				var nv := Vector3(n.x, 0, n.y); var r0 := hw - .1; var r1 := hw + .22
+				for j in 8:  # arco: anello di conci (faccia davanti e intradosso), centro a 2,6 m
+					var t0 := PI * j / 8.0; var t1 := PI * (j + 1) / 8.0
+					var i0: Vector3 = pp.call(-cos(t0) * r0, .24, 2.6 + sin(t0) * r0); var i1: Vector3 = pp.call(-cos(t1) * r0, .24, 2.6 + sin(t1) * r0)
+					var o0: Vector3 = pp.call(-cos(t0) * r1, .24, 2.6 + sin(t0) * r1); var o1: Vector3 = pp.call(-cos(t1) * r1, .24, 2.6 + sin(t1) * r1)
+					var cj := pie.darkened(.06 if j % 2 else 0.0)
+					a.quad(i0, i1, o1, o0, nv, cj)
+					var tm := (t0 + t1) / 2
+					a.quad(i0, i1, i1 - nv * .24, i0 - nv * .24, Vector3(cos(tm), -sin(tm), 0).rotated(Vector3.UP, -an).normalized(), cj.darkened(.15))
+				a.scatola(pp.call(0, .02, 0), r0, .04, 2.6 + r0, an, Color("#1a120c"))
+				for k in [-1, 1]:
+					a.scatola(pp.call(k * (hw - .1) / 2, .07, .05), (hw - .1) / 2 - .02, .04, 2.5, an, leg)
+					for j in 3: a.scatola(pp.call(k * (hw - .1) / 2, .11, .35 + j * .75), (hw - .1) / 2 - .12, .015, .55, an, leg.darkened(.15))
+				a.scatola(pp.call(0, .13, 1.15), .05, .03, .05, an, Color("#c8a24a"))
+			"ospedale":
+				var al := Color("#b9bec2")
+				a.scatola(pp.call(0, .05, 2.4), hw + .15, .12, .25, an, al)
+				for k in [-1, 0, 1]: a.scatola(pp.call(k * hw, .05, 0), .06, .1, 2.4, an, al)
+				for k in [-1, 1]: vetri.scatola(pp.call(k * hw / 2, .04, 0), hw / 2 - .06, .03, 2.4, an, Color(0.55, 0.7, 0.74, 0.97))
+				a.scatola(pp.call(0, 1.2, 2.75), hw + .9, 1.2, .12, an, Color("#e9ecee"))   # pensilina
+				for k in [-1, 1]: a.scatola(pp.call(k * (hw + .8), 2.2, 0), .06, .06, 2.75, an, al)
+				a.scatola(pp.call(0, .14, 2.9), .5, .05, .5, an, Color("#d32f2f"))           # croce
+				a.scatola(pp.call(0, .17, 2.9), .17, .04, .5, an, Color("#ffffff"))
+				a.scatola(pp.call(0, .17, 3.06), .5, .04, .17, an, Color("#ffffff"))
+			"studio":  # Podere 173: porta nera, tendina del suo colore
+				var ner := Color("#151515")
+				for k in [-1, 1]: a.scatola(pp.call(k * hw, .06, 0), .09, .12, 2.4, an, Color("#2a2a2a"))
+				a.scatola(pp.call(0, .06, 2.32), hw + .12, .14, .18, an, Color("#2a2a2a"))
+				a.scatola(pp.call(0, .05, 0), hw - .09, .05, 2.32, an, ner)
+				vetri.scatola(pp.call(0, .1, 1.35), (hw - .09) * .55, .02, .7, an, Color(0.2, 0.22, 0.25, 0.97))
+				a.scatola(pp.call(hw - .25, .12, 1.05), .025, .03, .14, an, Color("#c0c0c0"))
+				_tendina(a, pp, an, hw + .35, col)
+	a.cur = 0.0; vetri.cur = 0.0
+func _tendina(a: Arr, pp: Callable, an: float, hw: float, col: Color) -> void:
+	a.scatola(pp.call(0, .5, 2.66), hw, .5, .07, an, col)
+	a.scatola(pp.call(0, .98, 2.45), hw, .03, .25, an, col.lightened(.15))
+
 func _scale3d(bx: int, by: int, a: Arr) -> void:
 	for S in G.SCALE:
 		if floori(S.cx / BLK) != bx or floori(S.cy / BLK) != by: continue
