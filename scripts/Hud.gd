@@ -45,6 +45,16 @@ var _drag_key := ""
 var _drag_start := 0.0
 var _press_pos := Vector2.ZERO
 var _moved := 0.0
+# 0.13.1: scorrimento che parte anche da un pulsante, inerzia, fine corsa
+const SUBITO := "!subito"   # terzo elemento di una voce di hits: parte al tocco anche sopra una scheda (giro dell'anteprima 3D, slider)
+var _scroll_max := {}     # chiave -> scorrimento massimo dell'ultimo disegno
+var _premuto_r := Rect2() # pulsante premuto in attesa del rilascio (si illumina)
+var _traccia: Array = [] # [usec, y] degli ultimi 100 ms del trascinamento
+var _iner_key := ""
+var _iner_v := 0.0        # px/s
+var _ferma := false       # il tocco ha fermato l'inerzia: al rilascio non preme niente
+var _clip_ultimo := Rect2()  # parte visibile dell'ultima scheda (prove)
+var tap_n := 0            # pulsanti eseguiti dal tocco (prova automatica)
 var big_ptr := {}
 var big_last = null
 var slider_drag := false
@@ -113,6 +123,7 @@ func _process(dt: float) -> void:
 	if _fase == 0: _ridisegna()
 	else: _disegna_mini()
 	_alza_per_tastiera()
+	_inerzia(dt)
 	if dbg_on: _campiona()
 	hud_us = Time.get_ticks_usec() - t0
 	G.pp["hud"] = G.pp.get("hud", 0) + hud_us
@@ -122,6 +133,7 @@ func _ridisegna() -> void:
 	RenderingServer.canvas_item_clear(_it); x.reset(); hits.clear()
 	_nome_vis = false; _mini_on = false
 	_disegna()
+	if _premuto_r.has_area(): rr(_premuto_r, 12.0 * RAGGIO, "rgba(255,255,255,.18)")
 	x.flush()
 	if not _mini_on: RenderingServer.canvas_item_clear(_it_mini)
 	# il campo del nome si mostra/nasconde solo quando cambia: nasconderlo toglie il fuoco e Android chiude la tastiera
@@ -365,26 +377,61 @@ func _input(e: InputEvent) -> void:
 		ed.tocco(pos, premuto, rilascio, trascina, idx); get_viewport().set_input_as_handled(); return
 	if premuto:
 		_press_pos = pos; _moved = 0
+		var era := _iner_v != 0.0; _iner_v = 0.0; _ferma = false  # un nuovo tocco sulla scheda che corre la ferma senza premere niente
 		if slider_drag: return
 		for i in range(hits.size() - 1, -1, -1):
 			var h: Array = hits[i]
 			if (h[0] as Rect2).has_point(pos):
-				if h.size() > 2: _drag_key = h[2]; _drag_from = pos.y; _drag_start = scroll.get(_drag_key, 0.0)
-				else: h[1].call(pos)
+				# sopra una scheda che scorre il pulsante aspetta il rilascio: se il dito si muove, scorre la scheda
+				var sch = h if _e_scheda(h) else (null if h.size() > 2 else _scheda_sotto(i, pos))
+				if sch != null:
+					_ferma = era and sch[2] == _iner_key
+					_drag_key = sch[2]; _drag_from = pos.y; _drag_start = scroll.get(_drag_key, 0.0); _traccia = [[Time.get_ticks_usec(), pos.y]]
+					if sch != h and not _ferma: _premuto_r = h[0]
+				else: _esegui(h, pos)
 				get_viewport().set_input_as_handled(); return
 	elif trascina and _drag_from != null:
-		scroll[_drag_key] = _drag_start - (pos.y - _drag_from); _moved += absf(pos.y - _press_pos.y)
+		_moved = maxf(_moved, pos.distance_to(_press_pos))
+		if _moved >= 8: _premuto_r = Rect2()
+		scroll[_drag_key] = clampf(_drag_start - (pos.y - _drag_from), 0.0, _scroll_max.get(_drag_key, INF))
+		var ora := Time.get_ticks_usec(); _traccia.append([ora, pos.y])
+		while _traccia.size() > 2 and ora - _traccia[0][0] > 100000: _traccia.pop_front()
 		get_viewport().set_input_as_handled()
 	elif trascina and slider_drag: _trascina.call(pos); get_viewport().set_input_as_handled()
 	elif rilascio:
 		if _drag_from != null:
-			var key := _drag_key; _drag_from = null; _drag_key = ""
-			if _moved < 8:
+			_drag_from = null; _premuto_r = Rect2()
+			if _moved < 8 and not _ferma:
 				for i in range(hits.size() - 1, -1, -1):
 					var h: Array = hits[i]
-					if h.size() == 2 and (h[0] as Rect2).has_point(pos): h[1].call(pos); break
+					if h.size() == 2 and (h[0] as Rect2).has_point(pos): _esegui(h, pos); break
+			elif _moved >= 8 and _traccia.size() > 1 and Time.get_ticks_usec() - _traccia[-1][0] < 60000:
+				var a: Array = _traccia[0]; var b: Array = _traccia[-1]
+				var dt := float(b[0] - a[0]) / 1e6
+				if dt > 0.005: _iner_v = clampf(-(b[1] - a[1]) / dt, -3000.0, 3000.0); _iner_key = _drag_key
+			_drag_key = ""
 			get_viewport().set_input_as_handled()
-		slider_drag = false
+		slider_drag = false; _ferma = false
+func _esegui(h: Array, pos: Vector2) -> void: tap_n += 1; h[1].call(pos)
+func _e_scheda(h: Array) -> bool: return h.size() > 2 and h[2] != SUBITO
+## la scheda che scorre sotto il pulsante i; una finestra aperta sopra (un altro riquadro sotto il dito) la blocca
+func _scheda_sotto(i: int, pos: Vector2):
+	for j in range(i - 1, -1, -1):
+		var h: Array = hits[j]
+		if not (h[0] as Rect2).has_point(pos): continue
+		return h if _e_scheda(h) else null
+	return null
+## al rilascio la scheda continua e rallenta: stessa strada a 30 e a 60 fps (decadimento esponenziale nel tempo)
+func _inerzia(dt: float) -> void:
+	if _iner_v == 0.0: return
+	var k := 5.0; var f := exp(-k * dt)
+	var s0: float = scroll.get(_iner_key, 0.0)
+	var s1 := s0 + _iner_v * (1.0 - f) / k   # integrale esatto di v·e^(-kt) nel fotogramma
+	_iner_v *= f
+	var mx: float = _scroll_max.get(_iner_key, INF)
+	if s1 <= 0.0 or s1 >= mx: s1 = clampf(s1, 0.0, mx); _iner_v = 0.0
+	scroll[_iner_key] = s1
+	if absf(_iner_v) < 20.0: _iner_v = 0.0
 func _su_pulsante(pos: Vector2) -> bool:
 	for h in hits:
 		if (h[0] as Rect2).has_point(pos): return true
@@ -713,6 +760,7 @@ func scheda(key: String, w: float, titolo: String, righe: Array, sotto := "") ->
 	var r0 := Rect2(W / 2 - (w + lw) / 2, clampf(H / 2 - hh / 2, top, maxf(top, bot - hh)), w + lw, hh)
 	var cx := r0.position.x + lw  # colonna delle righe
 	var vis := maxf(0.0, hh - ph - th)
+	_scroll_max[key] = maxf(0, h - vis)
 	var sc: float = clampf(scroll.get(key, 0.0), 0, maxf(0, h - vis)); scroll[key] = sc
 	match int(tema.get("stile", 0)):
 		0: rr(r0, 16, CARTA, LINE)
@@ -740,7 +788,7 @@ func scheda(key: String, w: float, titolo: String, righe: Array, sotto := "") ->
 	for r in righe:
 		if y + r.h > ay and y < ay + vis: r.draw.call(cx + 18, y, w - 36)
 		y += r.h
-	x.restore(); _clip = Rect2()
+	x.restore(); _clip_ultimo = _clip; _clip = Rect2()
 	if h > vis:  # barra di scorrimento: si capisce che sotto c'è altro
 		var bh := maxf(24.0, vis * vis / h); var by := ay + 6 + (vis - 12 - bh) * sc / maxf(1.0, h - vis)
 		rr(Rect2(r0.end.x - 6, by, 3, bh), 1.5, TENUE)
@@ -930,6 +978,7 @@ func _crediti() -> void:
 	for l in L: tot += l[3] + 22
 	tot += area.size.y * .4
 	if cr_auto and Time.get_ticks_msec() - cr_t0 > 1500: scroll["crediti"] = scroll.get("crediti", 0.0) + get_process_delta_time() * 30
+	_scroll_max["crediti"] = maxf(0, top + tot - area.size.y)
 	var sc: float = clampf(scroll.get("crediti", 0.0), 0, maxf(0, top + tot - area.size.y)); scroll["crediti"] = sc
 	x.save(); x.begin_path(); x.rect(0, 0, W, area.size.y); x.clip()
 	var y := top - sc
@@ -1317,7 +1366,7 @@ func _anteprima3d(r: Rect2) -> void:
 		x.draw_image_region(ant3d.get_texture(), (v.position.x - d.position.x) / d.size.x * ts.x, (v.position.y - d.position.y) / d.size.y * ts.y,
 			v.size.x / d.size.x * ts.x, v.size.y / d.size.y * ts.y, v.position.x, v.position.y, v.size.x, v.size.y)
 	t("trascina per girare", r.get_center().x, r.position.y + 13, "11px Rubik", "rgba(255,255,255,.8)", 1, 1)  # in alto: sotto lo coprivano i piedi
-	hit(r, func(p) -> void: _giro_x = p.x; slider_drag = true; _trascina = func(q: Vector2) -> void: ant3d.giro += (q.x - _giro_x) * .02; _giro_x = q.x)
+	hits.append([r, func(p) -> void: _giro_x = p.x; slider_drag = true; _trascina = func(q: Vector2) -> void: ant3d.giro += (q.x - _giro_x) * .02; _giro_x = q.x, SUBITO])
 func _slider(p: Vector2) -> void:
 	var v := clampf((p.x - _slider_rect.position.x) / maxf(1, _slider_rect.size.x), 0, 1)
 	G.player.look.width = roundf(88 + v * 26) / 100.0; G.look_changed(G.player.look)

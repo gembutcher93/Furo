@@ -58,6 +58,7 @@ func _process(dt: float) -> void:
 	if _frame > 2 + _attesa / 3 and dt > 0.025: _picchi += 1
 	if _args.has("scrivi"): _prova_scrittura()
 	if _args.has("mappa-dita"): _prova_mappa_dita()
+	if _args.has("prova-scorri"): _prova_scorri()
 	if _args.has("senza-hud"): get_tree().root.get_node("Main/HUD").visible = false
 	# --seq=N: un fotogramma ogni N salvato accanto a --shot (nome_000.png…): per vedere il parallasse della città 3D
 	if _args.has("seq") and _frame > (0 if _args.has("seq0") else 2 + _attesa / 3) and _frame % int(_args.seq) == 0:
@@ -221,6 +222,61 @@ func _prova_mappa_dita() -> void:
 	if _frame == 40: tocca.call(0, c, false); tocca.call(1, c, false); print("MAPPA dopo le due dita: scala %.4f" % G.bv.s); tocca.call(0, c, true)
 	if _frame > 40 and _frame < 46: trascina.call(0, c + Vector2((_frame - 40) * 20, 0))
 	if _frame == 46: tocca.call(0, c + Vector2(100, 0), false); print("MAPPA dopo il dito: centro %d,%d" % [G.bv.cx, G.bv.cy])
+
+## --prova-scorri (0.13.1, con --touch e --fai=pausa|zaino|negozio|creatore o --impost): trascina 96 px partendo da un pulsante
+## della scheda (deve scorrere e non premerlo), poi un tocco breve su un pulsante (lo preme una volta), poi il giro dell'anteprima 3D
+var _ps := {}
+func _prova_scorri() -> void:
+	var hud = get_tree().root.get_node("Main/HUD/Hud")
+	var k: Transform2D = get_viewport().get_final_transform() * hud.get_global_transform_with_canvas()
+	var tocca := func(q: Vector2, su: bool) -> void: var e := InputEventScreenTouch.new(); e.position = k * q; e.pressed = su; Input.parse_input_event(e)
+	var trascina := func(q: Vector2) -> void: var e := InputEventScreenDrag.new(); e.position = k * q; Input.parse_input_event(e)
+	var f := _frame - 40
+	if f == 0:
+		var sch = null
+		for h in hud.hits: if hud._e_scheda(h) and (sch == null or (h[0] as Rect2).get_area() > (sch[0] as Rect2).get_area()): sch = h
+		if sch == null: print("SCORRI: nessuna scheda che scorre"); _ps.fatto = true; return
+		var r0: Rect2 = sch[0]; var bt = null
+		for h in hud.hits:  # il pulsante più in alto con 100 px di scheda sopra al rilascio... basta che stia nella metà bassa
+			var r: Rect2 = h[0]
+			if h.size() == 2 and r0.encloses(r) and r.size.x < r0.size.x and r.get_center().y > r0.position.y + r0.size.y * .45 and r.get_center().y < r0.end.y - 30 and hud._clip_ultimo.has_point(r.get_center()):
+				if bt == null or r.get_center().y < (bt[0] as Rect2).get_center().y: bt = h
+		if bt == null: print("SCORRI: nessun pulsante dentro la scheda %s" % sch[2]); _ps.fatto = true; return
+		_ps = {key = sch[2], p = (bt[0] as Rect2).get_center(), s0 = hud.scroll.get(sch[2], 0.0), n0 = hud.tap_n, mx = hud._scroll_max.get(sch[2], 0.0)}
+		print("SCORRI scheda %s: max %.0f px, pulsante a %s" % [_ps.key, _ps.mx, _ps.p])
+		tocca.call(_ps.p, true)
+	if _ps.get("fatto") or _ps.is_empty(): return
+	if f == 1: print("SCORRI premuto (illuminato): %s" % hud._premuto_r.has_area())
+	if f >= 1 and f <= 6: trascina.call(_ps.p - Vector2(0, 16 * f))
+	if f == 6: print("SCORRI durante: illuminato %s" % hud._premuto_r.has_area())
+	if f == 7: tocca.call(_ps.p - Vector2(0, 96), false)
+	if f == 8:
+		var ds: float = hud.scroll.get(_ps.key, 0.0) - _ps.s0
+		print("SCORRI trascinamento 96 px dal pulsante: scorrimento %.0f px (atteso %.0f), pulsanti premuti %d" % [ds, minf(96, _ps.mx - _ps.s0), hud.tap_n - _ps.n0])
+		_ps.s8 = hud.scroll.get(_ps.key, 0.0)
+	if f == 60:
+		print("SCORRI inerzia: altri %.0f px (fine corsa %.0f, salvato %.0f)" % [hud.scroll.get(_ps.key, 0.0) - _ps.s8, _ps.mx, hud.scroll.get(_ps.key, 0.0)])
+		var v := [0.0, 0.0]  # stessa inerzia a 30 e a 60 fps
+		for j in 2:
+			hud._iner_key = "_prova"; hud.scroll["_prova"] = 0.0; hud._scroll_max["_prova"] = INF; hud._iner_v = 1000.0
+			for n in (30 if j == 0 else 60) * 2: hud._inerzia(1.0 / (30 if j == 0 else 60))
+			v[j] = hud.scroll["_prova"]
+		print("SCORRI inerzia da 1000 px/s: %.1f px a 30 fps, %.1f px a 60 fps" % v)
+		# tocco breve su un pulsante: lo preme una volta
+		_ps.n1 = hud.tap_n; var bt = null
+		for h in hud.hits:
+			if h.size() == 2 and hud._clip_ultimo.has_point((h[0] as Rect2).get_center()) and (h[0] as Rect2).size.x < hud.W - 1: bt = h; break
+		if bt: _ps.p2 = (bt[0] as Rect2).get_center(); tocca.call(_ps.p2, true)
+	if f == 61 and _ps.has("p2"): tocca.call(_ps.p2, false)
+	if f == 63 and _ps.has("p2"): print("SCORRI tocco breve: pulsanti premuti %d (atteso 1)" % (hud.tap_n - _ps.n1))
+	if f == 70:  # giro dell'anteprima 3D (solo creazione con la città 3D)
+		for h in hud.hits:
+			if h.size() > 2 and h[2] == hud.SUBITO:
+				_ps.g0 = hud.ant3d.giro; _ps.s9 = hud.scroll.get(_ps.key, 0.0); _ps.p3 = (h[0] as Rect2).get_center(); tocca.call(_ps.p3, true); break
+		if not _ps.has("p3"): print("SCORRI giro: nessun cursore in questa scheda")
+	if _ps.has("p3") and f > 70 and f <= 75: trascina.call(_ps.p3 + Vector2(12 * (f - 70), 0))
+	if _ps.has("p3") and f == 76: tocca.call(_ps.p3 + Vector2(60, 0), false)
+	if _ps.has("p3") and f == 78: print("SCORRI giro dell'anteprima: %.2f rad, scheda spostata di %.0f px" % [hud.ant3d.giro - _ps.g0, hud.scroll.get(_ps.key, 0.0) - _ps.s9])
 
 ## --elenco-ul (G0.13): i palazzi a U o a L più grandi entro 600 m dalla piazza (area / inviluppo convesso bassa)
 func _elenco_ul() -> void:
