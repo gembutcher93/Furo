@@ -14,6 +14,9 @@ uniform sampler2D stampa : source_color, filter_linear_mipmap;
 uniform sampler2D tatuaggi : source_color, filter_linear_mipmap;
 uniform float ha_stampa = 0.0;
 uniform float ha_tatuaggi = 0.0;
+// 0.13.1: con la canotta il reggiseno dipinto sulla pelle della donna (grigio, la pelle è arancio) prende il colore della canotta:
+// dalla giromanica si vedeva come una macchia scura
+uniform vec4 reggiseno = vec4(0.0);
 // colore medio della pelle nelle texture di Quaternius (167, 115, 80): la pelle prende il colore della ricetta e tiene i dettagli
 const vec3 PELLE_MEDIA = vec3(0.384, 0.171, 0.081);
 
@@ -22,7 +25,12 @@ void fragment() {
 	vec3 c = tav[s].rgb;
 	float rough = 0.85;
 	if (s == 0) {
-		c = clamp(c * texture(pelle, UV).rgb / PELLE_MEDIA, 0.0, 1.0);
+		vec3 tp = texture(pelle, UV).rgb;
+		c = clamp(c * tp / PELLE_MEDIA, 0.0, 1.0);
+		if (reggiseno.a > 0.0) {
+			float sat = (max(tp.r, max(tp.g, tp.b)) - min(tp.r, min(tp.g, tp.b))) / max(tp.r, 0.001);
+			c = mix(c, reggiseno.rgb, reggiseno.a * (1.0 - smoothstep(0.35, 0.6, sat)));  // in lineare: pelle ~0.79, reggiseno ~0.1
+		}
 		if (ha_tatuaggi > 0.5) { vec4 t = texture(tatuaggi, UV); c = mix(c, t.rgb, t.a); }
 	} else if (s == 10) {
 		c = texture(occhi, UV).rgb; rough = 0.3;
@@ -37,4 +45,5 @@ void fragment() {
 	if (COLOR.g > 0.5 && ha_stampa > 0.5) { vec4 t = texture(stampa, UV); c = mix(c, t.rgb, t.a); }
 	ALBEDO = c;
 	ROUGHNESS = rough;
+	if (!FRONT_FACING) EMISSION = c * 0.35;  // 0.13.1: il rovescio dei vestiti (dentro la canotta) non viene nero
 }

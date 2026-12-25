@@ -125,6 +125,7 @@ func imposta(R: Dictionary) -> void:
 	if not R.colori.has("cuciture"): col.cuciture = "#" + Color(col.pantaloni).darkened(.25).to_html(false)
 	for i in posti.size(): tav[i] = Color(col.get(posti[i], "#808080")).srgb_to_linear()
 	mat.set_shader_parameter("tav", tav)
+	mat.set_shader_parameter("reggiseno", Color(tav[posti.find("maglia1")], 1.0) if corpo == "donna" and "canotta" in R.pezzi else Color(0, 0, 0, 0))
 	var st := _texture(R.get("stampa", "")); var ta := _texture(R.get("tatuaggi", ""))
 	mat.set_shader_parameter("stampa", st); mat.set_shader_parameter("ha_stampa", 1.0 if st else 0.0)
 	mat.set_shader_parameter("tatuaggi", ta); mat.set_shader_parameter("ha_tatuaggi", 1.0 if ta else 0.0)

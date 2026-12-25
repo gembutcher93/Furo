@@ -385,7 +385,7 @@ func _p3(xpx: float, ypx: float, su := 0.0) -> Vector3: return Vector3(xpx / G.P
 ## Se il punto è erba lo decide lo shader col colore del 2D (c3d_ciuffi), come la grana del suolo.
 const CIUFFI_CELLA := 8.0
 const CIUFFI_R := 2
-const CIUFFI_N := 90  # per cella (circa uno ogni metro quadro)
+const CIUFFI_N := 160  # per cella; lo shader li tiene tutti entro 6 m dal giocatore, la metà oltre 18 m (0.13.1, prima 90 ovunque)
 var _ciuffi := {}
 var _ciuffo: ArrayMesh
 var _mat_ciuffi: ShaderMaterial
@@ -404,6 +404,7 @@ func _ciuffi_agg(xpx: float, ypx: float) -> void:
 		_mat_ciuffi.set_shader_parameter("vista", vista.get_texture())
 	_mat_ciuffi.set_shader_parameter("vista_rect", M.suolo.get_shader_parameter("vista_rect"))
 	_mat_ciuffi.set_shader_parameter("tempo", G.time)
+	var pc := _p3(xpx, ypx); _mat_ciuffi.set_shader_parameter("centro", Vector2(pc.x, pc.z))
 	var c := Vector2i(floori(xpx / G.PXM / CIUFFI_CELLA), floori(ypx / G.PXM / CIUFFI_CELLA))
 	for k in _ciuffi.keys():
 		if absi(k.x - c.x) > CIUFFI_R + 1 or absi(k.y - c.y) > CIUFFI_R + 1: _ciuffi[k].queue_free(); _ciuffi.erase(k)

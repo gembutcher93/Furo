@@ -579,10 +579,12 @@ func _hud() -> void:
 	if not nuova_disp():
 		var top_b := (10.0 if inside else 136.0) + ins.y
 		p_zaino = Vector2(W - ins.z - 58 - 40, top_b); p_pausa = Vector2(bx, top_b); p_zoom = Vector2(bx, (58.0 if inside else 184.0) + ins.y)
+		if oriz and not inside:  # 0.13.1: sotto la minimappa ci sono arma e COLPISCI: zaino, pausa e zoom a sinistra della minimappa
+			p_pausa = Vector2(mr.position.x - 50, 10 + ins.y); p_zaino = Vector2(mr.position.x - 50, 56 + ins.y); p_zoom = Vector2(mr.position.x - 98, 10 + ins.y)
 	else:
 		bx = W - ins.z - 12 - 40
 		if inside: p_pausa = Vector2(bx, 12 + ins.y); p_zaino = Vector2(bx, 58 + ins.y); p_zoom = Vector2(bx, 116 + ins.y)
-		elif oriz: p_zaino = Vector2(mr.position.x - 52, 14 + ins.y); p_pausa = Vector2(mr.position.x - 52, 62 + ins.y); p_zoom = Vector2(bx, mr.end.y + 14)
+		elif oriz: p_zaino = Vector2(mr.position.x - 52, 14 + ins.y); p_pausa = Vector2(mr.position.x - 52, 62 + ins.y); p_zoom = Vector2(mr.position.x - 100, 14 + ins.y)
 		else: p_pausa = Vector2(bx, mr.end.y + 16); p_zaino = Vector2(bx, mr.end.y + 62); p_zoom = Vector2(bx, mr.end.y + 120)
 	var tondi := nuova_disp() and int(tema.get("stile", 0)) != 2
 	var icona := func(r2: Rect2) -> void:
@@ -605,7 +607,8 @@ func _hud() -> void:
 		hit(zr, func(_p) -> void: G.set_zoom(G.user_zoom * 1.2 if k == 0 else G.user_zoom / 1.2))
 	if G.c3d and G.c3d.attiva and not dlg:  # G0.13: vista della città 3D (dall'alto, media, inclinata)
 		var pv := p_zoom + Vector2(0, 92)  # in verticale sotto lo zoom; in orizzontale lì c'è COLPISCI
-		if oriz: pv = (p_zaino - Vector2(48, 0)) if not nuova_disp() else (p_zoom - Vector2(48, 0))
+		if oriz and not inside: pv = p_pausa + Vector2(0, 92 if not nuova_disp() else 96)  # 0.13.1: sotto zaino e pausa, a sinistra della minimappa
+		elif oriz: pv = p_zoom - Vector2(48, 0)
 		var vr := Rect2(pv, Vector2(40, 40))
 		icona.call(vr); _icona_vista(vr.get_center(), G.c3d.vista_i)
 		hit(vr, func(_p) -> void: G.c3d.cambia_vista(); G.sfx("tick"))

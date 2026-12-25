@@ -34,8 +34,11 @@ var SUN := "#f2b632"
 func _misure(nome: String) -> Array:
 	var b: Array = BTN[nome]
 	if int(tema.get("disp", 0)) == 1: b = BTN_NUOVA[nome]
+	else:  # 0.13.1: la radio spenta sopra l'altra (toccava AZIONE in elicottero); in orizzontale sopra COLPISCI c'è la minimappa:
+		if nome == "radiooff": b = [44, 24, 180]  # l'arma va dov'è la mano (a piedi non c'è)
+		elif nome == "wpn" and size.x > size.y: b = [54, 117, 27]
 	var k: float = Tema.DIM[int(tema.get("dim", 1))][1]
-	return [b[0] * k, b[1], b[2]]
+	return [b[0] * k, b[1] * k, b[2] * k]  # 0.13.1: anche le distanze crescono coi pulsanti (prima i grandi si toccavano)
 const Tema := preload("res://scripts/Tema.gd")
 
 func _ready() -> void:

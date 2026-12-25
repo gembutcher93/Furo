@@ -215,7 +215,7 @@ def applica(o, mod):
 
 
 # ------------------------------------------------------------------ vestiti
-def vestito(c, nome, sp, gonfia, posto, liscia=4, stampa=False, ritocco=None):
+def vestito(c, nome, sp, gonfia, posto, liscia=4, stampa=False, ritocco=None, b=0.0):
     """gonfia(p, reg, s) -> metri verso fuori; posto(p, reg, s) -> posto della tavolozza"""
     o = copia(c.body, nome); senza_armatura(o)
     bm = bmesh.new(); bm.from_mesh(o.data)
@@ -242,7 +242,7 @@ def vestito(c, nome, sp, gonfia, posto, liscia=4, stampa=False, ritocco=None):
                 if len(nb) == 2: nuovo[v] = v.co * 0.5 + (nb[0].co + nb[1].co) * 0.25
         for v, q in nuovo.items(): v.co = q
     bm.to_mesh(o.data); bm.free()
-    scrivi_colori(c, o, posto, stampa)
+    scrivi_colori(c, o, posto, stampa, b)
     con_armatura(o, c.arm)
     return o
 
@@ -254,8 +254,10 @@ def liscio(t):
 def canotta(c):
     """G0.13: canotta vera. Spalline larghe (dal bordo del collo per 5 cm), giromanica dritta che scende fino a sotto
     l'ascella con l'angolo arrotondato, scollo a U più basso davanti che dietro. Tagli con piani (orli puliti)"""
-    x_sp = c.r_collo + 0.05                      # fuori dalla spallina: giromanica
-    z_gm = c.z_ascella - 0.035                   # fondo della giromanica
+    x_sp = c.r_collo + 0.05                      # fuori dalla spallina: giromanica (dietro)
+    x_sa = c.r_collo + 0.075                     # 0.13.1: davanti la giromanica parte più in fuori: col braccio avanti si vedeva il fianco del seno
+    xs = lambda p: x_sa if p.y < c.collo.y else x_sp
+    z_gm = c.B['upperarm_l'][0].z - 0.12         # fondo della giromanica: 0.13.1 all'ascella vera (prima spine_02 - 5,5 cm, 15 cm più giù: dai fianchi si vedeva il reggiseno della pelle)
     r_sc = c.r_collo + 0.008                     # mezza larghezza dello scollo
     z_av, z_di = c.z_collo - 0.085, c.z_collo - 0.03  # fondo dello scollo davanti e dietro
     cx, cy = c.collo.x, c.collo.y
@@ -266,13 +268,14 @@ def canotta(c):
         bmesh.ops.bisect_plane(bm, geom=list(ve) + list(ed) + geom, plane_co=co, plane_no=no, dist=0.0005)
     def fn(bm):
         for lato in (1, -1):
-            taglia(bm, Vector((cx + lato * x_sp, 0, 0)), Vector((1, 0, 0)), lambda p: p.z > z_gm - 0.03)
+            taglia(bm, Vector((cx + lato * x_sp, 0, 0)), Vector((1, 0, 0)), lambda p: p.z > z_gm - 0.03 and p.y >= cy)
+            taglia(bm, Vector((cx + lato * x_sa, 0, 0)), Vector((1, 0, 0)), lambda p: p.z > z_gm - 0.03 and p.y < cy)
             taglia(bm, Vector((cx + lato * r_sc, 0, 0)), Vector((1, 0, 0)), lambda p: p.z > z_av - 0.03)
-        taglia(bm, Vector((0, 0, z_gm)), Vector((0, 0, 1)), lambda p: abs(p.x - cx) > x_sp - 0.03)
+        taglia(bm, Vector((0, 0, z_gm)), Vector((0, 0, 1)), lambda p: abs(p.x - cx) > xs(p) - 0.03)
         taglia(bm, Vector((0, 0, z_av)), Vector((0, 0, 1)), lambda p: abs(p.x - cx) < r_sc + 0.03 and p.y < cy)
         taglia(bm, Vector((0, 0, z_di)), Vector((0, 0, 1)), lambda p: abs(p.x - cx) < r_sc + 0.03 and p.y >= cy)
         def via(p):
-            if abs(p.x - cx) > x_sp and p.z > z_gm: return True  # giromanica
+            if abs(p.x - cx) > xs(p) and p.z > z_gm: return True  # giromanica
             if abs(p.x - cx) < r_sc and p.z > (z_av if p.y < cy else z_di): return True  # scollo
             return False
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if via(f.calc_center_median())], context='FACES')
@@ -479,8 +482,9 @@ def vestiti(c):
     out['giacca'] = (vestito(c, 'v_giacca', dict(busto=(zo - 0.08, zc + 0.01), braccia=(0, 1.92)), lento_giu(0.026, 0.012),
                              lambda p, r, s: S['maglia1'], liscia=8, ritocco=scollo_v(c, 0.2, 0.09)),
                      ['pelle_pancia', 'pelle_spalle', 'pelle_braccia', 'pelle_avambracci'])
-    out['canotta'] = (vestito(c, 'v_canotta', dict(busto=(zo - 0.05, zc + 0.012)), lento_giu(0.018, 0.01),
-                              lambda p, r, s: S['maglia1'], stampa=True, ritocco=canotta(c)), ['pelle_pancia'])
+    # 0.13.1: anche l'attacco del braccio (regione() lo conta da spine_02, sul fianco del seno): la giromanica la taglia canotta()
+    out['canotta'] = (vestito(c, 'v_canotta', dict(busto=(zo - 0.05, zc + 0.012), braccia=(0, 0.25)), lento_giu(0.018, 0.01),
+                              lambda p, r, s: S['maglia1'], stampa=True, ritocco=canotta(c), b=0.5), ['pelle_pancia'])  # b = 0.5: niente contorno (dalla giromanica si vedeva il guscio nero del dietro)
     out['camice'] = (vestito(c, 'v_camice', dict(busto=(c.z_cav + 0.02, zc + 0.012), braccia=(0, 1.9)), lento_giu(0.02, 0.016),
                              lambda p, r, s: S['maglia1'], liscia=8, ritocco=scollo_v(c, 0.18, 0.08)),
                      ['pelle_pancia', 'pelle_spalle', 'pelle_braccia', 'pelle_avambracci'])

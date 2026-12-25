@@ -17,7 +17,7 @@ const R_ALBERI := 4500.0
 const R_ALB_VICINI := 500.0  # alberi del gioco (G.alberi_cella) entro questa distanza dal paese
 const TX := 30400.0  # il paese da inquadrare (tra piazza Garibaldi e la Cattedrale), m del gioco
 const TY := 25250.0
-const R_TEX := 1500.0  # texture nitida del paese: quadrato di 3 km a 2,9 m per pixel
+const R_TEX := 2400.0  # texture nitida del paese: quadrato di 4,8 km a 2,3 m per pixel (0.13.1: prima 3 km, il primo piano restava fuori)
 ## tre inquadrature al tramonto (G0.13, foto in docs/prova13/menu/): r distanza dal paese, h quota sopra il paese
 ## ([verticale, orizzontale]), giro secondi per un giro (0 = arco avanti e indietro di `arco` radianti in `periodo`
 ## secondi attorno all'angolo `az`). L'altezza vera non scende mai sotto la tabella `_minimo` (colline e alberi).
@@ -170,10 +170,12 @@ func _tabella(q: Dictionary, vert: bool) -> PackedFloat32Array:
 ## buffer della MultiMesh (12 numeri di trasformazione e 4 di colore per albero), fatto nel thread
 func _buffer_alberi(l: PackedFloat32Array) -> PackedFloat32Array:
 	var b := PackedFloat32Array(); b.resize(l.size() / 5 * 16)
-	var col := [Color("#2c4f26"), Color("#46632f"), Color("#5a8238")]
+	# 0.13.1: più scuri del prato (da lassù si leggono come macchie), siepi basse
+	var col := [Color("#1f3a1b"), Color("#33502a"), Color("#3f6128"), Color("#2a4422")]
 	for i in l.size() / 5:
 		var k := i * 5; var r := l[k + 3]; var h := r * (1.0 + 0.3 * G.h2(l[k], l[k + 2]))
-		var bs := Basis.from_scale(Vector3(r, h, r)).rotated(Vector3.UP, l[k] * 1.7); var o := Vector3(l[k], l[k + 1] - 0.5, l[k + 2])
+		if l[k + 4] > 1.2: h = r * 0.75
+		var bs := Basis.from_scale(Vector3(r, h, r)).rotated(Vector3.UP, l[k] * 1.7); var o := Vector3(l[k], l[k + 1] - 1.0, l[k + 2])
 		var c: Color = (col[int(l[k + 4] * 2)] as Color).lightened(0.12 * G.h2(l[k + 2], l[k]))
 		var j := i * 16
 		b[j] = bs.x.x; b[j + 1] = bs.y.x; b[j + 2] = bs.z.x; b[j + 3] = o.x
@@ -198,7 +200,8 @@ func _alberi() -> Array:
 				var tipo := l[i + 3]
 				if tipo == 0 and G.h2(x, y) < 0.55: continue  # nei boschi uno su due: da lassù basta e la GPU ringrazia
 				vic.append_array([x - CX, _h(x, y), y - CY, l[i + 2] / G.PXM, 0.0 if tipo == 0 else (0.5 if tipo == 1 else 1.0)])
-	var passo := 40.0
+	# 0.13.1: boschi fitti (passo 30 m, chiome larghe 7-11 m), macchia, alberi sparsi nei campi; siepi lungo le strade di campagna
+	var passo := 30.0
 	var y := TY - R_ALBERI
 	while y < TY + R_ALBERI:
 		var x := TX - R_ALBERI
@@ -207,11 +210,30 @@ func _alberi() -> Array:
 			var d := Vector2(jx - TX, jy - TY).length()
 			if d > R_ALB_VICINI and d < R_ALBERI:
 				var px := jx * G.PXM; var py := jy * G.PXM
-				var fv: float = G.forest_v(px, py)
-				if fv > 0.5 or (G.veg_c(px, py) == 2 and G.h2(jx, jy) < 0.4):
-					lon.append_array([jx - CX, _h(jx, jy), jy - CY, 5.0 + 3.0 * G.h2(jy, jx), 0.0 if fv > 0.5 else 0.5])
+				var fv: float = G.forest_v(px, py); var hh := G.h2(jx, jy)
+				# da 1,5 km un albero vero è largo 3-5 pixel: qui ogni albero è un gruppo (chiome che si toccano nei boschi)
+				if fv > 0.5: lon.append_array([jx - CX, _h(jx, jy), jy - CY, 11.0 + 5.0 * G.h2(jy, jx), 0.0])
+				elif G.veg_c(px, py) == 2 and hh < 0.45: lon.append_array([jx - CX, _h(jx, jy), jy - CY, 8.0 + 4.0 * G.h2(jy, jx), 0.5])
+				elif hh < 0.35 and d < 3000.0 and not G.paved_at(px, py) and not G.solid_at(px, py): lon.append_array([jx - CX, _h(jx, jy), jy - CY, 8.0 + 4.0 * G.h2(jy, jx), 1.0])
 			x += passo
 		y += passo
+	var visti := {}
+	for c in G.grid.values():
+		for f in c:
+			if f.L != 2 or visti.has(f.id) or f.pr >= 5: continue  # strade minori e sterrate
+			visti[f.id] = true
+			var pv: PackedVector2Array = f.pv if not f.pv.is_empty() else G.to_v2(f.p)
+			for i in pv.size() - 1:
+				var a := pv[i] / G.PXM; var b := pv[i + 1] / G.PXM; var L := a.distance_to(b)
+				if L < 1.0: continue
+				var n: Vector2 = (b - a).orthogonal() / L * (f.w / G.PXM / 2 + 3.0) * (1.0 if G.h2(a.x, a.y) < 0.5 else -1.0)
+				var s := 0.0
+				while s < L:
+					var p: Vector2 = a.lerp(b, s / L) + n; s += 7.0
+					var dd := Vector2(p.x - TX, p.y - TY).length()
+					if dd < 700.0 or dd > 3500.0 or G.h2(floorf(p.x / 60.0), floorf(p.y / 60.0)) < 0.25: continue  # a tratti di 60 m, fuori dal paese
+					if G.solid_at(p.x * G.PXM, p.y * G.PXM) or G.forest_v(p.x * G.PXM, p.y * G.PXM) > 0.5: continue
+					lon.append_array([p.x - CX, _h(p.x, p.y), p.y - CY, 4.5 + 1.5 * G.h2(p.y, p.x), 1.5])
 	return [vic, lon]
 
 
@@ -313,6 +335,7 @@ func _costruisci() -> void:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	mat_terra = ShaderMaterial.new(); mat_terra.shader = load("res://shaders/menu_terra.gdshader")
 	mat_terra.set_shader_parameter("paese_rect", Vector4(TX - R_TEX - CX, TY - R_TEX - CY, 2 * R_TEX, 2 * R_TEX))
+	mat_terra.set_shader_parameter("grana", preload("res://assets/terreno/erba.png"))  # 0.13.1: grana del prato vicino alla camera
 	m.surface_set_material(0, mat_terra); mi.mesh = m; vp.add_child(mi)
 	var e: Array = _dati.edifici
 	var al: Array = _dati.alberi
@@ -348,9 +371,9 @@ func _metti_alberi(buf: PackedFloat32Array, seg: int, anelli: int) -> void:
 			var a: Vector3 = P.call(g, i); var b: Vector3 = P.call(g, (i + 1) % seg); var c: Vector3 = P.call(g + 1, i); var d: Vector3 = P.call(g + 1, (i + 1) % seg)
 			T.call(a, b, d); T.call(a, d, c)
 	for i in seg: T.call(P.call(giri.size() - 1, i), P.call(giri.size() - 1, (i + 1) % seg), cima)
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = st.commit(); mm.instance_count = n
-	mm.buffer = buf
-	var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.roughness = 1.0; mat.metallic_specular = 0.0
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = st.commit(); mm.instance_count = n
+	mm.buffer = buf  # 12 numeri della trasformazione e 4 del colore (dati personalizzati, 0.13.1)
+	var mat := ShaderMaterial.new(); mat.shader = preload("res://shaders/menu_albero.gdshader")
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	vp.add_child(mi)
 func _luci() -> void:
@@ -395,7 +418,7 @@ func _mappa_pronta() -> void:
 
 ## G0.13: la mappa del paese più fine (3 km a 2,9 m per pixel): sopra la mappa piccola ingrandita aree, fiumi, strade
 ## e impronte degli edifici, con gli stessi colori; dipinta a pezzi da 4 ms, mipmap nel thread
-const PAESE_PX := 1024
+const PAESE_PX := 2048
 var _pa := -1
 var _pimg: Image
 func _metti_paese() -> void:
@@ -430,7 +453,7 @@ func _metti_paese() -> void:
 	for f in ro:
 		if f.pv.is_empty(): f.pv = G.to_v2(f.p)
 		m.stroke_style = "#f4e2a6" if f.pr >= 5 else ("#c3a574" if f.pr == 1 else ("#cbbf9f" if f.pr == 0 else "#e4e0d4"))
-		m.line_width = maxf(f.w * 1.15, 40.0); m.stroke_path(f.pv, false)
+		m.line_width = maxf(f.w * 0.9, 30.0); m.stroke_path(f.pv, false)  # 0.13.1: più strette (prima 1,15 e almeno 4 m)
 		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + 4000
 	m.fill_style = "#8e5a45"
 	for f in G.BLDS:

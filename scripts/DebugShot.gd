@@ -59,6 +59,7 @@ func _process(dt: float) -> void:
 	if _args.has("scrivi"): _prova_scrittura()
 	if _args.has("mappa-dita"): _prova_mappa_dita()
 	if _args.has("prova-scorri"): _prova_scorri()
+	if _args.has("sovrapposti"): _sovrapposti()
 	if _args.has("senza-hud"): get_tree().root.get_node("Main/HUD").visible = false
 	# --seq=N: un fotogramma ogni N salvato accanto a --shot (nome_000.png…): per vedere il parallasse della città 3D
 	if _args.has("seq") and _frame > (0 if _args.has("seq0") else 2 + _attesa / 3) and _frame % int(_args.seq) == 0:
@@ -278,6 +279,34 @@ func _prova_scorri() -> void:
 	if _ps.has("p3") and f > 70 and f <= 75: trascina.call(_ps.p3 + Vector2(12 * (f - 70), 0))
 	if _ps.has("p3") and f == 76: tocca.call(_ps.p3 + Vector2(60, 0), false)
 	if _ps.has("p3") and f == 78: print("SCORRI giro dell'anteprima: %.2f rad, scheda spostata di %.0f px" % [hud.ant3d.giro - _ps.g0, hud.scroll.get(_ps.key, 0.0) - _ps.s9])
+
+## --sovrapposti (0.13.1, con --touch): per ogni stile, disposizione e grandezza controlla che i pulsanti tondi (a piedi e in auto,
+## "act" sempre) non tocchino i riquadri dell'HUD (minimappa, zaino, pausa, zoom, vista) né tra loro. Una combinazione ogni 4 fotogrammi
+var _sv_i := -1
+var _sv_err := 0
+func _sovrapposti() -> void:
+	if _frame < 30 or _sv_i >= 24: return
+	var hud = get_tree().root.get_node("Main/HUD/Hud"); var cm = get_tree().root.get_node("Main/HUD/Comandi")
+	if (_frame - 30) % 4 == 0:
+		if _sv_i >= 0:  # controlla la combinazione messa 4 fotogrammi fa
+			var nomi := "stile %d disp %d dim %d" % [_sv_i / 6, (_sv_i / 3) % 2, _sv_i % 3]
+			var rq: Array = []
+			for h in hud.hits:
+				var r: Rect2 = h[0]
+				if h.size() == 2 and r.size.x < 140 and r.size.y < 140: rq.append(r)
+			for gruppo in [["car", "atk", "wpn", "act"], ["car", "hand", "radio", "radiooff", "act"]]:
+				var cer: Array = []
+				for n in gruppo: var m: Array = cm._misure(n); cer.append([n, cm._centro(n), m[0] / 2.0])
+				for a in cer.size():
+					for r: Rect2 in rq:
+						var q: Vector2 = cer[a][1].clamp(r.position, r.end)
+						if q.distance_to(cer[a][1]) < cer[a][2] + 2: _sv_err += 1; print("SOVRAPPOSTI %s: %s tocca il riquadro %s" % [nomi, cer[a][0], r])
+					for b in range(a + 1, cer.size()):
+						if (cer[a][1] as Vector2).distance_to(cer[b][1]) < cer[a][2] + cer[b][2] + 2: _sv_err += 1; print("SOVRAPPOSTI %s: %s tocca %s" % [nomi, cer[a][0], cer[b][0]])
+		_sv_i += 1
+		if _sv_i >= 24: print("SOVRAPPOSTI fine: %d contatti (%dx%d, 3D %s)" % [_sv_err, hud.W, hud.H, G.c3d != null and G.c3d.attiva]); return
+		var c: Dictionary = preload("res://scripts/Tema.gd").base(_sv_i / 6); c.disp = (_sv_i / 3) % 2; c.dim = _sv_i % 3
+		hud.applica_tema(c)
 
 ## --vicoli (0.13.1): punti liberi entro 350 m dalla piazza con muri vicini sui due lati (vicoli stretti) e la direzione del vicolo
 func _vicoli() -> void:

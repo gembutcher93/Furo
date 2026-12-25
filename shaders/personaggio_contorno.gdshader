@@ -16,5 +16,7 @@ void vertex() {
 	// G0.13: niente contorno sui capelli (posto 1 della tavolozza, colore del vertice R): sono lamine sottili e il guscio
 	// rovesciato ne mostrava il retro come fili neri ("doppia parrucca"). Tutti i vertici in un punto: triangoli vuoti, niente discard
 	if (int(COLOR.r * 16.0) == 1) VERTEX = vec3(0.0);
+	// 0.13.1: stesso per la canotta (B = 0.5 sui vestiti): dalla giromanica si vedeva il guscio del dietro come una macchia nera
+	else if (abs(COLOR.b - 0.5) < 0.1) VERTEX = vec3(0.0);
 }
 void fragment() { ALBEDO = colore.rgb; }

@@ -58,6 +58,14 @@ func _initialize() -> void:
 				_pers({corpo = "uomo" if i < 2 else "donna", pezzi = ["capelli_riga" if i < 2 else "capelli_coda", "canotta", "jeans", "scarpe_ginnastica"], colori = col}, pos, 0.0 if i % 2 == 0 else PI, cont)
 			cam.look_at_from_position(Vector3(0, 4.2, 6.8), Vector3(0, .9, 1.2)); cam.fov = 48
 			if args.has("teste"): cam.look_at_from_position(Vector3(float(args.teste), 2.6, 1.6), Vector3(float(args.teste), 1.6, 0.5)); cam.fov = 40
+		"canotta":  # 0.13.1: uomo e donna da quattro lati, fermi (righe 1-2) e in corsa (righe 3-4)
+			var col := {pelle = "#d9b08c", capelli = "#e0c070", maglia1 = "#f2f2ee", maglia2 = "#f2f2ee", pantaloni = "#24262b", scarpe = "#1b1b1b", suola = "#f0eee8", calzini = "#f2f2ee"}
+			for r in 4:
+				for i in 4:
+					var pos := Vector3((i - 1.5) * .9, 0, r * 1.25)
+					var p := _pers({corpo = "uomo" if r % 2 == 0 else "donna", pezzi = ["capelli_riga" if r % 2 == 0 else "capelli_coda", "canotta", "jeans", "scarpe_ginnastica"], colori = col}, pos, i * PI / 2 + 0.35, cont)
+					if r >= 2: p.set_meta("posa_prova", 3)
+			cam.look_at_from_position(Vector3(0, 3.6, 7.6), Vector3(0, .9, 1.9)); cam.fov = 40
 		"fissi":
 			var nomi := ["gembutcher", "rai", "manunta", "alessia", "luca", "vicky", "aldo", "luciennn", "bachisia", "gavinu"]
 			var etich := {gembutcher = "GemButcher", rai = "Rai", manunta = "Dott. Antonio Manunta", alessia = "Alessia", luca = "Luca", vicky = "Vicky", aldo = "Aldo",
