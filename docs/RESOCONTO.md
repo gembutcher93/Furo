@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (25 dicembre 2026)
+# FURO – resoconto per stare al passo (25 dicembre 2026, 0.13.2)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -80,6 +80,43 @@ Prompt "camera alle spalle, scorrimento dei menu e ritocchi". Foto in `docs/prov
 | 4 | **Ritocchi** | alberi del menu visibili (boschi, macchie, siepi), terreno vicino più nitido; pulsanti in orizzontale che non si toccano (`--sovrapposti`: tutti gli stili, disposizioni e grandezze); canotta chiusa ai fianchi, niente macchie scure; ciuffi d'erba del colore del prato e più fitti vicino al giocatore |
 | 5 | **Chiusura** | versione 0.13.1 (code 14), due APK, documenti |
 
+## 0.13.2 (porte 3D, alberi, facciate, menu e caricamento)
+
+Prompt `FURO-0.13.2/PROMPT.md` (sul PC, non su git). Foto in `docs/prova132/`.
+
+| # | Parte | Cosa |
+|---|---|---|
+| 1 | **Camera** | velocità della camera lenta/normale/veloce (`furo_velcam`); nei vicoli, nelle viste Media e Inclinata, la camera si alza da sola fino a 18° se un palazzo copre il giocatore (`furo_vicoli`); finestra sopra una scheda che non fa più scorrere la scheda sotto. Prove `--prova-salti`, `--prova-finestra` |
+| 2 | **Porte 3D** | 210 porte calcolate una volta dopo la mappa (`Citta3D._prepara_porte`), cinque tipi (legno, vetrina col vetro, portone ad arco, ospedale, studio nero con la tendina), si entra dalla porta 3D, muro liscio dietro la porta, porta 2D nascosta solo col 3D, nome sopra la tendina. Le 6 dubbie in `docs/porte-da-sistemare.md` |
+| 3 | **Alberi** | alberi a carte di foglie dalla prova di Gem: chioma piena sempre (80 triangoli) e carte entro 16–26 m; tre forme, specie per zona (leccio e sughera nei boschi, olivo in campagna, verde acido e leccio in paese, qualche giallo secco), macchia ai bordi dei boschi; cespugli uguali. Qualità bassa: alberi vecchi. Bosco fitto GPU 2,1 → 2,9 ms (Media) |
+| 4 | **Facciate** | intonaco con grana, macchie e umidità, zoccolo consumato, qualche casa di pietra a vista (`assets/facciate/`, fatte da noi), ombre sotto davanzali, cornicioni e architravi, persiane con spessore, tegole più varie, finestre lontane che sfumano (niente sfarfallio), suolo con un'ottava più fine da vicino |
+| 5 | **Sfondo del menu** | chiome tonde (vicine a tre ciuffi), colori per specie, strade alla larghezza vera col bordo, campi più vari, più grana davanti; calcolo nel thread 5,2 s come prima |
+| 6 | **Caricamento** | "Tocca per iniziare" solo a caricamento finito (mappa, mappa piccola, menu 3D, personaggi, materiali, blocchi della partenza); stemma che si riempie dal basso con l'anello ocra, percentuale vera e una frase per fase; avvio di Godot con lo stesso fondo; shader e personaggi preparati prima del tocco |
+| 7 | **Chiusura** | versione 0.13.2 (code 15), prova di guida OK, misure prima/dopo, due APK |
+
+### Tempi del caricamento (PC, GTX 1060, 25 dicembre 2026)
+
+| | 0.13.1 | 0.13.2 (3D spento) | 0.13.2 (3D acceso) |
+|---|---|---|---|
+| motore pronto (`_ready`) | 5,4 s | 4,7 s | 4,8 s |
+| "Tocca per iniziare" | 5,5 s (mappa ancora da leggere) | 21,9 s | 24,1 s |
+| mappa letta e attaccata | 17,4 s | 16,7 s | 16,8 s |
+| menu 3D pronto | circa 22,6 s | 21,2 s | 21,4 s |
+
+Fasi della 0.13.2 col 3D (dal primo fotogramma della schermata; quelle dopo la mappa corrono insieme e si contano dalla mappa): mappa 12,0 s, mappa piccola 4,4 s, menu 3D 4,6 s, personaggi 2,2 s, materiali 0,4 s, partenza 7,2 s. In pratica il gioco è pronto quando lo era anche prima (22–24 s sul PC), ma adesso il tocco arriva solo a quel punto e dopo non si aspetta. Primo fotogramma di gioco in 3D dopo il tocco: 340 → 130–150 ms.
+
+### Fps (PC, qualità media, 10 s per prova, stesso PC e stesse prove)
+
+| Prova | 0.13.1 | 0.13.2 |
+|---|---|---|
+| piazza, Dall'alto | 59 fps, GPU 1,3 ms | 58 fps, GPU 1,4 ms |
+| piazza, Media | 39 fps, GPU 3,8 ms | 42 fps, GPU 4,0 ms |
+| piazza, Inclinata | 41 fps, GPU 1,5 ms | 36 fps, GPU 1,5 ms |
+| in auto (Media) | 47 fps, GPU 1,5 ms | 45 fps, GPU 2,4 ms |
+| bosco fitto (Media) | 60 fps, GPU 3,2 ms | 60 fps, GPU 3,0 ms |
+
+In piazza con Media e Inclinata si sta sotto i 60 fps già nella 0.13.1: conta la CPU (update 7–8 ms + render 7 ms), non gli alberi. Le misure della GPU ballano di ±1 ms tra un avvio e l'altro: nella prova fatta apposta, nel bosco fitto la GPU passava da 2,1 a 2,9 ms (Media) e da 2,2 a 3,2 ms (Inclinata).
+
 ### Interfaccia personalizzabile (fatta prima del PROMPT, approvata)
 
 Gem non ha voluto uno stile unico: ha chiesto un'interfaccia che ognuno regola come vuole.
@@ -98,10 +135,10 @@ Gem non ha voluto uno stile unico: ha chiesto un'interfaccia che ognuno regola c
 
 ## Dove siamo adesso
 
-- **Versione 0.13.1** su `main`, spinta su GitHub. APK in `build/furo-debug.apk` (Mobile) e `build/furo-debug-compat.apk` (Compatibility).
-- **Prova di guida** automatica (Godot contro web): nella 0.13.1 dice DIVERSO perché la web app, col PC carico (Apex aperto), andava più piano (41,9 m/s contro 46); Godot dà lo stesso risultato di prima della 0.13.1. Da rifare a PC libero.
-- **Fps della 0.13.1 non validi**: misurati con Apex Legends aperto. Da rifare a PC libero e sul telefono.
-- **Da misurare sul telefono**: GPU dello sfondo del menu (sul PC 0,84 ms in orizzontale, come la G0.12) e la vista Inclinata nei posti pieni.
+- **Versione 0.13.2** (code 15) su `main`, spinta su GitHub. APK in `build/furo-debug.apk` (Mobile) e `build/furo-debug-compat.apk` (Compatibility).
+- **Prova di guida** automatica (Godot contro web): OK a PC libero (stessa guida, nessun giro in tondo).
+- **Da misurare sul telefono**: caricamento (log `CARICAMENTO`, o a occhio), GPU nel bosco e in piazza con gli alberi nuovi, sfondo del menu (1,2 milioni di triangoli invece di 0,5).
+- **Problema noto**: una volta, su molte prove, un Godot chiuso da DebugShot a metà caricamento è rimasto fermo (CPU a zero). Non si è più ripetuto in 9 prove fatte apposta: causa non trovata.
 - **Problema noto**: all'uscita dopo certe prove compare un errore "Attempted to free invalid ID". C'era già nella G0.12 e non dà fastidio in gioco.
 
 ## Prossimo: G0.14
