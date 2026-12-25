@@ -41,6 +41,10 @@ void fragment() {
 		if (w.y > 0.01) g += w.y * (texture(t_terra, m / 4.0).r - 0.5) * 0.28;
 		if (w.z > 0.01) g += w.z * (texture(t_asfalto, m / 2.5).r - 0.5) * 0.24;
 		if (w.w > 0.01) g += w.w * (texture(t_pietra, m / 3.0).r - 0.5) * 0.10;
+		// 0.13.2: da vicino un'ottava più fine (asfalto, lastre, erba meno piatti), spenta dove un pixel copre più di 9 cm
+		float vic = 1.0 - smoothstep(0.03, 0.09, length(fwidth(m)));
+		if (vic > 0.0) g += vic * (w.x * (texture(t_erba, m / 0.6).r - 0.5) * 0.4 + w.y * (texture(t_terra, m / 0.9).r - 0.5) * 0.25
+			+ w.z * (texture(t_asfalto, m / 0.55).r - 0.5) * 0.45 + w.w * (texture(t_pietra, m / 0.7 + 0.5).r - 0.5) * 0.25);
 		c *= 1.0 + g * grana;
 	}
 	ALBEDO = c;

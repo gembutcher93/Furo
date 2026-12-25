@@ -4,6 +4,9 @@
 shader_type spatial;
 render_mode cull_back, specular_schlick_ggx;
 #include "res://shaders/c3d_comune.gdshaderinc"
+// 0.13.2: grana dell'intonaco e muro di pietra a vista (assets/facciate, LEGGIMI)
+uniform sampler2D t_intonaco : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D t_sassi : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 wpos;
 varying vec2 par;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; par = UV2; bid = CUSTOM0.r; }
@@ -52,15 +55,31 @@ void fragment() {
 	if (COLOR.a > 0.75) c = intonaco(sc);
 	float f = floor(y / HP), fy = y - f * HP;
 	c *= 0.94 + 0.06 * h1(bx * 3.1 + f * 7.7 + seed * 19.0);
+	// 0.13.2: grana e macchie dell'intonaco, umidità che sale sopra lo zoccolo, qualche casa vecchia di pietra a vista
+	vec2 um = vec2(UV.x * 3.0, y);
+	float gi = texture(t_intonaco, um / 2.6).r - 0.5, gm = texture(t_intonaco, um / 13.0 + 0.37).r - 0.5;
+	c *= 1.0 + gi * 0.16 + gm * 0.14;
+	c *= mix(0.8, 1.0, smoothstep(0.7, 1.25 + 0.5 * texture(t_intonaco, vec2(um.x / 7.0, 0.5)).r, y));
+	bool sassi = COLOR.a > 0.75 && !moderno && piani < 3.5 && h1(floor(seed * 997.0) * 0.618 + casa * 7.31) < 0.08;
+	if (sassi) {
+		vec4 ts = texture(t_sassi, um / 2.4);
+		c = mix(vec3(0.6, 0.55, 0.48) * (0.78 + 0.55 * (ts.r - 0.5) * 2.0 * 0.5 + 0.22), vec3(0.76, 0.73, 0.66), ts.a);
+		c *= 0.96 + 0.08 * h1(sc * 3.3);
+	}
+	vec3 muro = c;  // il muro senza dettagli: da lontano i dettagli sfumano qui (niente sfarfallio)
 	float rough = 0.92, spec = 0.2;
 	vec3 em = vec3(0.0);
-	if (y < 0.75) {
+	float zt = 0.62 + 0.22 * texture(t_intonaco, vec2(um.x / 5.0, 0.1)).r;  // zoccolo consumato: bordo irregolare
+	if (y < zt) {
 		float bk = h1(floor(UV.x * 5.0 + floor(y / 0.25) * 0.5) + floor(y / 0.25) * 31.0 + seed);
 		c = vec3(0.50, 0.47, 0.42) * (0.78 + 0.32 * bk);
 		if (fract(y / 0.25) < 0.1) c *= 0.7;
 	} else if (y > top - 0.4 && y < top + 0.02) {
 		c = mix(c, vec3(0.92, 0.89, 0.82), 0.6);
 		if (y < top - 0.28) c *= 0.72;
+		else c *= 0.9 + 0.12 * smoothstep(top - 0.28, top - 0.05, y);  // modanatura: luce in alto
+	} else if (y > top - 0.62 && y < top - 0.4) {
+		c *= mix(0.7, 1.0, smoothstep(top - 0.4, top - 0.62, y));  // ombra sotto il cornicione
 	} else if (y < top - 0.4 && abs(cx) < 0.49 && !(libera && y < HP)) {
 		float r = h1(bx * 1.7 + f * 5.3 + seed * 11.0);
 		float hw = moderno ? 0.22 : 0.16;
@@ -94,15 +113,27 @@ void fragment() {
 					if (fy > hb - 0.55 - 0.6 * h1(bx + f + seed)) c = vec3(0.62, 0.60, 0.56) * (0.9 + 0.1 * step(0.5, fract(fy * 14.0)));  // tapparella
 				} else if (chiusa) c = persiana(sc, PK) * (0.8 + 0.3 * step(0.4, fract(fy * 9.0)));
 				else { c = vetro; rough = 0.15; spec = 0.6; if (abs(cx) < 0.01) c = vec3(0.85); if (acceso) em = vec3(1.0, 0.78, 0.5) * 0.7; }
+				c *= mix(1.0, 0.55, smoothstep(hb - 0.2, hb, fy));  // la finestra è incassata: ombra sotto l'architrave
 			} else if (!moderno && abs(cx) < 2.0 * hw + 0.01 && fy > 0.75 && fy < hb) {  // persiane aperte ai lati
 				c = persiana(sc, PK) * (0.8 + 0.3 * step(0.4, fract(fy * 9.0)));
-			} else if (abs(cx) < hw + 0.03 && fy > 0.68 && fy < 0.75) c = vec3(0.88, 0.86, 0.8);  // davanzale
+				c *= mix(1.0, 0.65, smoothstep(2.0 * hw - 0.03, 2.0 * hw + 0.01, abs(cx)));  // spessore della persiana
+			} else if (!moderno && abs(cx) < 2.0 * hw + 0.05 && fy > 0.75 && fy < hb) {
+				c *= 0.75 + 0.25 * smoothstep(2.0 * hw + 0.01, 2.0 * hw + 0.05, abs(cx));  // ombra della persiana sul muro
+			} else if (abs(cx) < hw + 0.03 && fy > 0.68 && fy < 0.75) c = vec3(0.88, 0.86, 0.8) * (0.85 + 0.15 * smoothstep(0.68, 0.74, fy));  // davanzale
+			else if (abs(cx) < hw + 0.03 && fy > 0.5 && fy < 0.68) c *= mix(0.62, 1.0, smoothstep(0.68, 0.5, fy));  // ombra del davanzale
 			if (balcone && abs(cx) < 2.0 * hw + 0.08 && fy > 0.62 && fy < 1.75) {
 				if (fy < 0.75) c = vec3(0.55, 0.53, 0.5);
 				else if (fract(cx * 26.0) < 0.22 || fy > 1.66) c = vec3(0.08, 0.08, 0.09);
 			}
 		}
 	}
+	// 0.13.2: da lontano (più di 9 cm di muro per pixel) i dettagli delle finestre sfumano nel muro un po' più scuro:
+	// prima, nelle viste inclinate, le finestre lontane sfarfallavano
+	float fw = max(fwidth(UV.x) * 3.0, fwidth(y));
+	float lod = smoothstep(0.09, 0.22, fw) * step(zt, y) * step(y, top - 0.4);
+	c = mix(c, muro * (moderno ? 0.62 : 0.74), lod);
+	em *= 1.0 - 0.6 * lod;
+	rough = mix(rough, 0.92, lod); spec = mix(spec, 0.2, lod);
 	c *= mix(0.7, 1.0, smoothstep(-0.6, 2.2, y));  // aria più scura vicino a terra
 	ALBEDO = lin(c);
 	ROUGHNESS = rough;

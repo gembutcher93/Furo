@@ -251,6 +251,7 @@ func _ready() -> void:
 	M.suolo.set_shader_parameter("vista", vista.get_texture())
 	for t in ["erba", "terra", "asfalto", "pietra"]: M.suolo.set_shader_parameter("t_" + t, load("res://assets/terreno/%s.png" % t))  # G0.13
 	M.facciata = ShaderMaterial.new(); M.facciata.shader = load("res://shaders/c3d_facciata.gdshader")
+	for t in ["intonaco", "sassi"]: M.facciata.set_shader_parameter("t_" + t, load("res://assets/facciate/%s.png" % t))
 	M.tetto = ShaderMaterial.new(); M.tetto.shader = load("res://shaders/c3d_tetto.gdshader")
 	M.colore = ShaderMaterial.new(); M.colore.shader = load("res://shaders/c3d_colore.gdshader")
 	M.lucido = ShaderMaterial.new(); M.lucido.shader = M.colore.shader; M.lucido.set_shader_parameter("lucido", 1.0)
@@ -267,6 +268,8 @@ func _ready() -> void:
 		var m := ShaderMaterial.new(); m.shader = sh; PIENI[M[k]] = m
 		if k.begins_with("albero") or k == "cesp":
 			for pn in ["foglie", "lontano"]: m.set_shader_parameter(pn, M[k].get_shader_parameter(pn))
+		if k == "facciata":
+			for pn in ["t_intonaco", "t_sassi"]: m.set_shader_parameter(pn, M[k].get_shader_parameter(pn))
 	vignetta = MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(1, 1); vignetta.mesh = qm
 	var mv := ShaderMaterial.new(); mv.shader = load("res://shaders/c3d_vignetta.gdshader"); vignetta.material_override = mv
 	vignetta.extra_cull_margin = 16384.0; vignetta.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

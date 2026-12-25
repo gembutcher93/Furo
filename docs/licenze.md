@@ -11,6 +11,8 @@ I pacchetti interi (zip, progetti Unity/Unreal/Godot, file .blend) restano in `s
 
 Fatte da noi (G0.13), CC0 1.0 come il resto del progetto: grana del suolo della città 3D (`assets/terreno/erba.png`, `terra.png`, `asfalto.png`, `pietra.png`), generate da `tools/texture_terreno.py` con rumore e pennellate casuali, senza foto né texture di altri. Vedi `assets/terreno/LEGGIMI.md`.
 
+Fatte da noi (0.13.2), CC0 1.0: grana delle facciate (`assets/facciate/intonaco.png`, `sassi.png`), generate da `tools/texture_facciate.py` con rumore casuale, senza foto né texture di altri. Vedi `assets/facciate/LEGGIMI.md`. Le foglie degli alberi a carte (0.13.2) usano `assets/pezzi/natura/tex/Leaves_NormalTree_C.png` dello Stylized Nature MegaKit di Quaternius (CC0), già nel progetto.
+
 Catalogo di tutti i pezzi dei kit (anche quelli non usati, gli stile vecchio e quelli che stonano): `data/catalogo_pezzi.json`, tavole in `docs/catalogo/`.
 
 CC0 vuol dire dominio pubblico: niente obbligo di citare, ma Quaternius sta comunque nei crediti (Impostazioni → Crediti → Risorse).
