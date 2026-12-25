@@ -541,6 +541,7 @@ func heli_step(dt: float) -> void:
 	var jx := (1.0 if kd([KEY_D, KEY_RIGHT]) else 0.0) - (1.0 if kd([KEY_A, KEY_LEFT]) else 0.0); var jy := (1.0 if kd([KEY_S, KEY_DOWN]) else 0.0) - (1.0 if kd([KEY_W, KEY_UP]) else 0.0); var m := Vector2(jx, jy).length()
 	if m > 0: jx /= m; jy /= m; m = 1
 	if joy_mag > .15: jx = joy_x / joy_mag; jy = joy_y / joy_mag; m = joy_mag
+	if giro_cam != 0.0: var gj := giro_comandi(jx, jy); jx = gj.x; jy = gj.y
 	X.rpm += ((1.0 if X.fly or h.alt > heli_base() + .01 else 0.0) - X.rpm) * minf(1, dt * (1.4 if X.fly else .6)); X.rot += dt * X.rpm * 38
 	var air: bool = h.alt > heli_base() + .04; var acc := 1.25 if air else 0.0; var brake := 2.6 if kd([KEY_SPACE]) or hand_btn else .55
 	h.vx += (jx * m * HELI_MAX * (1.0 if air else 0.0) - h.vx) * minf(1, dt * (acc if m > 0 else brake)); h.vy += (jy * m * HELI_MAX * (1.0 if air else 0.0) - h.vy) * minf(1, dt * (acc if m > 0 else brake))

@@ -223,6 +223,7 @@ func _scritte3d() -> void:
 		var su: float = e.su if e.get("su", -1.0) >= 0.0 else {fumetto = 3.75, nome = 3.5, testo = 3.3, excl = 4.0, mobile = 1.0}[e.tipo]
 		var p: Vector2 = G.c3d.a_schermo(e.x, e.y, su, Vector2(W, H))
 		if p.x < -80 or p.y < -40 or p.x > W + 80 or p.y > H + 40: continue
+		if e.tipo == "insegna" and (Vector2(e.x - G.player.x, e.y - G.player.y).length() > 300 or G.c3d.coperto(G.c3d._pp(e.x, e.y, su))): continue
 		match e.tipo:
 			"fumetto":
 				x.font("600 13px Rubik"); var L2 := a_capo(e.t, "600 13px Rubik", minf(240.0, W - 40)); var bw := 0.0
@@ -236,6 +237,9 @@ func _scritte3d() -> void:
 				var py := p.y + sin(G.time * 4) * 3
 				x.fill_style = "#f2b632"; x.circle(p.x, py, 11); x.stroke_style = "#111"; x.line_width = 1.5; x.begin_path(); x.arc(p.x, py, 11, 0, TAU); x.stroke()
 				t("!", p.x, py + 1, "900 16px Rubik", "#111", 1, 1)
+			"insegna":  # 0.13.1: nomi dei locali sopra la porta, sempre dritti verso lo schermo
+				x.font("800 11px Rubik"); x.line_width = 3.5; x.stroke_style = "rgba(0,0,0,.8)"; x.stroke_text(e.t, p.x, p.y)
+				t(e.t, p.x, p.y, "800 11px Rubik", e.col if e.col != "" else "#fff6dc", 1, 1)
 			"mobile":  # G0.13: nomi dei mobili e scritte degli interni, piccoli e chiari sopra il mobile
 				x.font("700 11px Rubik"); x.line_width = 3; x.stroke_style = "rgba(0,0,0,.75)"; x.stroke_text(e.t, p.x, p.y)
 				t(e.t, p.x, p.y, "700 11px Rubik", e.col if e.col != "" else "rgba(255,255,255,.92)", 1, 1)
@@ -474,26 +478,33 @@ func _schermo() -> void:
 		var mp: Dictionary = G.money_pop
 		x.global_alpha = minf(1, mp.t); x.font("800 18px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 0; x.line_width = 4; x.stroke_style = "rgba(0,0,0,.8)"
 		var y: float = H * 0.3 - (2.2 - mp.t) * 14; x.stroke_text(mp.txt, W / 2, y); x.fill_style = "#ff6a5d" if mp.txt.begins_with("-") else "#7be38f"; x.fill_text(mp.txt, W / 2, y); x.global_alpha = 1
+## a schermo: col 3D acceso il punto vero (camera girata, prospettiva), sennò la formula del 2D
+func _sch(px: float, py: float) -> Vector2:
+	if G.c3d and G.c3d.attiva and G.vista3d.has_area(): return G.c3d.a_schermo(px, py, 0.0, Vector2(W, H))
+	return Vector2((px - G.cam_x) * G.cam_z + W / 2, (py - G.cam_y) * G.cam_z + H / 2)
 func _freccia(m, col: String, marg: float, a1: float, a2: float, a3: float, a4: float) -> void:
-	var sx: float = (m.x - G.cam_x) * G.cam_z + W / 2; var sy: float = (m.y - G.cam_y) * G.cam_z + H / 2
-	if sx >= 20 and sy >= 20 and sx <= W - 20 and sy <= H - 20: return
-	var a := atan2(sy - H / 2, sx - W / 2); var r := minf(W, H) / 2 - marg
-	x.save(); x.translate(W / 2 + cos(a) * r, H / 2 + sin(a) * r); x.rotate(a); x.fill_style = col; x.stroke_style = "#fff"; x.line_width = 2; x.join("miter")
+	var s := _sch(m.x, m.y)
+	if s.x >= 20 and s.y >= 20 and s.x <= W - 20 and s.y <= H - 20: return
+	var c := _sch(G.player.x, G.player.y) if G.c3d and G.c3d.attiva else Vector2(W / 2, H / 2)
+	var dv := Vector2(m.x - G.player.x, m.y - G.player.y).rotated(G.giro_cam)  # direzione sullo schermo (0.13.1: la camera può girare)
+	if not (G.c3d and G.c3d.attiva): dv = s - c
+	var a := dv.angle(); var r := minf(W, H) / 2 - marg
+	x.save(); x.translate(clampf(c.x + cos(a) * r, 24, W - 24), clampf(c.y + sin(a) * r, 24, H - 24)); x.rotate(a); x.fill_style = col; x.stroke_style = "#fff"; x.line_width = 2; x.join("miter")
 	x.begin_path(); x.move_to(a1, 0); x.line_to(a2, -a4); x.line_to(a3, 0); x.line_to(a2, a4); x.close_path(); x.fill(); x.stroke(); x.restore()
 func _notte() -> void:
 	var nv: float = G.NIGHT.v
 	if nv < .02: return
-	var z: float = G.cam_z; var px: float = (G.player.x - G.cam_x) * z + W / 2; var py: float = (G.player.y - G.cam_y) * z + H / 2; var R := minf(W, H) * .5
+	var z: float = G.cam_z; var pg := _sch(G.player.x, G.player.y); var px := pg.x; var py := pg.y; var R := minf(W, H) * .5
 	x.global_alpha = nv
 	var gr := Ctx.radial(px, py, 0, px, py, R); gr.add_color_stop(0, "rgba(4,8,24,0)"); gr.add_color_stop(.35, "rgba(4,8,24,.25)"); gr.add_color_stop(1, "rgba(4,8,24,.86)")
 	x.fill_style = gr; x.fill_rect(px - R, py - R, 2 * R, 2 * R)
 	x.fill_style = "rgba(4,8,24,.86)"; x.fill_rect(0, 0, W, maxf(0, py - R)); x.fill_rect(0, py + R, W, H); x.fill_rect(0, py - R, maxf(0, px - R), 2 * R); x.fill_rect(px + R, py - R, W, 2 * R)
 	x.composite("lighter")
 	for g in G.GUARDS:
-		var gx: float = (g.x - G.cam_x) * z + W / 2; var gy: float = (g.y - G.cam_y) * z + H / 2
+		var gs := _sch(g.x, g.y); var gx := gs.x; var gy := gs.y
 		if gx < -200 or gy < -200 or gx > W + 200 or gy > H + 200: continue
-		var r := 150 * z
-		x.fill_style = "rgba(255,90,60,.2)" if g.state == "caccia" else "rgba(255,214,140,.16)"; x.begin_path(); x.move_to(gx, gy); x.arc(gx, gy, r, g.a - .62, g.a + .62); x.close_path(); x.fill()
+		var r := 150 * z; var ga: float = g.a + G.giro_cam
+		x.fill_style = "rgba(255,90,60,.2)" if g.state == "caccia" else "rgba(255,214,140,.16)"; x.begin_path(); x.move_to(gx, gy); x.arc(gx, gy, r, ga - .62, ga + .62); x.close_path(); x.fill()
 	x.composite("source-over"); x.global_alpha = 1
 
 # ------------------------------------------------------------------ HUD di gioco
@@ -846,6 +857,8 @@ func _impostazioni() -> void:
 		G.sfx("tick")
 		if G.c3d: G.c3d.cambia_vista((vi + 1) % 3)
 		else: G.ls_set("furo_vista3d", (vi + 1) % 3)))
+	righe.append(b.call("Camera alle spalle: " + ("sì" if G.ls_get("furo_spalle", true) else "no"), func(_p) -> void:  # 0.13.1: viste Media e Inclinata
+		G.sfx("tick"); G.ls_set("furo_spalle", not bool(G.ls_get("furo_spalle", true)))))
 	righe.append(b.call("Qualità 3D: " + ["bassa", "media", "alta"][clampi(int(G.ls_get("furo_qualita3d", 1)), 0, 2)], func(_p) -> void:
 		G.ls_set("furo_qualita3d", (clampi(int(G.ls_get("furo_qualita3d", 1)), 0, 2) + 1) % 3)))
 	righe.append(b.call("Contorno fumetto: " + ("sì" if G.ls_get("furo_contorno", true) else "no"), func(_p) -> void:

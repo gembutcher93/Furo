@@ -250,7 +250,7 @@ func draw_doors(x: Ctx) -> void:
 		if not d: continue
 		# G0.12: la porta si disegna una volta sola (elemento fisso): ridisegnarle tutte a ogni fotogramma costava 2–3 ms
 		if not p.has("door_it"): p.door_it = _fisso(Z_PAV, 2, func(xf: Ctx) -> void: _porta(xf, p, d))
-		if Vector2(d.x - player.x, d.y - player.y).length() < 260:
+		if Vector2(d.x - player.x, d.y - player.y).length() < 260 and not testo3d(p.n, d.x, d.y, "insegna", "", 2.7):  # 0.13.1: col 3D dritta sopra la porta
 			x.font("700 9px Rubik, sans-serif"); x.line_width = 3; x.stroke_style = "rgba(0,0,0,.8)"; x.stroke_text(p.n, d.x, d.y - 16); x.fill_style = "#fff"; x.fill_text(p.n, d.x, d.y - 16)
 
 func _porta(x: Ctx, p: Dictionary, d: Dictionary) -> void:

@@ -1298,6 +1298,9 @@ func manage_spawns() -> void:
 
 # ------------------------------------------------------------------ input
 var joy_x := 0.0
+## 0.13.1: rotazione della camera 3D alle spalle (rad, Citta3D). I comandi a schermo si girano con lei; 0 = nord in alto (come il web)
+var giro_cam := 0.0
+func giro_comandi(jx: float, jy: float) -> Vector2: return Vector2(jx, jy) if giro_cam == 0.0 else Vector2(jx, jy).rotated(-giro_cam)
 var joy_y := 0.0
 var joy_mag := 0.0
 var hand_btn := false
@@ -1315,7 +1318,7 @@ func player_car_input(c: E) -> Dictionary:
 	var ku := kd([KEY_W, KEY_UP]); var kdn := kd([KEY_S, KEY_DOWN]); var kl := kd([KEY_A, KEY_LEFT]); var kr := kd([KEY_D, KEY_RIGHT])
 	if ku or kdn or kl or kr: return {throttle = (1.0 if ku else 0.0) - (1.0 if kdn else 0.0), steer = (1.0 if kr else 0.0) - (1.0 if kl else 0.0), hand = hand}
 	if joy_mag > 0.25:
-		var ta := atan2(joy_y, joy_x); var d := ang_diff(ta, c.a)
+		var ta := atan2(joy_y, joy_x) - giro_cam; var d := ang_diff(ta, c.a)
 		if absf(d) < 2.2: return {throttle = joy_mag, steer = clamp_(d * 2.2, -1, 1), hand = hand}
 		var d2 := ang_diff(ta, c.a + PI)
 		return {throttle = -joy_mag, steer = -clamp_(d2 * 2.2, -1, 1), hand = hand}
@@ -1378,6 +1381,7 @@ func step_foot2(dt: float) -> void:
 	if joy_mag > 0.15:
 		var jm := joy_mag if joy_mag != 0 else 1.0
 		jx = joy_x / jm; jy = joy_y / jm; m = joy_mag
+	if giro_cam != 0.0: var gj := giro_comandi(jx, jy); jx = gj.x; jy = gj.y
 	if m > 0:
 		var slp := 0.0 if INT else (h_at(player.x + jx * 20, player.y + jy * 20) - h_at(player.x - jx * 20, player.y - jy * 20)) / 4
 		player.slp = slp; player.run = m

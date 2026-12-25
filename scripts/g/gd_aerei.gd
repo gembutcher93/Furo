@@ -85,6 +85,7 @@ func plane_step(dt: float) -> void:
 	var jx := (1.0 if kd([KEY_D, KEY_RIGHT]) else 0.0) - (1.0 if kd([KEY_A, KEY_LEFT]) else 0.0); var jy := (1.0 if kd([KEY_S, KEY_DOWN]) else 0.0) - (1.0 if kd([KEY_W, KEY_UP]) else 0.0); var m := Vector2(jx, jy).length()
 	if m > 0: jx /= m; jy /= m; m = 1
 	if joy_mag > .15: jx = joy_x / joy_mag; jy = joy_y / joy_mag; m = joy_mag
+	if giro_cam != 0.0: var gj := giro_comandi(jx, jy); jx = gj.x; jy = gj.y
 	var brake := kd([KEY_SPACE]) or hand_btn; X.rot += dt * (8 + Pl.sp * .12)
 	if not X.fly:  # a terra: rullaggio come una macchina lenta, oppure la corsa di decollo
 		if X.run:

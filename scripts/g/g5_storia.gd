@@ -276,7 +276,7 @@ func story_draw_top(x: Ctx) -> void:
 		for s: int in [-1, 1]:
 			x.fill_style = "#5a3a24"; x.fill_rect(0, .5 if s > 0 else -12.5, 3, 12); x.fill_style = "rgba(255,230,190,.18)"; x.fill_rect(0, .5 if s > 0 else -12.5, 1, 12); x.fill_style = "#e8c46a"; x.fill_rect(2.6, s * 2 - .6, 1.4, 1.2)
 		x.stroke_style = Color(242 / 255.0, 182 / 255.0, 50 / 255.0, 0.5 + 0.5 * p); x.line_width = 1.2; x.stroke_rect(-1, -13, 4, 26); x.restore()
-	if Vector2(STUDIO.x - player.x, STUDIO.y - player.y).length() < 700:
+	if Vector2(STUDIO.x - player.x, STUDIO.y - player.y).length() < 700 and not testo3d("PODERE 173 TATTOO", STUDIO.x, STUDIO.y, "insegna", "#ff5ea8", 3.0):
 		x.font("800 9px Rubik, sans-serif"); x.line_width = 3; x.stroke_style = "rgba(0,0,0,.85)"; x.stroke_text("PODERE 173 TATTOO", STUDIO.x, STUDIO.y - 14)
 		x.fill_style = "#ff5ea8"; x.fill_text("PODERE 173 TATTOO", STUDIO.x, STUDIO.y - 14); x.font("700 11px Rubik, sans-serif")
 	for f in foes:

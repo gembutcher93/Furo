@@ -106,7 +106,7 @@ func _process(dt: float) -> void:
 				_log_t = float(_args.log)
 				var o = G.player.in_car if G.player.in_car else G.player
 				print("CAM %.1f,%.1f z=%.3f W=%.0f H=%.0f" % [G.cam_x / G.PXM, G.cam_y / G.PXM, G.cam_z, G.W, G.H])
-				print("LOG t=%.2f x=%.1f y=%.1f a=%.3f v=%.1f" % [_t, o.x / G.PXM, o.y / G.PXM, o.a, Vector2(o.vx, o.vy).length() / G.PXM])
+				print("LOG t=%.2f x=%.1f y=%.1f a=%.3f v=%.1f giro=%.1f°" % [_t, o.x / G.PXM, o.y / G.PXM, o.a, Vector2(o.vx, o.vy).length() / G.PXM, rad_to_deg(G.giro_cam)])
 	if _frame == _attesa + 2:
 		await RenderingServer.frame_post_draw
 		if _args.has("shot"):

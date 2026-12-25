@@ -85,6 +85,49 @@ func incl_voluta() -> float:
 	var v: float = VISTE[vista_i][1]
 	return minf(v, 30.0) if in_int else v  # negli interni i muri coprirebbero il personaggio
 func azzera_camera() -> void: _ty = NAN
+## 0.13.1: camera alle spalle nelle viste Media e Inclinata (Impostazioni → "Camera alle spalle", furo_spalle). Non negli interni
+## né nell'editor; con la mappa grande aperta resta ferma. giro = rotazione attorno al bersaglio (0 = nord in alto)
+var giro := 0.0
+var _avanti := 0.0      # 0..1: il personaggio scende al 63% dello schermo (più strada davanti)
+var _insegue := false   # zona morta: parte oltre 12°, si ferma sotto i 2°
+var _g_ult := Vector2.INF
+func spalle() -> bool: return bool(G.ls_get("furo_spalle", true)) and vista_i >= 1 and not in_int and not G.ed_on
+## direzione da seguire (rad, 0 = est), NAN se non si muove: a piedi dove guarda, in auto dove va (in retromarcia il muso)
+func _rotta(dt: float) -> float:
+	var o = G.player.in_car if G.player.in_car else G.player
+	var pos := Vector2(o.x, o.y)
+	var v := pos.distance_to(_g_ult) / maxf(dt, 0.001); _g_ult = pos
+	if G.player.in_car:
+		var c = G.player.in_car; var vv := Vector2(c.vx, c.vy)
+		if vv.length() < 15.0: return NAN
+		var h := vv.angle()
+		return c.a if cos(h - c.a) < 0.0 else h
+	return G.player.a if v > 5.0 and v < 2000.0 else NAN
+func _gira(dt: float, salto: bool) -> void:
+	if G.big_open: return
+	var on := spalle()
+	var h := _rotta(dt)
+	if not on:  # torna al nord in alto, senza zona morta (negli interni di colpo)
+		_insegue = false
+		if salto or in_int: giro = 0.0
+		else: giro += clampf(wrapf(-giro, -PI, PI) * (1.0 - exp(-3.0 * dt)), -deg_to_rad(110) * dt, deg_to_rad(110) * dt)
+		if absf(giro) < 0.0005: giro = 0.0
+		return
+	if salto:  # porte, risvegli, viaggi, caricamenti: subito alle spalle, senza giro
+		var a0: float = h if not is_nan(h) else (G.player.in_car.a if G.player.in_car else G.player.a)
+		giro = atan2(-cos(a0), -sin(a0)); _insegue = false; return
+	if is_nan(h): _insegue = false; return  # da fermo non gira
+	var df := wrapf(atan2(-cos(h), -sin(h)) - giro, -PI, PI); var ad := absf(df)
+	var vmax := deg_to_rad(150.0)
+	if not G.player.in_car:
+		if ad > deg_to_rad(135.0): _insegue = false; return  # cammina verso la camera: non gira
+		vmax = deg_to_rad(110.0)
+	# joystick di lato: la direzione voluta gira con la camera, quindi oltre 40° la camera rallenta (curva larga, niente trottola)
+	var f := lerpf(1.0, 0.2, clampf((ad - deg_to_rad(40)) / deg_to_rad(40), 0.0, 1.0))
+	if ad > deg_to_rad(12.0): _insegue = true
+	elif ad < deg_to_rad(2.0): _insegue = false
+	if not _insegue: return
+	giro = wrapf(giro + clampf(df * (1.0 - exp(-3.0 * dt)), -vmax * f * dt, vmax * f * dt), -PI, PI)
 var fov := 38.0   # gradi sul lato corto dello schermo (Furo.C3D_FOV; --fov=)
 var cam: Camera3D
 var sole: DirectionalLight3D
@@ -203,6 +246,7 @@ func pronti_personaggi() -> void:
 func _accendi(on: bool) -> void:
 	if on: pronti_personaggi(); vista_i = clampi(int(G.ls_get("furo_vista3d", 0)), 0, VISTE.size() - 1); _ty = NAN
 	attiva = on; visible = on; cam.current = on
+	giro = 0.0; G.giro_cam = 0.0; _avanti = 0.0
 	var root := get_tree().root
 	root.set_canvas_cull_mask_bit(STRATO_MONDO - 1, not on)
 	if G.mondo: G.mondo.visibility_layer = (1 << (STRATO_MONDO - 1)) if on else 1
@@ -298,6 +342,21 @@ func _dirada(dt: float, testa: Vector3) -> void:
 	if _dir.size() > 4:  # i più trasparenti restano
 		var ks := _dir.keys(); ks.sort_custom(func(x, y) -> bool: return _dir[x].a < _dir[y].a)
 		for id in ks.slice(4): _dir.erase(id)
+
+## 0.13.1: un palazzo sta tra la camera e il punto p (m del 3D)? Per le scritte dei locali
+func coperto(p: Vector3) -> bool:
+	var cp := cam.global_position
+	var box := Rect2(Vector2(cp.x, cp.z), Vector2.ZERO).expand(Vector2(p.x, p.z)).grow(1.0)
+	var L := cp.distance_to(p); var n := maxi(2, ceili(L / 1.0))
+	for k in blocchi:
+		var bx: int = k % 100000; var by: int = k / 100000
+		if not Rect2(bx * BLK / G.PXM - O.x, by * BLK / G.PXM - O.y, BLK / G.PXM, BLK / G.PXM).grow(150.0).intersects(box): continue
+		for e in blocchi[k].get("edif", []):
+			if not (e[3] as Rect2).intersects(box): continue
+			for s in range(1, n):
+				var q: Vector3 = p.lerp(cp, float(s) / n)
+				if q.y < e[2] and (e[3] as Rect2).has_point(Vector2(q.x, q.z)) and Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), e[1]): return true
+	return false
 
 ## luce del giorno (calda, da nord-ovest, ombre lunghe) o del tramonto (bassa e arancione, come la foto di Gem)
 func _luce() -> void:
@@ -419,7 +478,12 @@ func _camera() -> void:
 	# G0.13: quota e zoom morbidi (zona morta di 0,4 m, poi 1 - exp(-k dt): uguale a 30 e a 60 fps); di colpo dopo un salto
 	var dt := get_process_delta_time()
 	var pos := Vector2(G.cam_x, G.cam_y)
-	if is_nan(_ty) or pos.distance_to(_ult) > 30.0 * G.PXM or in_int != _ult_int:
+	var salto: bool = is_nan(_ty) or pos.distance_to(_ult) > 30.0 * G.PXM or in_int != _ult_int
+	_gira(dt, salto)
+	G.giro_cam = giro
+	var av := 1.0 if spalle() else 0.0
+	_avanti = av if salto else _avanti + (av - _avanti) * (1.0 - exp(-4.0 * dt))
+	if salto:
 		_ty = Tv.y; _corto = corto_v
 		if not incl_fisso: incl = incl_voluta()
 	else:
@@ -433,8 +497,12 @@ func _camera() -> void:
 	var d := corto / 2.0 / tan(deg_to_rad(fov) / 2.0)
 	var i := deg_to_rad(incl)
 	cam.near = maxf(0.5, d * 0.08)
-	cam.position = T + Vector3(0, cos(i), sin(i)) * d
-	cam.look_at(T, Vector3(0, 0, -1))
+	var gb := Basis(Vector3.UP, giro)
+	if _avanti > 0.001:  # il bersaglio va avanti lungo lo schermo: il personaggio scende al 63% dell'altezza
+		var hm := corto * (vs.y / vs.x if vert else 1.0)
+		T += gb * Vector3(0, 0, -1) * (_avanti * 0.13 * hm / maxf(cos(i), 0.3))
+	cam.position = T + gb * (Vector3(0, cos(i), sin(i)) * d)
+	cam.look_at(T, gb * Vector3(0, 0, -1))
 	var r := G.camera_rot()
 	if r != 0.0: cam.rotate_object_local(Vector3(0, 0, 1), -r)
 	env.fog_depth_begin = d * 1.15; env.fog_depth_end = d * 3.2
@@ -448,6 +516,8 @@ func _camera() -> void:
 	var a := Vector2(INF, INF); var b := Vector2(-INF, -INF)
 	var ab := Vector2(INF, INF); var bb := Vector2(-INF, -INF)
 	var R := corto * 1.7
+	var quadro := spalle() or giro != 0.0  # 0.13.1: mentre gira il riquadro del suolo è un quadrato fisso attorno al bersaglio
+	var rq := 0.0
 	for c in [Vector2.ZERO, Vector2(vs.x, 0), vs, Vector2(0, vs.y), Vector2(vs.x / 2, 0)]:
 		var o := cam.project_ray_origin(c); var n := cam.project_ray_normal(c)
 		var t := (T.y - o.y) / minf(n.y, -0.05)
@@ -456,6 +526,8 @@ func _camera() -> void:
 		ab = ab.min(pb); bb = bb.max(pb)
 		var pc := Vector2(clampf(p.x, T.x - R, T.x + R), clampf(p.z, T.z - R, T.z + R))
 		a = a.min(pc); b = b.max(pc)
+		rq = maxf(rq, minf(Vector2(p.x - T.x, p.z - T.z).length(), R))
+	if quadro: a = Vector2(T.x, T.z) - Vector2(rq, rq); b = Vector2(T.x, T.z) + Vector2(rq, rq)
 	rect_blocchi = Rect2((ab + (Vector2.ZERO if in_int else O)) * G.PXM, (bb - ab) * G.PXM)
 	var m := (b - a) * 0.04 + Vector2(3, 3)
 	a -= m; b += m
