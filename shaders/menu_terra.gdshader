@@ -20,6 +20,11 @@ void fragment() {
 	}
 	float g = texture(grana, wxz / 30.0).r * 0.6 + texture(grana, wxz / 9.0).r * 0.4;
 	c *= mix(1.0, 0.72 + 0.56 * g, 1.0 - smoothstep(300.0, 1400.0, dist));
+	// 0.13.2: campi e prati più vari (macchie larghe più gialle o più verdi, solo dove è verde) e più grana in primo piano
+	float verde = smoothstep(0.02, 0.08, c.g - c.b);
+	float v = texture(grana, wxz / 420.0 + 0.3).r - 0.5, v2 = texture(grana, wxz / 130.0).r - 0.5;
+	c = mix(c, c * vec3(1.0 + 0.5 * v, 1.0 + 0.15 * v2, 1.0 - 0.5 * v), verde);
+	c *= mix(1.0, 0.8 + 0.4 * texture(grana, wxz / 2.5).r, 1.0 - smoothstep(60.0, 450.0, dist));
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 }

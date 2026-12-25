@@ -3,5 +3,6 @@
 shader_type spatial;
 render_mode specular_disabled;
 varying vec3 col;
-void vertex() { col = pow(INSTANCE_CUSTOM.rgb, vec3(2.2)); }
+// 0.13.2: COLOR.r = luce (scuro sotto la chioma), COLOR.g = 0 sul tronco
+void vertex() { col = COLOR.g > 0.5 ? pow(INSTANCE_CUSTOM.rgb, vec3(2.2)) * COLOR.r * 1.15 : vec3(0.1, 0.07, 0.05); }
 void fragment() { ALBEDO = col; ROUGHNESS = 1.0; }

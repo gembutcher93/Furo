@@ -172,11 +172,18 @@ func _buffer_alberi(l: PackedFloat32Array) -> PackedFloat32Array:
 	var b := PackedFloat32Array(); b.resize(l.size() / 5 * 16)
 	# 0.13.1: più scuri del prato (da lassù si leggono come macchie), siepi basse
 	var col := [Color("#1f3a1b"), Color("#33502a"), Color("#3f6128"), Color("#2a4422")]
+	var olivo := Color("#55603f"); var acido := Color("#4c6a1e"); var leccio := Color("#26401c"); var giallo := Color("#6a6424")
 	for i in l.size() / 5:
 		var k := i * 5; var r := l[k + 3]; var h := r * (1.0 + 0.3 * G.h2(l[k], l[k + 2]))
 		if l[k + 4] > 1.2: h = r * 0.75
 		var bs := Basis.from_scale(Vector3(r, h, r)).rotated(Vector3.UP, l[k] * 1.7); var o := Vector3(l[k], l[k + 1] - 1.0, l[k + 2])
-		var c: Color = (col[int(l[k + 4] * 2)] as Color).lightened(0.12 * G.h2(l[k + 2], l[k]))
+		var c: Color = col[int(l[k + 4] * 2)]
+		# 0.13.2: specie come nel gioco: sparsi in paese verde acido o leccio, in campagna olivo, qualche giallo secco; boschi leccio o sughera
+		var hs := G.h2(l[k] + 3.0, l[k + 2] + 9.0)
+		if l[k + 4] == 1.0: c = (acido if hs < 0.5 else leccio) if Vector2(l[k] + CX - TX, l[k + 2] + CY - TY).length() < 900.0 else (olivo if hs < 0.8 else leccio)
+		elif l[k + 4] == 0.0 and hs > 0.6: c = c.lerp(Color("#33461f"), 0.6)
+		if l[k + 4] < 1.2 and G.h2(l[k + 2] + 7.0, l[k]) < 0.05: c = giallo
+		c = c.lightened(0.14 * G.h2(l[k + 2], l[k]))
 		var j := i * 16
 		b[j] = bs.x.x; b[j + 1] = bs.y.x; b[j + 2] = bs.z.x; b[j + 3] = o.x
 		b[j + 4] = bs.x.y; b[j + 5] = bs.y.y; b[j + 6] = bs.z.y; b[j + 7] = o.y
@@ -351,31 +358,42 @@ func _costruisci() -> void:
 		mb.surface_set_material(0, mm)
 		var mbi := MeshInstance3D.new(); mbi.mesh = mb; vp.add_child(mbi)
 	await get_tree().process_frame
-	_metti_alberi(al[0], 6, 1); _metti_alberi(al[1], 4, 0)
+	_metti_alberi(al[0], true); _metti_alberi(al[1], false)
 
-## G0.13: alberi in MultiMesh: chioma a palla bassa (vicini: 6 spicchi e 2 anelli; lontani: 4 e 1), colore per tipo
-func _metti_alberi(buf: PackedFloat32Array, seg: int, anelli: int) -> void:
+## 0.13.2: alberi in MultiMesh con chiome tonde a normali morbide (la luce del tramonto le fa leggere come palle) e scure
+## sotto (colore del vertice). Vicini: tre ciuffi come gli alberi a carte del gioco, col tronco; lontani: una palla per gruppo
+func _metti_alberi(buf: PackedFloat32Array, vicini: bool) -> void:
 	var n := buf.size() / 16
 	if n == 0: return
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var giri: Array = [[0.0, 1.0]]  # [altezza, raggio] dal basso in su (0 anelli: piramide, 1: palla bassa)
-	if anelli == 1: giri = [[0.0, 0.35], [0.45, 1.0]]
-	var cima := Vector3(0, 1.45 if anelli else 1.2, 0)
-	var P := func(g: int, i: int) -> Vector3: var a := TAU * (i + 0.5 * (g % 2)) / seg; return Vector3(cos(a) * giri[g][1], giri[g][0] + 0.2, sin(a) * giri[g][1])
-	var T := func(a: Vector3, b: Vector3, c: Vector3) -> void:
-		var nn := (b - a).cross(c - a).normalized()
-		if nn.y < -0.01 or (absf(nn.y) <= 0.01 and nn.dot(a + b + c) < 0): var t := b; b = c; c = t; nn = -nn
-		for v in [a, b, c]: st.set_normal(nn); st.add_vertex(v)
-	for g in giri.size() - 1:
-		for i in seg:
-			var a: Vector3 = P.call(g, i); var b: Vector3 = P.call(g, (i + 1) % seg); var c: Vector3 = P.call(g + 1, i); var d: Vector3 = P.call(g + 1, (i + 1) % seg)
-			T.call(a, b, d); T.call(a, d, c)
-	for i in seg: T.call(P.call(giri.size() - 1, i), P.call(giri.size() - 1, (i + 1) % seg), cima)
+	if vicini:
+		_palla(st, Vector3(0, 0.75, 0), Vector3(0.72, 0.62, 0.72), 6, 3)
+		_palla(st, Vector3(0.38, 0.55, 0.2), Vector3(0.55, 0.48, 0.55), 5, 2)
+		_palla(st, Vector3(-0.32, 0.5, -0.25), Vector3(0.55, 0.48, 0.55), 5, 2)
+		for q in [[Vector3(-0.06, -0.2, -0.06), Vector3(0.06, -0.2, -0.06)], [Vector3(0.06, -0.2, -0.06), Vector3(0.06, -0.2, 0.06)], [Vector3(0.06, -0.2, 0.06), Vector3(-0.06, -0.2, 0.06)], [Vector3(-0.06, -0.2, 0.06), Vector3(-0.06, -0.2, -0.06)]]:
+			var a: Vector3 = q[0]; var b: Vector3 = q[1]; var nn := ((a + b) * Vector3(1, 0, 1)).normalized()
+			for v in [a, b, b + Vector3(0, 0.6, 0), a, b + Vector3(0, 0.6, 0), a + Vector3(0, 0.6, 0)]:
+				st.set_color(Color(0.35, 0, 0)); st.set_normal(nn); st.add_vertex(v)  # tronco (R < 0,5: marrone nello shader)
+	else:
+		_palla(st, Vector3(0, 0.55, 0), Vector3(1.0, 0.7, 1.0), 5, 2)
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = st.commit(); mm.instance_count = n
 	mm.buffer = buf  # 12 numeri della trasformazione e 4 del colore (dati personalizzati, 0.13.1)
 	var mat := ShaderMaterial.new(); mat.shader = preload("res://shaders/menu_albero.gdshader")
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	vp.add_child(mi)
+## mezza palla schiacciata con il fondo chiuso piatto: seg spicchi, anelli dal basso alla cima; normali della sfera
+func _palla(st: SurfaceTool, c: Vector3, r: Vector3, seg: int, anelli: int) -> void:
+	var P := func(g: int, i: int) -> Vector3:
+		var t := PI * 0.5 * (1.0 - float(g) / anelli) + 0.25 * (1.0 - float(g) / anelli)  # da poco sotto l'equatore alla cima
+		var a := TAU * (i + 0.5 * (g % 2)) / seg
+		return Vector3(cos(a) * cos(t - 0.25), sin(t - 0.25), sin(a) * cos(t - 0.25))
+	var V := func(d: Vector3) -> void:
+		st.set_color(Color(0.62 + 0.38 * clampf(d.y * 0.8 + 0.3, 0, 1), 1, 0)); st.set_normal((d / r * r.x).normalized() if false else (d + Vector3(0, 0.2, 0)).normalized()); st.add_vertex(c + d * r)
+	for g in anelli:
+		for i in seg:
+			var a: Vector3 = P.call(g, i); var b: Vector3 = P.call(g, i + 1); var cc: Vector3 = P.call(g + 1, i); var d: Vector3 = P.call(g + 1, i + 1)
+			if g == anelli - 1: V.call(a); V.call(cc); V.call(b); continue  # l'ultimo anello si chiude sulla cima
+			V.call(a); V.call(d); V.call(b); V.call(a); V.call(cc); V.call(d)
 func _luci() -> void:
 	sole = DirectionalLight3D.new()
 	# luce da in alto a sinistra dello schermo della mappa (nord-ovest), bassa e calda
@@ -452,8 +470,11 @@ func _metti_paese() -> void:
 	ro.sort_custom(func(a, b) -> bool: return a.pr < b.pr)
 	for f in ro:
 		if f.pv.is_empty(): f.pv = G.to_v2(f.p)
+		# 0.13.2: larghezza vera (almeno un pixel e mezzo) col bordo scuro di mezzo pixel per lato: più nitide da lontano
+		var lw := maxf(f.w, 1.5 / k)
+		m.stroke_style = "#6e6a5c"; m.line_width = lw + 1.0 / k; m.stroke_path(f.pv, false)
 		m.stroke_style = "#f4e2a6" if f.pr >= 5 else ("#c3a574" if f.pr == 1 else ("#cbbf9f" if f.pr == 0 else "#e4e0d4"))
-		m.line_width = maxf(f.w * 0.9, 30.0); m.stroke_path(f.pv, false)  # 0.13.1: più strette (prima 1,15 e almeno 4 m)
+		m.line_width = lw; m.stroke_path(f.pv, false)
 		if Time.get_ticks_usec() > lim: await get_tree().process_frame; lim = Time.get_ticks_usec() + 4000
 	m.fill_style = "#8e5a45"
 	for f in G.BLDS:
