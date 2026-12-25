@@ -23,7 +23,16 @@ bool scarta(vec3 w, vec2 fc) {
 	float b = bayer4(fc);
 	if (opaco < 0.999 && b > opaco) return true;
 	if (bid > 0.5) {
-		for (int k = 0; k < 4; k++) { if (abs(bid - dir_id[k]) < 0.5 && b > dir_a[k]) return true; }
+		for (int k = 0; k < 4; k++) {
+			if (abs(bid - dir_id[k]) < 0.5) {
+				// 0.13.1: solo la parte del palazzo vicina alla linea camera-personaggio (8 m, sfumata fino a 11), non tutto il palazzo
+				vec3 d0 = bersaglio - occhio; float L0 = length(d0); vec3 u0 = d0 / L0;
+				vec3 q0 = w - occhio; float t0 = dot(q0, u0);
+				float r0 = length(q0 - u0 * t0);
+				float vicino = (t0 > 0.0 && t0 < L0 + 1.0) ? 1.0 - smoothstep(8.0, 11.0, r0) : 0.0;
+				if (b > mix(1.0, dir_a[k], vicino)) return true;
+			}
+		}
 	}
 	if (buco_on < 0.5) return false;
 	vec3 d = bersaglio - occhio; float L = length(d); vec3 u = d / L;

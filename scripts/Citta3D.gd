@@ -306,14 +306,15 @@ func _lavora(dt: float) -> void:
 			m.set_shader_parameter("occhio", cam.global_position); m.set_shader_parameter("bersaglio", testa); m.set_shader_parameter("buco_on", 1.0)
 			m.set_shader_parameter("dir_id", ids); m.set_shader_parameter("dir_a", al)
 
-## G0.13: il palazzo che sta tra la camera e il personaggio diventa trasparente tutto intero (circa 25%), con una dissolvenza
+## G0.13: il palazzo che sta tra la camera e il personaggio diventa trasparente (circa 25%; 0.13.1: solo a 8-11 m dalla linea camera-
+## personaggio, nello shader), con una dissolvenza
 ## di 0,25 s; entra dopo 0,08 s che copre ed esce 0,3 s dopo che non copre più (niente lampeggi lungo i bordi)
 var _dir := {}  # numero dell'edificio -> {a, visto, perso}
 const DIR_A := 0.25
 func _dirada(dt: float, testa: Vector3) -> void:
 	var occ := {}
 	var cp := cam.global_position
-	var piedi := testa - Vector3(0, 1.0, 0)
+	var piedi := testa - Vector3(0, 0.7, 0)  # 0.13.1: busto (coi piedi contavano anche i palazzi appena sfiorati)
 	var cand: Array = []
 	var box := Rect2(Vector2(cp.x, cp.z), Vector2.ZERO).expand(Vector2(testa.x, testa.z)).grow(1.0)
 	for k in blocchi:

@@ -184,6 +184,7 @@ func _prepara() -> void:
 	if _args.has("prova"):  # G0.12: Prova prestazioni (con --wait=4000 o più: dura 60 s) e pannello di debug acceso
 		var hud = get_tree().root.get_node("Main/HUD/Hud"); hud.dbg_on = true; hud.prova_prestazioni().avvia()
 	if _args.has("elenco-ul"): _elenco_ul()
+	if _args.has("vicoli"): _vicoli()
 	if _args.has("look"):  # G0.13: --look=shirt:2,pants:0,style:1,top:maglietta (aspetto del giocatore)
 		for kv in String(_args.look).split(","):
 			var p := kv.split(":"); G.player.look[p[0]] = int(p[1]) if p[1].is_valid_int() else p[1]
@@ -277,6 +278,28 @@ func _prova_scorri() -> void:
 	if _ps.has("p3") and f > 70 and f <= 75: trascina.call(_ps.p3 + Vector2(12 * (f - 70), 0))
 	if _ps.has("p3") and f == 76: tocca.call(_ps.p3 + Vector2(60, 0), false)
 	if _ps.has("p3") and f == 78: print("SCORRI giro dell'anteprima: %.2f rad, scheda spostata di %.0f px" % [hud.ant3d.giro - _ps.g0, hud.scroll.get(_ps.key, 0.0) - _ps.s9])
+
+## --vicoli (0.13.1): punti liberi entro 350 m dalla piazza con muri vicini sui due lati (vicoli stretti) e la direzione del vicolo
+func _vicoli() -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = 7
+	var L: Array = []
+	var libero := func(p: Vector2, d: Vector2) -> float:
+		for s in range(1, 60):
+			if G.solid_at(p.x + d.x * s * 5, p.y + d.y * s * 5): return s * 0.5
+		return 30.0
+	for i in 4000:
+		var p := Vector2(30342, 25262) * G.PXM + Vector2(rng.randf_range(-3500, 3500), rng.randf_range(-3500, 3500))
+		if G.solid_at(p.x, p.y): continue
+		for a in [0.0, PI / 4, PI / 2, 3 * PI / 4]:
+			var d := Vector2(cos(a), sin(a)); var n := Vector2(-d.y, d.x)
+			var w: float = libero.call(p, n) + libero.call(p, -n); var l: float = libero.call(p, d) + libero.call(p, -d)
+			if w < 7.0 and l > 25.0: L.append([w, p / G.PXM, a])
+	L.sort_custom(func(x, y) -> bool: return x[0] < y[0])
+	var scelti: Array = []
+	for q in L:
+		if scelti.all(func(s) -> bool: return (s[1] as Vector2).distance_to(q[1]) > 80): scelti.append(q)
+		if scelti.size() >= 6: break
+	for q in scelti: print("VICOLO largo %.1f m --at=%d,%d --ang=%.2f" % [q[0], q[1].x, q[1].y, q[2]])
 
 ## --elenco-ul (G0.13): i palazzi a U o a L più grandi entro 600 m dalla piazza (area / inviluppo convesso bassa)
 func _elenco_ul() -> void:
