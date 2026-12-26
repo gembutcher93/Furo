@@ -116,6 +116,8 @@ func _area() -> void:
 var hud_us := 0
 var _fase := 0
 func _process(dt: float) -> void:
+	visible = not G.prove.has("hud")
+	if not visible: hud_us = 0; return
 	var t0 := Time.get_ticks_usec()
 	_t += dt
 	if G.loaded and G.started and not G.ed_riapri.is_empty(): ed.apri(G.ed_riapri.get("cam")); G.ed_riapri = {}
@@ -250,14 +252,18 @@ func _scritte3d() -> void:
 				t(e.t, p.x, p.y, f, e.col if e.col != "" else "#fff", 1, 1)
 ## il rapporto dell'ultima prova, in alto a destra
 func _rapporto(pv: Node) -> void:
-	var righe: PackedStringArray = pv.rapporto.split("\n")
-	var w := minf(W - 20, 560.0); var lh := 11.0; var h := minf(H - 20, righe.size() * lh + 12)
+	# 0.13.3: tutto dentro lo schermo: righe a capo, e il carattere si rimpicciolisce finché ci sta in altezza
+	var w := minf(W - 20 - ins.x - ins.z, 560.0); var hm := H - 20 - ins.y - ins.w
+	var fs := 9.0; var righe: Array = a_capo(pv.corto, "500 9px Rubik", w - 16)
+	while righe.size() * (fs + 2) + 12 > hm and fs > 6.0: fs -= .5; righe = a_capo(pv.corto, "500 %.1fpx Rubik" % fs, w - 16)
+	var lh := fs + 2; var h := minf(hm, righe.size() * lh + 12)
 	var r := Rect2(W - w - 10 - ins.z, 10 + ins.y, w, h)
+	hit(r, func(_q) -> void: pv.mostra = false)
 	rr(r, 8, "rgba(0,0,0,.82)")
 	for k in righe.size():
 		var y := r.position.y + 8 + k * lh
 		if y > r.end.y - 4: break
-		t(righe[k], r.position.x + 8, y + 4, "500 9px Rubik", "#e8e8e8", 0, 1)
+		t(righe[k], r.position.x + 8, y + 4, "500 %.1fpx Rubik" % fs, "#e8e8e8", 0, 1)
 ## tasti del pannello di debug (dal basso verso l'alto, sopra il pannello)
 var prova: Node  # G0.12: Prova prestazioni (scripts/ProvaPrestazioni.gd)
 func prova_prestazioni() -> Node:
@@ -267,11 +273,12 @@ func _debug_tasti(p: Vector2) -> void:
 	var pv := prova_prestazioni()
 	if pv.attiva:
 		t("Prova prestazioni: tappa %d di %d · %s" % [pv.i + 1, pv.TAPPE.size(), pv.TAPPE[mini(pv.i, pv.TAPPE.size() - 1)].n], p.x, p.y - 14, "700 12px Rubik", "#7be38f", 0, 1); return
-	if pv.rapporto != "": _rapporto(pv)
-	var L0 := [["Prova prestazioni (84 s)", func(_q) -> void: pv.avvia()]]
+	if pv.rapporto != "" and pv.mostra: _rapporto(pv)
+	var L0 := [["Prova prestazioni (%d s)" % pv.durata(), func(_q) -> void: pv.avvia()]]
 	if pv.rapporto != "": L0.append(["Condividi rapporto", func(_q) -> void: pv.condividi()])
 	for i in L0.size():
-		var r := Rect2(p.x + 240, p.y - (i + 1) * 30, 200, 26)
+		var stretto := p.x + 440 > W - ins.z - 6  # 0.13.3: in verticale non ci stanno di fianco, vanno sopra
+		var r := Rect2(p.x + (0 if stretto else 240), p.y - (i + 1 + (5 if stretto and G.c3d else 0)) * 30, 200, 26)
 		rr(r, 8, "rgba(0,0,0,.7)", SUN); t(L0[i][0], r.get_center().x, r.get_center().y, "700 11px Rubik", SUN, 1, 1); hit(r, L0[i][1])
 	if not G.c3d: return
 	var L := [["Manichino 3D: " + ("sì" if G.c3d.dbg_manichino else "no"), func(_q) -> void: G.c3d.dbg_manichino = not G.c3d.dbg_manichino],

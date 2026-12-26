@@ -1,37 +1,90 @@
-## G0.12: "Prova prestazioni" dal pannello di debug. Un giro fisso di circa 84 s (piazza Garibaldi a piedi, Cantaro a piedi,
-## un tratto in auto, piazza e auto con la vista Inclinata (G0.13), dentro il bar Taras, dentro l'ospedale): 12 s per tappa, i primi 3 non si misurano (si assesta).
-## Per ogni tappa: fps medio e minimo, ms di CPU (logica, mondo, HUD, motore) e GPU, draw call, triangoli per tipo,
-## personaggi 3D, qualità. Il rapporto va in user://prova-prestazioni.txt e "Condividi rapporto" lo copia negli appunti
-## (poi si incolla in una chat o in una mail). Dal PC: DebugShot --prova (scrive anche il rapporto sul terminale).
+## "Prova prestazioni" dal pannello di debug (G0.12, rifatta nella 0.13.3). Prima piazza Garibaldi in vista Inclinata con un pezzo spento
+## alla volta (6 s a caso: dice cosa pesa), poi le tappe di sempre (12 s). Per ogni voce: fps, CPU per sezione, GPU (schermo + suolo),
+## triangoli e draw call davvero disegnati (ombre a parte), i 10 fotogrammi peggiori con cosa è successo, e se il limite è la CPU o la GPU.
+## Il rapporto intero va in user://prova-prestazioni.txt e negli appunti con "Condividi rapporto"; sullo schermo c'è quello corto.
+## Dal PC: DebugShot --prova (tutto) o --prova=breve (sei tappe da 4 s, per le misure prima e dopo: tools/misura.sh).
 extends Node
 
-const TAPPA_S := 12.0
-const ASSESTA_S := 3.0
-const TAPPE := [
-	{n = "Piazza Garibaldi a piedi", at = [30342, 25262]},
+const PIAZZA := [30342, 25262]
+const CASI := [["normale", ""], ["senza ombre", "ombre"], ["suolo 2D fermo", "suolo"], ["risoluzione 3D 50%", "scala"], ["senza alberi", "alberi"],
+	["senza personaggi 3D", "pers"], ["logica ferma", "logica"], ["HUD spento", "hud"], ["audio spento", "audio"]]
+const CASI_PC := [["senza bagliore", "bagliore"], ["senza contorno", "contorno"], ["senza nebbia", "nebbia"], ["senza palazzi", "palazzi"]]  # --prova=casi
+const GIRO := [
+	{n = "Piazza Garibaldi a piedi", at = PIAZZA},
 	{n = "Cantaro a piedi", at = [30205, 25300]},
 	{n = "In auto (centro)", at = [30330, 25260], auto = true},
-	{n = "Piazza Garibaldi, vista Inclinata (3D)", at = [30342, 25262], vista = 2},
-	{n = "In auto, vista Inclinata (3D)", at = [30330, 25260], auto = true, vista = 2},
+	{n = "Piazza, Inclinata", at = PIAZZA, vista = 2},
+	{n = "In auto, Inclinata", at = [30330, 25260], auto = true, vista = 2},
 	{n = "Dentro il bar Taras", poi = "Taras"},
 	{n = "Dentro l'ospedale", ospedale = true}]
+const BREVE := [
+	{n = "Piazza, Dall'alto", at = PIAZZA},
+	{n = "Piazza, Media", at = PIAZZA, vista = 1},
+	{n = "Piazza, Inclinata", at = PIAZZA, vista = 2},
+	{n = "Auto, Dall'alto", at = [30330, 25260], auto = true},
+	{n = "Auto, Inclinata", at = [30330, 25260], auto = true, vista = 2},
+	{n = "Bar Taras", poi = "Taras", vista = 2}]
 const FILE := "user://prova-prestazioni.txt"
 
+var TAPPE: Array = []
+var solo_casi := false
 var attiva := false
-var rapporto := ""
+var rapporto := ""  # intero, per gli appunti
+var corto := ""     # una riga per tappa, per lo schermo
+var mostra := true
 var i := -1
 var t := 0.0
 var c: Dictionary = {}  # misure della tappa in corso
 var _vista0 := -1
+var _pp0 := {}
+var _peggiori: Array = []  # [ms, tappa, cosa è successo]
+var _esiti: Array = []     # [nome, cpu, gpu, fps]
+var _rid: Array = []       # viewport misurati: schermo e suolo
+var _hud0 := true
 
-func avvia() -> void:
+func durata() -> int:
+	var s := 0.0
+	for T in _tappe(false): s += T.s
+	return int(s)
+func _tappe(breve: bool) -> Array:
+	var out: Array = []
+	if breve:
+		for T in BREVE: out.append(T.merged({s = 4.0, a = 1.2}))
+		return out
+	for k in CASI + (CASI_PC if solo_casi else []): out.append({n = "Inclinata: " + k[0], at = PIAZZA, vista = 2, senza = k[1], s = 4.0 if solo_casi else 6.0, a = 1.5})
+	if solo_casi: return out
+	for T in GIRO: out.append(T.merged({s = 12.0, a = 3.0}))
+	return out
+
+func avvia(breve := false) -> void:
 	if attiva or not G.started: return
-	attiva = true; rapporto = ""; i = -1; _vista0 = -1; _prossima()
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	TAPPE = _tappe(breve)
+	attiva = true; mostra = true; rapporto = ""; corto = ""; i = -1; _vista0 = -1; _peggiori = []; _esiti = []
+	_rid = [get_viewport().get_viewport_rid()]
+	if G.c3d: _rid.append(G.c3d.vista.get_viewport_rid())
+	for r in _rid: RenderingServer.viewport_set_measure_render_time(r, true)
+	_prossima()
+
+## spegne (o riaccende) un pezzo del gioco; G.prove lo leggono Main, Hud, Suono e Citta3D
+func _senza(k: String, via: bool) -> void:
+	if k == "": return
+	if via: G.prove[k] = true
+	else: G.prove.erase(k)
+	if not G.c3d: return
+	match k:
+		"ombre": G.c3d.sole.shadow_enabled = not via and G.c3d.Q.ombre
+		"scala": get_viewport().scaling_3d_scale = 0.5 if via else float(G.c3d.Q.scala)
+		"bagliore": G.c3d.env.glow_enabled = not via
+		"contorno": G.c3d.contorno(not via)
+		"nebbia": G.c3d.env.fog_enabled = not via
+		"palazzi":
+			for b in G.c3d.blocchi.values(): b.n.visible = not via
+		"alberi": G.c3d.alb_prova = "nessuno" if via else ""; G.c3d.alberi_visibili()
 
 func _prossima() -> void:
+	if i >= 0: _senza(TAPPE[i].get("senza", ""), false)
 	i += 1; t = 0.0
-	c = {n = 0, dt = 0.0, peg = 0.0, up = 0.0, re = 0.0, hud = 0.0, gpu = 0.0, cpu = 0.0, dc = 0.0, tri = 0.0, pers = 0.0, tipi = {}}
+	c = {n = 0, dt = 0.0, peg = 0.0, up = 0.0, re = 0.0, hud = 0.0, gpu = 0.0, gpus = 0.0, cpu = 0.0, dc = 0.0, tri = 0.0, dco = 0.0, trio = 0.0, pers = 0.0, tipi = {}, oltre = 0}
 	if G.INT: G.exit_interior()
 	if G.player.in_car: G.player.in_car = null
 	if G.c3d and _vista0 >= 0: G.c3d.vista_i = _vista0  # G0.13: ogni tappa con la sua vista, poi quella scelta
@@ -53,47 +106,90 @@ func _prossima() -> void:
 	elif T.get("ospedale"):
 		G.enter_interior(G.H0, {x = G.OSP_DOOR.x, y = G.OSP_DOOR.y + 30})
 	G.cam_x = G.player.x; G.cam_y = G.player.y
+	_senza(T.get("senza", ""), true)
 
 func _process(dt: float) -> void:
 	if not attiva: return
 	if not G.started or G.pause_open: return
 	t += dt
+	var T: Dictionary = TAPPE[i]
 	G.player.hp = 100.0; G.wanted = 0
 	# a piedi un giro lento in tondo, in auto avanti e ogni 3 s si gira
-	var a := t * (0.9 if TAPPE[i].get("auto") else 0.6)
-	G.joy_x = cos(a); G.joy_y = sin(a); G.joy_mag = 0.55 if not TAPPE[i].get("auto") else 1.0
-	if t > ASSESTA_S:
-		var vp := get_viewport().get_viewport_rid()
-		c.n += 1; c.dt += dt * 1000.0; c.peg = maxf(c.peg, dt * 1000.0)
+	var a := t * (0.9 if T.get("auto") else 0.6)
+	G.joy_x = cos(a); G.joy_y = sin(a); G.joy_mag = 0.55 if not T.get("auto") else 1.0
+	if t > T.a:
+		if c.n == 0: _pp0 = G.pp.duplicate()
+		var ms := dt * 1000.0
+		c.n += 1; c.dt += ms; c.peg = maxf(c.peg, ms)
+		if ms > 33.4: c.oltre += 1
+		if _peggiori.size() < 10 or ms > _peggiori[-1][0]:
+			_peggiori.append([ms, T.n, ", ".join(G.eventi_prima) if G.eventi_prima.size() else "niente di segnato"])
+			_peggiori.sort_custom(func(x, y) -> bool: return x[0] > y[0]); _peggiori.resize(mini(10, _peggiori.size()))
 		c.up += G.ultimo_us.x / 1000.0; c.re += G.ultimo_us.y / 1000.0; c.hud += get_parent().hud_us / 1000.0
-		c.gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp); c.cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
-		c.dc += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME); c.tri += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
-		if G.c3d and G.c3d.attiva:
-			c.pers += G.c3d.n_pers
-			if c.n % 30 == 1: c.tipi = G.c3d.triangoli()
-	if t >= TAPPA_S: _scrivi_tappa(); _prossima()
+		var g: float = RenderingServer.viewport_get_measured_render_time_gpu(_rid[0])
+		c.cpu += RenderingServer.viewport_get_measured_render_time_cpu(_rid[0])
+		if _rid.size() > 1 and G.c3d and G.c3d.attiva and not G.prove.has("suolo"):
+			var gs: float = RenderingServer.viewport_get_measured_render_time_gpu(_rid[1])
+			c.gpus += gs; g += gs; c.cpu += RenderingServer.viewport_get_measured_render_time_cpu(_rid[1])
+		c.gpu += g
+		for k in [[RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, "dc", "tri"], [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, "dco", "trio"]]:
+			c[k[1]] += RenderingServer.viewport_get_render_info(_rid[0], k[0], RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+			c[k[2]] += RenderingServer.viewport_get_render_info(_rid[0], k[0], RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+		if G.c3d and G.c3d.attiva: c.pers += G.c3d.n_pers
+	if t >= T.s:
+		if G.c3d and G.c3d.attiva: c.tipi = G.c3d.disegnati()  # fuori dalla misura: guarda ogni mesh
+		_scrivi_tappa(); _prossima()
 
 func _scrivi_tappa() -> void:
 	var n := maxf(1.0, c.n)
 	var med: float = c.dt / n
-	var s := "%s\n  fps %.0f medio, %.0f minimo (fotogramma medio %.1f ms, peggiore %.1f ms)\n" % [TAPPE[i].n, 1000.0 / maxf(.1, med), 1000.0 / maxf(.1, c.peg), med, c.peg]
-	s += "  CPU: logica %.1f + mondo %.1f + HUD %.1f ms, motore %.1f ms · GPU %.1f ms\n" % [c.up / n, c.re / n, c.hud / n, c.cpu / n, c.gpu / n]
-	s += "  %.0f draw call · %.0f mila triangoli · %.1f personaggi 3D\n" % [c.dc / n, c.tri / n / 1000.0, c.pers / n]
+	var sez := {}
+	for k in G.pp: sez[k] = (G.pp[k] - _pp0.get(k, 0)) / 1000.0 / n
+	var cpu: float = (c.up + c.re + c.hud + c.cpu) / n + sez.get("c3d", 0.0) + sez.get("audio", 0.0)
+	_esiti.append([TAPPE[i].n, cpu, c.gpu / n, 1000.0 / maxf(.1, med), TAPPE[i].has("senza")])
+	var s := "%s\n  fps %.0f medio, %.0f minimo (fotogramma medio %.1f ms, peggiore %.1f ms, %d oltre 33 ms)\n" % [TAPPE[i].n, 1000.0 / maxf(.1, med), 1000.0 / maxf(.1, c.peg), med, c.peg, c.oltre]
+	s += "  CPU %.1f ms: logica %.2f, mondo %.2f, HUD %.2f, città 3D %.2f, audio %.2f, motore %.2f · GPU %.1f ms (suolo %.1f)\n" % [cpu, c.up / n, c.re / n, c.hud / n, sez.get("c3d", 0.0), sez.get("audio", 0.0), c.cpu / n, c.gpu / n, c.gpus / n]
+	var ks := sez.keys().filter(func(k) -> bool: return not k in ["c3d", "audio", "hud"] and sez[k] >= 0.05)
+	ks.sort_custom(func(x, y) -> bool: return sez[x] > sez[y])
+	s += "  sezioni: %s\n" % ", ".join(ks.map(func(k) -> String: return "%s %.2f" % [k, sez[k]]))
+	s += "  disegnati: %.0f mila triangoli, %.0f draw call · ombre: %.0f mila, %.0f · %.1f personaggi 3D\n" % [c.tri / n / 1000.0, c.dc / n, c.trio / n / 1000.0, c.dco / n, c.pers / n]
 	if not (c.tipi as Dictionary).is_empty():
-		var k: Dictionary = c.tipi
-		s += "  triangoli per tipo (mila): palazzi %.1f, tetti %.1f, suolo %.1f, personaggi %.1f, auto %.1f, oggetti %.1f\n" % [k.palazzi / 1000.0, k.tetti / 1000.0, k.suolo / 1000.0, k.personaggi / 1000.0, k.auto / 1000.0, k.oggetti / 1000.0]
+		s += "  in vista per tipo (mila triangoli / mesh): %s\n" % ", ".join(c.tipi.keys().map(func(k) -> String: return "%s %.1f / %d" % [k, c.tipi[k][0] / 1000.0, c.tipi[k][1]]))
 	rapporto += s
+	corto += "%s: %.0f fps (min %.0f) · CPU %.1f · GPU %.1f · %.0fk tri\n" % [TAPPE[i].n, 1000.0 / maxf(.1, med), 1000.0 / maxf(.1, c.peg), cpu, c.gpu / n, (c.tri + c.trio) / n / 1000.0]
+
+## "limite: CPU" o "limite: GPU", sulla tappa normale in Inclinata (nella prova breve la prima Inclinata)
+func limite() -> String:
+	for e in _esiti:
+		if e[0] == "Inclinata: normale" or e[0] == "Piazza, Inclinata":
+			if maxf(e[1], e[2]) < 14.0: return "limite: nessuno dei due (CPU %.1f ms, GPU %.1f ms su 16,7)" % [e[1], e[2]]
+			return "limite: %s (CPU %.1f ms, GPU %.1f ms su 16,7)" % ["CPU" if e[1] > e[2] else "GPU", e[1], e[2]]
+	return "limite: non misurato"
+
+## stato termico di Android 10+ (0 normale … 6 spegnimento); altrove non c'è
+static func termico() -> String:
+	if not Engine.has_singleton("AndroidRuntime"): return "non disponibile"
+	var app = Engine.get_singleton("AndroidRuntime").getApplicationContext()
+	var pm = app.getSystemService("power") if app else null
+	if pm == null: return "non disponibile"
+	var st = pm.getCurrentThermalStatus()
+	return ["normale", "tiepido", "caldo (limita poco)", "molto caldo (limita)", "critico", "emergenza", "spegnimento"][clampi(int(st), 0, 6)] if st != null else "non disponibile"
 
 func _fine() -> void:
 	attiva = false
 	G.joy_x = 0; G.joy_y = 0; G.joy_mag = 0
+	for r in _rid: RenderingServer.viewport_set_measure_render_time(r, false)
+	if get_parent().dbg_on: RenderingServer.viewport_set_measure_render_time(_rid[0], true)
 	var vs := get_viewport().get_visible_rect().size; var ws := DisplayServer.window_get_size()
 	var q := ["bassa", "media", "alta"]
-	var testa := "FURO %s · prova prestazioni · %s\n" % [Furo.VERSIONE, Time.get_datetime_string_from_system(false, true)]
-	testa += "%s · %s · %s\n" % [OS.get_model_name(), RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()]
-	testa += "schermo %dx%d (vista %dx%d) · città 3D %s · qualità 3D %s\n\n" % [ws.x, ws.y, vs.x, vs.y, ["spenta", "giorno", "tramonto"][clampi(G.citta3d, 0, 2)],
-		q[clampi(G.c3d.qualita, 0, 2)] if G.c3d and G.c3d.attiva else "-"]
-	rapporto = testa + rapporto
+	var testa := "FURO %s (%s) · %s\n" % [Furo.VERSIONE, "debug" if OS.is_debug_build() else "release", Time.get_datetime_string_from_system(false, true)]
+	testa += "%s · %s · %s\n" % [OS.get_model_name(), RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method()]
+	testa += "schermo %dx%d a %.0f Hz · città 3D %s · qualità 3D %s · temperatura: %s\n" % [ws.x, ws.y, DisplayServer.screen_get_refresh_rate(), ["spenta", "giorno", "tramonto"][clampi(G.citta3d, 0, 2)],
+		q[clampi(G.c3d.qualita, 0, 2)] if G.c3d and G.c3d.attiva else "-", termico()]
+	var peg := "Fotogrammi peggiori:\n"
+	for p in _peggiori: peg += "  %.0f ms · %s · %s\n" % [p[0], p[1], p[2]]
+	rapporto = testa + "vista %dx%d\n\n" % [vs.x, vs.y] + rapporto + "\n" + peg + limite() + "\n"
+	corto = testa + corto + peg + limite()
 	var f := FileAccess.open(FILE, FileAccess.WRITE)
 	if f: f.store_string(rapporto)
 	print(rapporto)

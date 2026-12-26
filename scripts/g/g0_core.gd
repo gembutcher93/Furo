@@ -279,6 +279,12 @@ var QMN := 0.0
 var QB := PackedByteArray()
 var ombre := true  # interruttore nelle Impostazioni (g5)
 var ombre_img: Image  # ombreggiatura a 20 m (data/ombre.rilievo), letta nel thread della mappa
+## 0.13.3, prova prestazioni: pezzi spenti (ombre, suolo, logica, hud, audio, pers…) e cosa è successo nel fotogramma (blocchi, personaggi,
+## piastrelle, interni); eventi_prima = il fotogramma precedente, quello che il dt di adesso misura
+var prove := {}
+var eventi: PackedStringArray = []
+var eventi_prima: PackedStringArray = []
+func ev(s: String) -> void: eventi.append(s)
 func carica_quote() -> void:
 	var d := FileAccess.get_file_as_bytes("res://data/quote.bin").decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	if d.size() < 20 or d.slice(0, 4).get_string_from_ascii() != "FQ01": push_error("quote.bin non valido"); return

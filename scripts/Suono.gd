@@ -85,6 +85,7 @@ func drone(on: bool) -> void:
 	else: drone_target = 0.0; drone_vel = drone_g / 1.5 if drone_g > 0 else 1.0
 
 func _process(_dt: float) -> void:
+	if G.prove.has("audio"): return
 	var t0 := Time.get_ticks_usec()
 	_genera()
 	G.pp["audio"] = G.pp.get("audio", 0) + Time.get_ticks_usec() - t0  # nel profilo di DebugShot

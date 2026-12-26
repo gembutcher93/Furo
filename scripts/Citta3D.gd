@@ -44,6 +44,39 @@ func _qualita() -> void:
 			if mi is MultiMeshInstance3D and mi.visibility_range_end > 0 and mi.multimesh.mesh != mesh_ogg.get("albero"): mi.visibility_range_end = Q.ogg
 			if mi is MultiMeshInstance3D and mi.multimesh.mesh == mesh_ogg.get("albero"):
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Q.ombre_alberi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+## 0.13.3: quello che la camera disegna davvero adesso: tipo -> [triangoli, mesh], ombre escluse (AABB contro il tronco di vista e distanza massima)
+func disegnati() -> Dictionary:
+	var t := {}; var piani := cam.get_frustum(); var cp := cam.global_position
+	for mi: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		if not mi.is_visible_in_tree() or mi == vignetta: continue
+		var m: Mesh = null; var n := 1
+		if mi is MultiMeshInstance3D and mi.multimesh:
+			m = mi.multimesh.mesh; n = mi.multimesh.visible_instance_count if mi.multimesh.visible_instance_count >= 0 else mi.multimesh.instance_count
+		elif mi is MeshInstance3D: m = mi.mesh
+		if m == null or n == 0: continue
+		var bb := mi.global_transform * mi.get_aabb()
+		if mi.visibility_range_end > 0.0 and bb.get_center().distance_to(cp) > mi.visibility_range_end: continue
+		var fuori := false
+		for p in piani:
+			if p.distance_to(bb.get_support(-p.normal)) > 0.0: fuori = true; break
+		if fuori: continue
+		var k := _tipo_mesh(mi, m)
+		if not t.has(k): t[k] = [0, 0]
+		t[k][0] += _tri(m) * n; t[k][1] += 1
+	return t
+func _tipo_mesh(mi: GeometryInstance3D, m: Mesh) -> String:
+	if mi.has_meta("albero"): return "alberi"
+	if mi is MultiMeshInstance3D: return "arredi"
+	for a in auto3d.values(): if is_same(a, mi): return "auto"
+	var g := mi.get_parent()
+	while g and g != self:
+		if g.has_meta("blocco"):
+			var ma := m.surface_get_material(0) if m.get_surface_count() else null
+			return {M.suolo: "suolo", M.facciata: "palazzi", M.tetto: "tetti", M.colore: "muri e piazze", M.lucido: "vetri"}.get(ma, "portici e pezzi")
+		if g.get_script() == P3D: return "personaggi"
+		if g == interno3d: return "interno"
+		g = g.get_parent()
+	return "altro"
 ## triangoli per tipo (pannello di debug, DebugShot): quelli della geometria in scena, senza contare le ombre
 func triangoli() -> Dictionary:
 	var t := {palazzi = 0, tetti = 0, suolo = 0, oggetti = 0, personaggi = 0, auto = 0}
@@ -404,7 +437,9 @@ func _lavora(dt: float) -> void:
 		_auto()
 		_velivoli()
 		_muovi_manichino(dt)
-	_personaggi(dt)
+	if G.prove.has("pers"):
+		for p in _tutti_pers(): p.visible = false
+	else: _personaggi(dt)
 	if not in_int: _portici()
 	var o = G.player.in_car if G.player.in_car else G.player
 	_ciuffi_agg(o.x, o.y)
@@ -709,7 +744,7 @@ func _raccogli() -> void:
 	var t0 := Time.get_ticks_usec()
 	var k: int = d.k
 	if compiti.has(k): WorkerThreadPool.wait_for_task_completion(compiti[k]); compiti.erase(k)
-	var n := Node3D.new(); n.name = "B%d" % k; add_child(n)
+	var n := Node3D.new(); n.name = "B%d" % k; n.set_meta("blocco", k); add_child(n)
 	_mesh(n, d.terra, M.suolo, false)
 	_mesh(n, d.muri, M.facciata)
 	_mesh(n, d.tetti, M.tetto)
@@ -744,6 +779,7 @@ func _raccogli() -> void:
 		_portico_mesh(n, p); tri.palazzi += nt.call(p.muri) + nt.call(p.piatti); tri.tetti += nt.call(p.tetti)
 	blocchi[k] = {n = n, t = Engine.get_process_frames(), tri = tri, edif = d.get("edif", []), tess = tess, q = qualita}
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	G.ev("blocco messo in scena %.0f ms" % ms)
 	if ms > 4.0: print("Città3D: blocco %d messo in scena in %.1f ms" % [k, ms])
 
 
@@ -781,18 +817,19 @@ var _carte_c := Vector2.INF     # dove stava il bersaglio all'ultimo aggiornamen
 var _carte_n := -1              # numero di blocchi all'ultimo aggiornamento
 ## le carte di foglie solo per gli alberi entro r1 (+3 m) dal bersaglio: una MultiMesh per forma, rifatta ogni 10 fotogrammi
 ## se il bersaglio si è spostato di 2 m o sono cambiati i blocchi
+func alberi_visibili() -> void:
+	for b in blocchi.values():
+		for mi in (b.n as Node).get_children():
+			if mi is MultiMeshInstance3D and mi.has_meta("albero"):
+				var cesp: bool = mi.material_override == M.cesp or mi.material_override == PIENI[M.cesp]
+				mi.visible = alb_prova == "" or (alb_prova == "lontani" and not cesp) or (alb_prova == "cespugli" and cesp)
 func _alberi_vicini() -> void:
 	if _carte.is_empty():
 		for f in 3:
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh_alb[f][0]
 			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = M.albero; mi.set_meta("albero", true)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); _carte.append(mi)
-	for b in blocchi.values():
-		if alb_prova != "":
-			for mi in (b.n as Node).get_children():
-				if mi is MultiMeshInstance3D and mi.has_meta("albero"):
-					var cesp: bool = mi.material_override == M.cesp or mi.material_override == PIENI[M.cesp]
-					mi.visible = (alb_prova == "lontani" and not cesp) or (alb_prova == "cespugli" and cesp)
+	if alb_prova != "": alberi_visibili()
 	for mi in _carte: mi.visible = (alb_prova == "" or alb_prova == "vicini") and not in_int
 	var c := Vector2(G.cam_x, G.cam_y)
 	if c.distance_to(_carte_c) < 20.0 and blocchi.size() == _carte_n: return
@@ -1978,6 +2015,7 @@ func _puo_nascere() -> bool:
 	if f != _nascite_f: _nascite_f = f; _nascite_t = Time.get_ticks_usec(); return true
 	return Time.get_ticks_usec() - _nascite_t < 6000
 func _nuovo() -> Node3D:
+	G.ev("personaggio nuovo")
 	var p: Node3D = _pool.pop_back() if _pool.size() else P3D.new()
 	if not p.get_parent(): add_child(p)
 	p.visible = true; p.scale = Vector3.ONE * PERS_SCALA; p.scala = PERS_SCALA; p.contorno(contorno_on())
@@ -2193,7 +2231,9 @@ func _stanza() -> void:
 		in_int = true; _nascosti_int.clear(); M.suolo.set_shader_parameter("grana", 0.0)
 		for c in get_children():
 			if c is Node3D and c != cam and c != sole and not (c is P3D) and (c as Node3D).visible: c.visible = false; _nascosti_int.append(c)
+	var t0 := Time.get_ticks_usec()
 	interno3d = _interno(I); add_child(interno3d)
+	G.ev("interno creato %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 	_luce_int(I)
 func _esci_stanza() -> void:
 	in_int = false; M.suolo.set_shader_parameter("grana", 1.0)

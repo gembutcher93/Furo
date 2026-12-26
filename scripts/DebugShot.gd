@@ -38,6 +38,7 @@ var _t_tocco := 0
 var _ft := 0
 var _gioca_da := -1
 var _peggiore := 0.0
+var _in_prova := false
 func _process(dt: float) -> void:
 	if _args.has("citta3d") and not _toccato and G.boot_open: G.citta3d = int(_args.citta3d)  # 0.13.2: già durante il caricamento
 	# --tocca: tocca "Tocca per iniziare" appena compare (0.13.2: compare solo a caricamento finito)
@@ -58,6 +59,7 @@ func _process(dt: float) -> void:
 			if _ft == _gioca_da + 180 and G.c3d and G.citta3d > 0:  # 0.13.3: il terreno del blocco del giocatore alla sua quota
 				var sc: float = G.c3d.scarto_suolo()
 				print("SUOLO: scarto %.2f m (%s) · %s · MSAA %d" % [sc, "OK" if sc < 2.0 else "SBAGLIATO", "Continua" if G.load_save() and not _args.has("nuova") else "Nuova partita", get_viewport().msaa_3d])
+	if _in_prova and str(_args.prova) in ["breve", "casi"] and not get_tree().root.get_node("Main/HUD/Hud").prova_prestazioni().attiva: _in_prova = false; get_tree().quit(); return
 	if not G.loaded or G.tele == null or G.dyn.is_empty(): return
 	if not G._map_pronta and not _args.has("boot"): return  # come sul telefono: la mappa piccola si dipinge dietro intro e menu
 	_frame += 1
@@ -205,7 +207,7 @@ func _prepara() -> void:
 	if _args.has("citta3d"): G.citta3d = int(_args.citta3d)  # 1 giorno, 2 tramonto (non si salva)
 	if _args.has("qualita"): G.LS["furo_qualita3d"] = int(_args.qualita)  # 0 bassa, 1 media, 2 alta (G0.11)
 	if _args.has("prova"):  # G0.12: Prova prestazioni (con --wait=4000 o più: dura 60 s) e pannello di debug acceso
-		var hud = get_tree().root.get_node("Main/HUD/Hud"); hud.dbg_on = true; hud.prova_prestazioni().avvia()
+		var hud = get_tree().root.get_node("Main/HUD/Hud"); var bre: bool = str(_args.prova) in ["breve", "casi"]; hud.dbg_on = not bre; hud.prova_prestazioni().solo_casi = str(_args.prova) == "casi"; hud.prova_prestazioni().avvia(str(_args.prova) == "breve"); _in_prova = true
 	if _args.has("elenco-ul"): _elenco_ul()
 	if _args.has("vicoli"): _vicoli()
 	if _args.has("porte") or _args.has("porta"): _porte()

@@ -40,13 +40,14 @@ func _process(delta: float) -> void:
 		if WorkerThreadPool.is_task_completed(_carico): _finisci_carico()
 		return
 	var dt := minf(0.05, delta)
+	G.eventi_prima = G.eventi; G.eventi = PackedStringArray()
 	var t0 := Time.get_ticks_usec()
-	if G.puo_aggiornare(): G.update(dt)
+	if G.puo_aggiornare() and not G.prove.has("logica"): G.update(dt)
 	var t1 := Time.get_ticks_usec()
 	var coperto: bool = G.intro_on() or (G.menu_aperto and not G.started)  # intro e menu coprono tutto lo schermo
 	mondo.visible = not coperto
-	if not coperto: G.render()
-	elif G.loaded: G.partenza_2d = G.prepara_partenza()
+	if not coperto and not G.prove.has("suolo"): G.render()
+	elif coperto and G.loaded: G.partenza_2d = G.prepara_partenza()
 	var t2 := Time.get_ticks_usec()
 	G.prof[0] += t1 - t0; G.prof[1] += t2 - t1; G.prof[2] += 1
 	G.ultimo_us = Vector2i(t1 - t0, t2 - t1)

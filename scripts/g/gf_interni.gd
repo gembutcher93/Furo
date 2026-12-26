@@ -753,7 +753,8 @@ func gen_check(I: Dictionary) -> Array:
 		if not n.get("route") and not reach_near(Rh, n.x, n.y, 42): P.append("personale irraggiungibile"); break
 	for s in I.svc:
 		if not reach_near(Rh, s.x, s.y, 8): P.append("servizio irraggiungibile"); break
-	var bc := it.filter(func(o) -> bool: return GEN_BANCO.has(o.k))
+	var bc: Array = []  # 0.13.3: ciclo, non filter: la lambda nel thread dava ogni tanto "Bad address index"
+	for o in it: if GEN_BANCO.has(o.k): bc.append(o)
 	if bc.size() and I.kind != "funebre":
 		for s in I.svc:
 			var d := 1e9
