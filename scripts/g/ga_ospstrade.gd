@@ -77,7 +77,12 @@ func dopo_core() -> void:
 	for s in P("osp.posti_auto"): SLOTS.append({x = s[0] * PXM, y = s[1] * PXM, a = float(s[2])})
 	var k := 0
 	for i in [1, 2, 4, 5, 7, 9]:
-		var s: Dictionary = SLOTS[i]; var c := make_car(s.x, s.y, s.a + (PI if k % 2 else 0.0), "", pick(CARCOLS)); c.model = pick(["panda", "berlina", "berlina", "pickup"]); c.keep = true; cars.append(c); k += 1
+		var s: Dictionary = SLOTS[i]; var q := Vector2(s.x, s.y); var m := q; var dm := INF
+		for j in range(1, MUR_PTS.size()):  # 0.13.5: in 3D il muraglione è alto davvero, il muso non deve spuntare dalla faccia
+			var v := Geometry2D.get_closest_point_to_segment(q, Vector2(MUR_PTS[j - 1][0], MUR_PTS[j - 1][1]) * PXM, Vector2(MUR_PTS[j][0], MUR_PTS[j][1]) * PXM)
+			if v.distance_to(q) < dm: dm = v.distance_to(q); m = v
+		if citta3d > 0: q += (q - m).normalized() * maxf(0.0, 30.0 - dm)
+		var c := make_car(q.x, q.y, s.a + (PI if k % 2 else 0.0), "", pick(CARCOLS)); c.model = pick(["panda", "berlina", "berlina", "pickup"]); c.keep = true; cars.append(c); k += 1
 	# piazzetta di Santi Cosma e Damiano e secondo ingresso dell'ospedale
 	var pd: Array = P("osp.porta_piazzetta"); OSP_DOOR2 = wall_door(pd[0], pd[1], 0, 1)
 	POIS.append({i = 9003 + POIS.size(), c = 4, n = "Ospedale · ingresso della piazzetta", t = "hospital", custom = "ospedale2", x = OSP_DOOR2.x, y = OSP_DOOR2.y - 30, door = OSP_DOOR2, int = H0})

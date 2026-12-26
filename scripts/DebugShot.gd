@@ -86,7 +86,7 @@ func _process(dt: float) -> void:
 	if _args.has("prova-finestra"): _prova_finestra()
 	if _args.has("senza-hud"): get_tree().root.get_node("Main/HUD").visible = false
 	# --seq=N: un fotogramma ogni N salvato accanto a --shot (nome_000.png…): per vedere il parallasse della città 3D
-	if _args.has("esporta-terreno") and _frame == 30: G.esporta_terreno(_args["esporta-terreno"]); get_tree().quit(); return  # 0.13.5: per tools/terrazze.py
+	if _args.has("esporta-terreno") and _frame >= 30 and G.c3d and G.c3d.porte_fatte: G.esporta_terreno(_args["esporta-terreno"]); get_tree().quit(); return  # 0.13.5: per tools/terrazze.py
 	if _args.has("autoprova"):  # 0.13.4: la Prova automatica intera, poi chiude (0 = tutto a posto); --autoprova=3min: come sul telefono
 		var pa = get_tree().root.get_node("Main/HUD/Hud").prova_automatica()
 		var ap := str(_args.autoprova).split(":")

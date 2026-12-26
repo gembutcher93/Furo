@@ -469,7 +469,7 @@ def errore(p):                                  # scarto massimo dalla bilineare
     a, b2, c, d = A[np.ix_(i, i)], A[np.ix_(i, i + 1)], A[np.ix_(i + 1, i)], A[np.ix_(i + 1, i + 1)]
     return abs((a * (1 - F) + b2 * F) * (1 - G_) + (c * (1 - F) + d * F) * G_ - T[:-1, :-1]).reshape(NQ, 4, NQ, 4).max(axis=(1, 3))
 strd = (tipo[:-1, :-1] < 4).reshape(NQ, 4, NQ, 4).any(axis=(1, 3)); tol = np.where(strd, .10, .35)
-cas_q = casa[:-1, :-1].reshape(NQ, 4, NQ, 4).all(axis=(1, 3))
+cas_q = (casa[:-1, :-1] & casa[1:, :-1] & casa[:-1, 1:] & casa[1:, 1:]).reshape(NQ, 4, NQ, 4).all(axis=(1, 3))
 liv[(errore(4) > tol)] = 1; liv[(errore(2) > tol) & ~cas_q] = 2; liv[cas_q] = 0
 for j, i in celle: liv[min(NQ - 1, max(0, j // 4)), min(NQ - 1, max(0, i // 4))] = 2
 log('quadrati fitti', [round(float((liv == k).mean()) * 100, 1) for k in range(3)], '%')

@@ -194,7 +194,7 @@ func _quote() -> void:
 			for j in 60:  # la gente: _pp usa la quota vera, il terreno è a triangoli da 5 m
 				var bx: int = k % 100000; var by: int = k / 100000; var w: Vector2 = Vector2(bx + randf(), by + randf()) * C.BLK
 				var h := _altezza(terra, C._p3(w.x, w.y)); n += 1
-				if not is_nan(h) and absf(C._alt(w.x, w.y) - h) > TOLL and G.on_road_at(w.x, w.y): _problema("Quota, chi cammina", w.x, w.y, "%.0f cm dal terreno" % ((C._alt(w.x, w.y) - h) * 100))
+				if not is_nan(h) and absf(C._alt(w.x, w.y) - h) > TOLL and G.on_road_at(w.x, w.y) and not G.solid_at(w.x, w.y): _problema("Quota, chi cammina", w.x, w.y, "%.0f cm dal terreno" % ((C._alt(w.x, w.y) - h) * 100))
 			await get_tree().process_frame
 	_fatto.append("Quote: %d punti in %d blocchi, da %d posti" % [n, visti.size(), posti])
 ## triangoli del terreno del blocco per cella da 5 m (0.13.5: la mesh è più fitta vicino ai muri)

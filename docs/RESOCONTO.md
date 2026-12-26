@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (26 dicembre 2026, 0.13.4)
+# FURO – resoconto per stare al passo (27 dicembre 2026, 0.13.5)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -167,14 +167,36 @@ Dal telefono con la 0.13.3.1: il blocco a 30 fps è sparito (48–59 fps in alta
 - **Scatti**: personaggi e combinazioni di vestiti preparati durante il caricamento; ogni scatto nel rapporto ha la causa segnata e i millisecondi di ogni parte; dissolvenza da nero dopo caricamento, viaggi e risvegli. **Se sul telefono gli scatti sono calati lo dice solo il rapporto di Gem.**
 - **Prova automatica** (pannello di debug): sbarre, 60 salti, quote, 135 punti e fermate, 211 porte.
 
+## 0.13.5 (Ozieri a terrazze)
+
+- **Quote delle strade**: ogni strada ha la sua quota, calcolata una volta sul PC (`tools/terrazze.py`) e salvata in `data/terrazze.bin`. Pendenze di 52 km di strade: metà sotto il 7,7% come prima; il 10% più ripido parte dal 16% (era 20%); massima 18,8% (era 52%).
+- **Muraglioni**: circa 1.400 tratti, 19 km, in quattro aspetti (pietra ambra, pietra grigia, cemento, intonaco vecchio), con ringhiera dove serve. Dall'alto si scavalca e si salta giù, con i danni della caduta. Solo con la città 3D: il 2D non ha muri nuovi.
+- **I tre posti** (foto in `docs/prova135/`, sopra prima e sotto dopo): Curva del Gobbo, muraglione dell'ospedale, piazza San Francesco con via Trento in ciottoli.
+- **Suolo**: per ogni piastrella si copia solo quella, non più tutto l'anello; dentro gli interni si preparano le piastrelle dell'uscita. Sul PC una piastrella costa in media 0,05 ms di CPU (massimo 0,4). **Sul telefono non è misurato.**
+- **Prova automatica**: fasi nuove Muri e Strade; le porte si dividono in due prove sul telefono.
+
+Muri più alti, da guardare con Gem (metri, coordinate, via più vicina):
+
+| Alto | Dove | Via |
+|---|---|---|
+| 8,0 | 30201, 25064 | via Vittorio Veneto (sotto la Curva del Gobbo) |
+| 7,5 | 30560, 24558 | a 67 m da via Leonardo da Vinci |
+| 7,1 | 30983, 25372 | via Ugo La Malfa |
+| 7,1 | 30040, 25423 | via Fratelli Kennedy |
+| 6,8 | 30029, 24896 | via Pietro Nenni |
+| 6,7 | 30669, 25440 | via Matteo Madau |
+| 6,7 | 31000, 25551 | via San Leonardo |
+
+Punti dubbi: un albero sollevato di 21 cm (30053, 25529); la scala del Gobbo è messa a occhio dalle foto e si vede anche sulla mappa 2D.
+
 ## Dove siamo adesso
 
-- **Versione 0.13.4** (code 18) su `main`, spinta su GitHub. APK release in `build/furo-0.13.4.apk` (solo Mobile, 84 MB).
+- **Versione 0.13.5** (code 19) su `main`. APK release in `build/furo-0.13.5.apk` (solo Mobile, 87 MB).
 - **Prove automatiche OK**: guida contro il web nei due orientamenti, avvio con Continua e Nuova partita, camera dopo porte e viaggi, pulsanti che non si sovrappongono, 10 minuti di gioco senza cali.
-- **Da provare sul telefono**: salto e scavalcamenti, Prova automatica, Prova prestazioni (rapporto nuovo), caricamento.
+- **Da provare sul telefono**: i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
 - **Problema noto**: una volta, su molte prove, un Godot chiuso da DebugShot a metà caricamento è rimasto fermo (CPU a zero). Non si è più ripetuto in 9 prove fatte apposta: causa non trovata.
 - **Problema noto**: all'uscita dopo certe prove compare un errore "Attempted to free invalid ID". C'era già nella G0.12 e non dà fastidio in gioco.
 
-## Prossimo: 0.13.5 (terrazze e muraglioni), 0.13.6 (editor delle terrazze), poi G0.14
+## Prossimo: 0.13.6 (editor delle terrazze), poi G0.14
 
 Cellulare con l'app Missioni, risse e carabinieri (in ogni posto affollato, locali veri e inventati, in strada e agli eventi; i testi non danno la colpa al locale), missioni 1.2–1.5. Dopo: la web app. Vedi `docs/TODO.md`.
