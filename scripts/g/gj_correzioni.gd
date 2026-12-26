@@ -28,7 +28,7 @@ func _corr_muro(c: Dictionary):
 	for i in range(1, Pt.size()):
 		var a: Array = Pt[i - 1]; var b: Array = Pt[i]
 		if ferma == "auto": car_blk(a, b, 12)
-		elif ferma == "pedoni": CORR_FOOT.append([_cM(a[0]), _cM(a[1]), _cM(b[0]), _cM(b[1])])
+		elif ferma == "pedoni": CORR_FOOT.append([_cM(a[0]), _cM(a[1]), _cM(b[0]), _cM(b[1]), 4.5])
 		else:
 			var L := Vector2(b[0] - a[0], b[1] - a[1]).length()
 			add_solid(box_poly(_cM((a[0] + b[0]) / 2), _cM((a[1] + b[1]) / 2), atan2(b[1] - a[1], b[0] - a[0]), _cM(L / 2 + .15), _cM(.22)))
@@ -52,7 +52,7 @@ func _corr_livello(c: Dictionary):
 			cuts.sort(); cuts.append(L + 99)
 			for k: float in cuts:
 				var t1 := minf(L, k - 1.6)
-				if t1 - t0 > .3: CORR_FOOT.append([_cM(a[0] + (b[0] - a[0]) * t0 / L), _cM(a[1] + (b[1] - a[1]) * t0 / L), _cM(a[0] + (b[0] - a[0]) * t1 / L), _cM(a[1] + (b[1] - a[1]) * t1 / L)])
+				if t1 - t0 > .3: CORR_FOOT.append([_cM(a[0] + (b[0] - a[0]) * t0 / L), _cM(a[1] + (b[1] - a[1]) * t0 / L), _cM(a[0] + (b[0] - a[0]) * t1 / L), _cM(a[1] + (b[1] - a[1]) * t1 / L), 4.5])
 				t0 = k + 1.6
 	CORR_LV.append(c); return null
 ## un'attività dei dati dal riferimento: stesso nome, entro 15 m dal punto
@@ -94,9 +94,12 @@ func _corr_oggetto(c: Dictionary):
 	CORR_OBJ.append(c); return null
 
 ## a piedi: muretti e ringhiere delle correzioni (anche i bordi dei livelli)
+func _cel_bit(x: float, y: float) -> int:
+	var v := super(x, y)
+	return v & ~2 if v & 2 and _seg_zona("F", CORR_FOOT, x, y) else v
 func solid_at(x: float, y: float, car := false) -> bool:
 	if not car:
-		for w in CORR_FOOT:
+		for w in _zona("F", CORR_FOOT, x, y):
 			if absf(x - (w[0] + w[2]) / 2) < absf(w[2] - w[0]) / 2 + 30 and absf(y - (w[1] + w[3]) / 2) < absf(w[3] - w[1]) / 2 + 30 and seg_d2(x, y, w[0], w[1], w[2], w[3]) < 20: SOLID_HARD = true; return true
 	return super(x, y, car)
 

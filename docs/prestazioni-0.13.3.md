@@ -57,3 +57,23 @@ Quello che si muove sta in un velo da 1024 px disegnato solo se c'è qualcosa.
 - Suolo sulla GPU: da circa un terzo del totale a quasi zero (0,0 ms misurati a regime; prima 0,2–0,7 a 1556 MHz e 0,4–1,1 a 980 MHz).
 - Tolto perché col 3D non serviva: chiome 2D degli alberi dipinte e mai viste, prove "sopra o sotto i tetti" dei pedoni, porte 2D a terra, cerchi di tutte le missioni anche a chilometri (anche in 2D), pista di Chilivani, pullman, muraglioni, ponti e insegne ridisegnati a ogni fotogramma.
 - Le fontane di piazza Garibaldi e Cantareddu sono in 3D con l'acqua mossa dallo shader (prima 2,3 ms di GDScript nella vista Media e Inclinata), circa 900 triangoli in tutto.
+
+## Parte 4: la logica (release)
+
+| Tappa | logica ms prima → dopo | auto | pedoni | urti |
+|---|---|---|---|---|
+| Piazza, Dall'alto | 4,47 → 1,6–1,7 | 1,80 → 0,4–0,5 | 0,99 → 0,30 | 0,90 → 0,20 |
+| Piazza, Media | 6,59 → 1,9–2,2 | 3,33 → 0,4–0,9 | 1,56 → 0,60 | 0,93 → 0,24 |
+| Piazza, Inclinata | 7,02 → 1,9–2,3 | 3,64 → 0,4–0,9 | 1,74 → 0,65 | 0,92 → 0,24 |
+| Auto, Dall'alto | 8,41 → 2,5–3,1 | 3,74 → 0,4–1,0 | 1,88 → 0,61 | 0,90 → 0,26 |
+| Auto, Inclinata | 9,42 → 3,0–3,6 | 4,63 → 0,5–1,5 | 2,20 → 0,76 | 0,95 → 0,28 |
+
+Due numeri = due misure: il traffico è a caso e un'auto ferma contro un muro costa più delle altre.
+
+- **Griglia delle collisioni** (`G.cel`, celle da 1 m, riempita quando serve): dice subito "qui non c'è niente". `--bench` la confronta con la prova vera su 90.000 punti (piazza, Cantaro, Cantareddu, ospedale, stazione): 0 errori.
+- `drive_core` guarda i pezzi di strada vicini invece di tutte le strade della cella: 32 → 12 µs, 0 differenze su 120.000 prove col vecchio.
+- `terr_d` (pendenza ritoccata) costruiva quattro stringhe a ogni chiamata: chiavi intere, 20 → 8 µs ogni due chiamate.
+- Turni: fuori vista 10 passi al secondo; col 3D, in vista ma oltre 25 m, 30 al secondo con la posizione delle auto anticipata; vicino al giocatore, la sua auto e chi insegue sempre. Col 2D puro chi è in vista fa ogni passo come prima.
+- Auto parcheggiate: niente fisica finché sono ferme; tra loro si provano ogni 30 passi. Pulsante azione cercato 12 volte al secondo finché non c'è niente da fare.
+
+**Sopra 1,5 ms resta** (Inclinata e in auto): fisica delle auto vicine ai muri (`car_hits` → `car_blocked` → `solid_at`, `veg_c`, `forest_at`: fino a 24 prove da 20 µs per auto), pedoni lungo le case, auto del giocatore. In C++ (GDExtension) queste funzioni andrebbero circa 20–50 volte più veloci (stima, non misurata): si risparmierebbero 1–2 ms su PC nei casi peggiori. Non fatto: serve l'ok di Gem.

@@ -74,6 +74,8 @@ func dopo_core() -> void:
 func blocco_at(x: float, y: float):
 	if BLOCCHI.is_empty() or not BLOCCHI_BB.has_point(Vector2(x, y)): return null
 	return BLOCCHI.get(str(floori(x / TERR_CELL)) + "," + str(floori(y / TERR_CELL)))
+func _cel_bit(x: float, y: float) -> int:
+	return 0 if not BLOCCHI.is_empty() and BLOCCHI_BB.grow(CEL_R).has_point(Vector2(x, y)) else super(x, y)
 func solid_at(x: float, y: float, car := false) -> bool:
 	var v = blocco_at(x, y)
 	if v != null:

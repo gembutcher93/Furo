@@ -862,6 +862,7 @@ func demo_tick(dt: float) -> void:
 		if SCAN.t > .8: var i: int = SCAN.i; SCAN = null; code_found(i)
 	sq_update(dt); osp_tick(dt); NIGHT.v += (NIGHT.on - NIGHT.v) * minf(1, dt * 1.5)
 	if dlg_open or SCAN or (INT and INT != GARAGE and not INT.get("act")): set_act(""); return
+	if not INT and ACT == null and _passo % 5: return  # 0.13.3: finché non c'è niente da fare si cerca 12 volte al secondo
 	var foot: bool = not player.in_car; var best := -1; var bd := 1e9
 	for i in 19:
 		var c: Dictionary = CODES[i]

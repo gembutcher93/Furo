@@ -70,6 +70,9 @@ func dopo_core() -> void:
 	var o := ctW(6, 0); CT_OUT = {x = o[0] * PXM, y = o[1] * PXM, a = atan2(-CT_U[1], -CT_U[0])}; CT_KOUT = {x = (CT_KDOOR[0] - 1.4) * PXM, y = CT_KDOOR[1] * PXM, a = PI}
 
 ## chi va a piedi: muretti e ringhiere
+func _cel_bit(x: float, y: float) -> int:
+	var v := super(x, y)
+	return v & 1 if not CT.is_empty() and x > CT.bb[0] - CEL_R and x < CT.bb[2] + CEL_R and y > CT.bb[1] - CEL_R and y < CT.bb[3] + CEL_R else v
 func solid_at(x: float, y: float, car := false) -> bool:
 	if not car and ct_in(x, y):
 		for w in CT_PARA_PX:

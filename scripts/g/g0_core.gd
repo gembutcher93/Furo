@@ -137,6 +137,7 @@ class E:
 	var run := 0.0
 	var lean := 0.0
 	var fiato := 0.0
+	var res := 0.0  # secondi dall'ultimo passo (0.13.3: chi è lontano si muove a passi alterni, il 3D anticipa la posizione)
 	var tk := -1  # tratto della meta (ped_target)
 	var tg := Vector2.ZERO
 	var top := false  # pedone disegnato sopra i tetti
@@ -246,11 +247,11 @@ var HGV: PackedByteArray
 var HCELL := 0.0
 func h_valid(i: int) -> int: return (HGV[i >> 3] >> (7 - (i & 7))) & 1
 ## 0.31: il terreno ritoccato con l'editor (correzioni 'terreno' e 'livello') si somma all'altimetria
-func h_at(x: float, y: float) -> float: return h_at0(x, y) + (terr_d(x, y) if TERR_ON else 0.0)
+func h_at(x: float, y: float) -> float: return h_at0(x, y) + (terr_d(x, y) if TERR_ON and TERR_BB.has_point(Vector2(x, y)) else 0.0)
 func terr_d(x: float, y: float) -> float:
 	var c := TERR_CELL; var gx := x / c - .5; var gy := y / c - .5; var i := floori(gx); var j := floori(gy); var fx := gx - i; var fy := gy - j
-	var g := func(a: int, b: int) -> float: return TERR.get(str(a) + "," + str(b), 0.0)
-	var d: float = (g.call(i, j) * (1 - fx) + g.call(i + 1, j) * fx) * (1 - fy) + (g.call(i, j + 1) * (1 - fx) + g.call(i + 1, j + 1) * fx) * fy
+	var c0 := j * 65536 + i
+	var d: float = (TERR_I.get(c0, 0.0) * (1 - fx) + TERR_I.get(c0 + 1, 0.0) * fx) * (1 - fy) + (TERR_I.get(c0 + 65536, 0.0) * (1 - fx) + TERR_I.get(c0 + 65537, 0.0) * fx) * fy
 	for q in TERR_Q:
 		var b: PackedFloat32Array = q.bb; var m := 30.0 if q.sc else 0.0
 		if x < b[0] - m or x > b[2] + m or y < b[1] - m or y > b[3] + m: continue
@@ -263,11 +264,12 @@ func terr_d(x: float, y: float) -> float:
 			e = sqrt(e)
 			if e < 30: d += q.h * (1 - e / 30)
 	return d
+var _hgw := 0; var _hgh := 0; var _hgmn := 0.0; var _hgst := 0.0  # HG.w, h, mn, st
 func h_at0(x: float, y: float) -> float:
-	var w: int = HG.w; var hh: int = HG.h
+	var w := _hgw; var hh := _hgh
 	var gx := clamp_(x / HCELL, 0, w - 1.001); var gy := clamp_(y / HCELL, 0, hh - 1.001)
 	var ix := int(gx); var iy := int(gy); var fx := gx - ix; var fy := gy - iy; var i := iy * w + ix
-	return HG.mn + HG.st * ((HGB[i] * (1 - fx) + HGB[i + 1] * fx) * (1 - fy) + (HGB[i + w] * (1 - fx) + HGB[i + w + 1] * fx) * fy)
+	return _hgmn + _hgst * ((HGB[i] * (1 - fx) + HGB[i + 1] * fx) * (1 - fy) + (HGB[i + w] * (1 - fx) + HGB[i + w + 1] * fx) * fy)
 
 ## Quote vere (G0.7): TINITALY 1.1 dell'INGV, griglia da tools/quote.py (data/quote.bin, passo 40 m, decimetri sopra QMN).
 ## HG/h_at restano quelli della web app (guida e pedoni in salita identici a Resolza); quota() e pendenza() sono pronte
@@ -319,6 +321,7 @@ func cell(i: int) -> Array: return grid.get(i, EMPTY)
 ## pezzo di polilinea (al massimo 16 punti) con il suo riquadro: serve solo a trovare in fretta i segmenti vicini
 class Pz:
 	var f: F
+	var i0 := 0  # primo punto del pezzo nella polilinea intera
 	var lim := 0.0
 	var p := PackedFloat32Array()
 	var bb := PackedFloat32Array()
@@ -331,7 +334,7 @@ static func pezzi(f: F, pad: float) -> Array:
 	var i := 0
 	while i < n - 1:
 		var j := mini(i + 16, n - 1)
-		var z := Pz.new(); z.f = f; z.p = p.slice(2 * i, 2 * j + 2)
+		var z := Pz.new(); z.f = f; z.i0 = i; z.p = p.slice(2 * i, 2 * j + 2)
 		var b := bb_of(z.p); b[0] -= pad; b[1] -= pad; b[2] += pad; b[3] += pad; z.bb = b
 		out.append(z)
 		i = j
@@ -590,16 +593,17 @@ var RAISED: Array = []
 ## per 1,7 m a destra e a sinistra (2,8 m intorno ai vertici e agli incroci), gli edifici non fermano le auto (muri, ringhiere e portici sì)
 const DRIVE_CORE := 17.0
 func drive_core(x: float, y: float, pr := -1) -> bool:
-	for f: F in cell(gi(floori(x / CS), floori(y / CS))):
-		if f.L != 2 or f.pr < 4 or (pr >= 0 and f.pr != pr): continue
+	for z: Pz in drive_grid.get(floori(y / BCS) * BGW + floori(x / BCS), EMPTY):
+		var f := z.f; var b := z.bb
+		if x < b[0] or x > b[2] or y < b[1] or y > b[3] or f.pr < 4 or (pr >= 0 and f.pr != pr): continue
 		var r := f.w / 2 if pr >= 0 else minf(f.w / 2, DRIVE_CORE)
-		if _seg_vicino(f.p, x, y, r * r): return true
+		if _seg_vicino(z.p, x, y, r * r): return true
 		if pr < 0:
 			if f.vr == null: f.vr = vertex_r(f.p)
-			var vr: PackedFloat32Array = f.vr; var p := f.p
+			var vr: PackedFloat32Array = f.vr; var p := z.p; var i0 := z.i0
 			for i in range(0, p.size(), 2):
 				var dx := x - p[i]; var dy := y - p[i + 1]
-				if dx * dx + dy * dy < vr[i >> 1]: return true
+				if dx * dx + dy * dy < vr[i0 + (i >> 1)]: return true
 	return false
 ## raggio libero (al quadrato) su ogni vertice: 2,8 m, 3,6 m dove la strada gira più di 60 gradi
 static func vertex_r(p: PackedFloat32Array) -> PackedFloat32Array:
@@ -674,7 +678,8 @@ func car_blocked(x: float, y: float) -> bool:
 func free_circle(x: float, y: float, r: float) -> bool:
 	if INT: return int_free(x, y, r)
 	if cur_o and cur_o.br and br_blk(cur_o, x, y, r): return false
-	return not solid_at(x - r, y - r) and not solid_at(x + r, y - r) and not solid_at(x - r, y + r) and not solid_at(x + r, y + r) and not solid_at(x, y) and not water_at(x, y)
+	return not _sol(x - r, y - r) and not _sol(x + r, y - r) and not _sol(x - r, y + r) and not _sol(x + r, y + r) and not _sol(x, y) and not water_at(x, y)
+func _sol(x: float, y: float) -> bool: return not cel(x, y) & 2 and solid_at(x, y)
 
 # ------------------------------------------------------------------ vegetazione
 var VG: Dictionary
@@ -984,11 +989,70 @@ func make_car(x: float, y: float, a: float, ai: String, color := "") -> E:
 	c.max = 390.0 if ai == "police" else (260.0 if ai == "traffic" else 370.0)
 	c.e = 0; c.dir = 1; c.k = 1
 	return c
-const CARPTS := [[21, 9], [21, -9], [-21, 9], [-21, -9], [21, 0], [-21, 0], [0, 10], [0, -10]]
+const CARPTS: Array[Vector2] = [Vector2(21, 9), Vector2(21, -9), Vector2(-21, 9), Vector2(-21, -9), Vector2(21, 0), Vector2(-21, 0), Vector2(0, 10), Vector2(0, -10)]
 func car_hits(x: float, y: float, a: float) -> bool:
-	var ca := cos(a); var sa := sin(a)
+	var ca := cos(a); var sa := sin(a); var fuori: bool = INT == null and (cur_o == null or cur_o.br == null)
 	for p in CARPTS:
-		if car_blocked(x + p[0] * ca - p[1] * sa, y + p[0] * sa + p[1] * ca): return true
+		var px := x + p.x * ca - p.y * sa; var py := y + p.x * sa + p.y * ca
+		if fuori and cel(px, py) & 1: continue
+		if car_blocked(px, py): return true
+	return false
+
+## 0.13.3: griglia delle collisioni a celle di 1 m, riempita quando serve e valida per tutta la partita (i dati sono fermi).
+## Bit 1 = tutta la cella è carreggiata senza ostacoli (l'auto passa), bit 2 = nessun ostacolo per chi va a piedi. 0 = non si sa: si fa
+## la prova vera. Le celle dicono solo "libero" quando è certo, quindi il risultato è lo stesso (DebugShot --bench lo controlla).
+const CEL := 10.0
+const CEL_R := 7.1  # raggio del cerchio che contiene la cella
+var _celle := {}
+var _zone := {}  # ostacoli sparsi (segmenti {x1, y1, x2, y2, r}) vicini a ogni riquadro da 50 m
+func cel(x: float, y: float) -> int:
+	var k := floori(y / CEL) * 131072 + floori(x / CEL)
+	var v: int = _celle.get(k, -1)
+	if v < 0: v = _cel_bit((floorf(x / CEL) + .5) * CEL, (floorf(y / CEL) + .5) * CEL); _celle[k] = v
+	return v
+## i moduli che estendono solid_at o car_blocked tolgono qui i loro bit
+func _cel_bit(x: float, y: float) -> int:
+	if not (x > 40 and y > 40 and x < WX - 40 and y < WY - 40): return 0
+	for P: Portico in PORTICI:
+		if absf(x - P.cx) <= P.r + CEL_R and absf(y - P.cy) <= P.r + CEL_R: return 0
+	var casa := false
+	for f: F in bcell(x, y):
+		var b := f.bb
+		if x < b[0] - CEL_R or x > b[2] + CEL_R or y < b[1] - CEL_R or y > b[3] + CEL_R: continue
+		if poli_vicino(f.p, x, y, CEL_R):
+			if f.hard: return 0
+			casa = true
+	if casa:  # dentro una casa ma tutta nel corridoio della strada (drive_core): l'auto passa
+		for z: Pz in drive_grid.get(floori(y / BCS) * BGW + floori(x / BCS), EMPTY):
+			var f := z.f
+			if f.pr >= 4 and _seg_vicino(z.p, x, y, maxf(0, minf(f.w / 2, DRIVE_CORE) - CEL_R) ** 2): return 1
+		return 0
+	for z: Pz in drive_grid.get(floori(y / BCS) * BGW + floori(x / BCS), EMPTY):
+		var b := z.bb
+		if x < b[0] or x > b[2] or y < b[1] or y > b[3]: continue
+		if _seg_vicino(z.p, x, y, (sqrt(z.lim) - CEL_R) ** 2): return 3
+	return 2
+## un segmento della lista passa a meno di r (più il suo r) dal punto; nome = chiave della lista
+func _seg_zona(nome: String, lista: Array, x: float, y: float) -> bool:
+	for s in _zona(nome, lista, x, y):
+		if seg_d2(x, y, s[0], s[1], s[2], s[3]) < (s[4] + CEL_R) ** 2: return true
+	return false
+func _zona(nome: String, lista: Array, x: float, y: float) -> Array:
+	var k := nome + str(floori(y / BCS) * BGW + floori(x / BCS)); var l = _zone.get(k)
+	if l == null:
+		var c := Vector2(floorf(x / BCS) + .5, floorf(y / BCS) + .5) * BCS; l = []
+		for s in lista:
+			if Rect2(s[0], s[1], 0, 0).expand(Vector2(s[2], s[3])).grow(s[4] + CEL_R + BCS / 2).has_point(c): l.append(s)
+		_zone[k] = l
+	return l
+## il punto è dentro il poligono o a meno di r dal bordo
+static func poli_vicino(p: PackedFloat32Array, x: float, y: float, r: float) -> bool:
+	if pip(p, x, y): return true
+	var n := p.size(); var ax := p[n - 2]; var ay := p[n - 1]
+	for i in range(0, n, 2):
+		var bx := p[i]; var by := p[i + 1]
+		if seg_d2(x, y, ax, ay, bx, by) < r * r: return true
+		ax = bx; ay = by
 	return false
 
 # ------------------------------------------------------------------ fisica auto
@@ -1025,7 +1089,7 @@ func step_car2(c: E, inp: Dictionary, dt: float) -> void:
 		var gl := exp(-9.0 * dt); var fx2 := cos(na); var fy2 := sin(na)
 		var vx2 := fx2 * fs + lx * gl; var vy2 := fy2 * fs + ly * gl
 		var nx2 := c.x + vx2 * dt; var ny2 := c.y + vy2 * dt
-		if not car_blocked(nx2, ny2):
+		if cel(nx2, ny2) & 1 or not car_blocked(nx2, ny2):
 			c.a = na; c.vx = vx2; c.vy = vy2; c.x = nx2; c.y = ny2; c.sp = fs; return
 	if na != c.a and not car_hits(c.x, c.y, na): c.a = na
 	fx = cos(c.a); fy = sin(c.a)
@@ -1041,6 +1105,8 @@ func step_car2(c: E, inp: Dictionary, dt: float) -> void:
 ## fuori dalla vista dell'ultimo render con 250 px di margine (le auto vicine restano identiche alla web app)
 var vista := Rect2()
 func lontano(o: E) -> bool: return not vista.grow(250).has_point(Vector2(o.x, o.y))
+var _dt6 := PackedFloat32Array([0, 0, 0, 0, 0, 0])  # gli ultimi sei passi (chi è fuori vista ne fa uno solo lungo)
+var _passo := 0
 
 # ------------------------------------------------------------------ IA traffico
 const CRUISE := {motorway = 180, trunk = 170, primary = 150, primary_link = 110, secondary = 145, secondary_link = 110, tertiary = 125, tertiary_link = 100, unclassified = 115, residential = 95, living_street = 70}
@@ -1091,11 +1157,12 @@ func ai_traffic(c: E) -> Dictionary:
 	if absf(d) > 0.45: target = minf(target, 60)
 	var fx := cos(c.a); var fy := sin(c.a)
 	# chi c'è davanti (stesso conto della web app, senza la lambda: costa molto meno)
+	var cx := c.x; var cy := c.y
 	for o in cars:
-		if o != c: target = _davanti(c, o, fx, fy, target)
+		if absf(o.x - cx) < 100 and absf(o.y - cy) < 100 and o != c: target = _davanti(c, o, fx, fy, target)
 	if not player.in_car: target = _davanti(c, player, fx, fy, target)
 	for p in peds:
-		if p.state != "dead": target = _davanti(c, p, fx, fy, target)
+		if absf(p.x - cx) < 100 and absf(p.y - cy) < 100 and p.state != "dead": target = _davanti(c, p, fx, fy, target)
 	var fs := c.vx * fx + c.vy * fy
 	return {throttle = 0.75 if fs < target else (-0.7 if fs > target + 20 else 0.0), steer = clamp_(d * 2.5, -1, 1), hand = false}
 func _davanti(c: E, o: E, fx: float, fy: float, target: float) -> float:
@@ -1175,7 +1242,7 @@ func ped_on_top(p: E) -> bool:
 		if not f.hard and p.x >= b[0] and p.x <= b[2] and p.y >= b[1] and p.y <= b[3] and pip_f(f, p.x, p.y): roof = true; break
 	if not roof: return true
 	var w = ped_at(p.x, p.y); return w != null and w.cut
-func ped_house_at(x: float, y: float) -> bool: return solid_at(x, y) and not SOLID_HARD and not drive_core(x, y)
+func ped_house_at(x: float, y: float) -> bool: return cel(x, y) == 0 and solid_at(x, y) and not SOLID_HARD and not drive_core(x, y)
 func ped_in_house(p: E) -> bool: return ped_house_at(p.x, p.y)
 func ped_next(p: E) -> void:
 	var E_ := EDGES[p.e]; var end := E_.b if p.dir > 0 else E_.a
@@ -1197,7 +1264,7 @@ func update_ped(p: E, dt: float) -> void:
 		p.t -= dt
 		if p.t <= 0 and p.e >= 0: p.state = "walk"
 		var nx := p.x + p.fx * 95 * dt; var ny := p.y + p.fy * 95 * dt
-		if not solid_at(nx, ny) and not br_blk(p, nx, ny, 5): p.x = nx; p.y = ny
+		if (cel(nx, ny) & 2 or not solid_at(nx, ny)) and not br_blk(p, nx, ny, 5): p.x = nx; p.y = ny
 		else:
 			var t := p.fx; p.fx = -p.fy; p.fy = t
 		p.a = atan2(p.fy, p.fx); p.walk += dt * 14; return
@@ -1403,9 +1470,18 @@ func step_foot2(dt: float) -> void:
 			var nx := c.x + dx / d * 22; var ny := c.y + dy / d * 22
 			if free_circle(nx, ny, 7): player.x = nx; player.y = ny
 func collisions() -> void:
-	for i in cars.size():
-		for j in range(i + 1, cars.size()):
-			var a := cars[i]; var b := cars[j]; var dx := b.x - a.x; var dy := b.y - a.y; var d2 := dx * dx + dy * dy; var R := 30.0
+	# 0.13.3: due auto parcheggiate e ferme si provano tra loro ogni 30 passi, non a ogni passo
+	var tutte := _passo % 30 == 0; var mobili: Array[E] = []; var ferme: Array[E] = []
+	for c in cars:
+		if c.ai == "" and c.vx == 0 and c.vy == 0 and c != player.in_car and not tutte: ferme.append(c)
+		else: mobili.append(c)
+	var tutti := mobili + ferme
+	for i in mobili.size():
+		var a := mobili[i]
+		for j in range(i + 1, tutti.size()):
+			var b := tutti[j]; var dx := b.x - a.x
+			if absf(dx) >= 30: continue
+			var dy := b.y - a.y; var d2 := dx * dx + dy * dy; var R := 30.0
 			if d2 < R * R and d2 > 0.01 and not lv_clash(a, b):
 				var d := sqrt(d2); var nx := dx / d; var ny := dy / d; var ov := (R - d) / 2
 				if not car_hits(a.x - nx * ov, a.y - ny * ov, a.a): a.x -= nx * ov; a.y -= ny * ov
@@ -1414,11 +1490,11 @@ func collisions() -> void:
 				if rv < 0:
 					var jj := -1.3 * rv / 2; a.vx -= jj * nx; a.vy -= jj * ny; b.vx += jj * nx; b.vy += jj * ny
 					if -rv > 140 and ((a == player.in_car and b.ai == "police") or (b == player.in_car and a.ai == "police")): crime(1)
-	for c in cars:
+	for c in mobili:
 		var s := Vector2(c.vx, c.vy).length()
 		if s < 65: continue
 		for p in peds:
-			if p.state == "dead" or lv_clash(p, c): continue
+			if absf(p.x - c.x) >= 130 or absf(p.y - c.y) >= 130 or p.state == "dead" or lv_clash(p, c): continue
 			var d := Vector2(p.x - c.x, p.y - c.y).length()
 			if d < 22 and p.state != "ko":
 				p.hp -= s * 0.22; p.hurt = .3
@@ -1500,8 +1576,11 @@ var cur_street := ""
 var info_t := 0.0
 var user_zoom := 1.0
 func update(dt: float) -> void:
+	var _ta := Time.get_ticks_usec()
 	demo_tick(dt)
+	pp["azioni"] = pp.get("azioni", 0) + Time.get_ticks_usec() - _ta
 	if INT: update_interior(dt); return
+	_ta = Time.get_ticks_usec()
 	time += dt; player.hit_cd -= dt
 	if player.in_car and player.in_car.heli: heli_step(dt)
 	elif player.in_car and player.in_car.plane: plane_step(dt)
@@ -1511,16 +1590,25 @@ func update(dt: float) -> void:
 		player.x = c.x; player.y = c.y; player.a = c.a; player.lv = c.lv; player.br = c.br
 	else: step_foot(dt)
 	var _t0 := Time.get_ticks_usec()
-	# G0.12: auto e pedoni fuori dalla vista (con 250 px di margine) si aggiornano a fotogrammi alterni col passo doppio:
-	# metà del lavoro (sul telefono la logica pesava più del disegno); vicino al giocatore tutto resta come la web app
-	var turno := Engine.get_process_frames() % 2; var kk := 0
+	pp["giocatore"] = pp.get("giocatore", 0) + _t0 - _ta
+	# G0.12, 0.13.3: traffico e pedoni fuori dalla vista (con 250 px di margine) si aggiornano a turno, uno su sei, col passo lungo
+	# (10 volte al secondo). In vista, e chi ti insegue ovunque sia, a ogni passo come la web app
+	_passo += 1; var turno := _passo % 6; var kk := 0; _dt6[turno] = dt
+	# col 3D chi è in vista ma oltre 25 m dal giocatore fa un passo sì e uno no (30 al secondo)
+	var meta := _passo % 2; var dt2 := dt + _dt6[(turno + 5) % 6]; var qui := Vector2(player.x, player.y); var in3d := vista3d.has_area()
+	var dt6 := _dt6[0] + _dt6[1] + _dt6[2] + _dt6[3] + _dt6[4] + _dt6[5]; var vicino := vista.grow(250)
 	for c in cars:
 		kk += 1
 		if c == player.in_car: continue
+		if c.ai == "" and c.br_set and absf(c.vx) < 0.01 and absf(c.vy) < 0.01: c.vx = 0.0; c.vy = 0.0; c.sp = 0.0; continue  # parcheggiata
 		var d2 := dt
-		if lontano(c):
-			if kk % 2 == turno: continue
-			d2 = dt * 2
+		if c.ai == "traffic" and not vicino.has_point(Vector2(c.x, c.y)):
+			if kk % 6 != turno: continue
+			d2 = dt6
+		elif in3d and c.ai == "traffic" and qui.distance_squared_to(Vector2(c.x, c.y)) > 62500:
+			if kk % 2 != meta: c.res = dt; continue
+			d2 = dt2
+		c.res = 0.0
 		var inp: Dictionary = ai_traffic(c) if c.ai == "traffic" else (ai_police(c, d2) if c.ai == "police" else (ai_goon(c, d2) if c.ai == "goon" else {throttle = 0.0, steer = 0.0, hand = true}))
 		step_car(c, inp, d2)
 	var _t1 := Time.get_ticks_usec()
@@ -1529,9 +1617,11 @@ func update(dt: float) -> void:
 	kk = 0
 	for p in peds:
 		kk += 1
-		if lontano(p):
-			if kk % 2 == turno: continue
-			update_ped(p, dt * 2); upd_lv(p)
+		if not vicino.has_point(Vector2(p.x, p.y)):
+			if kk % 6 != turno: continue
+			update_ped(p, dt6); upd_lv(p)
+		elif in3d and p.state == "walk" and qui.distance_squared_to(Vector2(p.x, p.y)) > 62500:
+			if kk % 2 == meta: update_ped(p, dt2); upd_lv(p)
 		else: update_ped(p, dt); upd_lv(p)
 	var _t3 := Time.get_ticks_usec()
 	update_animals(dt)
@@ -1554,7 +1644,9 @@ func update(dt: float) -> void:
 		bust_t += dt
 		if bust_t > (1.3 if player.in_car else 0.5): game_over("ARRESTATO"); return
 	else: bust_t = maxf(0, bust_t - dt)
+	var _t6 := Time.get_ticks_usec()
 	story_update(dt)
+	pp["storia"] = pp.get("storia", 0) + Time.get_ticks_usec() - _t6
 	if player.hp <= 0: game_over("FATTO FUORI"); return
 	var tg: E = player.in_car if player.in_car else player
 	var sp := Vector2(tg.vx, tg.vy).length() if player.in_car else 0.0
@@ -1608,9 +1700,11 @@ var OGG_COR := {}
 var OGG_REG := {}
 var CORR: Array = []
 var TERR := {}
+var TERR_I := {}  # le stesse celle con la chiave intera (j * 65536 + i)
 var TERR_Q: Array = []
 const TERR_CELL := 20.0
 var TERR_ON := false
+var TERR_BB := Rect2()  # fuori da qui terr_d è zero
 var TERR3D_BB := Rect2()
 var TERR3D := {}  # G0.12: "i,j" (celle da 2 m) -> metri sommati alla quota vera (solo la città 3D)
 var CORR_IDX := {R = {}, B = {}, SQ = {}}
@@ -1656,6 +1750,12 @@ func carica_oggetti() -> void:
 			for q in x.poligono: pp.append(q[0] * 10.0); pp.append(q[1] * 10.0)
 			TERR_Q.append({p = pp, h = float(x.altezza), sc = x.get("bordo", "") == "scarpata", bb = bb_of(pp)})
 	TERR_ON = TERR.size() > 0 or TERR_Q.size() > 0
+	var bb: Array[Rect2] = []
+	for k: String in TERR:
+		TERR_I[k.get_slice(",", 1).to_int() * 65536 + k.get_slice(",", 0).to_int()] = TERR[k]
+		bb.append(Rect2((k.get_slice(",", 0).to_float() - 1) * TERR_CELL, (k.get_slice(",", 1).to_float() - 1) * TERR_CELL, TERR_CELL * 3, TERR_CELL * 3))
+	for q in TERR_Q: bb.append(Rect2(q.bb[0], q.bb[1], q.bb[2] - q.bb[0], q.bb[3] - q.bb[1]).grow(31))
+	for i in bb.size(): TERR_BB = bb[i] if i == 0 else TERR_BB.merge(bb[i])
 	for k in TERR3D:
 		var ij: PackedStringArray = k.split(","); var r := Rect2(float(ij[0]) * TERR_CELL - TERR_CELL, float(ij[1]) * TERR_CELL - TERR_CELL, 3 * TERR_CELL, 3 * TERR_CELL)
 		TERR3D_BB = r if not TERR3D_BB.has_area() else TERR3D_BB.merge(r)
@@ -1922,7 +2022,7 @@ func carica() -> void:
 	WX = D.W * PXM; WY = D.H * PXM
 	GW = ceili(WX / CS) + 3; GH = ceili(WY / CS) + 3
 	BGW = ceili(WX / BCS) + 1; BGH = ceili(WY / BCS) + 1
-	HG = D.HG; HGB = Marshalls.base64_to_raw(HG.b); HGV = Marshalls.base64_to_raw(HG.v); HCELL = HG.c * PXM
+	HG = D.HG; HGB = Marshalls.base64_to_raw(HG.b); HGV = Marshalls.base64_to_raw(HG.v); HCELL = HG.c * PXM; _hgw = HG.w; _hgh = HG.h; _hgmn = HG.mn; _hgst = HG.st
 	VG = D.VG; VEG = Marshalls.base64_to_raw(VG.b); VCELL = HG.c * PXM
 	carica_quote()
 	var AS: Dictionary = D.get("AS", {})
@@ -1970,8 +2070,8 @@ func carica() -> void:
 	for f in ROADS:
 		for z in pezzi(f, 160): _metti(road_grid, z, CS, 0)
 		# solo carreggiate, margine esatto (metà larghezza + 12): on_drive_road_at guarda pochi pezzi
-		if f.pr != 0:
-			for z in pezzi(f, f.w / 2 + 12): z.lim = (f.w / 2 + 12) ** 2; _metti(drive_grid, z, BCS, BGW)
+		if f.pr != 0:  # 36 = il raggio più largo dei vertici di drive_core
+			for z in pezzi(f, maxf(36, f.w / 2 + 12)): z.lim = (f.w / 2 + 12) ** 2; _metti(drive_grid, z, BCS, BGW)
 	for w in gridL[1].values():
 		for f: F in w:
 			if f.t == 1 and not f.obb_done:
@@ -2054,6 +2154,7 @@ func carica() -> void:
 	dopo_core()
 	print("G: mappa caricata in %d ms (%d edifici, %d strade, %d archi)" % [Time.get_ticks_msec() - t0, BLDS.size(), ROADS.size(), EDGES.size()])
 	carica_moduli()
+	_celle.clear(); _zone.clear()  # i moduli hanno aggiunto ostacoli
 	for k in 25: manage_spawns()
 	cur_district = district_at(player.x, player.y); cur_street = street_at(player.x, player.y)
 	loaded = true

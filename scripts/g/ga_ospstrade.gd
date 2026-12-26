@@ -16,16 +16,20 @@ func wall_line(pts: Array, th: float) -> Array:
 
 ## sbarramenti solo per la macchina del giocatore (bollardi, sbarre abbassate, recinzione): a piedi si passa. Spessi apposta
 var CARBLK: Array = []
+var _cb: Array = []
 var FOOTBLK: Array = []
 func car_blk(p1: Array, p2: Array, r: float, on := Callable()) -> Dictionary:
 	var a := Mm(p1[0], p1[1]); var b := Mm(p2[0], p2[1])
 	var s := {x1 = a.x, y1 = a.y, x2 = b.x, y2 = b.y, r = r, on = on, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, R = Vector2(b.x - a.x, b.y - a.y).length() / 2 + r + 40}
-	CARBLK.append(s); return s
+	CARBLK.append(s); _cb.append([a.x, a.y, b.x, b.y, r]); return s
 func blk_hit(L: Array, x: float, y: float, r: float) -> bool:
 	for s in L:
 		if absf(x - s.cx) > s.R or absf(y - s.cy) > s.R: continue
 		if (not s.on.is_valid() or s.on.call()) and seg_d2(x, y, s.x1, s.y1, s.x2, s.y2) < (s.r + r) * (s.r + r): return true
 	return false
+func _cel_bit(x: float, y: float) -> int:
+	var v := super(x, y)
+	return v & ~1 if v & 1 and _seg_zona("B", _cb, x, y) else v
 func car_blocked(x: float, y: float) -> bool:
 	if super(x, y): return true
 	return not INT and cur_o and cur_o == player.in_car and blk_hit(CARBLK, x, y, 0)

@@ -2087,7 +2087,7 @@ func _auto() -> void:
 		var hf := _alt(c.x + fx * L, c.y + fy * L); var hb := _alt(c.x - fx * L, c.y - fy * L)
 		var x := Vector3(fx, (hf - hb) / (2 * L / G.PXM), fy).normalized()
 		var z := x.cross(Vector3.UP).normalized(); var y := z.cross(x)
-		mi.transform = Transform3D(Basis(x, y, z), _p3(c.x, c.y) + Vector3(0, -0.05, 0))
+		mi.transform = Transform3D(Basis(x, y, z), _p3(c.x + c.vx * c.res, c.y + c.vy * c.res) + Vector3(0, -0.05, 0))
 	for c in auto3d.keys():
 		if not visti.has(c): (auto3d[c] as Node).queue_free(); auto3d.erase(c)
 

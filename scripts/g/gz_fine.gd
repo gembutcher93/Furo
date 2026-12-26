@@ -49,3 +49,32 @@ func debug_moduli(a: Dictionary) -> void:
 			if a.fai == "parole":
 				origas_start(); dlg_open = false; dlg_queue = []
 				ORG.phrases.pop_front(); new_phrase(BT.origas_frasi[0])
+
+## prova della griglia delle collisioni (DebugShot --bench)
+func debug_bench() -> void:
+	super()
+	# 0.13.3: la griglia a celle non deve mai dire "libero" dove la prova vera dice "bloccato" (con le sbarre abbassate e in auto)
+	seed(3); var falsi := 0; var liberi := 0; var tc := 0; var auto_ := E.new(); player.in_car = auto_; cur_o = auto_
+	for c: Vector2 in [Vector2(player.x, player.y), Vector2(CNT.cx, CNT.cy), Vector2(CT.bb[0], CT.bb[1]), Vector2(SB.x, SB.y), Vector2(STATION_YARD.x, STATION_YARD.y), Vector2(30320, 25210) * PXM]:
+		for i in 15000:
+			var p := c + Vector2(randf_range(-1500, 1500), randf_range(-1500, 1500)); var t := Time.get_ticks_usec(); var v := cel(p.x, p.y); tc += Time.get_ticks_usec() - t
+			if v: liberi += 1
+			if (v & 1 and car_blocked(p.x, p.y)) or (v & 2 and solid_at(p.x, p.y)) or (v and solid_at(p.x, p.y) and not SOLID_HARD and not drive_core(p.x, p.y)): falsi += 1
+	player.in_car = null; cur_o = null
+	print("BENCH celle: %s, %d falsi liberi, %d%% dei punti saltati, %d celle, %.1f µs l'una" % ["OK" if falsi == 0 else "ERRORE", falsi, liberi / 900, _celle.size(), float(tc) / _celle.size()])
+	var c0 := player.x; var c1 := player.y; seed(5); var t0 := Time.get_ticks_usec(); var h := 0
+	for i in 5000:
+		if drive_core(c0 + randf_range(-900, 900), c1 + randf_range(-900, 900)): h += 1
+	var t1 := Time.get_ticks_usec()
+	for i in 5000: update_ped(peds[i % peds.size()], .001)
+	var t2 := Time.get_ticks_usec()
+	for i in 5000: solid_at(c0 + randf_range(-900, 900), c1 + randf_range(-900, 900))
+	var t3 := Time.get_ticks_usec()
+	for i in 5000: upd_lv(peds[i % peds.size()])
+	var t4 := Time.get_ticks_usec()
+	for i in 5000: lagged(func(): return 0)
+	var t5 := Time.get_ticks_usec()
+	for i in 2000: veg_c(c0 + i, c1); forest_at(c0 + i, c1)
+	var t6 := Time.get_ticks_usec()
+	for i in 2000: h_at(c0 + i, c1); h_at(c0, c1 + i)
+	print("BENCH µs: drive_core %.1f (%d), update_ped %.1f, solid_at %.1f, upd_lv %.1f, lagged %.1f, veg+forest %.1f, 2 h_at %.1f" % [(t1 - t0) / 5000.0, h, (t2 - t1) / 5000.0, (t3 - t2) / 5000.0, (t4 - t3) / 5000.0, (t5 - t4) / 5000.0, (t6 - t5) / 2000.0, (Time.get_ticks_usec() - t6) / 2000.0])

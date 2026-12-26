@@ -138,6 +138,10 @@ func cnt_strada(g: Ctx) -> void:
 ## collisioni: le macchine non entrano nel parco né nella valle; a piedi ferma la siepe del bordo e, dentro, solo i giochi
 ## (0.33: aiuole, prati e tavolini no, finché Gem rifà l'interno con l'editor; i tronchi li ferma g0_core)
 func cnt_in(x: float, y: float) -> bool: return not CNT.is_empty() and x > CNT.bb[0] and x < CNT.bb[2] and y > CNT.bb[1] and y < CNT.bb[3]
+func _cel_bit(x: float, y: float) -> int:
+	var v := super(x, y)
+	if v == 0 or CNT.is_empty() or x < CNT.bb[0] - CEL_R or x > CNT.bb[2] + CEL_R or y < CNT.bb[1] - CEL_R or y > CNT.bb[3] + CEL_R: return v
+	return 0 if poli_vicino(PARKP, x, y, CEL_R) or poli_vicino(VALP, x, y, CEL_R) else v & 1
 func solid_at(x: float, y: float, car := false) -> bool:
 	if cnt_in(x, y):
 		if car:
@@ -150,7 +154,7 @@ func solid_at(x: float, y: float, car := false) -> bool:
 	return super(x, y, car)
 ## macchine parcheggiate negli stalli quando si passa di lì (spariscono come le altre quando si è lontani)
 func cnt_cars() -> void:
-	if INT: return
+	if INT or _passo % 30: return
 	var near := Vector2(player.x - CNT.cx, player.y - CNT.cy).length() < 2000
 	CNT.cars = CNT.cars.filter(func(c) -> bool: return cars.has(c))
 	if not near or CNT.cars.size(): return
