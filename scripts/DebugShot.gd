@@ -86,6 +86,13 @@ func _process(dt: float) -> void:
 	if _args.has("prova-finestra"): _prova_finestra()
 	if _args.has("senza-hud"): get_tree().root.get_node("Main/HUD").visible = false
 	# --seq=N: un fotogramma ogni N salvato accanto a --shot (nome_000.png…): per vedere il parallasse della città 3D
+	if _args.has("autoprova"):  # 0.13.4: la Prova automatica intera, poi chiude (0 = tutto a posto); --autoprova=3min: come sul telefono
+		var pa = get_tree().root.get_node("Main/HUD/Hud").prova_automatica()
+		var ap := str(_args.autoprova).split(":")
+		pa.cerca = _args.get("autoporta", "")
+		if _frame == 30: pa.fetta = ap[1].split("/") if ap.size() > 1 else PackedStringArray(); pa.avvia(ap[0] != "3min", ap[0] if ap[0] in pa.FASI else "")
+		elif _frame > 30 and not pa.attiva: get_tree().quit(0 if pa._male.is_empty() else 1)
+		return
 	if _args.has("salto"):  # 0.13.4: --salto=N: davanti alla sbarra dell'ospedale, salta al fotogramma N (con --seq per vederlo)
 		if _frame == 5: G.player.x = G.SB.x + 13; G.player.y = G.SB.y + G.SB.len / 2; G.player.a = PI; G.cam_x = G.player.x; G.cam_y = G.player.y
 		if _frame == int(_args.salto): print("SALTO proposta ", G.proposta()); G.salto_premi()

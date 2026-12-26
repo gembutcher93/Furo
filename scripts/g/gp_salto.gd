@@ -47,13 +47,21 @@ func _salto_oltre(o: E, d: Vector2) -> Dictionary:
 		if a > 0:
 			if h == 0: b = s + 7
 			h = maxf(h, a)
-		elif h > 0:
+		elif h > 0 and _ci_si_muove(x, y):
 			var su := livello(x, y) - livello(o.x, o.y)  # su un piano più alto si sale quello, non solo il muretto
 			h = maxf(h, su)
 			return {} if h > H_ARRAMPICA else {k = 1 if h <= H_SCAVALCA else 2, x1 = x, y1 = y, h = h, b = b}
-		elif s > PRIMA: return {}
+		elif h == 0 and s > PRIMA: return {}
 		s += 3 if h > 0 else 5
 	return {}
+## da qui ci si muove? (un angolo chiuso non è un posto dove arrivare)
+func _ci_si_muove(x: float, y: float) -> bool:
+	for u: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:  # dritte: step_foot muove un asse alla volta, un'uscita solo in diagonale non si prende
+		var ok := true
+		for s: float in [3.0, 6.0, 9.0, 12.0]:
+			if ostacolo(x + u.x * s, y + u.y * s, 7) > 0: ok = false; break
+		if ok: return true
+	return false
 func salto_via(o: E, S: Dictionary, lento := 1.0) -> void:
 	S.dur *= lento; o.salto = S; o.atk = 0.0; o.wind = 0.0
 	if S.k: o.a = atan2(S.y1 - S.y0, S.x1 - S.x0)

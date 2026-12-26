@@ -1,0 +1,281 @@
+## "Prova automatica" (0.13.4): il gioco si prova da solo. Dal pannello di debug (5 tocchi sulla versione) o dal PC con DebugShot --autoprova.
+## La logica del gioco sta ferma (G.prove.logica): i passi, le porte, le sbarre e i salti li fa questa prova con le stesse funzioni del gioco,
+## quindi non partono missioni e non si scrive niente. Alla fine rimette tutto com'era. Un tocco la ferma.
+## Sul telefono ha tre minuti: di porte e punti ne fa una parte ogni volta, riprende da dove era arrivata e scrive quali.
+extends Node
+
+const SEGNO := "user://prova-automatica.json"  # da dove riprendere
+const FILE := "user://prova-automatica.txt"
+const FASI := ["Ospedale", "Salto", "Quote", "Punti", "Porte"]
+const SECONDI := {Salto = 45.0, Quote = 30.0, Punti = 30.0, Porte = 65.0}  # sul telefono; le altre fasi durano poco
+const TOLL := .20  # m: quanto può galleggiare o sprofondare un oggetto
+
+var attiva := false
+var fetta: PackedStringArray = []  # dal PC --autoprova=Porte:2/3: la seconda di tre fette
+var cerca := ""       # dal PC --autoporta=Nome: solo quei locali
+var tutto := false     # dal PC: niente limiti di tempo
+var rapporto := ""
+var corto := ""
+var mostra := true
+var fase := ""
+var _stop := false
+var _male: PackedStringArray = []
+var _fatto: PackedStringArray = []
+var _salvo := {}
+var _segno := {}
+
+func _input(e: InputEvent) -> void:
+	if attiva and not tutto and ((e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.pressed)): _stop = true; get_viewport().set_input_as_handled()
+
+## solo: una parte sola (DebugShot --autoprova=Porte), così dal PC le parti si provano insieme, ognuna in una finestra
+func avvia(tutto_ := false, solo := "") -> void:
+	if attiva or not G.started: return
+	if not (G.c3d and G.c3d.attiva): G.banner("Serve la città 3D", "Accendila in Impostazioni, Grafica", 2500); return
+	if G.player.in_car or G.INT or G.QST or G.foes.size(): G.banner("Non adesso", "Si fa a piedi, all'aperto e senza una missione in corso", 2800); return
+	attiva = true; tutto = tutto_; mostra = true; rapporto = ""; corto = ""; _stop = false; _male.clear(); _fatto.clear()
+	var f := FileAccess.open(SEGNO, FileAccess.READ); var d = JSON.parse_string(f.get_as_text()) if f else null
+	_segno = d if d is Dictionary and not tutto else {}
+	_salva(); var t0 := Time.get_ticks_msec()
+	for n in FASI:
+		if _stop: break
+		if solo != "" and n != solo: continue
+		fase = n; var t1 := Time.get_ticks_msec(); await call("_" + n.to_lower())
+		print("AUTOPROVA %s: %.1f s, %d problemi finora" % [n, (Time.get_ticks_msec() - t1) / 1000.0, _male.size()])
+		if G.INT: G.exit_interior()
+	_rimetti()
+	if not tutto: var w := FileAccess.open(SEGNO, FileAccess.WRITE); if w: w.store_string(JSON.stringify(_segno))
+	attiva = false; _scrivi((Time.get_ticks_msec() - t0) / 1000.0)
+
+# ------------------------------------------------------------------ prima e dopo
+const DEL_G := ["paused", "muted", "wanted", "wheel_open", "cam_x", "cam_y", "M1_step", "SIDE", "main_obj", "int_return", "cur_district", "joy_x", "joy_y", "joy_mag", "_prova", "dlg_open"]
+const DEL_GIOCATORE := ["x", "y", "a", "hp", "money", "walk", "run", "lv", "br", "in_car", "weapon", "last_hurt", "salto", "z", "pausa"]
+func _salva() -> void:
+	_salvo = {g = {}, p = {}, ls = G.LS.duplicate(true), inv = G.player.inv.duplicate(true), sb = G.SB.duplicate(), pb = G.PB.duplicate(), vista = get_parent().visible}
+	for k in DEL_G: _salvo.g[k] = G.get(k)
+	for k in DEL_GIOCATORE: _salvo.p[k] = G.player.get(k)
+	G._prova = true  # niente si scrive su furo.json
+	G.muted = true; G.prove.logica = true; G.paused = false
+func _rimetti() -> void:
+	if G.INT: G.exit_interior()
+	for k in DEL_GIOCATORE: G.player.set(k, _salvo.p[k])
+	G.LS = _salvo.ls; G.player.inv = _salvo.inv; G.SB.merge(_salvo.sb, true); G.PB.merge(_salvo.pb, true)
+	for k in DEL_G: G.set(k, _salvo.g[k])
+	G.prove.erase("logica"); G.c3d.azzera_camera()
+func _problema(nome: String, x: float, y: float, cosa: String) -> void:
+	_male.append("%s: %s (%.1f, %.1f)" % [nome, cosa, x / G.PXM, y / G.PXM])
+
+# ------------------------------------------------------------------ mani e piedi
+func _vai(x: float, y: float) -> void:
+	G.player.x = x; G.player.y = y; G.player.salto = null; G.player.z = 0.0; G.player.pausa = 0.0; G.player.lv = -1; G.player.br = null; G.cam_x = x; G.cam_y = y
+## n passi da 1/30 s verso d (coordinate del mondo), con lo stesso codice del joystick
+func _cammina(d: Vector2, n: int) -> void:
+	var j := d.normalized().rotated(G.giro_cam); G.joy_x = j.x; G.joy_y = j.y; G.joy_mag = 1.0
+	for i in n: G.step_foot(1 / 30.0)
+	G.joy_x = 0.0; G.joy_y = 0.0; G.joy_mag = 0.0
+## allarga a macchia da (x, y) a passi di un metro finché ok(punto) è vero; INF se non ci arriva
+func _arriva(p: Vector2, ok: Callable, massimo := 5000, P := 10.0) -> bool:
+	var visti := {Vector2i.ZERO: 1}; var coda: Array[Vector2i] = [Vector2i.ZERO]; var i := 0
+	while i < coda.size() and i < massimo:
+		var c := coda[i]; i += 1; var q := p + Vector2(c) * P
+		if ok.call(q): return true
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n := c + d
+			if visti.has(n): continue
+			visti[n] = 1; var w := p + Vector2(n) * P
+			if G.free_circle(w.x, w.y, 7) and not G.trunk_hit(w.x, w.y, 6) and G.free_circle(w.x - d.x * P / 2, w.y - d.y * P / 2, 7): coda.append(n)
+	return false
+## raggiungibile = da lì si arriva a una strada, oppure ci si allontana di 50 m (campagna e paesi lontani): non è un posto chiuso
+func _alla_strada(p: Vector2) -> bool:
+	var ok := func(q: Vector2) -> bool: return G.on_road_at(q.x, q.y) or q.distance_to(p) > 500
+	return _arriva(p, ok, 12000) or _arriva(p, ok, 20000, 4.0)  # passaggi stretti: si riguarda a passi di 40 cm
+func _tempo(t0: int) -> bool: return _stop or (not tutto and Time.get_ticks_msec() - t0 > SECONDI[fase] * 1000)
+## elementi di L da dove si era rimasti; fa(elemento) finché c'è tempo; scrive quanti
+func _a_giro(L: Array, cosa: String, fa: Callable) -> void:
+	if fetta: L = range(int(fetta[0]) - 1, L.size(), int(fetta[1])).map(func(i): return L[i])
+	var t0 := Time.get_ticks_msec(); var da: int = int(_segno.get(cosa, 0)) % maxi(1, L.size()); var n := 0
+	while n < L.size() and not _tempo(t0):
+		await fa.call(L[(da + n) % L.size()]); n += 1
+		if tutto and n % 25 == 0: print("AUTOPROVA %s %d/%d, %.0f s, %d problemi" % [cosa, n, L.size(), (Time.get_ticks_msec() - t0) / 1000.0, _male.size()])
+	_segno[cosa] = (da + n) % maxi(1, L.size())
+	_fatto.append("%s: %d su %d%s" % [cosa, n, L.size(), "" if n == L.size() else " (dal n. %d al n. %d, il resto le prossime volte)" % [da + 1, (da + n - 1) % L.size() + 1]])
+
+# ------------------------------------------------------------------ 1. ospedale: sbarre, pedonale, paletti
+func _ospedale() -> void:
+	var n0 := _male.size()
+	for q in [["Sbarra di Rai", G.SB, "sb_tick", 1.0], ["Sbarra del parcheggio", G.PB, "pb_tick", 1.0]]:
+		var s: Dictionary = q[1]; s.open = 0.0; s.wait = 0.0; var my: float = s.y + s.len / 2
+		for verso: float in [-1.0, 1.0]:
+			_vai(s.x - verso * 30, my); _cammina(Vector2(verso, 0), 40)
+			if (G.player.x - s.x) * verso > 0: _problema(q[0], s.x, my, "a piedi si passa con la sbarra giù"); continue
+			var S: Dictionary = G.salto_trova(G.player, verso, 0.0, 0.0)
+			if S.k == 0: _problema(q[0], G.player.x, G.player.y, "il pulsante non propone di scavalcarla"); continue
+			await _salta(S)
+			if (G.player.x - s.x) * verso < 0: _problema(q[0], G.player.x, G.player.y, "saltando non si arriva dall'altra parte")
+		# in auto: ferma con la sbarra giù, poi si alza
+		var c = G.make_car(s.x + 60, my, PI, "", "#e8c13a"); G.player.in_car = c; G.player.money = maxi(G.player.money, 1000)
+		G.cur_o = c; var chiusa: bool = G.blk_hit(G.CARBLK, s.x, my, 0)
+		for i in 150: G.call(q[2], 1 / 30.0)
+		var aperta: bool = not G.blk_hit(G.CARBLK, s.x, my, 0)
+		G.cur_o = null; G.player.in_car = null; s.open = 0.0; s.wait = 0.0
+		if not chiusa: _problema(q[0], s.x, my, "giù non ferma le auto")
+		if not aperta: _problema(q[0], s.x, my, "non si alza per l'auto")
+		await get_tree().process_frame
+	# il pedonale: si passa da una parte all'altra camminando, senza allontanarsi più di 25 m
+	var b: Array = G.SB_BOLL; var m := (Vector2(b[0][1][0], b[0][1][1]) + Vector2(b[1][0][0], b[1][0][1])) / 2 * G.PXM
+	var e1 := Vector2(G.SB.x + 30, G.SB.y + G.SB.len / 2); var e2 := Vector2(G.SB.x - 30, e1.y)
+	if not _arriva(e1, func(q: Vector2) -> bool: return q.distance_to(e2) < 12, 2500): _problema("Pedonale di Rai", m.x, m.y, "a piedi non si passa accanto alla sbarra")
+	for g in G.OW_GATES:
+		var u := Vector2(g.ux, g.uy); var p := Vector2(g.x, g.y); var c = G.make_car(p.x, p.y, 0.0, "", "#e8c13a"); G.player.in_car = c; G.cur_o = c
+		c.vx = u.x * 40; c.vy = u.y * 40; g.open = 0.0
+		if not G.blk_hit(G.CARBLK, p.x, p.y, 0): _problema("Paletti dell'uscita", p.x, p.y, "non fermano chi entra contromano")
+		c.vx = -u.x * 40; c.vy = -u.y * 40
+		if G.blk_hit(G.CARBLK, p.x, p.y, 0): _problema("Paletti dell'uscita", p.x, p.y, "restano su per chi esce")
+		G.cur_o = null; G.player.in_car = null
+		if not _arriva(p + u * 40, func(q: Vector2) -> bool: return q.distance_to(p - u * 40) < 12, 2500): _problema("Paletti dell'uscita", p.x, p.y, "a piedi non si passa")
+	_fatto.append("Ospedale: 2 sbarre, pedonale, %d uscite coi paletti" % G.OW_GATES.size())
+
+# ------------------------------------------------------------------ 2. salti
+var _dal_vivo := 0
+func _salta(S: Dictionary) -> void:
+	G.salto_via(G.player, S); _dal_vivo += 1; var passi := 0
+	while G.player.salto and passi < 200:
+		G.salto_avanza(G.player, 1 / 30.0); passi += 1; G.cam_x = G.player.x; G.cam_y = G.player.y
+		if _dal_vivo <= 14: await get_tree().process_frame; await get_tree().process_frame  # i primi si guardano
+	G.player.pausa = 0.0
+	if passi >= 200: _problema("Salto", G.player.x, G.player.y, "non finisce")
+func _salto() -> void:
+	var t0 := Time.get_ticks_msec(); var n := [0, 0, 0]; var prove := 0; _dal_vivo = 0
+	var luoghi: Array = [[30342, 25262, 45], [G.CNT.cx / G.PXM, G.CNT.cy / G.PXM, 45], [G.SB.x / G.PXM, G.SB.y / G.PXM, 40], [G.PB.x / G.PXM, G.PB.y / G.PXM, 40]]
+	for w in G.MURETTI3D: luoghi.append([(w[0] + w[2]) / 2 / G.PXM, (w[1] + w[3]) / 2 / G.PXM, 3])
+	while n[0] + n[1] + n[2] < (60 if fetta.is_empty() else int(fetta[1])) and prove < 4000 and not _tempo(t0):
+		prove += 1
+		if prove % 4 == 0: await get_tree().process_frame
+		var l: Array = luoghi[prove % luoghi.size()]; var x: float = (l[0] + randf_range(-l[2], l[2])) * G.PXM; var y: float = (l[1] + randf_range(-l[2], l[2])) * G.PXM
+		if not G.free_circle(x, y, 7) or G.trunk_hit(x, y, 6): continue
+		_vai(x, y)
+		for i in 60:  # i tronchi degli alberi arrivano a zone attorno al giocatore: senza, si salterebbe dentro un albero che ancora non c'è
+			await get_tree().process_frame
+			if G.tree_cells.has(G.gi(floori(x / G.CS), floori(y / G.CS))) and i: break
+		if G.trunk_hit(x, y, 6): continue
+		var a := randf() * TAU; _cammina(Vector2.from_angle(a), 6)  # fino al muro, se c'è
+		var S: Dictionary = G.salto_trova(G.player, cos(a), sin(a), 1.0)
+		if S.k == 0 and n[0] >= 15: continue
+		n[S.k] += 1; var p0 := Vector2(G.player.x, G.player.y); await _salta(S)
+		var p := Vector2(G.player.x, G.player.y); var nome: String = ["Salto", "Scavalca", "Arrampica"][S.k]
+		if G.ostacolo(p.x, p.y, 7) > 0: _problema(nome, p.x, p.y, "arrivo dentro un ostacolo, partenza %.1f, %.1f" % [p0.x / G.PXM, p0.y / G.PXM]); continue
+		var mosso := 0.0
+		for i in 8: _vai(p.x, p.y); _cammina(Vector2.from_angle(i * TAU / 8), 4); mosso = maxf(mosso, p.distance_to(Vector2(G.player.x, G.player.y)))
+		if mosso < 5: _problema(nome, p.x, p.y, "dopo l'arrivo non ci si muove")
+	_fatto.append("Salto: %d salti, %d scavalcamenti, %d arrampicate" % n)
+	if n[1] < 10: _fatto.append("  (pochi scavalcamenti trovati)")
+
+# ------------------------------------------------------------------ 3. quote: gli oggetti e la gente poggiano sul terreno che si vede
+func _quote() -> void:
+	var t0 := Time.get_ticks_msec(); var posti := 0; var visti := {}; var n := 0; var C: Node3D = G.c3d
+	for p: Vector2 in [Vector2(30342, 25262), Vector2(30483, 25373), Vector2(30205, 25300), Vector2(30300, 25500), Vector2(30480, 25740), Vector2(30200, 25100), Vector2(30500, 25150)]:
+		if _tempo(t0): break
+		var q: Vector2 = G.debug_libero(p.x * G.PXM, p.y * G.PXM); _vai(q.x, q.y); var a := Time.get_ticks_msec()
+		for i in 5: await get_tree().process_frame
+		while not C.blocchi_pronti() and Time.get_ticks_msec() - a < 6000: await get_tree().process_frame
+		posti += 1
+		for k in C.blocchi.keys():
+			if visti.has(k) or not C.blocchi.has(k): continue
+			visti[k] = 1; var B: Node3D = C.blocchi[k].n; var terra := _griglia(B)
+			if terra.is_empty(): continue
+			for mi in B.get_children():
+				if not mi is MultiMeshInstance3D or mi.multimesh == null: continue
+				var tot: int = mi.multimesh.instance_count
+				for j in range(0, tot, maxi(1, tot / 60)):
+					var o: Vector3 = mi.transform * mi.multimesh.get_instance_transform(j).origin; var h := _altezza(terra, o)
+					if is_nan(h): continue
+					n += 1; var d := o.y - h
+					if absf(d) > TOLL: _problema("Quota, " + str(mi.get_meta("tipo", "albero" if mi.has_meta("albero") else "oggetto")), (o.x + C.O.x) * G.PXM, (o.z + C.O.y) * G.PXM, "%s di %.0f cm" % ["galleggia" if d > 0 else "sprofonda", absf(d) * 100])
+			for j in 60:  # la gente: _pp usa la quota vera, il terreno è a triangoli da 5 m
+				var bx: int = k % 100000; var by: int = k / 100000; var w: Vector2 = Vector2(bx + randf(), by + randf()) * C.BLK
+				var h := _altezza(terra, C._p3(w.x, w.y)); n += 1
+				if not is_nan(h) and absf(C._alt(w.x, w.y) - h) > TOLL and G.on_road_at(w.x, w.y): _problema("Quota, chi cammina", w.x, w.y, "%.0f cm dal terreno" % ((C._alt(w.x, w.y) - h) * 100))
+			await get_tree().process_frame
+	_fatto.append("Quote: %d punti in %d blocchi, da %d posti" % [n, visti.size(), posti])
+## vertici del terreno del blocco per cella da 5 m
+func _griglia(B: Node3D) -> Dictionary:
+	var out := {}
+	for mi in B.get_children():
+		if mi is MeshInstance3D and mi.has_meta("terra"):
+			for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: out[Vector2i(roundi(v.x / 5.0 * 4), roundi(v.z / 5.0 * 4))] = v
+	return out
+## quota della mesh sotto o (tra i quattro vertici attorno)
+func _altezza(g: Dictionary, o: Vector3) -> float:
+	if not g.has("_o"): var v: Vector3 = g.values()[0]; g["_o"] = Vector2(fposmod(v.x, 5.0), fposmod(v.z, 5.0))
+	var b: Vector2 = g["_o"]; var x0 := floorf((o.x - b.x) / 5.0) * 5.0 + b.x; var z0 := floorf((o.z - b.y) / 5.0) * 5.0 + b.y; var q: Array = []
+	for d in [[0, 0], [5, 0], [0, 5], [5, 5]]:
+		var v = g.get(Vector2i(roundi((x0 + d[0]) / 5.0 * 4), roundi((z0 + d[1]) / 5.0 * 4)))
+		if v == null: return NAN
+		q.append(v.y)
+	return lerpf(lerpf(q[0], q[1], (o.x - x0) / 5.0), lerpf(q[2], q[3], (o.x - x0) / 5.0), (o.z - z0) / 5.0)
+
+# ------------------------------------------------------------------ 4. punti delle missioni, personaggi fissi e fermate: ci si arriva a piedi
+func _punti() -> void:
+	var L: Array = [["Partenza", G.SPAWN.x, G.SPAWN.y], ["Porta dello studio", G.STUDIO_DOOR.x, G.STUDIO_DOOR.y], ["Ospedale", G.OSP_DOOR.x, G.OSP_DOOR.y], ["Pronto soccorso", G.PS_DOOR.x, G.PS_DOOR.y],
+		["Commissariato", G.POL_DOOR.x, G.POL_DOOR.y], ["Stazione di Chilivani", G.STAZ_DOOR.x, G.STAZ_DOOR.y], ["Binari di Chilivani", G.STAZ_BIN.x, G.STAZ_BIN.y], ["Cortile della stazione", G.STATION_YARD.x, G.STATION_YARD.y]]
+	for n in G.NPCS: var s: Dictionary = G.npc_spot(n); L.append(["Chi dà le commissioni: " + n.who, s.x, s.y])
+	for k in G.QDEST: L.append(["Consegna: " + k, G.QDEST[k].x * G.PXM, G.QDEST[k].y * G.PXM])
+	for q in G.PPOS: var w: Dictionary = G.wall_spot(q[0] * G.PXM, q[1] * G.PXM); L.append(["Manifesto", w.x, w.y])
+	for s in G.STOPS: var p: Dictionary = G.stop_spot(s); L.append(["Fermata " + str(s.n), p.x, p.y])
+	await _a_giro(L, "Punti e fermate", func(q: Array) -> void:
+		await get_tree().process_frame
+		var p := Vector2(q[1], q[2])
+		if not G.free_circle(p.x, p.y, 7): p = G.debug_libero(p.x, p.y)
+		if p.distance_to(Vector2(q[1], q[2])) > 60: _problema(q[0], q[1], q[2], "nessun posto libero entro 6 m"); return
+		if not _alla_strada(p): _problema(q[0], q[1], q[2], "non ci si arriva a piedi dalla strada"))
+
+# ------------------------------------------------------------------ 5. porte: si raggiunge, si entra, si esce, fuori c'è la città
+func _porte() -> void:
+	var L: Array = [{kind = "studio"}]
+	if cerca != "": L = []
+	for p in G.POIS: if G.enterable(p) and G.porta_vera(p) and (cerca == "" or cerca in str(p.n)): L.append({kind = "poi", p = p})
+	await _a_giro(L, "Porte", _porta)
+func _porta(d: Dictionary) -> void:
+	var st: bool = d.kind == "studio"; var nome: String = "Studio Podere 173" if st else str(d.p.n)
+	var pv = (G.STUDIO_3D if G.STUDIO_3D.size() else G.STUDIO) if st else G.porta_vera(d.p)
+	if not st and not d.p.get("int"): d.p.int = G.make_shop_interior(d.p)
+	var I = G.STUDIO_INT if st else d.p.int
+	if not I: _problema(nome, pv.x, pv.y, "non ha un interno"); return
+	var p := Vector2(pv.x, pv.y)
+	if not G.free_circle(p.x, p.y, 7): p = G.debug_libero(p.x, p.y)
+	_vai(p.x, p.y)
+	if G.near_door() == null: _problema(nome, pv.x, pv.y, "davanti alla porta non si può stare (posto libero più vicino a %.1f m)" % (p.distance_to(Vector2(pv.x, pv.y)) / G.PXM)); return
+	if not _alla_strada(p): _problema(nome, pv.x, pv.y, "la porta non si raggiunge a piedi dalla strada")
+	if not await _citta(15000): _problema(nome, pv.x, pv.y, "davanti alla porta la città non compare"); return  # come giocando: si entra da un posto già caricato
+	var parla = I.get("talked"); I.talked = true  # niente dialoghi d'ingresso
+	G.player.money = maxi(G.player.money, 1000)  # l'Hangar si paga; alla fine i soldi tornano quelli di prima
+	G.enter_door(d)
+	if not G.INT: _problema(nome, pv.x, pv.y, "non si entra")
+	else:
+		if not G.int_free(G.player.x, G.player.y, 7): _problema(nome, pv.x, pv.y, "dentro si parte in un muro o in un mobile")
+		await get_tree().process_frame; await get_tree().process_frame
+		if not G.c3d.in_int: _problema(nome, pv.x, pv.y, "l'interno 3D non si vede")
+		G.exit_interior()
+		if G.INT: _problema(nome, pv.x, pv.y, "non si esce")
+	if parla == null: I.erase("talked")
+	else: I.talked = parla
+	if not G.free_circle(G.player.x, G.player.y, 7): _problema(nome, G.player.x, G.player.y, "uscendo ci si trova in un muro")
+	elif Vector2(G.player.x, G.player.y).distance_to(Vector2(pv.x, pv.y)) > 80: _problema(nome, G.player.x, G.player.y, "si esce a %.0f m dalla porta" % (Vector2(G.player.x, G.player.y).distance_to(Vector2(pv.x, pv.y)) / G.PXM))
+	await get_tree().process_frame; await get_tree().process_frame
+	if G.c3d.in_int or not await _citta(1000): _problema(nome, G.player.x, G.player.y, "fuori la città non si vede")
+## aspetta (al massimo ms) il blocco 3D sotto il giocatore, acceso
+func _citta(ms: int) -> bool:
+	var C: Node3D = G.c3d; var k: int = floori(G.player.y / C.BLK) * 100000 + floori(G.player.x / C.BLK); var a := Time.get_ticks_msec()
+	while not C.blocchi.has(k) and Time.get_ticks_msec() - a < ms: await get_tree().process_frame
+	return C.blocchi.has(k) and (C.blocchi[k].n as Node3D).visible
+
+# ------------------------------------------------------------------ rapporto
+func _scrivi(sec: float) -> void:
+	var s := "FURO %s · prova automatica · %s · %.0f s%s\n" % [Furo.VERSIONE, Time.get_datetime_string_from_system(false, true), sec, " · fermata con un tocco" if _stop else ""]
+	s += "Fatto:\n  " + "\n  ".join(_fatto) + "\n"
+	s += "OK: nessun problema\n" if _male.is_empty() else "Problemi: %d (coordinate in metri)\n  %s\n" % [_male.size(), "\n  ".join(_male)]
+	rapporto = s; corto = s if _male.size() <= 12 else s.left(s.find(_male[12])) + "… (gli altri %d nel rapporto da condividere)\n" % (_male.size() - 12)
+	var f := FileAccess.open(FILE, FileAccess.WRITE)
+	if f: f.store_string(s)
+	print(s)
+	G.banner("Prova automatica finita", "Tutto a posto" if _male.is_empty() else "%d problemi: tocca Condividi rapporto" % _male.size(), 2500)
+func condividi() -> void: DisplayServer.clipboard_set(rapporto); G.banner("Rapporto copiato", "Incollalo in una chat o in una mail", 2500)
