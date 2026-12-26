@@ -20,3 +20,22 @@ GPU = schermo + suolo 2D (fino alla 0.13.2 il rapporto non contava il suolo).
 | Auto, Dall'alto | debug | 22,0 | 9,43 | 5,72 | 2,48 | 2,67 | 1,01 | 2,5 | 104,3 |
 | Auto, Inclinata | debug | 28,4 | 11,35 | 7,58 | 2,37 | 5,00 | 1,42 | 3,4 | 129,5 |
 | Bar Taras | debug | 4,0 | 0,38 | 0,96 | 1,11 | 0,34 | 0,60 | 1,6 | 16,7 |
+
+## Parte 7: disegnare solo quello che si vede (release)
+
+Numeri scelti: celle da **62,5 m** (4×4 per blocco da 250 m, `N_CELLE`; arredi e cespugli da 125 m), alberi pieni fino a 26 m, leggeri fino a 170 m,
+una palla sola oltre, spariti a 420 m; arredi piccoli fino a 150 m; contorno e ombra dei personaggi fino a 16 m; città fino a 280 m dal bersaglio, chiusa dalla foschia.
+
+| Tappa | triangoli + ombre prima (mila) | dopo | draw call dopo (+ ombre) | città 3D ms prima → dopo |
+|---|---|---|---|---|
+| Piazza, Dall'alto | 81 + 44 | 29 + 26 | 30 + 29 | 0,68 → 0,74 |
+| Piazza, Media | 86 + 54 | 35 + 28 | 39 + 38 | 0,99 → 1,08 |
+| Piazza, Inclinata | 86 + 43 | 36 + 27 | 47 + 37 | 1,04 → 1,22 |
+| Auto, Dall'alto | 134 + 79 | 35 + 21 | 50 + 78 | 1,65 → 1,75 |
+| Auto, Inclinata | 140 + 110 | 44 + 37 | 70 + 86 | 1,83 → 1,91 |
+| Bar Taras | 351 + 351 | 96 + 96 | 14 + 11 | 0,29 → 0,31 |
+
+- Il guadagno è di GPU (triangoli) e nei picchi, non nella CPU media. I ms di GPU di due giri diversi non si confrontano (la scheda cambia frequenza da sola: 1556, 980 e 1024 MHz in tre giri).
+- Picchi (debug): "blocco messo in scena" sparito dai fotogrammi peggiori; un personaggio nuovo da 80–160 ms a circa 1 ms (il primo di ogni corpo 28–50).
+- **Celle da 125 m** (`--celle=2`): 54 + 34 mila triangoli in piazza Inclinata, 98 + 62 in auto, e solo 6–9 draw call in meno: restano quelle da 62,5.
+- **Provato e tolto, occlusione** (i muri dei blocchi come `ArrayOccluder3D`): stessi triangoli (36 contro 36, 34 contro 35), +0,35 ms di CPU del motore. Le viste sono dall'alto: i palazzi nascondono poco.

@@ -167,8 +167,13 @@ func _unisci(vis: Array) -> void:
 		unito = MeshInstance3D.new(); unito.name = "unito"; radice.find_child("Skeleton3D", true, false).add_child(unito)
 		unito.skeleton = NodePath(".."); unito.skin = _skin[corpo]; unito.material_override = mat
 		unito.lod_bias = dettaglio if LOD_PROVA < 0 else LOD_PROVA
-	unito.mesh = null if mm.is_empty() else (mm[1] if _lontano else mm[0])
+	unito.mesh = null if mm.is_empty() else _quale(mm)
 var _chiave := ""
+## 0.13.3: in gioco un personaggio è alto 100-200 pixel: 18-21 mila triangoli (più contorno e ombra) erano quasi tutto il disegno del bar.
+## Anteprima e vetrina: intera; giocatore: primo livello (circa 9.000); gli altri: il secondo (circa 5.000); lontani: sotto LONTANO_TRI
+var principale := false
+func _quale(mm: Array) -> Mesh:
+	return mm[0] if dettaglio >= 1.0 else (mm[1] if _lontano else mm[3 if principale else 2])
 ## G0.12: in gioco il livello di dettaglio scende prima (nel bar Taras 9 personaggi facevano 167 mila triangoli); 1 = come Godot
 ## (anteprima della creazione e vetrina)
 var dettaglio := 0.4
@@ -181,7 +186,7 @@ static func _finito(k: String, r: Array) -> void:
 	_unite[k] = r; _unite_ordine.append(k)
 	if _unite_ordine.size() > UNITE_MAX: _unite.erase(_unite_ordine.pop_front())
 	for p in _vivi:
-		if is_instance_valid(p) and p._chiave == k and p.unito: p.unito.mesh = r[1 if p._lontano else 0]
+		if is_instance_valid(p) and p._chiave == k and p.unito: p.unito.mesh = p._quale(r)
 static var _vivi: Array = []  # personaggi esistenti (per _finito)
 func _enter_tree() -> void: if not _vivi.has(self): _vivi.append(self)
 func _exit_tree() -> void: _vivi.erase(self)
@@ -195,12 +200,32 @@ static func mesh_unite(arr: Array, parti: Array) -> Array:
 	var lods := {}
 	for l in lv: lods[l[0]] = l[1]
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods)
-	var a2 := arr.duplicate()
+	var lo: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 	for l in lv:
-		a2[Mesh.ARRAY_INDEX] = l[1]
-		if (l[1] as PackedInt32Array).size() / 3 <= LONTANO_TRI: break
-	var lo := ArrayMesh.new(); lo.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
-	return [m, lo]
+		lo = l[1]
+		if lo.size() / 3 <= LONTANO_TRI: break
+	var out := [m]
+	for ix in [lo, lv[mini(1, lv.size() - 1)][1] if lv.size() else lo, lv[0][1] if lv.size() else lo]:
+		var ml := ArrayMesh.new(); ml.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _compatta(arr, ix)); out.append(ml)
+	return out
+## 0.13.3: solo i vertici usati da questi indici: la GPU muove con lo scheletro tutti i vertici della mesh, anche quelli non disegnati
+static func _compatta(arr: Array, ix: PackedInt32Array) -> Array:
+	var nv: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var nuovo := PackedInt32Array(); nuovo.resize(nv); nuovo.fill(-1)
+	var usati := PackedInt32Array(); var I := PackedInt32Array(); I.resize(ix.size())
+	for k in ix.size():
+		var v := ix[k]
+		if nuovo[v] < 0: nuovo[v] = usati.size(); usati.append(v)
+		I[k] = nuovo[v]
+	var out := []; out.resize(Mesh.ARRAY_MAX); out[Mesh.ARRAY_INDEX] = I
+	for f in Mesh.ARRAY_MAX:
+		if f == Mesh.ARRAY_INDEX or arr[f] == null: continue
+		var s = arr[f]; var per: int = s.size() / nv; var o = s.duplicate(); o.resize(usati.size() * per)
+		var j := 0
+		for v in usati:
+			for c in per: o[j] = s[v * per + c]; j += 1
+		out[f] = o
+	return out
 static var t_unione := 0.0  # ms dell'ultima unione, nel thread (per le misure)
 static func arrays_uniti(meshes: Array) -> Array:
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var T := PackedFloat32Array(); var C := PackedColorArray(); var U := PackedVector2Array()
@@ -275,9 +300,17 @@ func _an(n: String) -> AnimationNodeAnimation:
 	var a := AnimationNodeAnimation.new(); a.animation = n; return a
 
 func _albero() -> void:
+	if _bt == null: _bt = _fai_albero()
+	at = AnimationTree.new(); radice.add_child(at)
+	at.add_animation_library("", libreria())
+	at.root_node = NodePath(".."); at.tree_root = _bt; at.active = true
+	at.set("parameters/stato/transition_request", "piedi")
+	at.set("parameters/posa/transition_request", "loco")
+static var _bt: AnimationNodeBlendTree  # 0.13.3: uno per tutti (i parametri stanno in ogni AnimationTree)
+func _fai_albero() -> AnimationNodeBlendTree:
 	var bt := AnimationNodeBlendTree.new()
 	var bs := AnimationNodeBlendSpace1D.new(); bs.sync = true; bs.min_space = 0; bs.max_space = 2
-	bs.add_blend_point(_an("fermo"), 0); bs.add_blend_point(_an("cammina"), 1); bs.add_blend_point(_an("corre"), 2)
+	bs.add_blend_point(_an("fermo"), 0, -1, "fermo"); bs.add_blend_point(_an("cammina"), 1, -1, "cammina"); bs.add_blend_point(_an("corre"), 2, -1, "corre")  # senza nome Godot stampa un avviso (30 ms l'uno)
 	bt.add_node("loco", bs); bt.add_node("ts", AnimationNodeTimeScale.new()); bt.connect_node("ts", 0, "loco")
 	# posa: in piedi che si muove, oppure un gesto fermo (personaggi fissi)
 	var po := AnimationNodeTransition.new(); po.xfade_time = .35; po.add_input("loco")
@@ -289,16 +322,15 @@ func _albero() -> void:
 	# G0.13: sdraiato sul lettino (clienti dello studio, letti dell'ospedale): il primo fotogramma di "rialzati", fermo
 	bt.add_node("lettino_ts", AnimationNodeTimeScale.new()); bt.add_node("lettino_a", _an("rialzati"))
 	bt.connect_node("lettino_ts", 0, "lettino_a"); bt.connect_node("stato", 2, "lettino_ts")
-	for o in [["colpito", "stato", "colpito"], ["pugno", "colpito", "jab"], ["azione", "pugno", "tocca"]]:
+	# quale gesto lo sceglie un parametro di ognuno (AnimationNodeTransition): l'albero è di tutti e non si cambia
+	for o in [["colpito", "stato", ["colpito", "colpito_testa"]], ["pugno", "colpito", COLPI], ["azione", "pugno", ["tocca", "prende", "si", "beve", "rialzati", "siede", "si_alza"]]]:
 		var os := AnimationNodeOneShot.new(); os.fadein_time = .08; os.fadeout_time = .2
 		bt.add_node(o[0], os); bt.connect_node(o[0], 0, o[1])
-		bt.add_node(o[0] + "_a", _an(o[2])); bt.connect_node(o[0], 1, o[0] + "_a")
+		var sc := AnimationNodeTransition.new(); for g in o[2]: sc.add_input(g)
+		bt.add_node(o[0] + "_a", sc); bt.connect_node(o[0], 1, o[0] + "_a")
+		for i in o[2].size(): bt.add_node(o[0] + "_" + o[2][i], _an(o[2][i])); bt.connect_node(o[0] + "_a", i, o[0] + "_" + o[2][i])
 	bt.connect_node("output", 0, "azione")
-	at = AnimationTree.new(); radice.add_child(at)
-	at.add_animation_library("", libreria())
-	at.root_node = NodePath(".."); at.tree_root = bt; at.active = true
-	at.set("parameters/stato/transition_request", "piedi")
-	at.set("parameters/posa/transition_request", "loco")
+	return bt
 
 ## v in m al secondo (già divisa per la scala del personaggio fuori); chiamare ogni fotogramma
 func muovi(v: float) -> void:
@@ -334,16 +366,16 @@ func pugno() -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	_colpo = (_colpo + 1) % COLPI.size() if t - _t_colpo < .9 else 0
 	_t_colpo = t
-	(at.tree_root as AnimationNodeBlendTree).get_node("pugno_a").animation = COLPI[_colpo]
+	at.set("parameters/pugno_a/transition_request", COLPI[_colpo])
 	at.set("parameters/pugno/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 func colpito() -> void:
 	if not at: return
-	(at.tree_root as AnimationNodeBlendTree).get_node("colpito_a").animation = "colpito" if randf() < .5 else "colpito_testa"
+	at.set("parameters/colpito_a/transition_request", "colpito" if randf() < .5 else "colpito_testa")
 	at.set("parameters/colpito/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 ## gesto una volta: tocca, prende, si, beve, rialzati, siede, si_alza
 func azione(n: String) -> void:
 	if not at: return
-	(at.tree_root as AnimationNodeBlendTree).get_node("azione_a").animation = n
+	at.set("parameters/azione_a/transition_request", n)
 	at.set("parameters/azione/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 ## nel pacchetto non c'è salire in auto: allunga la mano alla portiera (la dissolvenza la fa Citta3D)
 func auto(_sali: bool) -> void:
@@ -353,11 +385,18 @@ func auto(_sali: bool) -> void:
 ## i bordi tra i pezzi di pelle bloccano la semplificazione)
 const PICCOLI := ["occhi", "sopracciglia", "dilatatori", "cargo_tasche", "divisa_distintivo", "occhiali_sole_lenti", "occhiali_goccia_lenti"]
 var _lontano := false
+## 0.13.3: contorno e ombra solo per chi sta vicino al giocatore
+var _vicino := true
+func vicino(on: bool) -> void:
+	if on == _vicino: return
+	_vicino = on
+	if unito: unito.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if mat: mat.next_pass = null if _lontano or not on or not con_contorno else contorno_mat()
 func lontano(on: bool) -> void:
 	if not at or on == _lontano: return
 	_lontano = on
-	if unito and _unite.has(_chiave): unito.mesh = _unite[_chiave][1 if on else 0]
-	if mat: mat.next_pass = null if on or not con_contorno else contorno_mat()
+	if unito and _unite.has(_chiave): unito.mesh = _quale(_unite[_chiave])
+	if mat: mat.next_pass = null if on or not _vicino or not con_contorno else contorno_mat()
 	at.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if on else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 var _acc := 0.0
 func avanza_lontano(dt: float) -> void:

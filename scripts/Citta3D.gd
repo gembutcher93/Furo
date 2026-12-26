@@ -38,12 +38,10 @@ func _qualita() -> void:
 		if (blocchi[k].get("q", q) == 0) != (q == 0): (blocchi[k].n as Node).queue_free(); blocchi.erase(k)
 	for b in blocchi.values():
 		for mi in (b.n as Node).get_children():
-			if mi is MultiMeshInstance3D and mi.has_meta("albero"):
-				if mi.material_override != M.cesp: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Q.ombre_alberi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				continue
-			if mi is MultiMeshInstance3D and mi.visibility_range_end > 0 and mi.multimesh.mesh != mesh_ogg.get("albero"): mi.visibility_range_end = Q.ogg
-			if mi is MultiMeshInstance3D and mi.multimesh.mesh == mesh_ogg.get("albero"):
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Q.ombre_alberi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if not mi is MultiMeshInstance3D: continue
+			if mi.get_meta("m") == M.albero_l or mi.multimesh.mesh == mesh_ogg.albero:
+				if mi.visibility_range_begin == 0.0: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Q.ombre_alberi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			elif mi.has_meta("piccolo"): mi.visibility_range_end = minf(Q.ogg, ARREDI_FINE) if mi.get_meta("piccolo") else Q.ogg
 ## 0.13.3: quello che la camera disegna davvero adesso: tipo -> [triangoli, mesh], ombre escluse (AABB contro il tronco di vista e distanza massima)
 func disegnati() -> Dictionary:
 	var t := {}; var piani := cam.get_frustum(); var cp := cam.global_position
@@ -71,7 +69,7 @@ func _tipo_mesh(mi: GeometryInstance3D, m: Mesh) -> String:
 	var g := mi.get_parent()
 	while g and g != self:
 		if g.has_meta("blocco"):
-			var ma := m.surface_get_material(0) if m.get_surface_count() else null
+			var ma = mi.get_meta("m") if mi.has_meta("m") else (m.surface_get_material(0) if m.get_surface_count() else null)
 			return {M.suolo: "suolo", M.facciata: "palazzi", M.tetto: "tetti", M.colore: "muri e piazze", M.lucido: "vetri"}.get(ma, "portici e pezzi")
 		if g.get_script() == P3D: return "personaggi"
 		if g == interno3d: return "interno"
@@ -214,19 +212,14 @@ var PIENI := {}  # materiale coi puntini -> lo stesso senza (G0.12)
 ## G0.12: i puntini servono solo nei blocchi vicini al giocatore (tra lui e la camera); gli altri usano i materiali pieni
 func _pieni() -> void:
 	var o = G.player.in_car if G.player.in_car else G.player
-	for k in blocchi:
-		var bx: int = k % 100000; var by: int = k / 100000
-		var r := Rect2(bx * BLK, by * BLK, BLK, BLK).grow(80 * G.PXM)
-		var buco := r.has_point(Vector2(o.x, o.y))
-		if blocchi[k].get("buco", true) == buco: continue
-		blocchi[k].buco = buco
-		for c in (blocchi[k].n as Node).get_children():
-			if c is MeshInstance3D and (c as MeshInstance3D).mesh:
-				var m: Material = (c as MeshInstance3D).mesh.surface_get_material(0)
-				if PIENI.has(m): c.material_override = null if buco else PIENI[m]
-			elif c is MultiMeshInstance3D and (c.has_meta("m") or PIENI.has(c.material_override)):
-				if not c.has_meta("m"): c.set_meta("m", c.material_override)
-				c.material_override = c.get_meta("m") if buco else PIENI[c.get_meta("m")]
+	var P := Vector2(o.x, o.y)
+	for b in blocchi.values():
+		for c in b.celle:  # 0.13.3: per cella (entro 60 m dal giocatore), prima per blocco intero
+			var buco: bool = (c[0] as Rect2).grow(60 * G.PXM).has_point(P)
+			if c[1] == buco: continue
+			c[1] = buco
+			for mi: GeometryInstance3D in c[2]:
+				var m: Material = mi.get_meta("m"); mi.material_override = m if buco else PIENI[m]
 var compiti := {}   # chiave -> id del compito
 var fatti: Array = []
 var mutex := Mutex.new()
@@ -249,6 +242,7 @@ const P3D := preload("res://scripts/Personaggio3D.gd")
 const PERS_MAX := 12        # passanti 3D visibili al massimo
 const PERS_SCALA := 1.8     # più grandi del vero come le persone del 2D (larghe 1,5 m): leggibili dalla camera alta della G0.8
 const PERS_LONTANO := 28.0  # m dal giocatore: oltre, niente contorno e animazione a 10 Hz
+const PERS_VICINO := 16.0   # 0.13.3: oltre, niente contorno né ombra
 var gem: Node3D
 var gem_ricetta := {}
 var passanti := {}  # E -> Personaggio3D
@@ -268,6 +262,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--incl="): incl = float(a.split("=")[1]); incl_fisso = true
 		if a.begins_with("--fov="): fov = float(a.split("=")[1])
+		if a.begins_with("--celle="): N_CELLE = int(a.split("=")[1])
 	_leggi_modelli()
 	# G0.11: corpi e animazioni dei personaggi pronti in un thread mentre si vede il menu (prima: picco al primo personaggio)
 	_prep = WorkerThreadPool.add_task(P3D.prepara_tutto, false, "personaggi 3D")
@@ -524,9 +519,8 @@ func _luce() -> void:
 	sole.light_energy = 2.3 if sera else 1.45
 	env.ambient_light_color = Color("#a39ab8") if sera else Color("#c9c3b8")
 	env.ambient_light_energy = 0.8 if sera else 0.78
-	env.background_color = Color("#c98a6a") if sera else Color("#b9c4c9")
+	env.background_color = Color("#e0a07a") if sera else Color("#c8d2d6")  # 0.13.3: come la foschia
 	env.fog_light_color = Color("#e0a07a") if sera else Color("#c8d2d6")
-	env.fog_density = 0.55 if sera else 0.35
 	for k in ["facciata", "tetto", "colore", "lucido"]: (M[k] as ShaderMaterial).set_shader_parameter("sera", 1.0 if sera else 0.0)
 	(vignetta.material_override as ShaderMaterial).set_shader_parameter("forza", 0.6 if sera else 0.42)
 
@@ -622,6 +616,7 @@ func _effetti() -> void:
 		cam.attributes = _fx_att
 	elif cam.attributes: cam.attributes = null
 
+const R_BLOCCHI := 280.0  # m attorno al bersaglio coperti dai blocchi 3D
 func _camera() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	var vert := vs.y > vs.x
@@ -665,7 +660,13 @@ func _camera() -> void:
 	sole.directional_shadow_max_distance = d * maxf(Q.ombra_d, .5)
 	cam.far = d * maxf(Q.lontano, 1.5 + 4.0 * sin(i))
 	if i > deg_to_rad(20.0):  # vista inclinata: la nebbia parte più lontano (il fondo è più distante)
-		env.fog_depth_begin = d * (1.15 + 0.9 * sin(i)); env.fog_depth_end = d * (3.2 + 1.4 * sin(i))
+		# 0.13.3: la foschia si chiude dove finiscono i blocchi (R_BLOCCHI oltre il bersaglio), del colore dello sfondo: niente bordo netto;
+		# quello che sta oltre non si disegna
+		var fine := minf(d * (3.2 + 1.4 * sin(i)), Vector2(d * cos(i), d * sin(i) + R_BLOCCHI).length())
+		env.fog_depth_begin = maxf(d * 1.1, fine * 0.45); env.fog_depth_end = fine
+		cam.far = fine * 1.03
+	env.fog_depth_curve = 1.8 if i > deg_to_rad(20.0) else 1.0
+	env.fog_density = 1.0 if i > deg_to_rad(20.0) else (0.55 if sera else 0.35)
 	# riquadro del suolo: dove i raggi degli angoli dello schermo toccano il piano del bersaglio, più un margine.
 	# G0.13: col disegno 2D si copre al massimo R metri intorno al bersaglio (vicino resta nitido); oltre, la mappa piccola sotto
 	# la nebbia. I blocchi 3D invece arrivano fin dove si vede (rect_blocchi)
@@ -678,7 +679,7 @@ func _camera() -> void:
 		var o := cam.project_ray_origin(c); var n := cam.project_ray_normal(c)
 		var t := (T.y - o.y) / minf(n.y, -0.05)
 		var p := o + n * t
-		var pb := Vector2(clampf(p.x, T.x - 280, T.x + 280), clampf(p.z, T.z - 280, T.z + 280))
+		var pb := Vector2(clampf(p.x, T.x - R_BLOCCHI, T.x + R_BLOCCHI), clampf(p.z, T.z - R_BLOCCHI, T.z + R_BLOCCHI))
 		ab = ab.min(pb); bb = bb.max(pb)
 		var pc := Vector2(clampf(p.x, T.x - R, T.x + R), clampf(p.z, T.z - R, T.z + R))
 		a = a.min(pc); b = b.max(pc)
@@ -718,9 +719,18 @@ func _blocchi() -> void:
 			if blocchi.has(k): blocchi[k].t = f
 			elif not compiti.has(k) and compiti.size() < 3:
 				compiti[k] = WorkerThreadPool.add_task(_calcola_blocco.bind(k), false, "città 3D")
-	if blocchi.size() > Q.blocchi:
+	# 0.13.3: precarico nella direzione di marcia (3 s avanti, al massimo un blocco), quando non c'è altro da calcolare
+	var v := Vector2(G.player.in_car.vx, G.player.in_car.vy) * 3.0 if G.player.in_car else Vector2.ZERO
+	if v.length() > 300.0 and compiti.is_empty():
+		var r2 := Rect2(r.position + v.limit_length(BLK), r.size)
+		for by in range(floori(r2.position.y / BLK), floori(r2.end.y / BLK) + 1):
+			for bx in range(floori(r2.position.x / BLK), floori(r2.end.x / BLK) + 1):
+				var k := by * 100000 + bx
+				if blocchi.has(k): blocchi[k].t = f
+				elif not compiti.has(k) and compiti.size() < 2: compiti[k] = WorkerThreadPool.add_task(_calcola_blocco.bind(k), false, "città 3D")
+	if blocchi.size() > Q.blocchi + 4:  # +4: quelli dietro restano un po' (se ci si gira non si rifanno); via uno per fotogramma
 		var ks := blocchi.keys(); ks.sort_custom(func(x, y) -> bool: return blocchi[x].t < blocchi[y].t)
-		for k in ks.slice(0, blocchi.size() - Q.blocchi):
+		for k in ks.slice(0, 1):
 			if blocchi[k].t < f - 2: (blocchi[k].n as Node).queue_free(); blocchi.erase(k)
 
 ## 0.13.3 (DebugShot): distanza in m tra il terreno 3D del blocco del giocatore e la sua quota (NAN se il blocco non c'è)
@@ -728,14 +738,14 @@ func scarto_suolo() -> float:
 	var o = G.player.in_car if G.player.in_car else G.player
 	var k: int = floori(o.y / BLK) * 100000 + floori(o.x / BLK)
 	if not blocchi.has(k): return NAN
-	var mi: MeshInstance3D = (blocchi[k].n as Node).get_child(0)
-	var v: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var v := PackedVector3Array()
+	for mi in (blocchi[k].n as Node).get_children(): if mi.has_meta("terra"): v.append_array(mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
 	var q := Vector2(o.x / G.PXM - O.x, o.y / G.PXM - O.y); var best := INF; var y := 0.0
 	for p in v:
 		var dd := Vector2(p.x, p.z).distance_squared_to(q)
 		if dd < best: best = dd; y = p.y
 	return absf(y - _alt(o.x, o.y))
-## dal thread: un blocco pronto per fotogramma (la creazione delle mesh sta sotto i 2–3 ms)
+## 0.13.3: il blocco arriva dal thread già fatto (_costruisci: mesh, MultiMesh e nodi); qui si aggancia soltanto alla scena
 func _raccogli() -> void:
 	mutex.lock()
 	var d = fatti.pop_front() if fatti.size() else null
@@ -744,72 +754,141 @@ func _raccogli() -> void:
 	var t0 := Time.get_ticks_usec()
 	var k: int = d.k
 	if compiti.has(k): WorkerThreadPool.wait_for_task_completion(compiti[k]); compiti.erase(k)
-	var n := Node3D.new(); n.name = "B%d" % k; n.set_meta("blocco", k); add_child(n)
-	_mesh(n, d.terra, M.suolo, false)
-	_mesh(n, d.muri, M.facciata)
-	_mesh(n, d.tetti, M.tetto)
-	_mesh(n, d.piatti, M.colore)
-	_mesh(n, d.get("vetri", []), M.lucido, false)
-	var nt := func(a: Array) -> int: return 0 if a.is_empty() else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
-	var tri := {suolo = nt.call(d.terra), palazzi = nt.call(d.muri) + nt.call(d.piatti), tetti = nt.call(d.tetti), oggetti = 0}
-	var tess: Array = []
-	for nome in d.ogg:
-		var tr: Array = d.ogg[nome]
-		if tr.is_empty(): continue
-		if (nome == "albero" or nome == "cespuglio") and qualita >= 1:  # 0.13.2: alberi a carte (in qualità bassa i vecchi)
-			tri.oggetti += _alberi_nuovi(n, nome, tr, tess); continue
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true
-		mm.mesh = mesh_ogg[nome]; mm.instance_count = tr.size()
-		for i in tr.size(): mm.set_instance_transform(i, tr[i][0]); mm.set_instance_color(i, tr[i][1])
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = null if veri.has(nome) else M.colore
-		if veri.has(nome) and veri[nome] != 1.0:
-			for i in tr.size(): mm.set_instance_transform(i, (tr[i][0] as Transform3D).scaled_local(Vector3.ONE * veri[nome]))
-		if nome == "albero" and not Q.ombre_alberi: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if nome == "albero": mi.visibility_range_end = 420.0; mi.visibility_range_end_margin = 40.0  # G0.13: vista inclinata, lontano c'è la nebbia
-		if nome != "albero":
-			mi.visibility_range_end = Q.ogg  # LOD: le cose piccole lontane (camera molto alta) si saltano
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # G0.11: niente ombre dagli oggetti piccoli
-		tri.oggetti += _tri(mm.mesh) * tr.size()
-		n.add_child(mi)
+	var n: Node3D = d.n
+	if (d.q == 0) != (qualita == 0): n.free(); return  # qualità cambiata mentre si calcolava: si rifà
+	add_child(n)
+	if in_int: n.visible = false; _nascosti_int.append(n)  # dentro un edificio la città non si vede
 	for pz in d.pezzi:  # G0.12: pezzi del catalogo posati con l'editor
 		var sc = _pezzo_scena(pz[0])
 		if sc == null: continue
 		var ist: Node3D = sc.instantiate(); ist.transform = pz[1]; n.add_child(ist)
-	for p in d.portici:
-		_portico_mesh(n, p); tri.palazzi += nt.call(p.muri) + nt.call(p.piatti); tri.tetti += nt.call(p.tetti)
-	blocchi[k] = {n = n, t = Engine.get_process_frames(), tri = tri, edif = d.get("edif", []), tess = tess, q = qualita}
+	portici.append_array(d.nodi_portici)
+	blocchi[k] = {n = n, t = Engine.get_process_frames(), tri = d.tri, edif = d.edif, tess = d.tess, q = d.q, celle = d.celle}
+	_pieni()
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
-	G.ev("blocco messo in scena %.0f ms" % ms)
-	if ms > 4.0: print("Città3D: blocco %d messo in scena in %.1f ms" % [k, ms])
+	G.ev("blocco messo in scena %.1f ms" % ms)
+	if ms > 2.0: print("Città3D: blocco %d messo in scena in %.1f ms" % [k, ms])
 
-
-## 0.13.2: alberi nuovi del blocco. La versione leggera è una MultiMesh per forma su tutto il blocco; quella piena va a quadrati da
-## 50 m (TESSERA), accesi solo vicino al bersaglio (_alberi_vicini); lo shader le scambia a puntini tra r0 e r1
+## 0.13.3: celle dentro il blocco (la metà per suolo e arredi), così quello che sta di lato o dietro la camera non si disegna.
+## Misure in docs/prestazioni-0.13.3.md; --celle=N per provarne altre
+var N_CELLE := 4
+func _cella(x: float, z: float, ox: float, oz: float, n: int) -> int:
+	var l := BLK / G.PXM / n
+	return clampi(int((z - oz) / l), 0, n - 1) * n + clampi(int((x - ox) / l), 0, n - 1)
+## divide i triangoli (senza indici) per cella, a tratti: i triangoli di una casa stanno di fila
+func _dividi(a: Array, ox: float, oz: float, n: int) -> Dictionary:
+	var out := {}
+	if a.is_empty(): return out
+	var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var campi: Array = []
+	for f in a.size(): if a[f] != null: campi.append(f)
+	var da := 0; var cc := -1; var t := 0
+	while t <= V.size():
+		var c := -2
+		if t < V.size(): var m := (V[t] + V[t + 1] + V[t + 2]) / 3.0; c = _cella(m.x, m.z, ox, oz, n)
+		if c != cc:
+			if t > da:
+				if not out.has(cc):
+					var b := []; b.resize(a.size())
+					for f in campi: b[f] = a[f].slice(0, 0)
+					out[cc] = b
+				for f in campi: out[cc][f].append_array(a[f].slice(da, t))
+			da = t; cc = c
+		t += 3
+	return out
+## una MultiMesh dai suoi [Transform3D, Color]: tutto in un buffer solo (custom: il colore va in INSTANCE_CUSTOM)
+func _multi(mesh: Mesh, lista: Array, custom: bool, s := 1.0) -> MultiMeshInstance3D:
+	var b := PackedFloat32Array(); b.resize(lista.size() * 16); var o := 0
+	for e in lista:
+		var t: Transform3D = e[0]; var c: Color = e[1]; var B := t.basis
+		b[o] = B.x.x * s; b[o + 1] = B.y.x * s; b[o + 2] = B.z.x * s; b[o + 3] = t.origin.x
+		b[o + 4] = B.x.y * s; b[o + 5] = B.y.y * s; b[o + 6] = B.z.y * s; b[o + 7] = t.origin.y
+		b[o + 8] = B.x.z * s; b[o + 9] = B.y.z * s; b[o + 10] = B.z.z * s; b[o + 11] = t.origin.z
+		b[o + 12] = c.r; b[o + 13] = c.g; b[o + 14] = c.b; b[o + 15] = c.a
+		o += 16
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = not custom; mm.use_custom_data = custom
+	mm.mesh = mesh; mm.instance_count = lista.size(); mm.buffer = b
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
+	return mi
 const TESSERA := 500.0
 const ALB_R1 := 26.0
-func _alberi_nuovi(n: Node3D, nome: String, tr: Array, tess: Array) -> int:
-	if nome == "cespuglio":
-		return _mm_alberi(n, mesh_cesp3d, M.cesp, tr.map(func(e) -> Array: return [e[0], e[2]]), 0.0)
-	var lontani := [[], [], []]; var vicini := {}
-	for e in tr:
-		lontani[e[3]].append([e[4], e[2]])
-		var tk := Vector2i(floori(e[5] / TESSERA), floori(e[6] / TESSERA))
-		if not vicini.has(tk): vicini[tk] = []
-		vicini[tk].append([e[4], e[2], e[3], Vector2(e[5], e[6])])
-	var tot := 0
-	for f in 3:
-		if lontani[f].size(): tot += _mm_alberi(n, mesh_alb[f][1], M.albero_l, lontani[f], 420.0)
-	for tk in vicini: tess.append([Rect2(tk.x * TESSERA, tk.y * TESSERA, TESSERA, TESSERA), vicini[tk]])
-	return tot
-func _mm_alberi(n: Node3D, mesh: Mesh, mat: Material, lista: Array, fine: float) -> int:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
-	mm.mesh = mesh; mm.instance_count = lista.size()
-	for i in lista.size(): mm.set_instance_transform(i, lista[i][0]); mm.set_instance_custom_data(i, lista[i][1])
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.set_meta("albero", true)
-	if fine > 0.0: mi.visibility_range_end = fine; mi.visibility_range_end_margin = 40.0
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Q.ombre_alberi and mat != M.cesp else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.add_child(mi)
-	return _tri(mesh) * lista.size()
+const ALB_LONTANO := 170.0  # m dalla camera: oltre, alberi a due palle (ALB_FINE = dove spariscono nella foschia)
+const ALB_FINE := 420.0
+const ARREDI_PICCOLI := ["panchina", "tavolino", "cassonetto", "cespuglio"]  # a media distanza non si disegnano
+const ARREDI_FINE := 150.0
+## nel thread: il nodo del blocco con dentro tutto. Non legge niente dal RenderingServer (aspetterebbe il thread principale).
+## d.celle = [rettangolo in px, coi puntini?, nodi]: _pieni sceglie il materiale coi puntini solo per le celle attorno al giocatore
+func _costruisci(d: Dictionary, q: int) -> void:
+	var k: int = d.k; var bx: int = k % 100000; var by: int = k / 100000
+	var ox := bx * BLK / G.PXM - O.x; var oz := by * BLK / G.PXM - O.y
+	var QQ: Dictionary = QUALITA[q]
+	var n := Node3D.new(); n.name = "B%d" % k; n.set_meta("blocco", k)
+	var celle: Array = []
+	for c in N_CELLE * N_CELLE:
+		var l := BLK / N_CELLE
+		celle.append([Rect2(bx * BLK + (c % N_CELLE) * l, by * BLK + (c / N_CELLE) * l, l, l), false, []])
+	var meta := maxi(1, N_CELLE / 2)  # arredi e cespugli: celle doppie (sono pochi)
+	for c in meta * meta:
+		var l := BLK / meta
+		celle.append([Rect2(bx * BLK + (c % meta) * l, by * BLK + (c / meta) * l, l, l), false, []])
+	var metti := func(mi: GeometryInstance3D, m: Material, c: int) -> void:
+		n.add_child(mi); mi.set_meta("m", m); mi.material_override = PIENI.get(m, m)
+		if PIENI.has(m): celle[c][2].append(mi)
+	for t in d.terra:
+		var mt := _mesh(n, t, M.suolo, false); mt.set_meta("terra", true)
+	for L in [[d.muri, M.facciata, true], [d.tetti, M.tetto, true], [d.piatti, M.colore, true], [d.vetri, M.lucido, false]]:
+		var P := _dividi(L[0], ox, oz, N_CELLE)
+		for c in P:
+			var mi := _mesh(n, P[c], L[1], L[2])
+			if mi: mi.set_meta("m", L[1]); mi.material_override = PIENI.get(L[1]); if PIENI.has(L[1]): celle[c][2].append(mi)
+	var nt := func(a: Array) -> int: return 0 if a.is_empty() else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	var tri := {suolo = 0, palazzi = nt.call(d.muri) + nt.call(d.piatti), tetti = nt.call(d.tetti), oggetti = 0}
+	for t in d.terra: tri.suolo += (t[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	var tess := {}
+	for nome in d.ogg:
+		var tr: Array = d.ogg[nome]
+		if tr.is_empty(): continue
+		var nuovi: bool = q >= 1 and (nome == "albero" or nome == "cespuglio")  # 0.13.2: alberi a carte (in qualità bassa i vecchi)
+		var nn := N_CELLE if nome == "albero" else meta
+		var G2 := {}  # [cella, forma] -> istanze
+		for e in tr:
+			var T: Transform3D = e[0]; var c := _cella(T.origin.x, T.origin.z, ox, oz, nn)
+			var kk := c * 4 + (int(e[3]) if nuovi and nome == "albero" else 0)
+			if not G2.has(kk): G2[kk] = []
+			if nuovi and nome == "albero":
+				G2[kk].append([e[4], e[2]])
+				var tk := Vector2i(floori(e[5] / TESSERA), floori(e[6] / TESSERA))
+				if not tess.has(tk): tess[tk] = []
+				tess[tk].append([e[4], e[2], e[3], Vector2(e[5], e[6])])
+			else: G2[kk].append([T, e[2] if nuovi else e[1]])
+		for kk in G2:
+			var c: int = kk / 4
+			if nome != "albero": c += N_CELLE * N_CELLE
+			if nuovi and nome == "albero":
+				for v in [[mesh_alb[kk % 4][1], 0.0, ALB_LONTANO], [mesh_alb[kk % 4][2], ALB_LONTANO, ALB_FINE]]:
+					var mi := _multi(v[0], G2[kk], true); mi.set_meta("albero", true)
+					mi.visibility_range_begin = v[1]; mi.visibility_range_end = v[2]
+					mi.visibility_range_begin_margin = 8.0 if v[1] > 0.0 else 0.0; mi.visibility_range_end_margin = 8.0
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if QQ.ombre_alberi and v[1] == 0.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					metti.call(mi, M.albero_l, c)
+				tri.oggetti += _tri(mesh_alb[kk % 4][1]) * G2[kk].size()
+				continue
+			var me: Mesh = mesh_cesp3d if nuovi else mesh_ogg[nome]
+			var mi := _multi(me, G2[kk], nuovi, veri.get(nome, 1.0))
+			if nuovi: mi.set_meta("albero", true)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # G0.11: niente ombre dagli oggetti piccoli
+			if nome == "albero":
+				if QQ.ombre_alberi: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				mi.visibility_range_end = ALB_FINE; mi.visibility_range_end_margin = 40.0  # G0.13: vista inclinata, lontano c'è la nebbia
+			else: mi.set_meta("piccolo", nome in ARREDI_PICCOLI); mi.visibility_range_end = minf(QQ.ogg, ARREDI_FINE) if nome in ARREDI_PICCOLI else QQ.ogg; mi.visibility_range_end_margin = 10.0
+			if veri.has(nome): n.add_child(mi); mi.set_meta("m", null)
+			else: metti.call(mi, M.cesp if nuovi else M.colore, c)
+			tri.oggetti += _tri(me) * G2[kk].size()
+	d.nodi_portici = []
+	for p in d.portici:
+		d.nodi_portici.append(_portico_mesh(n, p)); tri.palazzi += nt.call(p.muri) + nt.call(p.piatti); tri.tetti += nt.call(p.tetti)
+	d.n = n; d.tri = tri; d.q = q; d.celle = celle
+	d.tess = tess.keys().map(func(tk) -> Array: return [Rect2(tk.x * TESSERA, tk.y * TESSERA, TESSERA, TESSERA), tess[tk]])
 ## accende la mesh piena degli alberi solo nei quadrati vicini al bersaglio della camera (ogni 10 fotogrammi)
 var alb_prova := ""  # DebugShot --alb-prova=lontani|vicini|nessuno|cespugli: misura delle parti degli alberi
 var _carte: Array = []          # per forma: MultiMeshInstance3D con le carte degli alberi vicini
@@ -821,7 +900,7 @@ func alberi_visibili() -> void:
 	for b in blocchi.values():
 		for mi in (b.n as Node).get_children():
 			if mi is MultiMeshInstance3D and mi.has_meta("albero"):
-				var cesp: bool = mi.material_override == M.cesp or mi.material_override == PIENI[M.cesp]
+				var cesp: bool = mi.get_meta("m") == M.cesp
 				mi.visible = alb_prova == "" or (alb_prova == "lontani" and not cesp) or (alb_prova == "cespugli" and cesp)
 func _alberi_vicini() -> void:
 	if _carte.is_empty():
@@ -851,14 +930,15 @@ func tri_alberi_vicini() -> int:
 	for mi in _carte: if mi.visible: n += _tri(mi.multimesh.mesh) * mi.multimesh.instance_count
 	return n
 
-func _mesh(n: Node3D, a: Array, m: Material, ombra := true) -> void:
-	if a.is_empty() or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty(): return
+func _mesh(n: Node3D, a: Array, m: Material, ombra := true) -> MeshInstance3D:
+	if a.is_empty() or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty(): return null
 	var fl := 0
 	if a.size() > Mesh.ARRAY_CUSTOM0 and a[Mesh.ARRAY_CUSTOM0] != null: fl = Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, fl); am.surface_set_material(0, m)
 	var mi := MeshInstance3D.new(); mi.mesh = am
 	if not ombra: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(mi)
+	return mi
 
 # ------------------------------------------------------------------ nel thread: un blocco
 class Arr:
@@ -903,7 +983,8 @@ class Arr:
 func _calcola_blocco(k: int) -> void:
 	var bx := k % 100000; var by := k / 100000
 	var d := {k = k, ogg = {albero = [], cespuglio = [], lampione = [], panchina = [], tavolino = [], cassonetto = [], ombrellone = []}, portici = []}
-	d.terra = _terreno(bx * BLK, by * BLK)
+	d.terra = []  # 0.13.3: a quarti
+	for i in 4: d.terra.append(_terreno((bx + (i % 2) * 0.5) * BLK, (by + (i / 2) * 0.5) * BLK))
 	var muri := Arr.new(); muri.uv = true; muri.uv2 = true
 	var tetti := Arr.new(); tetti.uv = true
 	var piatti := Arr.new()
@@ -928,11 +1009,12 @@ func _calcola_blocco(k: int) -> void:
 	var vetri := Arr.new()
 	_porte3d(bx, by, piatti, vetri)
 	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays(); d.vetri = vetri.arrays()
+	_costruisci(d, maxi(qualita, 0))
 	mutex.lock(); fatti.append(d); mutex.unlock()
 
 ## terreno del blocco: griglia a 5 m sulle quote vere (il colore lo dà il suolo 2D)
 func _terreno(x0: float, y0: float) -> Array:
-	var n := 51; var st := BLK / (n - 1)
+	var n := 26; var st := BLK / 2 / (n - 1)
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var I := PackedInt32Array()
 	V.resize(n * n); N.resize(n * n)
 	for j in n:
@@ -1202,12 +1284,12 @@ func _portico(P) -> Dictionary:
 		u += P.sp
 	return {P = P, muri = muri.arrays(), tetti = tetti.arrays(), piatti = piatti.arrays(), edif = ed}
 
-func _portico_mesh(n: Node3D, p: Dictionary) -> void:
+func _portico_mesh(n: Node3D, p: Dictionary) -> Array:
 	var mats := [M.facciata.duplicate(), M.tetto.duplicate(), M.colore.duplicate()]
 	var nn := Node3D.new(); n.add_child(nn)
 	_mesh(nn, p.muri, mats[0]); _mesh(nn, p.tetti, mats[1]); _mesh(nn, p.piatti, mats[2])
 	for m: ShaderMaterial in mats: m.set_shader_parameter("sera", 1.0 if sera else 0.0)
-	portici.append([p.P, nn, mats])
+	return [p.P, nn, mats]
 
 func _portici() -> void:
 	for i in range(portici.size() - 1, -1, -1):
@@ -1682,13 +1764,14 @@ func _modello(nome: String) -> Mesh:
 	return m
 
 func _crea_oggetti() -> void:
-	for f in 3: mesh_alb.append([_m_albero3d(f), _m_albero3d(f, true)])
+	for f in 3: mesh_alb.append([_m_albero3d(f), _m_albero3d(f, true), _m_albero3d(f, true, true)])  # 0.13.3: carte, piena, lontana
 	mesh_cesp3d = _m_cespuglio3d()
 	var gen := {albero = _m_albero(), cespuglio = _m_cespuglio(), lampione = _m_lampione(), panchina = _m_panchina(), tavolino = _m_tavolino(), cassonetto = _m_cassonetto(), ombrellone = _m_ombrellone()}
 	for k in gen:
 		var vero := _modello(k)
 		mesh_ogg[k] = vero if vero else gen[k]
 		if vero: print("Città3D: modello vero per %s" % k); veri[k] = float(modelli[k].get("scala", 1.0))
+	for m in mesh_ogg.values() + [mesh_cesp3d] + mesh_alb.map(func(x) -> Mesh: return x[1]): _tri(m)  # nella cache: i thread la leggono soltanto
 
 func _am(a: Arr) -> ArrayMesh:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a.arrays(), [], {}, Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); return m
@@ -1728,7 +1811,7 @@ const FORME_ALBERO := [  # [raggi della chioma, centro della chioma, tronco: alt
 	[Vector3(1.45, 1.15, 1.45), 3.9, 2.6, 0.0],
 	[Vector3(1.75, 0.85, 1.75), 3.2, 2.1, 0.55],
 	[Vector3(1.15, 1.55, 1.15), 4.4, 2.9, 0.1]]
-func _m_albero3d(forma: int, leggero := false) -> ArrayMesh:
+func _m_albero3d(forma: int, leggero := false, lontano := false) -> ArrayMesh:
 	var a := Arr.new(); a.uv = true
 	var F: Array = FORME_ALBERO[forma]; var R: Vector3 = F[0]; var cy: float = F[1]; var th: float = F[2]; var pg: float = F[3]
 	var r := RandomNumberGenerator.new(); r.seed = 4 + forma * 17
@@ -1747,8 +1830,9 @@ func _m_albero3d(forma: int, leggero := false) -> ArrayMesh:
 			a.quad(q[0] * s, q[1] * s, q[2] * s, q[3] * s, nn, tr)
 	var c := Vector3(p2.x, cy, p2.z)
 	var lobi := [[Vector3(0, .5, 0), 1.0], [Vector3(1.15, -.35, .5), .74], [Vector3(-1.1, -.3, .55), .76], [Vector3(.1, -.35, -1.2), .74]]
+	if lontano: lobi = [[Vector3(0, .15, 0), 1.45]]  # una palla larga come tutta la chioma (26 triangoli col tronco)
 	if leggero:  # chioma piena: quattro ciuffi a sfera (5 spicchi, 3 anelli: 80 triangoli) dentro le carte, UV per la grana delle foglie
-		for li in 4:
+		for li in lobi.size():
 			var lb: Array = lobi[li]
 			var Rl: Vector3 = R * float(lb[1]) * 1.0
 			var cc: Vector3 = c + lb[0] * Vector3(R.x / 1.45, R.y / 1.15, R.z / 1.45)
@@ -2043,6 +2127,7 @@ func _personaggi(dt: float) -> void:
 		gem = P3D.new(); add_child(gem); gem.scale = Vector3.ONE * PERS_SCALA; gem.scala = PERS_SCALA
 		gem.con_contorno = contorno_on()
 	var gk: int = gem_ricetta.hash() if not gem_ricetta.is_empty() else P3D.chiave_look(G.player.look)
+	gem.principale = true
 	if gk != _gem_k:
 		_gem_k = gk
 		gem.imposta(gem_ricetta if not gem_ricetta.is_empty() else P3D.da_creatore(G.player.look, G.SKINS, G.HAIRCOLS, G.CLOTHES, G.PANTS))
@@ -2076,7 +2161,9 @@ func _personaggi(dt: float) -> void:
 			var p := _nuovo(); passanti[o] = p
 			p.imposta(P3D.da_look(o.look if o.look else {}, int(o.seed * 1000) + i, G.SKINS) if o.look is Dictionary else P3D.casuale(int(o.seed * 1000)))
 		G.nascosti_3d[o] = true
-		_anima(passanti[o], o, dt, sqrt(c[i][0]) / G.PXM > PERS_LONTANO)
+		var dm := sqrt(c[i][0]) / G.PXM
+		passanti[o].vicino(dm < PERS_VICINO)
+		_anima(passanti[o], o, dt, dm > PERS_LONTANO)
 	for o in passanti.keys():
 		if not tenuti.has(o): _libera(o)
 	n_pers += passanti.size()
@@ -2123,7 +2210,8 @@ func _fissi(dt: float) -> void:
 			var d := Vector2(cos(e[1]), sin(e[1])) * 0.5 * G.PXM
 			p.position = _pp(pos.x - d.x, pos.y - d.y, .64); p.rotation.y = PI / 2 - e[1] + PI
 		else: p.position = _pp(pos.x, pos.y); p.rotation.y = PI / 2 - e[1]
-		var lont := Vector2(pos.x - pl.x, pos.y - pl.y).length() / G.PXM > PERS_LONTANO
+		var dm := Vector2(pos.x - pl.x, pos.y - pl.y).length() / G.PXM; var lont := dm > PERS_LONTANO
+		p.vicino(dm < PERS_VICINO)
 		p.lontano(lont)
 		if lont: p.avanza_lontano(dt)
 	for i in range(fissi.size() - 1, -1, -1):
