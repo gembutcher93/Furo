@@ -38,6 +38,14 @@ G0.13: `--vista=0|1|2` (Dall'alto, Media, Inclinata), `--look=shirt:2,style:1` (
 
 0.13.2: `--prova-salti` (camera dopo porte, viaggi, arresti), `--prova-finestra` (finestra sopra una scheda), `--velcam=0|1|2`, `--vicoli-no`, `--porte` (conteggio, tipi, dubbie), `--porta=Nome|studio` (3 m davanti alla porta 3D), `--bosco` (stampa un punto in un bosco fitto), `--alb-prova=lontani|vicini|cespugli|nessuno` (misura delle parti degli alberi), `--tocca` (tocca "Tocca per iniziare" appena compare, cioè a caricamento finito) e `--gioca` (poi salta l'intro ed entra in partita; stampa `DOPO-TOCCO` col fotogramma peggiore). Con `--boot` il log stampa `CARICAMENTO` per fase e il totale; `--citta3d` vale già durante il caricamento.
 
+0.13.3: `--boot --tocca --gioca [--nuova]` controlla anche la quota del terreno (stampa `SUOLO … OK`); `--prova[=breve|casi]` (Prova prestazioni), `--celle=N` (celle della città per blocco), `--sessione=S` (S secondi in posti a caso, a piedi e in auto; stampa `SESSIONE` ogni 30 s con fps, memoria, nodi), `--prepara` (scrive `data/pronti`). Senza `--boot` il suolo lontano si riempie nei primi 3–4 secondi: per le foto delle viste lunghe usare `--wait=400`.
+
+### Misure ed esportazione (0.13.3)
+
+- `sh tools/misura.sh release|debug`: sei tappe da 4 s, CPU per sezione, GPU, triangoli. **Una alla volta, nessun altro gioco aperto.** La GPU del PC cambia frequenza da sola: i suoi ms non si confrontano. Numeri in `docs/prestazioni-0.13.3.md`.
+- `sh tools/esporta.sh release <nome>`: APK Mobile e Compatibility in `build/`, firmati con la chiave dell'editor (si installano sopra e i salvataggi restano), poi stampa data, peso, versione e firma. **A Gem si dà sempre la release.**
+- `sh tools/prepara.sh` (lo chiamano gli altri due): rifà `data/pronti/` (26 MB, non su git) se dati o script sono cambiati.
+
 ### Confronti con la web app
 
 `sh tools/parita/confronta.sh <luogo> '<json per web.mjs>' '<argomenti DebugShot>'` → `docs/parita/<luogo>.png` (sinistra web a 2400×1080 con Playwright, destra Godot a 1920×864). `sh tools/parita/tutti.sh [luogo]` li rifà tutti (o uno); con `VERT=1` davanti, in verticale (`<luogo>-verticale.png`, web 1080×2400, Godot 450×1000). `node tools/parita/prova_guida.mjs`: prova automatica di guida (joystick a destra per 5 s), deve dire OK (anche con `VERT=1`). Ogni tanto la prima prova dopo tanti avvii dice DIVERSO per un fotogramma lento: si rifà.
@@ -110,6 +118,15 @@ G0.13: `--vista=0|1|2` (Dall'alto, Media, Inclinata), `--look=shirt:2,style:1` (
   - facciate: `assets/facciate/` (`tools/texture_facciate.py`, LEGGIMI), pietra a vista, ombre finte, dettagli che sfumano oltre 9 cm per pixel; tegole più varie; ottava fine del suolo da vicino;
   - menu: `Menu3D._palla` (chiome a normali morbide), colori per specie, strade col bordo;
   - caricamento (`g9_intro`): `FASI` con i pesi in secondi misurati sul PC, `_caricamento()`, `_fase_pronta()`; "Tocca per iniziare" solo con `car_pronto`; prima del tocco `Citta3D.scalda()` (shader), `scalda_personaggi()` (uomo, donna, giocatore salvato), `prepara_partenza3d()` / `partenza_avanza()` (blocchi 3D), `G.prepara_fissi()` (decorazioni fisse), `G.prepara_partenza()` torna true a lavoro finito; fase bloccata saltata dopo 4 volte il suo tempo (almeno 40 s); personaggi nuovi al massimo 6 ms a fotogramma (`_puo_nascere`); avvio di Godot `assets/logo/avvio.png`.
+- **0.13.3, prestazioni** (foto in `docs/prova133/`, numeri e motivi in `docs/prestazioni-0.13.3.md`):
+  - `scripts/Pronti.gd`: dati già calcolati (`res://data/pronti`, poi `user://pronti`) con l'impronta dei dati da cui nascono. **Se cambia il codice che li calcola, alzare `Pronti.FORMATO`.** `G.fretta()` = schermata iniziale prima del tocco (thread a priorità alta, pezzi più lunghi). `G.grezzo(k, i)` al posto delle liste grezze di `D` dopo il caricamento. `P3D.avvia()` prepara i personaggi in un thread: il thread principale non lo aspetta mai (si blocca tutto), guarda `Citta3D.personaggi_pronti()`;
+  - `scripts/Suolo3D.gd`: suolo del 3D a piastrelle dipinte una volta, due livelli (160 m e 400 m attorno al giocatore), oltre la mappa piccola. Le `DECOR` si disegnano una volta (`statico`); se cambiano ogni tanto hanno una `chiave`, se si muovono sempre `mobile = true` (velo `sopra`). Fontane con l'acqua nello shader;
+  - città a celle da 62 m (`N_CELLE`), tre distanze per gli alberi, foschia che chiude a 280 m;
+  - logica: griglia delle collisioni `cel`/`_cel_bit` (celle da 1 m), turni per distanza (fuori vista 10 al secondo; col 3D 30 al secondo oltre 25 m; vicino sempre);
+  - audio: niente sintesi in partita; suoni continui in `assets/suoni/` (`tools/suoni.gd`), effetti resi in un thread e riusati;
+  - HUD a pezzi (`Hud._pezzo(nome, chiave, fn)`): un pezzo si ridisegna solo se cambia la `chiave`. **Se un pezzo mostra un dato nuovo, il dato va nella chiave**, altrimenti resta fermo. Lo stesso per `Comandi._firma` e `chiave_mini`;
+  - risoluzione 3D automatica (`furo_ris3d`, `Citta3D._risoluzione`, minimo 60%), limite di fps (`furo_maxfps`), Swappy segue il limite (`swappy_mode=0`). Thread di disegno separato provato e scartato;
+  - filari della mappa (`WW` tipo 2): cerchi nel 2D (`Z_FILARI`), alberi piccoli nel 3D (`Citta3D._filari`); cornice di pietra per gli alberi nati nella pietra (`_cornice`; `_add_tree(…, INF)` = già in un'aiuola).
 - **Editor della mappa (G0.12)**, guida in `docs/editor.md`: `scripts/Editor.gd` (creato da `Hud`, `G.ed`; si apre da Pausa e Impostazioni; 8 strumenti, annulla 60 passi, autosalvataggio 2 min, pacchetto negli appunti + zip) e `gn_editor.gd`. Bozze in `user://editor-correzioni.json` (con DebugShot `prova-editor-correzioni.json`), stesso formato di `data/correzioni.json`; `carica_oggetti` le mette sopra le correzioni del gioco (stesso id = sostituisce). **Applica** = `Main.ricarica(ripresa)`: `Furo.ripresa`, `G.set_script(null)` + `set_script` (azzera l'autoload senza cambiare nodo), `reload_current_scene()`, poi `G.riprendi()`. Terreno dell'editor in `TERR3D` (letto da `quota()`, la vecchia è `quota0()`), `G.D.BH` per piani/tetto/intonaco/persiane, `Citta3D._editor3d` per muri, oggetti, pezzi (`assets/pezzi/`, 223 pezzi da `tools/pezzi_editor.py`, 8,5 MB) e scale. `node tools/porta_al_web.mjs [file] [--godot] [--web[=dir]]` porta le correzioni nel gioco e/o nel web (senza opzioni dice solo cosa cambierebbe; `tools/parita/web.mjs` accetta `WEB_DIR` per provarlo su una copia). Prove: `--editor[=strumento[:modo]] --ed-tap=x,y --ed-cat=kit --ed-coll --ed-prova --ed-provaqui=N --ricarica=N --bozze` (DebugShot carica le bozze di prova solo con questi); foto in `docs/prova12/editor/`.
 - `scripts/Hud.gd` (tutto l'HUD e i pannelli, disegno immediato), `scripts/Comandi.gd` (joystick e pulsanti come la web app), `scripts/Suono.gd` (sintetizzatore: stessi inviluppi di WebAudio, bordone, suoni dell'intro), `scripts/Furo.gd` (versione, font, `USA_RIG_MANICHINO=false`).
 - Il rig del Manichino della G0 è in `scripts/g0_manichino/` (spento, vedi LEGGIMI).
@@ -127,14 +144,16 @@ Preset "Android" (renderer Mobile, quello scelto) e "Android Compatibility" (ste
 
 Impostazioni dell'editor (Export → Android): JDK `C:/Program Files/Eclipse Adoptium/jdk-17.0.21.10002-hotspot` (il JBR di Android Studio è Java 25, non usarlo), SDK `C:/Users/morbo/AppData/Local/Android/Sdk` (build-tools 35/36.1/37, platform 36), keystore di debug in `%APPDATA%/Godot/keystores/debug.keystore`.
 
-**Niente deploy via USB**: Gem installa l'APK a mano. Si esporta solo così:
+**Niente deploy via USB**: Gem installa l'APK a mano. Si esporta con `sh tools/esporta.sh release <nome>` (vedi sopra). A mano, in debug:
 ```
 C:\Godot\Godot.exe --headless --path . --export-debug Android build/furo-debug.apk
 C:\Godot\Godot.exe --headless --path . --export-debug "Android Compatibility" build/furo-debug-compat.apk
 ```
-Versione 0.13.2 (code 15). `include_filter` comprende `data/quote.bin` e `data/ombre.rilievo` (non sono risorse importate). L'APK pesa circa 60 MB (0.13.2 60,4, le cartelle dei prompt `furo-0.13-prompt/` e `FURO-0.13.2/` sono escluse; G0.13 59,9; 59 nella G0.12, 52 nella G0.11, +8,5 MB dei pezzi dell'editor; 42 nella G0.10; musica 2,5 MB, personaggi e tatuaggi di più, `data.json` 5,4 MB, quote 1,9, ombre 2,9, il resto è soprattutto il motore).
+Versione 0.13.3 (code 16). `include_filter` comprende `data/quote.bin` e `data/ombre.rilievo` (non sono risorse importate). L'APK release pesa 84 MB (0.13.3: 26 MB sono i dati pronti di `data/pronti`; 0.13.2 60,4, le cartelle dei prompt `furo-0.13-prompt/` e `FURO-0.13.2/` sono escluse; G0.13 59,9; 59 nella G0.12, 52 nella G0.11, +8,5 MB dei pezzi dell'editor; 42 nella G0.10; musica 2,5 MB, personaggi e tatuaggi di più, `data.json` 5,4 MB, quote 1,9, ombre 2,9, il resto è soprattutto il motore).
 
 ## Prestazioni (misurate)
+
+**0.13.3, release, PC, 3D acceso, qualità media** (CPU per fotogramma, prima → dopo): piazza Dall'alto 11,6 → 5,0 ms, Media 15,6 → 5,2, Inclinata 15,8 → 5,7; auto Dall'alto 17,8 → 6,8, auto Inclinata 20,9 → 7,0; bar Taras 3,4 → 2,2. Fotogramma peggiore 16,7 ms in tutte. "Tocca per iniziare" 19,3 → 9,6 s. Sul telefono: da misurare. Le misure qui sotto sono della G0.6, in 2D.
 
 PC (GTX 1060), a regime, dopo la G0.6 (prima, 0.5.0):
 - a piedi vicino allo studio: update 3,1 ms + mondo 4,0 + HUD 2,0 = 9 ms (prima 7,4 + 3,9 + 3,9 = 15 ms); fotogramma peggiore 18 ms (prima 58 ms, e 100–200 ms quando si costruivano i blocchi);

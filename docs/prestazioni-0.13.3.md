@@ -158,3 +158,5 @@ PC, release (`sh tools/misura.sh release`), HUD con minimappa e pulsanti:
 | Bar Taras | debug | 2,5 | 0,40 | 1,01 | 0,15 | 0,37 | 0,03 | 60 | 16,7 |
 
 La GPU non si confronta: la scheda del PC cambia frequenza da sola (1,2–4,2 ms secondo la prova).
+
+APK release: 84 MB (la prova 1 era 58,6): la differenza sono i dati pronti della parte 8.

@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (25 dicembre 2026, 0.13.2)
+# FURO – resoconto per stare al passo (26 dicembre 2026, 0.13.3)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -133,11 +133,35 @@ Gem non ha voluto uno stile unico: ha chiesto un'interfaccia che ognuno regola c
 - **Primo avvio**: dopo "Tocca per iniziare", mentre la mappa finisce di caricare, si sceglie fra i tre stili nuovi (o si tiene la classica). Un avviso dice che si può personalizzare nelle Impostazioni.
 - **Codice e prove**: `scripts/Tema.gd`, `Hud.gd`, `Comandi.gd`. Foto in `docs/prova13/interfaccia/`, proposte iniziali in `docs/prova13/hud-proposte/`.
 
+## 0.13.3 (60 fps sul telefono)
+
+Nessun contenuto nuovo: solo velocità e correzioni. Numeri completi in `docs/prestazioni-0.13.3.md`, foto in `docs/prova133/`.
+
+| # | Parte | Cosa |
+|---|---|---|
+| 0 | **Errori** | città invisibile all'avvio corretta, con una prova automatica; MSAA deciso solo dalla qualità |
+| 1–2 | **Misure e release** | "Prova prestazioni" con rapporto dettagliato; APK release firmato come quelli di prima (`tools/esporta.sh`), misure sul PC (`tools/misura.sh`) |
+| 3 | **Audio** | niente sintesi in partita: 0,6–1,3 → 0,03 ms |
+| 4 | **Logica** | griglia delle collisioni e turni per distanza: 4–9 → 2–3 ms |
+| 5 | **Suolo** | dipinto una volta sola, a piastrelle: 4–6 → circa 1 ms; fontane in 3D |
+| 6 | **HUD** | si ridisegna solo quello che cambia: 2 → 0,3–0,5 ms; risoluzione 3D automatica; limite di fps 30/60/90/120 |
+| 7 | **Disegno** | solo quello che si vede: da 125–210 a 60–110 mila triangoli all'aperto |
+| 8 | **Caricamento** | dati già pronti nell'APK: 19,3 → 9,6 s sul PC |
+| 9 | **Grafica** | facciate senza righe e finestre che non spariscono, due alberi in piazza Garibaldi con la cornice di pietra, clienti girati sui lettini, anelli dei pulsanti chiusi |
+
+| CPU per fotogramma, PC, release | prima | dopo |
+|---|---|---|
+| Piazza, Dall'alto / Media / Inclinata | 11,6 / 15,6 / 15,8 ms | 5,0 / 5,2 / 5,7 ms |
+| In auto, Dall'alto / Inclinata | 17,8 / 20,9 ms | 6,8 / 7,0 ms |
+| Bar Taras | 3,4 ms | 2,2 ms |
+
+**Sul telefono non è ancora misurato niente**: i traguardi (60 fps, caricamento sotto i 12 s) li conferma solo il rapporto di Gem.
+
 ## Dove siamo adesso
 
-- **Versione 0.13.2** (code 15) su `main`, spinta su GitHub. APK in `build/furo-debug.apk` (Mobile) e `build/furo-debug-compat.apk` (Compatibility).
-- **Prova di guida** automatica (Godot contro web): OK a PC libero (stessa guida, nessun giro in tondo).
-- **Da misurare sul telefono**: caricamento (log `CARICAMENTO`, o a occhio), GPU nel bosco e in piazza con gli alberi nuovi, sfondo del menu (1,2 milioni di triangoli invece di 0,5).
+- **Versione 0.13.3** (code 16) su `main`, spinta su GitHub. APK release in `build/furo-0.13.3.apk` (Mobile) e `build/furo-0.13.3-compat.apk` (Compatibility), 84 MB.
+- **Prove automatiche OK**: guida contro il web nei due orientamenti, avvio con Continua e Nuova partita, camera dopo porte e viaggi, pulsanti che non si sovrappongono, 10 minuti di gioco senza cali.
+- **Da misurare sul telefono**: Prova prestazioni, caricamento alla prima e alla seconda apertura.
 - **Problema noto**: una volta, su molte prove, un Godot chiuso da DebugShot a metà caricamento è rimasto fermo (CPU a zero). Non si è più ripetuto in 9 prove fatte apposta: causa non trovata.
 - **Problema noto**: all'uscita dopo certe prove compare un errore "Attempted to free invalid ID". C'era già nella G0.12 e non dà fastidio in gioco.
 
