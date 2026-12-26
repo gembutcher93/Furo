@@ -50,11 +50,14 @@ func _process(dt: float) -> void:
 			if G.intro_attiva: G.end_intro(true)
 			elif G.scelta_tema: G.tema_scelto()
 			elif G.creator_open: G.creator_start("Prova")
-			elif G.menu_aperto and _ft % 10 == 0: (G.menu_continua() if G.load_save() else G.menu_nuova())
+			elif G.menu_aperto and _ft % 10 == 0: (G.menu_continua() if G.load_save() and not _args.has("nuova") else G.menu_nuova())
 		elif G.started and _ft < 400:
 			if _gioca_da < 0: _gioca_da = _ft; print("DebugShot: in partita %d ms dopo il tocco (3D: %s)" % [Time.get_ticks_msec() - _t_tocco, G.citta3d])
 			_peggiore = maxf(_peggiore, dt * 1000.0)
 			if _ft == _gioca_da + 180: print("DOPO-TOCCO: primi 3 s di partita, fotogramma peggiore %.1f ms" % _peggiore)
+			if _ft == _gioca_da + 180 and G.c3d and G.citta3d > 0:  # 0.13.3: il terreno del blocco del giocatore alla sua quota
+				var sc: float = G.c3d.scarto_suolo()
+				print("SUOLO: scarto %.2f m (%s) · %s · MSAA %d" % [sc, "OK" if sc < 2.0 else "SBAGLIATO", "Continua" if G.load_save() and not _args.has("nuova") else "Nuova partita", get_viewport().msaa_3d])
 	if not G.loaded or G.tele == null or G.dyn.is_empty(): return
 	if not G._map_pronta and not _args.has("boot"): return  # come sul telefono: la mappa piccola si dipinge dietro intro e menu
 	_frame += 1

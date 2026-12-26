@@ -167,7 +167,13 @@ var env: Environment
 var vista: SubViewport
 var vignetta: MeshInstance3D
 var M := {}  # materiali: suolo, facciata, tetto, colore
-var q0 := 0.0
+## quota di base del 3D (piazza Garibaldi). 0.13.3: calcolata al primo uso, da chiunque (porte, blocchi nei thread, camera);
+## prima si impostava solo in _camera() e i blocchi preparati nel caricamento nascevano 360 m più in alto
+var _q0 := NAN
+var q0: float:
+	get:
+		if is_nan(_q0) and G.QW > 0: _q0 = G.quota(O.x * G.PXM, O.y * G.PXM)
+		return 0.0 if is_nan(_q0) else _q0
 var attiva := false
 var sera := false
 var blocchi := {}   # chiave -> {n: Node3D, t: ultimo fotogramma in cui serviva, buco: coi puntini}
@@ -359,7 +365,7 @@ func _accendi(on: bool) -> void:
 	var root := get_tree().root
 	root.set_canvas_cull_mask_bit(STRATO_MONDO - 1, not on)
 	if G.mondo: G.mondo.visibility_layer = (1 << (STRATO_MONDO - 1)) if on else 1
-	root.msaa_3d = Viewport.MSAA_2X if on else Viewport.MSAA_DISABLED
+	root.msaa_3d = Viewport.MSAA_2X if on and Q.aa == 2 else Viewport.MSAA_DISABLED  # 0.13.3: decide la qualità (prima sempre 2x)
 	vista.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	G.vista3d = Rect2()
 	for z in G.Z_SOLO_2D: (G.slot[z] as Node2D).visible = not on
@@ -582,7 +588,6 @@ func _effetti() -> void:
 	elif cam.attributes: cam.attributes = null
 
 func _camera() -> void:
-	if q0 == 0.0: q0 = G.quota(O.x * G.PXM, O.y * G.PXM)
 	var vs := get_viewport().get_visible_rect().size
 	var vert := vs.y > vs.x
 	cam.keep_aspect = Camera3D.KEEP_WIDTH if vert else Camera3D.KEEP_HEIGHT
@@ -683,6 +688,18 @@ func _blocchi() -> void:
 		for k in ks.slice(0, blocchi.size() - Q.blocchi):
 			if blocchi[k].t < f - 2: (blocchi[k].n as Node).queue_free(); blocchi.erase(k)
 
+## 0.13.3 (DebugShot): distanza in m tra il terreno 3D del blocco del giocatore e la sua quota (NAN se il blocco non c'è)
+func scarto_suolo() -> float:
+	var o = G.player.in_car if G.player.in_car else G.player
+	var k: int = floori(o.y / BLK) * 100000 + floori(o.x / BLK)
+	if not blocchi.has(k): return NAN
+	var mi: MeshInstance3D = (blocchi[k].n as Node).get_child(0)
+	var v: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var q := Vector2(o.x / G.PXM - O.x, o.y / G.PXM - O.y); var best := INF; var y := 0.0
+	for p in v:
+		var dd := Vector2(p.x, p.z).distance_squared_to(q)
+		if dd < best: best = dd; y = p.y
+	return absf(y - _alt(o.x, o.y))
 ## dal thread: un blocco pronto per fotogramma (la creazione delle mesh sta sotto i 2–3 ms)
 func _raccogli() -> void:
 	mutex.lock()
