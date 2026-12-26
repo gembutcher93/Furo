@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (26 dicembre 2026, 0.13.3)
+# FURO – resoconto per stare al passo (26 dicembre 2026, 0.13.4)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -157,14 +157,24 @@ Nessun contenuto nuovo: solo velocità e correzioni. Numeri completi in `docs/pr
 
 **Sul telefono non è ancora misurato niente**: i traguardi (60 fps, caricamento sotto i 12 s) li conferma solo il rapporto di Gem.
 
+## 0.13.4 (salto, piedi, scatti, prova automatica)
+
+Dal telefono con la 0.13.3.1: il blocco a 30 fps è sparito (48–59 fps in alta), restano gli scatti e la GPU ferma a 12–14,5 ms anche a risoluzione 50%.
+
+- **Salto**: pulsante a piedi che diventa SCAVALCA (fino a 1,2 m) o ARRAMPICA (fino a 2 m); barra spaziatrice sul PC. Le sbarre dell'ospedale e del parcheggio ora si vedono in 3D e fermano anche a piedi. Scagnozzi e ronda scavalcano, un po' più lenti. I carabinieri a piedi non esistono ancora: arrivano con la 0.14 e useranno le stesse funzioni.
+- **Animazioni**: Universal Animation Library 1 (salto, arrampicata). Una clip apposta per scavalcare non c'è: si usa l'arrampicata accelerata, col busto in avanti e le mani portate sul bordo.
+- **Piedi**: il piede appoggiato scivola al massimo di 4,3 cm per passo a tutte le velocità (misurato in piano con `tools/prova_passi.gd`).
+- **Scatti**: personaggi e combinazioni di vestiti preparati durante il caricamento; ogni scatto nel rapporto ha la causa segnata e i millisecondi di ogni parte; dissolvenza da nero dopo caricamento, viaggi e risvegli. **Se sul telefono gli scatti sono calati lo dice solo il rapporto di Gem.**
+- **Prova automatica** (pannello di debug): sbarre, 60 salti, quote, 135 punti e fermate, 211 porte.
+
 ## Dove siamo adesso
 
-- **Versione 0.13.3** (code 16) su `main`, spinta su GitHub. APK release in `build/furo-0.13.3.apk` (Mobile) e `build/furo-0.13.3-compat.apk` (Compatibility), 84 MB.
+- **Versione 0.13.4** (code 18) su `main`, spinta su GitHub. APK release in `build/furo-0.13.4.apk` (solo Mobile, 84 MB).
 - **Prove automatiche OK**: guida contro il web nei due orientamenti, avvio con Continua e Nuova partita, camera dopo porte e viaggi, pulsanti che non si sovrappongono, 10 minuti di gioco senza cali.
-- **Da misurare sul telefono**: Prova prestazioni, caricamento alla prima e alla seconda apertura.
+- **Da provare sul telefono**: salto e scavalcamenti, Prova automatica, Prova prestazioni (rapporto nuovo), caricamento.
 - **Problema noto**: una volta, su molte prove, un Godot chiuso da DebugShot a metà caricamento è rimasto fermo (CPU a zero). Non si è più ripetuto in 9 prove fatte apposta: causa non trovata.
 - **Problema noto**: all'uscita dopo certe prove compare un errore "Attempted to free invalid ID". C'era già nella G0.12 e non dà fastidio in gioco.
 
-## Prossimo: G0.14
+## Prossimo: 0.13.5 (terrazze e muraglioni), 0.13.6 (editor delle terrazze), poi G0.14
 
-Cellulare con l'app Missioni, risse e carabinieri (in ogni posto affollato, locali veri e inventati, in strada e agli eventi; i testi non danno la colpa al locale), missioni 1.2–1.5. Dopo: terrazze nell'editor, poi la web app. Vedi `docs/TODO.md`.
+Cellulare con l'app Missioni, risse e carabinieri (in ogni posto affollato, locali veri e inventati, in strada e agli eventi; i testi non danno la colpa al locale), missioni 1.2–1.5. Dopo: la web app. Vedi `docs/TODO.md`.

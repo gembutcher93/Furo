@@ -9,8 +9,11 @@
 - **0.13.2** (25 dicembre 2026): porte 3D, alberi a carte di foglie, facciate, sfondo del menu, caricamento col logo. Guida e fps rifatti a PC libero (guida OK). Da provare sul telefono: caricamento, alberi, porte.
 - **0.13.3** (26 dicembre 2026): prestazioni (CPU sul PC da 12–21 a 5–7 ms), caricamento dimezzato, HUD a pezzi, risoluzione 3D automatica, alberi e lettini. **Da provare sul telefono**: "Prova prestazioni" e tempo di caricamento.
 - **Da decidere con Gem**: portare in C++ (GDExtension) le collisioni delle auto e dei pedoni, solo se dal rapporto del telefono il limite è ancora la CPU. Stima: 1–2 ms in meno sul PC nei casi peggiori.
-- **G0.14** (non ancora iniziata): cellulare con l'app Missioni; risse e carabinieri; missioni 1.2–1.5.
-- **Dopo la G0.14**: terrazze nell'editor (caso San Francesco), poi la web app.
+- **0.13.4** (26 dicembre 2026): salto, scavalca e arrampica; piedi che non pattinano; scatti segnati; Prova automatica. **Da provare sul telefono**: salto, "Prova automatica", "Prova prestazioni" (casi nuovi "città 3D nascosta" e "solo sfondo vuoto").
+- **0.13.5**: terrazze e muraglioni con altezze diverse lungo il muro (usano le altezze degli ostacoli e `livello()` di `gp_salto.gd`; salto giù con i danni già pronti).
+- **0.13.6**: editor delle terrazze (caso San Francesco).
+- **G0.14** (dopo la 0.13.6, non ancora iniziata): cellulare con l'app Missioni; risse e carabinieri; missioni 1.2–1.5.
+- **Dopo la G0.14**: la web app.
 - **Risse (G0.14)**: partono in **ogni posto con tanta gente**, sia nei locali veri sia in quelli inventati, così non si favorisce e non si prende di mira nessuno. Anche **in strada** e **agli eventi** (concertino in piazza, mercatini). I testi **non danno mai la colpa al locale**: la rissa nasce tra la gente, il posto è solo dove capita.
 
 > **Dalla 0.20 la web app è congelata come versione di prova.** Qui sotto resta la lista storica (scritta per la web app): le fasi non ancora fatte passano al gioco in Godot. Alcune cose sono già fatte in Godot (studio con Vicky, armi e resolza, pullman e San Sebastiano, Armeria…): prima di lavorarci controlla `CLAUDE.md` e il codice.

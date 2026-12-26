@@ -6,7 +6,7 @@ I pacchetti interi (zip, progetti Unity/Unreal/Godot, file .blend) restano in `s
 | Pacchetto | Autore | Licenza | Cosa usiamo | Dove |
 |---|---|---|---|---|
 | Universal Base Characters (Source) | Quaternius | CC0 1.0 | corpi Regular uomo e donna, capelli, barbe, sopracciglia, texture di pelle, occhi e capelli | `assets/terzi/quaternius/universal_base_characters/` (texture); i corpi sono dentro `assets/personaggi/uomo.glb` e `donna.glb` |
-| Universal Animation Library | Quaternius | CC0 1.0 | 20 animazioni (fermo, cammina, corsa, pugni, colpito, morte, seduto, spinge, guida, parla…) | dentro `assets/personaggi/animazioni.glb` |
+| Universal Animation Library | Quaternius | CC0 1.0 | 23 animazioni (fermo, cammina, corsa, pugni, colpito, morte, seduto, spinge, guida, parla, salto, atterraggio, arrampicata…) | dentro `assets/personaggi/animazioni.glb` |
 | Universal Animation Library 2 | Quaternius | CC0 1.0 | gancio, spinto via, rialzati, braccia conserte, telefono, no, sì, beve… | dentro `assets/personaggi/animazioni.glb` |
 
 Fatte da noi (G0.13), CC0 1.0 come il resto del progetto: grana del suolo della città 3D (`assets/terreno/erba.png`, `terra.png`, `asfalto.png`, `pietra.png`), generate da `tools/texture_terreno.py` con rumore e pennellate casuali, senza foto né texture di altri. Vedi `assets/terreno/LEGGIMI.md`.
