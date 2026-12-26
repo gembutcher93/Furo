@@ -17,7 +17,8 @@ func _ready() -> void:
 	G.attach_base(mondo)
 	G.prima_della_mappa(mondo)  # salvataggi, audio e intro: la schermata iniziale è subito toccabile
 	_t0 = Time.get_ticks_msec(); print("Main: _ready a %d ms dall'apertura" % _t0)
-	_carico = WorkerThreadPool.add_task(func() -> void: G.carica(); G._prepara_blocchi(), true, "mappa")
+	_carico = WorkerThreadPool.add_task(func() -> void: G.carica(), true, "mappa")
+	if G.citta3d > 0: load("res://scripts/Personaggio3D.gd").avvia()
 var _carico := -1
 var _t0 := 0
 
@@ -36,6 +37,7 @@ func _resize() -> void:
 	G.resize(s.x, s.y)
 
 func _process(delta: float) -> void:
+	if Pronti.prepara and Pronti.fatti >= 4: print("Pronti: scritti"); get_tree().quit(); return
 	if _carico >= 0:
 		if WorkerThreadPool.is_task_completed(_carico): _finisci_carico()
 		return

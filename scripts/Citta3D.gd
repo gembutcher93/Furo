@@ -266,7 +266,7 @@ func _ready() -> void:
 		if a.begins_with("--celle="): N_CELLE = int(a.split("=")[1])
 	_leggi_modelli()
 	# G0.11: corpi e animazioni dei personaggi pronti in un thread mentre si vede il menu (prima: picco al primo personaggio)
-	_prep = WorkerThreadPool.add_task(P3D.prepara_tutto, false, "personaggi 3D")
+	_prep = P3D.avvia()
 	cam = Camera3D.new(); cam.current = false; add_child(cam)
 	sole = DirectionalLight3D.new(); sole.shadow_enabled = true; sole.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sole.shadow_bias = 0.04; sole.shadow_normal_bias = 1.2; sole.shadow_blur = 1.5
@@ -353,7 +353,7 @@ func partenza_avanza() -> float:
 	var n := 0
 	for k in _partenza:
 		if blocchi.has(k): n += 1; blocchi[k].t = Engine.get_process_frames()
-		elif not compiti.has(k) and compiti.size() < 3: compiti[k] = WorkerThreadPool.add_task(_calcola_blocco.bind(k), false, "città 3D")
+		elif not compiti.has(k) and compiti.size() < (6 if G.fretta() else 3): compiti[k] = WorkerThreadPool.add_task(_calcola_blocco.bind(k), G.fretta(), "città 3D")
 	return float(n) / _partenza.size()
 ## compila prima del tocco gli shader della città e dei personaggi: ogni materiale su una mesh e su una MultiMesh, con ombre,
 ## in un SubViewport piccolo per 3 fotogrammi (prima il primo fotogramma in 3D si fermava a compilare)
@@ -434,7 +434,7 @@ func suolo_partenza() -> bool:
 	if not mondo3d: _mondo3d(true)
 	if _partenze.is_empty(): _partenze = G.punti_partenza()
 	if not suolo.aggiorna(_partenze[0 if G.creator_open else 1]): return false
-	if not _altro: _altro = G.prepara_suolo(Rect2(_partenze[0], Vector2.ZERO).grow(2000), Time.get_ticks_usec() + 4000)
+	if not _altro: _altro = G.prepara_suolo(Rect2(_partenze[0], Vector2.ZERO).grow(2000), Time.get_ticks_usec() + (14000 if G.fretta() else 4000))
 	return _altro
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
@@ -442,11 +442,12 @@ func _process(dt: float) -> void:
 	if attiva: G.pp["c3d"] = G.pp.get("c3d", 0) + Time.get_ticks_usec() - t0  # nel profilo di DebugShot e nel pannello di debug
 func _lavora(dt: float) -> void:
 	_raccogli()
+	if G.fretta(): for i in 3: _raccogli()
 	var coperto: bool = G.intro_on() or (G.menu_aperto and not G.started)
 	var on: bool = G.citta3d > 0 and G.loaded and not G.dyn.is_empty() and not coperto and not (G.INT and G.INT.get("garage", false))
 	if on != attiva: _accendi(on)
 	if not attiva:
-		if G.loaded and not porte_fatte: _prepara_porte(3.0)  # 0.13.2: dietro il menu
+		if G.loaded and not porte_fatte: _prepara_porte(14.0 if G.fretta() else 3.0)  # 0.13.2: dietro il menu
 		if mondo3d and G.citta3d == 0: _mondo3d(false)
 		return
 	_qualita()

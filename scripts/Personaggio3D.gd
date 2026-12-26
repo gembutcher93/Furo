@@ -82,6 +82,10 @@ static func prepara(c: String) -> void:
 	for n in t.find_children("*", "", true, false): n.owner = t
 	var ps := PackedScene.new(); ps.pack(t); _leggera[c] = ps; t.free()
 ## all'avvio (mentre si vedono menu e intro): corpi, animazioni e una mesh unita, così il primo personaggio non blocca
+static var _avvio := -2  # compito del thread (-2 = mai partito); Main lo fa partire insieme alla mappa, Citta3D lo aspetta
+static func avvia() -> int:
+	if _avvio == -2: _avvio = WorkerThreadPool.add_task(prepara_tutto, true, "personaggi 3D")
+	return _avvio
 static func prepara_tutto() -> void:
 	libreria(); dati(); pezzi_info()
 	for c in ["uomo", "donna"]: prepara(c)

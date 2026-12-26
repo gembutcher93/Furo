@@ -1011,17 +1011,17 @@ func intro_draw_screen(x: Ctx, w: float, h: float, hud) -> void:
 var boot_logo: Texture2D
 var _logo_grigio: Texture2D
 var _detto := false
-## 0.13.2: caricamento vero prima di "Tocca per iniziare". Pesi = secondi misurati sul PC (0.13.2, GTX 1060); la fase in corso
+## 0.13.2: caricamento vero prima di "Tocca per iniziare". Pesi = secondi misurati sul PC (0.13.3, GTX 1060); la fase in corso
 ## avanza col tempo verso il 90% (1 − e^(−t/peso), col peso allungato se il telefono è più lento della mappa sul PC), quella
 ## finita vale 1; la barra non torna mai indietro e arriva in fondo solo quando tutto è pronto. Una fase che non finisce entro
 ## 4 volte il suo tempo (almeno 40 s) si salta e si scrive nel log: lo schermo non resta mai fermo.
 const FASI := [
-	["mappa", 12.0, "Leggo le strade di Othieri…"],
-	["mappa piccola", 3.9, "Dipingo la mappa…"],
-	["menu 3D", 4.5, "Alzo le colline e le case…"],
-	["personaggi", 1.6, "Sveglio la gente del paese…"],
-	["materiali", 0.3, "Preparo i colori…"],
-	["partenza", 6.0, "Sistemo le vie dove comincerai…"],
+	["mappa", 3.6, "Leggo le strade di Othieri…"],
+	["mappa piccola", 0.5, "Dipingo la mappa…"],
+	["menu 3D", 0.3, "Alzo le colline e le case…"],
+	["personaggi", 1.7, "Sveglio la gente del paese…"],
+	["materiali", 0.6, "Preparo i colori…"],
+	["partenza", 3.4, "Sistemo le vie dove comincerai…"],
 ]
 var car_fine := {}      # fase -> ms dall'apertura a cui è finita
 var car_saltate: Array = []
@@ -1030,6 +1030,7 @@ var car_vis := 0.0      # quello disegnato (insegue car_p)
 var car_pronto := false
 var _car_3d := false
 var _car_t0 := 0      # primo fotogramma della schermata (prima c'è solo l'avvio del motore)    # blocchi 3D della partenza già chiesti
+func fretta() -> bool: return boot_open and not car_pronto
 func _fase_pronta(nome: String) -> bool:
 	match nome:
 		"mappa": return loaded and c3d != null  # letta e attaccata (avvio fatto)
@@ -1038,11 +1039,10 @@ func _fase_pronta(nome: String) -> bool:
 		"personaggi": return c3d != null and c3d.personaggi_pronti() and (citta3d == 0 or c3d.scalda_personaggi())
 		"materiali": return citta3d == 0 or (c3d != null and c3d.scalda())
 		"partenza":
-			if not partenza_2d: return false
-			if citta3d == 0: return true
+			if citta3d == 0: return partenza_2d
 			if c3d == null or not c3d.porte_fatte: return false
 			if not _car_3d: _car_3d = true; c3d.prepara_partenza3d(punti_partenza())
-			return c3d.partenza_avanza() >= 1.0
+			return c3d.partenza_avanza() >= 1.0 and partenza_2d  # palazzi (thread) e suolo insieme
 	return true
 func _caricamento() -> void:
 	if car_pronto: return

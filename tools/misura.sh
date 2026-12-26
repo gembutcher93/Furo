@@ -10,6 +10,7 @@ ARG="--shot=$(pwd -W)/tools/shots/misura.png --prova=${PROVA:-breve} --citta3d=1
 if [ "$T" = release ]; then
   mkdir -p build/pc
   [ -f build/pc/furo.exe ] || cp "$APPDATA"/Godot/export_templates/4.7.2.stable/windows_release_x86_64.exe build/pc/furo.exe
+  [ -n "$NOPACK" ] || sh tools/prepara.sh
   [ -n "$NOPACK" ] || C:/Godot/Godot.exe --headless --path . --export-pack "Prova PC" build/pc/furo.pck 2>&1 | grep -E "^ERROR|SCRIPT ERROR"
   timeout 75 build/pc/furo.exe --resolution 1920x864 -- $ARG
 else

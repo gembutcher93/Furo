@@ -402,14 +402,14 @@ func _edificio_di(f) -> Dictionary:
 	var id: String = G.CORR_IDX.B.get(f.bi, "")
 	for c in elementi():
 		if id != "" and c.get("id") == id: return prendi(c)
-	var P: Array = G._decm(G.D.B[f.bi], 1)
+	var P: Array = G._decm(G.grezzo("B", f.bi), 1)
 	fai(); var c := {tipo = "edificio", rif = {centro = G._cen(P)}, poligono = P, id = nuovo_id("edificio"), quando = oggi()}
 	bozze.append(c); return c
 func _strada_di(f) -> Dictionary:
 	var id: String = G.CORR_IDX.R.get(f.rdi, "")
 	for c in elementi():
 		if id != "" and c.get("id") == id: return prendi(c)
-	var e: Array = G.D.R[f.rdi]; var P: Array = G._decm(e, 4)
+	var e: Array = G.grezzo("R", f.rdi); var P: Array = G._decm(e, 4)
 	var rif := {a = P[0], b = P[P.size() - 1]}
 	if e[2] >= 0: rif.nome = G.D.names[e[2]]
 	fai(); var c := {tipo = "strada", rif = rif, punti = P, larghezza = snappedf(f.w / G.PXM, 0.5), id = nuovo_id("strada"), quando = oggi()}

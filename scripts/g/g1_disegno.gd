@@ -229,19 +229,23 @@ func _assegna(f: F) -> void:
 	var big := (b[2] - b[0]) > BLK * 1.8 or (b[3] - b[1]) > BLK * 1.8
 	if f.L == 2:
 		# strade: un pezzo per blocco (punto medio dei segmenti); i segmenti lunghi si spezzano ogni 100 m
+		if _spezzate.has(f.id):  # già spezzate (Pronti)
+			for q in _spezzate[f.id]: _bl(q[0]).strade.append(_pezzo(f, q[1], q[2], q[3]))
+			return
 		var p0 := f.p; var p := PackedFloat32Array([p0[0], p0[1]])
 		for i in range(2, p0.size(), 2):
 			var ax := p0[i - 2]; var ay := p0[i - 1]; var bx := p0[i]; var by := p0[i + 1]
 			var n := ceili(Vector2(bx - ax, by - ay).length() / 1000.0)
 			for k in range(1, n + 1): p.append(ax + (bx - ax) * k / n); p.append(ay + (by - ay) * k / n)
-		var cur := PackedFloat32Array(); var ck := -1
+		var cur := PackedFloat32Array(); var ck := -1; var fatti: Array = []
 		for i in range(2, p.size(), 2):
 			var k := _bkey((p[i - 2] + p[i]) / 2, (p[i - 1] + p[i + 1]) / 2)
 			if k != ck:
-				if cur.size(): _bl(ck).strade.append(_pezzo(f, cur))
+				if cur.size(): var q := _pezzo(f, cur); _bl(ck).strade.append(q); fatti.append([ck, q.p, q.pv, q.bb])
 				cur = PackedFloat32Array([p[i - 2], p[i - 1]]); ck = k
 			cur.append(p[i]); cur.append(p[i + 1])
-		if cur.size(): _bl(ck).strade.append(_pezzo(f, cur))
+		if cur.size(): var q := _pezzo(f, cur); _bl(ck).strade.append(q); fatti.append([ck, q.p, q.pv, q.bb])
+		_spezzate[f.id] = fatti
 		return
 	var k := _bkey((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
 	match f.L:
@@ -257,9 +261,9 @@ func _assegna(f: F) -> void:
 			else: _bl(k).ferrovie.append(f)
 		4: _bl(k).edifici.append(f)
 		5: _bl(k).te.append(f)
-func _pezzo(f: F, p: PackedFloat32Array) -> F:
+func _pezzo(f: F, p: PackedFloat32Array, pv := PackedVector2Array(), bb := PackedFloat32Array()) -> F:
 	var q := F.new(); q.id = f.id; q.L = 2; q.cls = f.cls; q.pr = f.pr; q.w = f.w; q.ow = f.ow; q.urb = f.urb; q.pw = f.pw; q.cut = f.cut; q.name = f.name
-	q.p = p; q.pv = to_v2(p); q.bb = bb_of(p)
+	q.p = p; q.pv = pv if pv.size() else to_v2(p); q.bb = bb if bb.size() else bb_of(p)
 	return q
 
 var _ctx_aperti: Array = []
@@ -358,7 +362,7 @@ func _avvia_area(st: Dictionary) -> void:
 	var f: F = st.f
 	if f.pv.is_empty(): f.pv = to_v2(f.p)
 	var c := Ctx.new((st.x as Ctx).item); c.registra = true; st.c = c
-	st.id = WorkerThreadPool.add_task(func() -> void: _draw_area_static(c, f); c.flush(), false, "area")
+	st.id = WorkerThreadPool.add_task(func() -> void: _draw_area_static(c, f); c.flush(), fretta(), "area")
 ## ombre_tex: punto (i, j) dell'immagine a x = i*OC, y = j*OC (passo 20 m); texel i copre (i - .5, i + .5)*OC
 const OC := 200.0
 func _ombre_blocco(it: RID, r: Rect2) -> void:

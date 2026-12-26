@@ -50,7 +50,7 @@ func _ready() -> void:
 		if a.begins_with("--inq="): inq = clampi(int(a.substr(6)), 0, INQ.size() - 1)
 		if a.begins_with("--menut="): _t = float(a.substr(8))  # DebugShot: secondi di volo già passati
 		if a.begins_with("--menutele="): _tele = float(a.substr(11))
-	_id = WorkerThreadPool.add_task(_calcola, false, "menu3d")
+	_id = WorkerThreadPool.add_task(_calcola, G.fretta(), "menu3d")
 
 func _process(dt: float) -> void:
 	if _id >= 0:
@@ -107,6 +107,8 @@ static func _passi(da: float, a: float, c: float) -> PackedFloat32Array:
 var _ms_thread := 0
 func _calcola() -> void:
 	var t0 := Time.get_ticks_msec()
+	var pr = Pronti.leggi("menu")
+	if pr: q0 = pr.q0; _hT = pr.hT; _minimo = pr.minimo; _dati = pr.dati; _ms_thread = Time.get_ticks_msec() - t0; return
 	q0 = G.quota(CX * G.PXM, CY * G.PXM)
 	var WXm: float = G.WX / G.PXM; var WYm: float = G.WY / G.PXM
 	var xs := _passi(0.0, WXm, CX); var ys := _passi(0.0, WYm, CY)
@@ -124,23 +126,38 @@ func _calcola() -> void:
 			var i0 := maxi(i - 1, 0); var i1 := mini(i + 1, nx - 1); var j0 := maxi(j - 1, 0); var j1 := mini(j + 1, ny - 1)
 			var dx := (V[j * nx + i1].y - V[j * nx + i0].y) / (xs[i1] - xs[i0]); var dz := (V[j1 * nx + i].y - V[j0 * nx + i].y) / (ys[j1] - ys[j0])
 			N[j * nx + i] = Vector3(-dx, 1.0, -dz).normalized()
-	var I := PackedInt32Array(); I.resize((nx - 1) * (ny - 1) * 6)
-	var p := 0
-	for j in ny - 1:
-		for i in nx - 1:
-			var a := j * nx + i
-			I[p] = a; I[p + 1] = a + 1; I[p + 2] = a + nx; I[p + 3] = a + 1; I[p + 4] = a + nx + 1; I[p + 5] = a + nx; p += 6
-	_dati.terra = [V, N, UV, I]
+	_dati.terra = []  # 0.13.3: a quadri di 48x48 caselle: quelli fuori vista non si disegnano
+	for j0 in range(0, ny - 1, 48):
+		for i0 in range(0, nx - 1, 48):
+			var li := mini(48, nx - 1 - i0) + 1; var lj := mini(48, ny - 1 - j0) + 1
+			var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var I := PackedInt32Array()
+			for j in lj:
+				var k := (j0 + j) * nx + i0
+				v.append_array(V.slice(k, k + li)); n.append_array(N.slice(k, k + li)); uv.append_array(UV.slice(k, k + li))
+				if j == lj - 1: continue
+				for i in li - 1:
+					var a := j * li + i
+					I.append_array([a, a + 1, a + li, a + 1, a + li + 1, a + li])
+			_dati.terra.append([v, n, uv, I])
 	var t1 := Time.get_ticks_msec()
 	_dati.edifici = _edifici()
 	var t2 := Time.get_ticks_msec()
 	var al := _alberi()
-	_dati.alberi = [_buffer_alberi(al[0]), _buffer_alberi(al[1])]
+	_dati.alberi = [[0, _buffer_alberi(al[0])]]
+	var sett := {}  # 0.13.3: i lontani a settori di 900 m; oltre 1,5 km dalla camera (che sta a est) la chioma è una piramide
+	for i in range(0, al[1].size(), 5):
+		var k := Vector2i(floori(al[1][i] / 900.0), floori(al[1][i + 2] / 900.0))
+		if not sett.has(k): sett[k] = PackedFloat32Array()
+		sett[k].append_array(al[1].slice(i, i + 5))
+	for k: Vector2i in sett:
+		var d := (Vector2(k) + Vector2(0.5, 0.5)) * 900.0 - Vector2(TX - CX + 1600.0, TY - CY + 330.0)
+		_dati.alberi.append([1 if d.length() < 1500.0 else 2, _buffer_alberi(sett[k])])
 	var t3 := Time.get_ticks_msec()
 	_hT = _h(TX, TY)
 	for v in 2: _minimo[[inq, v == 1]] = _tabella(INQ[inq], v == 1)  # le altre inquadrature solo se servono (_vola)
 	print("Menu3D: thread terreno %d ms, edifici %d, alberi %d, tabelle %d" % [t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_msec() - t3])
 	_ms_thread = Time.get_ticks_msec() - t0
+	Pronti.scrivi("menu", {q0 = q0, hT = _hT, minimo = _minimo, dati = _dati})
 
 ## G0.13: altezza minima della camera per ogni grado attorno al paese: 70 m sopra il terreno nel raggio di 150 m
 ## e la vista libera fino al paese (25 m sopra colline e alberi), con il raggio che oscilla; poi ammorbidita.
@@ -336,17 +353,16 @@ func _costruisci() -> void:
 	vp = SubViewport.new(); vp.own_world_3d = true; vp.size = Vector2i(640, 360)
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; vp.msaa_3d = Viewport.MSAA_2X if _msaa else Viewport.MSAA_DISABLED
 	add_child(vp)
-	var mi := MeshInstance3D.new(); var m := ArrayMesh.new()
-	var a := []; a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = _dati.terra[0]; a[Mesh.ARRAY_NORMAL] = _dati.terra[1]; a[Mesh.ARRAY_TEX_UV] = _dati.terra[2]; a[Mesh.ARRAY_INDEX] = _dati.terra[3]
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	mat_terra = ShaderMaterial.new(); mat_terra.shader = load("res://shaders/menu_terra.gdshader")
 	mat_terra.set_shader_parameter("paese_rect", Vector4(TX - R_TEX - CX, TY - R_TEX - CY, 2 * R_TEX, 2 * R_TEX))
 	mat_terra.set_shader_parameter("grana", preload("res://assets/terreno/erba.png"))  # 0.13.1: grana del prato vicino alla camera
-	m.surface_set_material(0, mat_terra); mi.mesh = m; vp.add_child(mi)
+	for q: Array in _dati.terra:
+		var a := []; a.resize(Mesh.ARRAY_MAX); var m := ArrayMesh.new(); var mi := MeshInstance3D.new()
+		a[Mesh.ARRAY_VERTEX] = q[0]; a[Mesh.ARRAY_NORMAL] = q[1]; a[Mesh.ARRAY_TEX_UV] = q[2]; a[Mesh.ARRAY_INDEX] = q[3]
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); m.surface_set_material(0, mat_terra); mi.mesh = m; vp.add_child(mi)
 	var e: Array = _dati.edifici
 	var al: Array = _dati.alberi
-	print("Menu3D: terreno %d vertici, %d triangoli · edifici %d triangoli · alberi %d vicini, %d lontani" % [(_dati.terra[0] as PackedVector3Array).size(), (_dati.terra[3] as PackedInt32Array).size() / 3, (e[0] as PackedVector3Array).size() / 3, al[0].size() / 16, al[1].size() / 16])
+	print("Menu3D: %d quadri di terreno · edifici %d triangoli · alberi in %d gruppi" % [_dati.terra.size(), (e[0] as PackedVector3Array).size() / 3, al.size()])
 	_dati = {}
 	_luci()
 	await get_tree().process_frame  # gli edifici al fotogramma dopo: due salti piccoli invece di uno grande
@@ -358,24 +374,20 @@ func _costruisci() -> void:
 		mb.surface_set_material(0, mm)
 		var mbi := MeshInstance3D.new(); mbi.mesh = mb; vp.add_child(mbi)
 	await get_tree().process_frame
-	_metti_alberi(al[0], true); _metti_alberi(al[1], false)
+	for q: Array in al: _metti_alberi(q[1], q[0])
 
 ## 0.13.2: alberi in MultiMesh con chiome tonde a normali morbide (la luce del tramonto le fa leggere come palle) e scure
-## sotto (colore del vertice). Vicini: tre ciuffi come gli alberi a carte del gioco, col tronco; lontani: una palla per gruppo
-func _metti_alberi(buf: PackedFloat32Array, vicini: bool) -> void:
+## sotto (colore del vertice). Vicini: tre ciuffi come gli alberi a carte del gioco (il tronco da qui è meno di un pixel); lontani: una palla per gruppo
+func _metti_alberi(buf: PackedFloat32Array, liv: int) -> void:
 	var n := buf.size() / 16
 	if n == 0: return
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if vicini:
-		_palla(st, Vector3(0, 0.75, 0), Vector3(0.72, 0.62, 0.72), 6, 3)
+	if liv == 0:
+		_palla(st, Vector3(0, 0.75, 0), Vector3(0.72, 0.62, 0.72), 5, 2)
 		_palla(st, Vector3(0.38, 0.55, 0.2), Vector3(0.55, 0.48, 0.55), 5, 2)
 		_palla(st, Vector3(-0.32, 0.5, -0.25), Vector3(0.55, 0.48, 0.55), 5, 2)
-		for q in [[Vector3(-0.06, -0.2, -0.06), Vector3(0.06, -0.2, -0.06)], [Vector3(0.06, -0.2, -0.06), Vector3(0.06, -0.2, 0.06)], [Vector3(0.06, -0.2, 0.06), Vector3(-0.06, -0.2, 0.06)], [Vector3(-0.06, -0.2, 0.06), Vector3(-0.06, -0.2, -0.06)]]:
-			var a: Vector3 = q[0]; var b: Vector3 = q[1]; var nn := ((a + b) * Vector3(1, 0, 1)).normalized()
-			for v in [a, b, b + Vector3(0, 0.6, 0), a, b + Vector3(0, 0.6, 0), a + Vector3(0, 0.6, 0)]:
-				st.set_color(Color(0.35, 0, 0)); st.set_normal(nn); st.add_vertex(v)  # tronco (R < 0,5: marrone nello shader)
 	else:
-		_palla(st, Vector3(0, 0.55, 0), Vector3(1.0, 0.7, 1.0), 5, 2)
+		_palla(st, Vector3(0, 0.55, 0), Vector3(1.0, 0.7, 1.0), 5, 2 if liv == 1 else 1)
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = st.commit(); mm.instance_count = n
 	mm.buffer = buf  # 12 numeri della trasformazione e 4 del colore (dati personalizzati, 0.13.1)
 	var mat := ShaderMaterial.new(); mat.shader = preload("res://shaders/menu_albero.gdshader")
@@ -392,7 +404,8 @@ func _palla(st: SurfaceTool, c: Vector3, r: Vector3, seg: int, anelli: int) -> v
 	for g in anelli:
 		for i in seg:
 			var a: Vector3 = P.call(g, i); var b: Vector3 = P.call(g, i + 1); var cc: Vector3 = P.call(g + 1, i); var d: Vector3 = P.call(g + 1, i + 1)
-			if g == anelli - 1: V.call(a); V.call(cc); V.call(b); continue  # l'ultimo anello si chiude sulla cima
+			if g == 0: V.call(a); V.call(cc); V.call(d); continue  # la cima (0.13.3: qui metà dei triangoli era nulla)
+			if g == anelli - 1: V.call(a); V.call(cc); V.call(b); continue
 			V.call(a); V.call(d); V.call(b); V.call(a); V.call(cc); V.call(d)
 func _luci() -> void:
 	sole = DirectionalLight3D.new()
@@ -410,19 +423,11 @@ func _luci() -> void:
 	_vola()
 
 func _metti_mappa() -> void:
-	# la tela della mappa piccola non ha mipmap: se ne fa una copia a metà risoluzione (32 m per pixel, dall'alto basta)
+	# la mappa piccola non ha mipmap: se ne fa una copia a metà risoluzione (32 m per pixel, dall'alto basta), nel thread
 	_tex_mappa = true
-	var src: Texture2D = G.map_img()
-	_mezza = Tela.nuova(self, src.get_width() / 2, src.get_height() / 2, false); _mezza.msaa_2d = Viewport.MSAA_DISABLED
-	_mezza.dipingi(func(x: Ctx) -> void: x.draw_image(src, 0, 0, _mezza.size.x, _mezza.size.y))
-	await RenderingServer.frame_post_draw
-	var t0 := Time.get_ticks_usec()
-	var img: Image = _mezza.get_texture().get_image()
-	_mezza.queue_free(); _mezza = null
-	if img == null: return
-	print("Menu3D: copia della mappa %.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
-	_mip = WorkerThreadPool.add_task(func() -> void: img.generate_mipmaps(); _img = img, false, "menu3d mipmap")  # mipmap nel thread
-var _mezza: Tela
+	var img: Image = G.map_img().get_image()
+	_mip = WorkerThreadPool.add_task(func() -> void:
+		img.resize(img.get_width() / 2, img.get_height() / 2, Image.INTERPOLATE_BILINEAR); img.generate_mipmaps(); _img = img, false, "menu3d mipmap")
 var _mip := -1
 var _img: Image
 func _mappa_pronta() -> void:
@@ -440,6 +445,8 @@ const PAESE_PX := 2048
 var _pa := -1
 var _pimg: Image
 func _metti_paese() -> void:
+	_pa = WorkerThreadPool.add_task(func() -> void: _pimg = Pronti.immagine("paese"), false, "menu3d paese")
+func _dipingi_paese() -> void:
 	var t0 := Time.get_ticks_msec()
 	var tl := Tela.nuova(self, PAESE_PX, PAESE_PX, false); tl.msaa_2d = Viewport.MSAA_4X
 	var m := tl.ctx
@@ -486,10 +493,11 @@ func _metti_paese() -> void:
 	var img: Image = tl.get_texture().get_image(); tl.queue_free()
 	if img == null: return
 	print("Menu3D: mappa del paese dipinta in %d ms" % (Time.get_ticks_msec() - t0))
-	_pa = WorkerThreadPool.add_task(func() -> void: img.generate_mipmaps(); _pimg = img, false, "menu3d paese")
+	_pa = WorkerThreadPool.add_task(func() -> void: Pronti.scrivi_immagine("paese", img); img.generate_mipmaps(); _pimg = img, false, "menu3d paese")
 func _paese_pronto() -> void:
 	if _pa < 0 or not WorkerThreadPool.is_task_completed(_pa): return
 	WorkerThreadPool.wait_for_task_completion(_pa); _pa = -1
+	if _pimg == null: _dipingi_paese(); return  # non è nel deposito
 	mat_terra.set_shader_parameter("paese", ImageTexture.create_from_image(_pimg)); mat_terra.set_shader_parameter("paese_on", 1.0); _pimg = null
 
 ## palette del ciclo: tramonto, oro del pomeriggio, sera viola (come i toni dello sfondo dipinto)

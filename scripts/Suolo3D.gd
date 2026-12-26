@@ -102,7 +102,7 @@ func aggiorna(centro: Vector2) -> bool:
 		for A in _anello: A.valido = _valido(A)
 		_scrivi()
 	# 3. quello che va dipinto sotto (blocchi 2D, decorazioni, porte): a pezzi, prima il vicino
-	var fine := Time.get_ticks_usec() + (BUDGET if _anello[0].valido.has_area() else BUDGET_SALTO)
+	var fine := Time.get_ticks_usec() + (BUDGET if _anello[0].valido.has_area() and not G.fretta() else BUDGET_SALTO)
 	for liv in 2:
 		var A: Dictionary = _anello[liv]
 		if not A.pronto and Time.get_ticks_usec() < fine:
@@ -113,7 +113,7 @@ func aggiorna(centro: Vector2) -> bool:
 	var t0 := Vector2i((centro / PASSO[0]).floor()); var t1 := Vector2i((centro / PASSO[1]).floor())
 	var dentro := func(r: Rect2i, t: Vector2i) -> bool: return r.size.x > 2 and r.size.y > 2 and r.grow(-1).has_point(t)
 	var salto: bool = not dentro.call(_anello[0].valido, t0) or not dentro.call(_anello[1].valido, t1)
-	var n := QUADRETTI if salto else 1
+	var n := QUADRETTI if salto or G.fretta() else 1
 	var giri: Array = [1, 0] if not (_anello[1].valido as Rect2i).has_point(t1) else [0, 1]
 	for q in _q:
 		if n <= 0: break

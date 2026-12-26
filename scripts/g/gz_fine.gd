@@ -53,6 +53,7 @@ func debug_moduli(a: Dictionary) -> void:
 ## prova della griglia delle collisioni (DebugShot --bench)
 func debug_bench() -> void:
 	super()
+	print("BENCH impronta: strade %d archi %d scale %d nodi %d" % [hash(ROADS.map(func(f: F) -> Array: return [f.p, f.w, f.cls, f.name, f.cut, f.pw])), hash(EDGES.map(func(e: Edge) -> Array: return [e.a, e.b, e.p, e.drive, e.ow])), hash(SCALE.map(func(q) -> Array: return [q.pezzi, q.n, q.ha, q.tagli.map(func(r) -> int: return r.id if r else -1)])), hash(NODES)], " case ", hash(BLDS.map(func(f: F) -> Array: return [f.p, f.ri, f.k, f.ang])))
 	# 0.13.3: la griglia a celle non deve mai dire "libero" dove la prova vera dice "bloccato" (con le sbarre abbassate e in auto)
 	seed(3); var falsi := 0; var liberi := 0; var tc := 0; var auto_ := E.new(); player.in_car = auto_; cur_o = auto_
 	for c: Vector2 in [Vector2(player.x, player.y), Vector2(CNT.cx, CNT.cy), Vector2(CT.bb[0], CT.bb[1]), Vector2(SB.x, SB.y), Vector2(STATION_YARD.x, STATION_YARD.y), Vector2(30320, 25210) * PXM]:

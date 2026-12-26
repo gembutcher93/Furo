@@ -14,13 +14,18 @@ const NON_CARRABILI := ["footway", "path", "steps", "cycleway", "pedestrian", "t
 func dopo_core() -> void:
 	super()
 	SCALE.clear(); SCALA_DI.clear()
-	var piatte := 0
+	var piatte := 0; var per_id := {}
+	for f in ROADS: per_id[f.id] = f
 	var auto: Array = ROADS.filter(func(f: F) -> bool: return f.L == 2 and not NON_CARRABILI.has(f.cls))
 	for f in ROADS:
 		if f.cls != "steps" or f.p.size() < 4: continue
 		var S := _profilo_scala(f)
 		if S.is_empty(): continue
-		_taglia_scala(S, auto)
+		var g = _scale_l.get(f.id)
+		if g: S.pezzi = g[0]; S.corti = g[1]; S.tagli = g[2].map(func(id: int): return per_id.get(id))
+		else:
+			_taglia_scala(S)
+			_scale_l[f.id] = [S.pezzi, S.get("corti", 0), S.tagli.map(func(r) -> int: return r.id if r else -1)]
 		SCALE.append(S); SCALA_DI[f] = S
 		if S.piatta: piatte += 1
 	print("G: %d scale (%d quasi in piano: dislivello sotto 30 cm)" % [SCALE.size(), piatte])
@@ -59,14 +64,18 @@ func _profilo_scala(f: F) -> Dictionary:
 ## (carreggiata vera, f.w con le correzioni, più il marciapiede se c'è): S.pezzi = [[s0, s1], ...] in m lungo la scala.
 ## Una scala che attraversa una strada diventa due pezzi; sotto SCALA_MIN non si disegna. Le scale corrette a mano
 ## con l'editor (gradini scelti) restano intere. Il taglio vale solo per il disegno 3D e l'altezza dei piedi.
-func _taglia_scala(S: Dictionary, auto: Array) -> void:
+func _taglia_scala(S: Dictionary) -> void:
 	S.pezzi = [[0.0, S.L]]; S.tagli = []
 	if S.a_mano: return
 	var P: Array = S.P
 	var bb := Rect2(P[0], Vector2.ZERO)
 	for q: Vector2 in P: bb = bb.expand(q)
-	var vicine: Array = []
-	for r: F in auto:
+	var vicine: Array = []; var visti := {}
+	each_cell(PackedFloat32Array([bb.position.x - 100, bb.position.y - 100, bb.end.x + 100, bb.end.y + 100]), func(ci: int) -> void:  # 0.13.3: solo le strade delle celle vicine
+		for r: F in cell_l(2, ci):
+			if not NON_CARRABILI.has(r.cls): visti[r] = true)
+	var ord := visti.keys(); ord.sort_custom(func(a: F, b: F) -> bool: return a.id < b.id)
+	for r: F in ord:
 		var m := r.w / 2 + _marciapiede(r) + 2
 		if Rect2(r.bb[0] - m, r.bb[1] - m, r.bb[2] - r.bb[0] + 2 * m, r.bb[3] - r.bb[1] + 2 * m).intersects(bb): vicine.append(r)
 	if vicine.is_empty(): return

@@ -9,7 +9,7 @@ IMP=$(ls -t "$APPDATA"/Godot/editor_settings-4*.tres | head -1)
 val() { sed -n "s|^export/android/$1 = \"\(.*\)\"|\1|p" "$IMP" | tr -d '\r'; }
 K=$(val debug_keystore); U=$(val debug_keystore_user); P=$(val debug_keystore_pass)
 export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$K" GODOT_ANDROID_KEYSTORE_RELEASE_USER="${U:-androiddebugkey}" GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="${P:-android}"
-mkdir -p build
+mkdir -p build; sh tools/prepara.sh
 # uno alla volta: due Godot insieme scriverebbero la stessa cartella .godot
 for c in "Android|$NOME" "Android Compatibility|$NOME-compat"; do
   [ -n "$SOLO_MOBILE" ] && [ "${c%%|*}" != "Android" ] && continue

@@ -5,7 +5,7 @@ extends "res://scripts/g/g5_storia.gd"
 const MS := 1.0 / 160
 const PCOL := ["#f2b632", "#ff7a45", "#5fb7c9", "#b8b8b8", "#4ade80", "#3a8bff", "#e9e6df", "#c084fc", "#d9c9a3"]
 const PLBL := ["Bar e caffè", "Ristoranti", "Negozi", "Benzina", "Salute", "Carabinieri", "Uffici", "Scuole", "Chiese"]
-var map_tela: Tela
+var map_tela: Texture2D
 var p_hide := {}
 
 ## mapImg: si dipinge una volta, a pezzi da 4 ms per fotogramma (parte appena la mappa è caricata, mentre si vedono
@@ -13,13 +13,16 @@ var p_hide := {}
 var _map_pronta := false
 var _map_in_corso := false
 func map_img() -> Texture2D:
-	if _map_pronta: return map_tela.get_texture()
+	if _map_pronta: return map_tela
 	if not _map_in_corso: prepara_mappa()
 	return null
 func prepara_mappa() -> void:
 	if _map_in_corso or _map_pronta: return
 	_map_in_corso = true
-	await get_tree().process_frame
+	var letta := [null]; var tk := WorkerThreadPool.add_task(func() -> void: letta[0] = Pronti.immagine("mappetta"), fretta(), "mappa piccola")
+	while not WorkerThreadPool.is_task_completed(tk): await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(tk)
+	if letta[0]: map_tela = ImageTexture.create_from_image(letta[0]); _map_pronta = true; return
 	var t0 := Time.get_ticks_msec(); var pezzi := 1
 	var lim := Time.get_ticks_usec() + 4000
 	var vt := Tela.nuova(tele, VG.w * 3, VG.h * 3, false)
@@ -66,7 +69,11 @@ func prepara_mappa() -> void:
 	m.flush()
 	mt.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
-	map_tela = mt; _map_pronta = true
+	var im := mt.get_texture().get_image(); mt.queue_free(); vt.queue_free()
+	tk = WorkerThreadPool.add_task(func() -> void: Pronti.scrivi_immagine("mappetta", im); im.generate_mipmaps(), false, "mappa piccola")
+	while not WorkerThreadPool.is_task_completed(tk): await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(tk)
+	map_tela = ImageTexture.create_from_image(im); _map_pronta = true
 	print("G: mappa piccola dipinta in %d ms (%d pezzi)" % [Time.get_ticks_msec() - t0, pezzi])
 
 func dots(c: Ctx, ox: float, oy: float, sc: float) -> void:
@@ -133,7 +140,7 @@ func draw_big(c: Ctx) -> void:
 	var s: float = bv.s; var ox: float = bW / 2 - s * bv.cx; var oy: float = bH / 2 - s * bv.cy
 	c.fill_style = "#8f8c55"; c.fill_rect(0, 0, bW, bH)
 	c.save(); c.transform(s, 0, 0, s, ox, oy)
-	if map_img(): c.draw_image(map_img(), 0, 0, map_tela.size.x / MS, map_tela.size.y / MS)
+	if map_img(): c.draw_image(map_img(), 0, 0, map_tela.get_width() / MS, map_tela.get_height() / MS)
 	var vx0_: float = bv.cx - bW / 2 / s; var vx1_: float = bv.cx + bW / 2 / s; var vy0_: float = bv.cy - bH / 2 / s; var vy1_: float = bv.cy + bH / 2 / s
 	if vx1_ - vx0_ < 45000:
 		stamp += 1; var RO: Array = []; var BL: Array = []

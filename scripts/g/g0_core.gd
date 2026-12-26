@@ -327,6 +327,9 @@ class Pz:
 	var bb := PackedFloat32Array()
 var road_grid := {}   # celle CS -> pezzi di strade
 var river_grid := {}  # celle CS -> pezzi di fiumi (t=1)
+static func _pz_largo(a: Pz, r: float) -> Pz:
+	var z := Pz.new(); z.f = a.f; z.i0 = a.i0; z.p = a.p; z.bb = _largo(a.bb, r); return z
+static func _largo(b: PackedFloat32Array, r: float) -> PackedFloat32Array: return PackedFloat32Array([b[0] - r, b[1] - r, b[2] + r, b[3] + r])
 static func pezzi(f: F, pad: float) -> Array:
 	var out: Array = []
 	var p := f.p
@@ -1783,6 +1786,12 @@ static func _enc(pts: Array) -> Array:
 		var x := _q2(q[0]); var y := _q2(q[1]); o.append(x - px); o.append(y - py); px = x; py = y
 	return o
 ## punti in metri da un elemento dei dati (unità 0,5 m), da s in poi
+static func _vert(a: Array, s: int, px: float, py: float) -> bool:  # un vertice a meno di 1 m dal punto?
+	var x := 0.0; var y := 0.0
+	for i in range(s, a.size() - 1, 2):
+		x += a[i]; y += a[i + 1]
+		if absf(x / 2 - px) < 1 and absf(y / 2 - py) < 1: return true
+	return false
 static func _decm(a: Array, s: int) -> Array:
 	var o: Array = []; var x := 0.0; var y := 0.0; var i := s
 	while i + 1 < a.size():
@@ -1864,7 +1873,9 @@ func applica_correzioni() -> void:
 func _trova_poly(arr: Array, s: int, c: Array) -> int:
 	var bi := -1; var bd := 9.0
 	for i in arr.size():
-		var L := _decm(arr[i], s)
+		var a: Array = arr[i]  # 0.13.3: a più di un chilometro dal primo punto non si decodifica nemmeno
+		if a.size() < s + 2 or absf(a[s] / 2.0 - c[0]) > 1000 or absf(a[s + 1] / 2.0 - c[1]) > 1000: continue
+		var L := _decm(a, s)
 		if L.size() < 3: continue
 		var d := _d2m(_cen(L), c)
 		if d < bd: bd = d; bi = i
@@ -1874,6 +1885,8 @@ func _trova_strada(r) -> int:
 	for i in (D.R as Array).size():
 		var e: Array = D.R[i]
 		if e.size() < 8: continue
+		var A0 := [e[4] / 2.0, e[5] / 2.0]
+		if _d2m(A0, r.a) > 2.25 and _d2m(A0, r.b) > 2.25: continue
 		if r.has("nome") and (D.names[e[2]] if e[2] >= 0 else "") != r.nome: continue
 		var L := _decm(e, 4); var A: Array = L[0]; var B: Array = L[L.size() - 1]
 		if (_d2m(A, r.a) <= 2.25 and _d2m(B, r.b) <= 2.25) or (_d2m(A, r.b) <= 2.25 and _d2m(B, r.a) <= 2.25): return i
@@ -1903,6 +1916,8 @@ func _corr_strada(c: Dictionary, FOOT: Array) -> String:
 	var mine: Array = []
 	if oldP:
 		for j in (D.E as Array).size():
+			var ej: Array = D.E[j]
+			if ej.size() < 8 or not _on_line([ej[6] / 2.0, ej[7] / 2.0], oldP, .8): continue
 			var Pe := _decm(D.E[j], 6); var tutti := Pe.size() >= 2
 			for q in Pe:
 				if not _on_line(q, oldP, .8): tutti = false; break
@@ -1975,12 +1990,15 @@ func strade_cantareddu() -> void:
 		D.R[i] = r.slice(0, 4) + _enc(L.slice(0, k + 1) + [ERITREA_END])
 	var ne := (D.E as Array).size()
 	for i in ne:
-		var e: Array = D.E[i]; var L := _decm(e, 6)
+		var e: Array = D.E[i]
+		if not _vert(e, 6, 30365, 25334): continue
+		var L := _decm(e, 6)
 		if near.call(L, 30365, 25334) < 0 or near.call(L, 30387, 25363) < 0: continue
 		var k: int = near.call(L, 30365, 25334); var n: int = nodo.call(ERITREA_END[0], ERITREA_END[1])
 		D.E[i] = [e[0], n] + e.slice(2, 6) + _enc(L.slice(0, k + 1) + [ERITREA_END])
 		D.E.append([n, e[1], _cls("footway"), 0, 0, 1] + _enc([ERITREA_END] + PASS + [L[L.size() - 1]]))
 	for e in D.E:
+		if not _vert(e, 6, 30387, 25363): continue
 		var L := _decm(e, 6)
 		if near.call(L, 30387, 25363) == 0 and near.call(L, 30392.5, 25376.5) > 0: e[2] = _cls("footway"); e[4] = 0
 	for i in (D.R as Array).size():
@@ -2009,55 +2027,39 @@ func calcola_cut(f: F) -> void:
 			d += 8
 		i += 2
 
-func carica() -> void:
-	var t0 := Time.get_ticks_msec()
-	D = JSON.parse_string(FileAccess.get_file_as_string("res://data/data.json"))
-	var rwx := {primary = 7.5, primary_link = 5.5, secondary = 7, secondary_link = 5.5, tertiary = 6.5, unclassified = 5.5, residential = 5, living_street = 4.5, service = 3.5, pedestrian = 5}
-	var rw: Array = []
-	for i in (D.cls as Array).size(): rw.append(rwx.get(D.cls[i], D.rw[i]))
-	D.rw = rw
-	carica_oggetti(); R_DATI = (D.R as Array).size()
-	var _tc := Time.get_ticks_msec(); strade_cantaro(); strade_cantareddu(); applica_correzioni(); print("G: strade aggiunte e correzioni in %d ms" % (Time.get_ticks_msec() - _tc))
-	PEDFIX = P("scala.vicolo_studio")
-	WX = D.W * PXM; WY = D.H * PXM
-	GW = ceili(WX / CS) + 3; GH = ceili(WY / CS) + 3
-	BGW = ceili(WX / BCS) + 1; BGH = ceili(WY / BCS) + 1
-	HG = D.HG; HGB = Marshalls.base64_to_raw(HG.b); HGV = Marshalls.base64_to_raw(HG.v); HCELL = HG.c * PXM; _hgw = HG.w; _hgh = HG.h; _hgmn = HG.mn; _hgst = HG.st
-	VG = D.VG; VEG = Marshalls.base64_to_raw(VG.b); VCELL = HG.c * PXM
-	carica_quote()
-	var AS: Dictionary = D.get("AS", {})
-	for i in (D.A as Array).size():
-		var a: Array = D.A[i]
-		var f := F.new(); f.L = 0; f.t = a[0]; f.o = AREA_ORDER[f.t]; f.p = dec(a, 1); f.pv = to_v2(f.p); f.bb = bb_of(f.p); f.sp = AS.get(str(i), "")
-		add_f(f)
-	var SQ: Array = D.get("SQ", []); var SQP: Dictionary = D.get("SQP", {})
-	for si in SQ.size():
-		var pq := dec(SQ[si], 0)
-		if pq.size() < 6: continue
-		var f := F.new(); f.L = 0; f.t = 13; f.o = AREA_ORDER[13]; f.p = pq; f.pv = to_v2(f.p); f.bb = bb_of(f.p); f.si = si; f.pav = SQP.get(str(si), ""); add_f(f)
-	for w in D.WW:
-		var f := F.new(); f.L = 1; f.t = w[0]; f.p = dec(w, 1); f.pv = to_v2(f.p); var r := 80.0 if f.t == 1 else (40.0 if f.t == 2 else 24.0)
-		var b := bb_of(f.p); b[0] -= r; b[1] -= r; b[2] += r; b[3] += r; f.bb = b; add_f(f)
-	var RWX: Dictionary = D.get("RWX", {}); var per_rdi := {}
-	for rdi in (D.R as Array).size():
-		var r: Array = D.R[rdi]; var pr_ := dec(r, 4)
-		if pr_.size() < 4: continue
-		var f := F.new(); f.L = 2; f.p = pr_; f.cls = D.cls[r[0]]; f.w = (RWX[str(rdi)] if RWX.has(str(rdi)) else D.rw[r[0]]) * PXM; f.ow = r[1]; f.rdi = rdi; per_rdi[rdi] = f
-		f.name = D.names[r[2]] if r[2] >= 0 else ""; f.urb = r[3]; f.pr = PRIO[f.cls]
-		var b := bb_of(f.p); b[0] -= f.w; b[1] -= f.w; b[2] += f.w; b[3] += f.w; f.bb = b
-		ROADS.append(add_f(f))
-	for r in D.RL:
-		var f := F.new(); f.L = 3; f.t = r[0]; f.p = dec(r, 1); f.pv = to_v2(f.p); var b := bb_of(f.p); b[0] -= 30; b[1] -= 30; b[2] += 30; b[3] += 30; f.bb = b; add_f(f)
-	var RF: Dictionary = D.get("RF", {})
-	for bi in (D.B as Array).size():
-		var b: Array = D.B[bi]
-		var p := dec(b, 1)
-		if p.size() < 6: continue
-		if RF.has(str(bi)): add_tettoia(p, RF[str(bi)] == 1); continue
-		var f := F.new(); f.L = 4; f.k = b[0]; f.bi = bi; f.p = p; f.pv = to_v2(p); f.bb = bb_of(p); obb_of(f)
-		f.ri = ROOFS.size() if b[0] == 1 else int(h2(BLDS.size(), 7) * ROOFS.size())
-		add_f(f); BLDS.append(f)
-	for f in BLDS: bg_add(f)
+## 0.13.3: le liste grandi di data.json (dopo le correzioni) come numeri interi di fila e punto d'inizio di ogni elemento
+var GREZZI := {}
+var _geo_l: Array = []  # geometria già decodificata (Pronti): [p, pv, bb] o, per le case, anche il rettangolo orientato
+var _geo_n := 0
+var _scale_l := {}      # id scala -> [pezzi, corti, id delle strade che la tagliano] (go_scale)
+var _spezzate := {}     # id strada -> pezzi per blocco (g1 _assegna)
+static func _impacca(l: Array) -> Array:
+	var v := PackedInt32Array(); var o := PackedInt32Array([0])
+	for a: Array in l:
+		for q in a: v.append(int(q) if q != null else 0)
+		o.append(v.size())
+	return [v, o]
+## un elemento com'era in data.json (editor)
+func grezzo(k: String, i: int) -> Array: return Array((GREZZI[k][0] as PackedInt32Array).slice(GREZZI[k][1][i], GREZZI[k][1][i + 1]))
+func _dec_g(k: String, i: int, s: int) -> PackedFloat32Array:
+	var v: PackedInt32Array = GREZZI[k][0]; var a: int = GREZZI[k][1][i] + s; var n: int = (GREZZI[k][1][i + 1] - a) / 2
+	var o := PackedFloat32Array(); o.resize(n * 2); var x := 0; var y := 0
+	for j in n:
+		x += v[a + 2 * j]; y += v[a + 2 * j + 1]; o[2 * j] = x * U; o[2 * j + 1] = y * U
+	return o
+func _geo(f: F, k: String, i: int, s: int, obb := false) -> void:
+	var g: Array
+	if _geo_n < _geo_l.size(): g = _geo_l[_geo_n]
+	else:
+		f.p = _dec_g(k, i, s); f.pv = to_v2(f.p); f.bb = bb_of(f.p)
+		if obb: obb_of(f)
+		g = [f.p, f.pv, f.bb, PackedFloat64Array([f.ang, f.cx, f.cy, f.hl, f.hw, f.area, 1.0 if f.rect else 0.0]) if obb else null]; _geo_l.append(g)
+	_geo_n += 1
+	f.p = g[0]; f.pv = g[1]; f.bb = g[2]
+	if obb: var q: PackedFloat64Array = g[3]; f.ang = q[0]; f.cx = q[1]; f.cy = q[2]; f.hl = q[3]; f.hw = q[4]; f.area = q[5]; f.rect = q[6] > 0; f.obb_done = true
+
+## griglie delle strade e dei fiumi per le collisioni: si riempiono in un altro thread mentre carica() legge le case
+func _griglie_strade() -> void:
 	# passaggi pedonali
 	for f in ROADS:
 		var w0: float = PEDW.get(f.cls, 0.0)
@@ -2068,15 +2070,76 @@ func carica() -> void:
 		for z in pezzi(f, f.pw): _metti(pgrid, z, BCS, BGW)
 	# pezzi per le collisioni: strade (margine 160 px, il raggio di street_at) e fiumi (40 px)
 	for f in ROADS:
-		for z in pezzi(f, 160): _metti(road_grid, z, CS, 0)
+		var base := pezzi(f, 0)
+		for z: Pz in base: _metti(road_grid, _pz_largo(z, 160), CS, 0)
 		# solo carreggiate, margine esatto (metà larghezza + 12): on_drive_road_at guarda pochi pezzi
 		if f.pr != 0:  # 36 = il raggio più largo dei vertici di drive_core
-			for z in pezzi(f, maxf(36, f.w / 2 + 12)): z.lim = (f.w / 2 + 12) ** 2; _metti(drive_grid, z, BCS, BGW)
+			for z0: Pz in base: var z := _pz_largo(z0, maxf(36, f.w / 2 + 12)); z.lim = (f.w / 2 + 12) ** 2; _metti(drive_grid, z, BCS, BGW)
 	for w in gridL[1].values():
 		for f: F in w:
 			if f.t == 1 and not f.obb_done:
 				f.obb_done = true  # segnato: una volta sola
 				for z in pezzi(f, 40): _metti(river_grid, z, CS, 0)
+
+func carica() -> void:
+	var t0 := Time.get_ticks_msec()
+	Pronti.inizia(correzioni_bozze()); var pr = Pronti.leggi("mappa"); var nuovo: bool = pr == null
+	D = JSON.parse_string(FileAccess.get_file_as_string("res://data/data.json")) if nuovo else pr.D
+	var rwx := {primary = 7.5, primary_link = 5.5, secondary = 7, secondary_link = 5.5, tertiary = 6.5, unclassified = 5.5, residential = 5, living_street = 4.5, service = 3.5, pedestrian = 5}
+	var rw: Array = []
+	for i in (D.cls as Array).size(): rw.append(rwx.get(D.cls[i], D.rw[i]))
+	D.rw = rw
+	carica_oggetti()
+	if nuovo:
+		R_DATI = (D.R as Array).size()
+		var _tc := Time.get_ticks_msec(); strade_cantaro(); strade_cantareddu(); applica_correzioni(); print("G: strade aggiunte e correzioni in %d ms" % (Time.get_ticks_msec() - _tc))
+		for k in ["A", "WW", "R", "RL", "B", "E"]: GREZZI[k] = _impacca(D[k]); D.erase(k)
+		D.HG.b = Marshalls.base64_to_raw(D.HG.b); D.HG.v = Marshalls.base64_to_raw(D.HG.v); D.VG.b = Marshalls.base64_to_raw(D.VG.b)
+	else: _scale_l = pr.scale; R_DATI = pr.r; CORR_IDX = pr.idx; CORR_ERR = pr.err; GREZZI = pr.grezzi; _geo_l = pr.geo; _spezzate = pr.spezzate; CANALIS_M = P("cantareddu.palazzo_canalis")
+	PEDFIX = P("scala.vicolo_studio")
+	WX = D.W * PXM; WY = D.H * PXM
+	GW = ceili(WX / CS) + 3; GH = ceili(WY / CS) + 3
+	BGW = ceili(WX / BCS) + 1; BGH = ceili(WY / BCS) + 1
+	HG = D.HG; HGB = HG.b; HGV = HG.v; HCELL = HG.c * PXM; _hgw = HG.w; _hgh = HG.h; _hgmn = HG.mn; _hgst = HG.st
+	VG = D.VG; VEG = VG.b; VCELL = HG.c * PXM
+	carica_quote()
+	var AS: Dictionary = D.get("AS", {})
+	var gz: PackedInt32Array = GREZZI.A[0]; var go: PackedInt32Array = GREZZI.A[1]
+	for i in go.size() - 1:
+		var f := F.new(); f.L = 0; f.t = gz[go[i]]; f.o = AREA_ORDER[f.t]; _geo(f, "A", i, 1); f.sp = AS.get(str(i), "")
+		add_f(f)
+	var SQ: Array = D.get("SQ", []); var SQP: Dictionary = D.get("SQP", {})
+	for si in SQ.size():
+		var pq := dec(SQ[si], 0)
+		if pq.size() < 6: continue
+		var f := F.new(); f.L = 0; f.t = 13; f.o = AREA_ORDER[13]; f.p = pq; f.pv = to_v2(f.p); f.bb = bb_of(f.p); f.si = si; f.pav = SQP.get(str(si), ""); add_f(f)
+	gz = GREZZI.WW[0]; go = GREZZI.WW[1]
+	for i in go.size() - 1:
+		var f := F.new(); f.L = 1; f.t = gz[go[i]]; _geo(f, "WW", i, 1); var r := 80.0 if f.t == 1 else (40.0 if f.t == 2 else 24.0)
+		f.bb = _largo(f.bb, r); add_f(f)
+	var RWX: Dictionary = D.get("RWX", {}); var per_rdi := {}
+	gz = GREZZI.R[0]; go = GREZZI.R[1]
+	for rdi in go.size() - 1:
+		var o := go[rdi]
+		if go[rdi + 1] - o < 8: continue
+		var k := gz[o]; var nm := gz[o + 2]
+		var f := F.new(); f.L = 2; _geo(f, "R", rdi, 4); f.pv = PackedVector2Array(); f.cls = D.cls[k]; f.w = (RWX[str(rdi)] if RWX.has(str(rdi)) else D.rw[k]) * PXM; f.ow = gz[o + 1]; f.rdi = rdi; per_rdi[rdi] = f
+		f.name = D.names[nm] if nm >= 0 else ""; f.urb = gz[o + 3]; f.pr = PRIO[f.cls]; f.bb = _largo(f.bb, f.w)
+		ROADS.append(add_f(f))
+	gz = GREZZI.RL[0]; go = GREZZI.RL[1]
+	for i in go.size() - 1:
+		var f := F.new(); f.L = 3; f.t = gz[go[i]]; _geo(f, "RL", i, 1); f.bb = _largo(f.bb, 30); add_f(f)
+	var comp := WorkerThreadPool.add_task(_griglie_strade, true)
+	var RF: Dictionary = D.get("RF", {})
+	gz = GREZZI.B[0]; go = GREZZI.B[1]
+	for bi in go.size() - 1:
+		if go[bi + 1] - go[bi] < 7: continue
+		if RF.has(str(bi)): add_tettoia(_dec_g("B", bi, 1), RF[str(bi)] == 1); continue
+		var f := F.new(); f.L = 4; f.k = gz[go[bi]]; f.bi = bi; _geo(f, "B", bi, 1, true)
+		f.ri = ROOFS.size() if f.k == 1 else int(h2(BLDS.size(), 7) * ROOFS.size())
+		add_f(f); BLDS.append(f)
+	for f in BLDS: bg_add(f)
+	WorkerThreadPool.wait_for_task_completion(comp)
 	var der: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/derivati.json"))
 	for i in der.cut:
 		var f: F = per_rdi.get(int(i))
@@ -2084,7 +2147,7 @@ func carica() -> void:
 	for f in ROADS:  # strade aggiunte o cambiate (Cantaro, correzioni): il conto di core.js
 		if f.pw and (f.rdi >= R_DATI or CORR_IDX.R.has(f.rdi)): calcola_cut(f)
 	var seen := {}
-	for c in grid.values():
+	for c in gridL[0].values():
 		for f: F in c:
 			if f.L != 0 or not (f.t == 0 or f.t == 8 or f.t == 2) or seen.has(f.id): continue
 			seen[f.id] = true
@@ -2100,11 +2163,12 @@ func carica() -> void:
 	NODES.resize((D.N as Array).size())
 	for i in NODES.size(): NODES[i] = D.N[i] * U
 	NN = NODES.size() / 2
-	for e in D.E:
-		var E_ := Edge.new(); E_.a = e[0]; E_.b = e[1]; E_.cls = D.cls[e[2]]; E_.ow = e[3]; E_.drive = e[4]; E_.ped = e[5]
-		E_.p = dec(e, 6); E_.n = E_.p.size() / 2; E_.w = D.rw[e[2]] * PXM
+	gz = GREZZI.E[0]; go = GREZZI.E[1]
+	for i in go.size() - 1:
+		var o := go[i]; var E_ := Edge.new(); E_.a = gz[o]; E_.b = gz[o + 1]; E_.cls = D.cls[gz[o + 2]]; E_.ow = gz[o + 3]; E_.drive = gz[o + 4]; E_.ped = gz[o + 5]
+		E_.p = _dec_g("E", i, 6); E_.n = E_.p.size() / 2; E_.w = D.rw[gz[o + 2]] * PXM
 		var l := 0.0
-		for i in range(2, E_.p.size(), 2): l += Vector2(E_.p[i] - E_.p[i - 2], E_.p[i + 1] - E_.p[i - 1]).length()
+		for j in range(2, E_.p.size(), 2): l += Vector2(E_.p[j] - E_.p[j - 2], E_.p[j + 1] - E_.p[j - 1]).length()
 		E_.len = l; EDGES.append(E_)
 	ADJ.resize(NN)
 	for i in NN: ADJ[i] = []
@@ -2157,10 +2221,17 @@ func carica() -> void:
 	_celle.clear(); _zone.clear()  # i moduli hanno aggiunto ostacoli
 	for k in 25: manage_spawns()
 	cur_district = district_at(player.x, player.y); cur_street = street_at(player.x, player.y)
+	_prepara_blocchi()
+	if nuovo: Pronti.scrivi("mappa", {D = D, r = R_DATI, idx = CORR_IDX, err = CORR_ERR, grezzi = GREZZI, geo = _geo_l, spezzate = _spezzate, scale = _scale_l})
+	_geo_l = []; _spezzate = {}; _scale_l = {}
 	loaded = true
 
 ## agganci per i moduli successivi (in JS erano funzioni globali definite più avanti)
 func dopo_core() -> void: pass
+## 0.13.3: prima di "Tocca per iniziare" si vede solo l'anello che gira: i thread lavorano a priorità alta (quelli a priorità bassa
+## sono il 30%) e il thread principale fa pezzi più lunghi. Dopo il tocco si torna ai pezzi da 3-4 ms
+func fretta() -> bool: return false
+func _prepara_blocchi() -> void: pass
 func carica_moduli() -> void: pass
 func demo_tick(_dt: float) -> void: pass
 func update_interior(_dt: float) -> void: pass

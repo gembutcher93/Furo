@@ -90,3 +90,27 @@ Due numeri = due misure: il traffico è a caso e un'auto ferma contro un muro co
 - Effetti (`tone`, `noise`): resi in un thread la prima volta e riusati; quelli più comuni all'avvio. I passi hanno quattro versioni.
 - Confronto vecchio/nuovo registrando l'uscita, 12 suoni: volume entro 0,4 dB (aereo -3 dB), timbro uguale o appena più pulito.
 - Tolto il bordone vecchio del menu: non lo usava più nessuno (c'è la musica).
+
+## Parte 8: caricamento
+
+PC, release, dall'apertura del programma a "Tocca per iniziare" (`--boot --tocca --gioca --citta3d=1`). Sul telefono è da misurare.
+
+| Fase | prima | dopo |
+|---|---|---|
+| motore e script (fino a `_ready`) | 2,8 s | 2,8 s |
+| mappa (thread) e aggancio | 9,3 s | 3,6 s |
+| mappa piccola | 3,3 s | 0,5 s |
+| menu 3D | 3,9 s | 0,1 s |
+| personaggi | 2,0 s | 1,6 s |
+| materiali | 0,4 s | 0,6 s |
+| zona di partenza | 7,3 s | 3,3 s |
+| **pronto** | **19,3 s** | **9,6 s** |
+
+Le fasi dopo la mappa vanno insieme, quindi non si sommano.
+
+- **Dati pronti** (`scripts/Pronti.gd`, `tools/prepara.sh`, lanciato da `tools/esporta.sh`): mappa già corretta e decodificata, scale già tagliate, mappa piccola, mappa del paese, colline, case e alberi del menu. Sono in `data/pronti` (26 MB, non su git) e finiscono nell'APK. Ogni file ha l'impronta dei dati da cui nasce: con dati nuovi o con bozze dell'editor si rifà il conto e il risultato resta in `user://pronti` (con le bozze la prima apertura è a 15 s sul PC, poi come le altre).
+- **Conti più furbi**, che servono anche quando i dati non sono pronti: scale 3,2 → 0,1 s (solo le strade delle celle vicine), correzioni 1,6 → 0,35 s (si decodifica solo quello che è vicino).
+- **Priorità**: i compiti in fila usavano il 30% dei thread; sulla schermata iniziale ora li usano tutti, e il thread principale fa pezzi da 14 ms invece di 3-4.
+- **Triangoli del menu**: da 1.222.000 a 345.000 in verticale e circa 400.000 in orizzontale. Un terzo dei triangoli delle chiome aveva area zero; colline e boschi sono a settori e quelli fuori vista non si disegnano. Foto a tempo fermo uguali a occhio.
+- **Controlli**: impronta di strade, archi, scale, nodi e case identica a prima (`--bench`); mappa grande uguale pixel per pixel; guida uguale al web; ricarica dell'editor con le bozze, porte, viaggi e arresti a posto.
+- Resta il salto subito dopo il tocco (126-148 ms, dentro i primi 3 secondi).
