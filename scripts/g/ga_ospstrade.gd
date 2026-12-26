@@ -96,10 +96,10 @@ func dopo_core() -> void:
 		x.save(); x.stroke_style = "rgba(60,60,60,.85)"; x.line_width = 2; x.set_line_dash([3, 3])
 		for s in recinto: x.begin_path(); x.move_to(s.x1, s.y1); x.line_to(s.x2, s.y2); x.stroke()
 		x.set_line_dash([]); x.restore()})
-	DECOR.append({x = PB.x, y = PB.y + 300, r = 520, hi = func(x: Ctx) -> void:
+	DECOR.append({x = PB.x, y = PB.y, r = 120, mobile = true, hi = func(x: Ctx) -> void:
 		draw_bar_arm(x, PB); var mm := Mm(PB_M[0] - 1.5, PB_M[1] - 1.8); x.fill_style = "rgba(0,0,0,.3)"; x.fill_rect(mm.x - 3, mm.y - 2, 8, 8); x.fill_style = "#2c5aa0"; x.fill_rect(mm.x - 4, mm.y - 4, 8, 8)
 		x.fill_style = "#fff"; x.font("800 5px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("P", mm.x, mm.y); x.fill_style = "#f2b632"; x.font("700 3px Rubik, sans-serif"); x.fill_text(str(P_PARK) + " €", mm.x, mm.y + 5.5)})
-	DECOR.append({x = DISCESA[1].x + 150, y = DISCESA[1].y + 130, r = 520, hi = _paletti})
+	DECOR.append({x = DISCESA[1].x + 150, y = DISCESA[1].y + 130, r = 520, mobile = true, hi = _paletti})
 
 ## la discesa si apre (solo dove i muri non sono "duri")
 func solid_at(x: float, y: float, car := false) -> bool:

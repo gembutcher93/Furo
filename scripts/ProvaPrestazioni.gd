@@ -61,8 +61,8 @@ func avvia(breve := false) -> void:
 	TAPPE = _tappe(breve)
 	attiva = true; mostra = true; rapporto = ""; corto = ""; i = -1; _vista0 = -1; _peggiori = []; _esiti = []
 	_rid = [get_viewport().get_viewport_rid()]
-	if G.c3d: _rid.append(G.c3d.vista.get_viewport_rid())
-	for r in _rid: RenderingServer.viewport_set_measure_render_time(r, true)
+	if G.c3d: G.c3d.misura_suolo(true)
+	RenderingServer.viewport_set_measure_render_time(_rid[0], true)
 	_prossima()
 
 ## spegne (o riaccende) un pezzo del gioco; G.prove lo leggono Main, Hud, Suono e Citta3D
@@ -128,9 +128,10 @@ func _process(dt: float) -> void:
 		c.up += G.ultimo_us.x / 1000.0; c.re += G.ultimo_us.y / 1000.0; c.hud += get_parent().hud_us / 1000.0
 		var g: float = RenderingServer.viewport_get_measured_render_time_gpu(_rid[0])
 		c.cpu += RenderingServer.viewport_get_measured_render_time_cpu(_rid[0])
-		if _rid.size() > 1 and G.c3d and G.c3d.attiva and not G.prove.has("suolo"):
-			var gs: float = RenderingServer.viewport_get_measured_render_time_gpu(_rid[1])
-			c.gpus += gs; g += gs; c.cpu += RenderingServer.viewport_get_measured_render_time_cpu(_rid[1])
+		if G.c3d and G.c3d.attiva and not G.prove.has("suolo"):
+			for r: RID in G.c3d.rid_suolo():
+				var gs: float = RenderingServer.viewport_get_measured_render_time_gpu(r)
+				c.gpus += gs; g += gs; c.cpu += RenderingServer.viewport_get_measured_render_time_cpu(r)
 		c.gpu += g
 		for k in [[RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, "dc", "tri"], [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, "dco", "trio"]]:
 			c[k[1]] += RenderingServer.viewport_get_render_info(_rid[0], k[0], RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)

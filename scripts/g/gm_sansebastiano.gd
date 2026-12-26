@@ -30,11 +30,14 @@ func draw_pullman(g: Ctx, b: Dictionary) -> void:
 	for sg in [-1, 1]: g.fill_rect(L - 4, sg * (W + 2) - 1.5, 4, 3)  # specchietti
 	g.fill_style = "#14335f"; g.fill_rect(-L, -W, 4, 2 * W); g.restore()
 ## la pensilina: tetto in vetro fumé con la struttura grigia, panca sotto; quando ci sei sotto diventa trasparente
+var _sseb3 := [{}, {}]
+func _sotto_pensilina() -> bool:
+	var s := SSEB_PENS; var u: float = player.x - s.x; var v: float = player.y - s.y
+	return not player.in_car and absf(u * cos(s.a) + v * sin(s.a)) < s.hl + 4 and absf(-u * sin(s.a) + v * cos(s.a)) < s.hw + 4
 func draw_pensilina(g: Ctx, top: bool) -> void:
 	var s := SSEB_PENS; g.save(); g.translate(s.x, s.y); g.rotate(s.a)
 	if not top: g.fill_style = "#6e5b45"; g.fill_rect(-s.hl + 10, -s.hw + 5, 2 * s.hl - 20, 6); g.restore(); return
-	var u: float = player.x - s.x; var v: float = player.y - s.y; var lu := u * cos(s.a) + v * sin(s.a); var lv := -u * sin(s.a) + v * cos(s.a)
-	var under: bool = not player.in_car and absf(lu) < s.hl + 4 and absf(lv) < s.hw + 4
+	var under := _sotto_pensilina()
 	g.global_alpha = .35 if under else 1.0; g.fill_style = "rgba(0,0,0,.22)"; g.fill_rect(-s.hl + 5, -s.hw + 6, 2 * s.hl, 2 * s.hw)
 	g.fill_style = "rgba(70,90,100,.75)"; g.fill_rect(-s.hl, -s.hw, 2 * s.hl, 2 * s.hw); g.stroke_style = "#8d949a"; g.line_width = 2.5; g.stroke_rect(-s.hl, -s.hw, 2 * s.hl, 2 * s.hw)
 	g.line_width = 1.2; var x: float = -s.hl + 18
@@ -45,8 +48,8 @@ func _sseb_vicino() -> bool: return not INT and not SSEB_PENS.is_empty() and abs
 func osp_draw(x: Ctx) -> void:
 	super(x)
 	if not _sseb_vicino(): return
-	draw_pensilina(x, false)
-	for b in SSEB_BUS: draw_pullman(x, b)
+	statico(x, _sseb3[0], Z_MEZZO, _quadro(SSEB_PENS.x, SSEB_PENS.y, 150), draw_pensilina.bind(false))
+	for b in SSEB_BUS: statico(x, b, Z_MEZZO, _quadro(b.x, b.y, 75), draw_pullman.bind(b))
 func osp_draw_top(x: Ctx) -> void:
 	super(x)
-	if _sseb_vicino(): draw_pensilina(x, true)
+	if _sseb_vicino(): statico(x, _sseb3[1], Z_MEZZO, _quadro(SSEB_PENS.x, SSEB_PENS.y, 150), draw_pensilina.bind(true), _sotto_pensilina())

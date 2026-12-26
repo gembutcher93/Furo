@@ -60,7 +60,7 @@ func dopo_core() -> void:
 	add_solid(box_poly(CT_FIOR.x * PXM, CT_FIOR.y * PXM, 0, CT_FIOR.r * PXM * .8, CT_FIOR.r * PXM * .8))
 	_ct_alberi()
 	DECOR.append({x = (CT_AREA[0][0] + 44) * PXM, y = (CT_AREA[0][1] + 46) * PXM, r = 900, fisso = true, lo = ct_paint})
-	DECOR.append({x = (CT_AREA[0][0] + 44) * PXM, y = (CT_AREA[0][1] + 46) * PXM, r = 900, hi = ct_hi})
+	DECOR.append({x = (CT_AREA[0][0] + 44) * PXM, y = (CT_AREA[0][1] + 46) * PXM, r = 900, hi = ct_hi, chiave = _ct_stato})
 	# Canalis Sport: la porta del negozio sul palazzo nuovo, verso la fine di via Eritrea
 	for p in POIS:
 		if p.n != "Canalis Sport": continue
@@ -290,6 +290,12 @@ func ct_paint(g: Ctx) -> void:
 			g.fill_style = "rgba(0,0,0,.3)"; g.circle(px + 2, py + 3, 3); g.fill_style = "#3a3d42"; g.circle(px, py, 3); g.fill_style = "#e8e4da"; g.circle(px, py, 1.2)
 
 # ------------------------------------------------------------------ sopra (a ogni fotogramma)
+func _ct_stato() -> Array:  # 0.13.3: cambia quando passi sotto la soletta della rampa o il gazebo
+	var o: E = player.in_car if player.in_car else player
+	return [ct_on_ramp(o.x, o.y) and ctR(o.x / PXM, o.y / PXM)[0] > CT_RL - 6, Vector2(o.x - _ctM(CT_GAZ.x), o.y - _ctM(CT_GAZ.y)).length() < _ctM(4)]
+func _ct_zampillo(x: Ctx) -> void:
+	var fx := _ctM(CT_FONT.x); var fy := _ctM(CT_FONT.y); var h := 6 + 2 * sin(time * 3); x.stroke_style = "rgba(225,242,255,.8)"; x.line_width = 1.4
+	x.begin_path(); x.move_to(fx, fy); x.quadratic_curve_to(fx + 2, fy - h, fx + 4, fy - 1); x.move_to(fx, fy); x.quadratic_curve_to(fx - 2, fy - h, fx - 4, fy - 1); x.stroke()
 func ct_hi(x: Ctx) -> void:
 	var o: E = player.in_car if player.in_car else player
 	# la soletta sopra l'imbocco della rampa: ci si passa sotto
@@ -301,7 +307,7 @@ func ct_hi(x: Ctx) -> void:
 	for q in [[CT_RL - 4.4, 0, 1], [1, 4.8, .8]]:
 		var w := ctW(q[0], q[1]); var s: float = q[2]; x.save(); x.translate(_ctM(w[0]), _ctM(w[1])); x.scale(s, s); x.fill_style = "rgba(0,0,0,.3)"; x.fill_rect(-9, -7, 24, 24); x.fill_style = "#1e5bd0"; x.fill_rect(-12, -12, 24, 24)
 		x.stroke_style = "#fff"; x.line_width = 2; x.stroke_rect(-10.5, -10.5, 21, 21); x.fill_style = "#fff"; x.font("900 18px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("P", 0, 1); x.restore()
-	if Vector2(o.x - _ctM(CT_RS[0]), o.y - _ctM(CT_RS[1])).length() < 500:
+	if suolo_fermo() or Vector2(o.x - _ctM(CT_RS[0]), o.y - _ctM(CT_RS[1])).length() < 500:
 		var w := ctW(1, 4.8); x.font("800 8px Rubik, sans-serif"); x.line_width = 3; x.stroke_style = "rgba(0,0,0,.8)"; x.text_align = 1; x.text_baseline = 1
 		x.stroke_text("PARCHEGGIO", _ctM(w[0]), _ctM(w[1]) + 16); x.fill_style = "#fff"; x.fill_text("PARCHEGGIO", _ctM(w[0]), _ctM(w[1]) + 16)
 	# il chiosco delle scale pedonali del parcheggio
@@ -317,8 +323,7 @@ func ct_hi(x: Ctx) -> void:
 	x.fill_style = "#8a5f3e"; x.begin_path(); x.move_to(-W2, -H2); x.line_to(W2, -H2); x.line_to(W2 - H2 * .6, 0); x.line_to(-W2 + H2 * .6, 0); x.close_path(); x.fill()
 	x.stroke_style = "#4a3020"; x.line_width = 1.5; x.begin_path(); x.move_to(-W2 + H2 * .6, 0); x.line_to(W2 - H2 * .6, 0); x.stroke(); x.restore()
 	# la fontanella dell'uovo: zampillo
-	var fx := _ctM(CT_FONT.x); var fy := _ctM(CT_FONT.y); var h := 6 + 2 * sin(time * 3); x.stroke_style = "rgba(225,242,255,.8)"; x.line_width = 1.4
-	x.begin_path(); x.move_to(fx, fy); x.quadratic_curve_to(fx + 2, fy - h, fx + 4, fy - 1); x.move_to(fx, fy); x.quadratic_curve_to(fx - 2, fy - h, fx - 4, fy - 1); x.stroke()
+	if not suolo_fermo(): _ct_zampillo(x)
 	# insegna di Canalis Sport sul palazzo nuovo
 	var a: Array = CANALIS_M[1]; var b: Array = CANALIS_M[2]; x.save(); x.translate(_ctM((a[0] + b[0]) / 2), _ctM((a[1] + b[1]) / 2)); x.rotate(atan2(b[1] - a[1], b[0] - a[0])); x.translate(0, -9)
 	x.fill_style = "rgba(0,0,0,.35)"; x.fill_rect(-27, -3, 56, 12); x.fill_style = "#1d1d1f"; x.fill_rect(-28, -6, 56, 12); x.stroke_style = "#e8473b"; x.line_width = 1; x.stroke_rect(-27, -5, 54, 10)

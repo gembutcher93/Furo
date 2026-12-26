@@ -110,7 +110,7 @@ func dopo_core() -> void:
 	var pPS := {i = 9001 + POIS.size(), c = 4, n = "Pronto Soccorso", t = "hospital", custom = "ps", x = PS_DOOR.x, y = PS_DOOR.y + 40, door = PS_DOOR}
 	var pPol := {i = 9002 + POIS.size(), c = 2, n = "Commissariato", t = "police", custom = "polizia", x = POL_DOOR.x, y = POL_DOOR.y - 40, door = POL_DOOR}
 	POIS.append_array([pOsp, pPS, pPol])
-	DECOR.append({x = SB.x, y = SB.y, r = 120, hi = func(x: Ctx) -> void: draw_sbarra(x)})
+	DECOR.append({x = SB.x, y = SB.y, r = 120, r_hi = 80, chiave = func() -> float: return snappedf(SB.open, .1), hi = func(x: Ctx) -> void: draw_sbarra(x)})
 	DECOR.append({x = PS_CANC[0] * PXM, y = PS_CANC[1] * PXM, r = 80, fisso = true, lo = func(x: Ctx) -> void:
 		x.save(); x.translate(PS_CANC[0] * PXM, PS_CANC[1] * PXM)
 		x.fill_style = "#7d8288"; x.fill_rect(-30, -2, 10, 4); x.fill_rect(20, -2, 10, 4); x.stroke_style = "#5c6166"; x.line_width = 1.2

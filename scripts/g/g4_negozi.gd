@@ -268,22 +268,25 @@ func _piazza_garibaldi() -> void:
 			x.fill_style = Bd; x.begin_path(); x.arc(.3, 0, 1.6, 0, PI2); x.fill(); x.fill_rect(1.4, -1.2, 1.6, 2.4); x.restore()})
 	# fontana a raso
 	if true:
-		var FG: Array = P("garibaldi.fontana"); var fcx: float = FG[0] * M; var fcy: float = FG[1] * M; var R := 32.0; var N := 12; var J: Array = []
+		var FG: Array = P("garibaldi.fontana"); FONT_GAR = FG; var fcx: float = FG[0] * M; var fcy: float = FG[1] * M; var R := 32.0; var N := 12; var J: Array = []
 		var wet := Ctx.radial(fcx, fcy, 4, fcx, fcy, 46); wet.add_color_stop(0, "rgba(40,55,70,.55)"); wet.add_color_stop(.75, "rgba(40,55,70,.35)"); wet.add_color_stop(1, "rgba(40,55,70,0)")
 		for j in N:
 			var a0 := float(j) / N * 6.2832; var a1 := a0 + PI / 2
 			J.append([fcx + cos(a0) * R, fcy + sin(a0) * R, fcx + cos(a1) * R, fcy + sin(a1) * R, j * .9, a0])
-		DECOR.append({x = fcx, y = fcy, r = 70, lo = func(x: Ctx) -> void:
+		DECOR.append({x = fcx, y = fcy, r = 70, r_hi = 70, lo = func(x: Ctx) -> void:
 			x.fill_style = "#6d6a66"; x.circle(fcx, fcy, 42); x.fill_style = wet; x.circle(fcx, fcy, 46)
 			x.stroke_style = "rgba(255,255,255,.12)"; x.line_width = 1
-			for k in 3: x.begin_path(); x.arc(fcx, fcy, 12 + k * 11 + fmod(time * 6, 11), 0, PI2); x.stroke()
+			if not suolo_fermo():  # col 3D l'acqua è vera (Citta3D._fontane), qui restano il fondo e gli ugelli
+				for k in 3: x.begin_path(); x.arc(fcx, fcy, 12 + k * 11 + fmod(time * 6, 11), 0, PI2); x.stroke()
 			for q in J:
 				x.save(); x.translate(q[0], q[1]); x.rotate(q[5]); x.fill_style = "#2a2b2e"; x.fill_rect(-2.5, -4, 5, 8); x.fill_style = "#55575c"
 				var k := -3
 				while k < 4: x.fill_rect(-2, k, 4, .8); k += 2
 				x.restore()
+			if suolo_fermo(): return
 			x.fill_style = Color(1, 1, 1, .1 + .06 * sin(time * 2)); x.begin_path(); x.ellipse(fcx - 14, fcy - 10, 10, 4, -.6, 0, PI2); x.fill(),
 			hi = func(x: Ctx) -> void:
+			if suolo_fermo(): return
 			for q in J:
 				var h := clamp_(sin(time * 1.4 + q[4]) * 1.4, 0, 1)
 				if h < .05: continue
@@ -298,6 +301,7 @@ func _piazza_garibaldi() -> void:
 				x.begin_path(); x.arc(q[2], q[3], 2 + sp * 6, 0, PI2); x.stroke()
 				x.begin_path(); x.arc(q[0], q[1], 1.5 + h * 1.5, 0, PI2); x.stroke()})
 
+var FONT_GAR: Array = []
 # ------------------------------------------------------------------ piazza Cantareddu
 func _cant_loc(x: float, y: float) -> Array:
 	var E_ := CANT; var vx: float = -E_.uy; var vy: float = E_.ux

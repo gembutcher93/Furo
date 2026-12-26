@@ -1,8 +1,12 @@
-// Città 3D (G0.8): il suolo. Il 2D del gioco (strade, piazze, aiuole, persone) disegnato in un SubViewport
-// e appoggiato sulle quote vere; fuori dal riquadro la mappa piccola (come lo sfondo del menu).
+// Città 3D (G0.8): il suolo. Il 2D del gioco (strade, piazze, aiuole) appoggiato sulle quote vere; 0.13.3: a piastrelle dipinte
+// una volta (vicino e lontano), più un velo con quello che si muove; fuori la mappa piccola (come lo sfondo del menu).
 shader_type spatial;
 render_mode cull_back, specular_schlick_ggx;
-uniform sampler2D vista : source_color, filter_linear, repeat_disable;
+#include "res://shaders/c3d_anelli.gdshaderinc"
+uniform sampler2D vista : source_color, filter_linear, repeat_disable;  // solo negli interni: il pavimento
+uniform sampler2D sopra : filter_linear, repeat_disable;  // quello che si muove (alfa già moltiplicato)
+uniform vec4 sopra_rett = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float sopra_on = 0.0;
 uniform sampler2D mappa : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 vista_rect;   // x0, z0, larghezza, altezza (m del 3D)
 uniform vec4 mappa_rect;
@@ -29,10 +33,27 @@ vec4 materiale(vec3 c) {
 varying vec2 wxz;
 void vertex() { wxz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
 void fragment() {
-	vec2 uv = (wxz - vista_rect.xy) / vista_rect.zw;
-	vec3 c = texture(mappa, (wxz - mappa_rect.xy) / mappa_rect.zw).rgb;
-	float e = min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y));
-	if (vista_on > 0.5 && e > 0.0) c = mix(c, texture(vista, uv).rgb, smoothstep(0.0, 0.02, e));
+	vec3 c;
+	if (vista_on > 0.5) c = texture(vista, clamp((wxz - vista_rect.xy) / vista_rect.zw, 0.0, 1.0)).rgb;  // interno
+	else {
+		// il livello 0 dove un pixel copre meno di 3 dei suoi (oltre brulicherebbe: niente mipmap), poi il livello 1, poi la mappa piccola
+		float fw = length(fwidth(wxz)) * 0.7 * px_m;
+		float w0 = dentro_rett(anello0_rett, wxz, 3.0) * (1.0 - smoothstep(1.8, 3.2, fw));
+		float w1 = dentro_rett(anello1_rett, wxz, 12.0);
+		c = vec3(0.0);
+		if (w0 < 1.0) {
+			if (w1 < 1.0) c = textureLod(mappa, (wxz - mappa_rect.xy) / mappa_rect.zw, 0.0).rgb;
+			if (w1 > 0.0) c = mix(c, textureLod(anello1, (wxz + anello1_off.xy) / anello1_off.z, 0.0).rgb, w1);
+		}
+		if (w0 > 0.0) c = mix(c, textureLod(anello0, (wxz + anello0_off.xy) / anello0_off.z, 0.0).rgb, w0);
+		if (sopra_on > 0.5) {
+			vec2 uv = (wxz - sopra_rett.xy) / sopra_rett.zw;
+			if (all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0)))) {
+				vec4 s = textureLod(sopra, uv, 0.0);
+				if (s.a > 0.003) c = mix(c, pow(s.rgb / s.a, vec3(2.2)), s.a);
+			}
+		}
+	}
 	if (grana > 0.0) {
 		vec4 w = materiale(c);
 		vec2 m = wxz;

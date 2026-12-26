@@ -45,7 +45,7 @@ func _process(delta: float) -> void:
 	if G.puo_aggiornare() and not G.prove.has("logica"): G.update(dt)
 	var t1 := Time.get_ticks_usec()
 	var coperto: bool = G.intro_on() or (G.menu_aperto and not G.started)  # intro e menu coprono tutto lo schermo
-	mondo.visible = not coperto
+	mondo.visible = not coperto or (G.c3d != null and G.c3d.mondo3d)  # 0.13.3: dietro il menu si dipingono già le piastrelle del suolo 3D
 	if not coperto and not G.prove.has("suolo"): G.render()
 	elif coperto and G.loaded: G.partenza_2d = G.prepara_partenza()
 	var t2 := Time.get_ticks_usec()

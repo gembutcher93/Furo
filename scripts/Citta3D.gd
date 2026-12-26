@@ -28,6 +28,7 @@ func _qualita() -> void:
 	var q := clampi(int(G.ls_get("furo_qualita3d", 1)), 0, 2)
 	if q == qualita: return
 	qualita = q; Q = QUALITA[q]
+	if suolo and suolo.tile != (192 if q == 0 else 256): _nuovo_suolo()
 	var vp := get_viewport()
 	vp.scaling_3d_scale = Q.scala
 	vp.msaa_3d = Viewport.MSAA_2X if Q.aa == 2 else Viewport.MSAA_DISABLED
@@ -276,13 +277,14 @@ func _ready() -> void:
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_sky_affect = 0.0
 	env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_hdr_threshold = 1.1
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
-	# il suolo: il 2D del gioco in un SubViewport che condivide il mondo 2D (solo suolo e persone: gli strati alti sono spenti)
+	# il pavimento degli interni: il 2D del gioco in un SubViewport che condivide il mondo 2D. Fuori il suolo è a piastrelle (Suolo3D)
 	vista = SubViewport.new(); vista.size = Vector2i(1024, 1024); vista.world_2d = get_tree().root.world_2d
 	vista.render_target_update_mode = SubViewport.UPDATE_DISABLED; vista.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
 	vista.msaa_2d = Viewport.MSAA_2X
 	add_child(vista)
 	M.suolo = ShaderMaterial.new(); M.suolo.shader = load("res://shaders/c3d_suolo.gdshader")
 	M.suolo.set_shader_parameter("vista", vista.get_texture())
+	_nuovo_suolo()
 	for t in ["erba", "terra", "asfalto", "pietra"]: M.suolo.set_shader_parameter("t_" + t, load("res://assets/terreno/%s.png" % t))  # G0.13
 	M.facciata = ShaderMaterial.new(); M.facciata.shader = load("res://shaders/c3d_facciata.gdshader")
 	for t in ["intonaco", "sassi"]: M.facciata.set_shader_parameter("t_" + t, load("res://assets/facciate/%s.png" % t))
@@ -391,12 +393,10 @@ func _accendi(on: bool) -> void:
 	attiva = on; visible = on; cam.current = on
 	giro = 0.0; G.giro_cam = 0.0; _avanti = 0.0
 	var root := get_tree().root
-	root.set_canvas_cull_mask_bit(STRATO_MONDO - 1, not on)
-	if G.mondo: G.mondo.visibility_layer = (1 << (STRATO_MONDO - 1)) if on else 1
+	_mondo3d(on)
 	root.msaa_3d = Viewport.MSAA_2X if on and Q.aa == 2 else Viewport.MSAA_DISABLED  # 0.13.3: decide la qualità (prima sempre 2x)
-	vista.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if not on: vista.render_target_update_mode = SubViewport.UPDATE_DISABLED; suolo.velo(Rect2(), Rect2())
 	G.vista3d = Rect2()
-	for z in G.Z_SOLO_2D: (G.slot[z] as Node2D).visible = not on
 	if not on:
 		G.nascosti_3d.clear(); _piatti.clear(); _dir.clear()
 		for o in passanti.keys(): _libera(o)
@@ -408,6 +408,34 @@ func _accendi(on: bool) -> void:
 	if not on: G.ombre_cambiate()
 	if on: _luce()
 
+## 0.13.3: il suolo a piastrelle. Con mondo3d il mondo 2D lo vedono solo i suoi quadretti (vale anche dietro il menu, per prepararlo)
+var suolo: Suolo3D
+var mondo3d := false
+func _nuovo_suolo() -> void:
+	if suolo: suolo.queue_free()
+	suolo = Suolo3D.new(); suolo.name = "Suolo3D"; add_child(suolo)
+	suolo.prepara(M.suolo, O, 192 if qualita == 0 else 256)
+	if _mat_ciuffi: suolo.aggiungi_mat(_mat_ciuffi)
+	G.suolo3d = suolo
+func _mondo3d(on: bool) -> void:
+	mondo3d = on
+	get_tree().root.set_canvas_cull_mask_bit(STRATO_MONDO - 1, not on)
+	if G.mondo: G.mondo.visibility_layer = (1 << (STRATO_MONDO - 1)) if on else 1
+	for z in G.Z_SOLO_2D: (G.slot[z] as Node2D).visible = not on
+	G.statici_visibili(on)
+## dietro il caricamento e il menu: le piastrelle del punto di partenza (nuova partita mentre si crea il personaggio, se no quella
+## salvata) e i blocchi 2D dell'altro. true a lavoro finito
+var _partenze: Array = []; var _altro := false
+func misura_suolo(on: bool) -> void:
+	for vp in suolo.get_children() + [vista]: RenderingServer.viewport_set_measure_render_time((vp as SubViewport).get_viewport_rid(), on)
+func rid_suolo() -> Array: return [vista.get_viewport_rid()] if in_int else suolo.attivi()
+func suolo_partenza() -> bool:
+	if not porte_fatte: return false
+	if not mondo3d: _mondo3d(true)
+	if _partenze.is_empty(): _partenze = G.punti_partenza()
+	if not suolo.aggiorna(_partenze[0 if G.creator_open else 1]): return false
+	if not _altro: _altro = G.prepara_suolo(Rect2(_partenze[0], Vector2.ZERO).grow(2000), Time.get_ticks_usec() + 4000)
+	return _altro
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_lavora(dt)
@@ -419,12 +447,14 @@ func _lavora(dt: float) -> void:
 	if on != attiva: _accendi(on)
 	if not attiva:
 		if G.loaded and not porte_fatte: _prepara_porte(3.0)  # 0.13.2: dietro il menu
+		if mondo3d and G.citta3d == 0: _mondo3d(false)
 		return
 	_qualita()
 	_stanza()
 	if sera != (G.citta3d == 2) and not in_int: _luce()
 	for z in G.Z_SOLO_2D: (G.slot[z] as Node2D).visible = false  # mondo_visibile() li riaccende uscendo dagli interni
 	_camera()
+	if not in_int and not G.prove.has("suolo"): suolo.aggiorna(_centro_suolo)
 	_effetti()
 	if not in_int:
 		_blocchi()
@@ -435,7 +465,7 @@ func _lavora(dt: float) -> void:
 	if G.prove.has("pers"):
 		for p in _tutti_pers(): p.visible = false
 	else: _personaggi(dt)
-	if not in_int: _portici()
+	if not in_int: _portici(); _fontane()
 	var o = G.player.in_car if G.player.in_car else G.player
 	_ciuffi_agg(o.x, o.y)
 	var testa := _pp(o.x, o.y, 1.2)
@@ -537,6 +567,48 @@ const CIUFFI_N := 160  # per cella; lo shader li tiene tutti entro 6 m dal gioca
 var _ciuffi := {}
 var _ciuffo: ArrayMesh
 var _mat_ciuffi: ShaderMaterial
+## 0.13.3: le due fontane (l'acqua la muove lo shader c3d_acqua, circa 900 triangoli in tutto): una mesh ciascuna, fino a 160 m
+var _acque: Array = []
+func _fontane() -> void:
+	if _acque.is_empty():
+		var fg := Vector2(G.FONT_GAR[0], G.FONT_GAR[1]); var getti: Array = []
+		for j in 12:  # come il disegno 2D: ogni getto cade un quarto di giro più in là, sul cerchio da 3,2 m
+			var a := j / 12.0 * TAU; getti.append([Vector2.from_angle(a) * 3.2, Vector2.from_angle(a + PI / 2) * 3.2, 1.7, j * .9])
+		_acque.append(_acqua(fg * G.PXM, getti, 4.4, 0.0, 6))
+		getti = []
+		for j in 6: getti.append([Vector2.ZERO, Vector2.from_angle(j / 6.0 * TAU + .3) * .8, .9, j * 1.3])
+		_acque.append(_acqua(Vector2(G.CT_FONT.x, G.CT_FONT.y) * G.PXM, getti, 1.1, 1.0, 3))
+	for m: MeshInstance3D in _acque: if m.visible: (m.material_override as ShaderMaterial).set_shader_parameter("tempo", fmod(G.time, 1000.0))
+func _acqua(c: Vector2, getti: Array, fondo: float, fisso: float, gocce: int) -> MeshInstance3D:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var v := func(p: Vector3, uv: Vector2, k: float, fase: float, col := Color.BLACK, n := Vector3.UP) -> void:
+		st.set_uv(uv); st.set_uv2(Vector2(k, fase)); st.set_color(col); st.set_normal(n); st.add_vertex(p)
+	var q_c := _alt(c.x, c.y)
+	var terra := func(x: float, z: float) -> float: return _alt(c.x + x * G.PXM, c.y + z * G.PXM) - q_c
+	var piano := func(p: Vector3, r: float, k: float, fase: float) -> void:
+		var n := 7 if k == 3.0 else 1  # il fondo segue la pendenza della piazza
+		for iy in n:
+			for ix in n:
+				for q in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+					var uv := Vector2(ix + q[0], iy + q[1]) / n; var o := (uv * 2 - Vector2.ONE) * r
+					v.call(p + Vector3(o.x, terra.call(p.x + o.x, p.z + o.y), o.y), uv, k, fase)
+	piano.call(Vector3(0, .05, 0), fondo, 3.0, 0.0)
+	for g in getti:
+		var a := Vector3(g[0].x, terra.call(g[0].x, g[0].y), g[0].y); var b := Vector3(g[1].x, terra.call(g[1].x, g[1].y), g[1].y); var col := Color(g[2] / 4.0, 0, 0)
+		var lato := (b - a).normalized().cross(Vector3.UP)
+		for w: Vector3 in [lato * .08, Vector3(0, .08, 0)]:  # due nastri incrociati
+			for i in 10:
+				var t0 := i / 10.0; var t1 := (i + 1) / 10.0
+				var p0 := a.lerp(b, t0); var p1 := a.lerp(b, t1); var s0 := w * (.6 + .9 * t0); var s1 := w * (.6 + .9 * t1)
+				for q in [[p0 - s0, t0, 0], [p1 - s1, t1, 0], [p1 + s1, t1, 1], [p0 - s0, t0, 0], [p1 + s1, t1, 1], [p0 + s0, t0, 1]]: v.call(q[0], Vector2(q[1], q[2]), 0.0, g[3], col)
+		piano.call(Vector3(b.x, .07, b.z), .55 if fisso == 0.0 else .28, 1.0, g[3])
+		for i in gocce:
+			var cg := Color(g[2] / 4.0, (i + .5) / gocce, a.distance_to(b) / 10.0); var d := (b - a).normalized()
+			for q in [[-1, -1], [1, -1], [0, 1]]: v.call(a + Vector3(q[0] * .035, q[1] * .035, q[0] * .035), Vector2(.5, .5), 2.0, g[3], cg, d)
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = _p3(c.x, c.y); mi.visibility_range_end = 160.0; mi.custom_aabb = AABB(Vector3(-fondo, 0, -fondo), Vector3(2 * fondo, 3, 2 * fondo))
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/c3d_acqua.gdshader"); m.set_shader_parameter("fisso", fisso)
+	mi.material_override = m; add_child(mi); return mi
 func _ciuffi_agg(xpx: float, ypx: float) -> void:
 	if qualita < 1 or in_int:
 		for k in _ciuffi: _ciuffi[k].queue_free()
@@ -549,8 +621,7 @@ func _ciuffi_agg(xpx: float, ypx: float) -> void:
 			for v in [[b - lato, 0.0], [b + lato, 0.0], [punta, 1.0]]: st.set_color(Color(v[1], 0, 0)); st.set_normal(Vector3.UP); st.add_vertex(v[0])
 		_ciuffo = st.commit()
 		_mat_ciuffi = ShaderMaterial.new(); _mat_ciuffi.shader = load("res://shaders/c3d_ciuffi.gdshader")
-		_mat_ciuffi.set_shader_parameter("vista", vista.get_texture())
-	_mat_ciuffi.set_shader_parameter("vista_rect", M.suolo.get_shader_parameter("vista_rect"))
+		suolo.aggiungi_mat(_mat_ciuffi)
 	_mat_ciuffi.set_shader_parameter("tempo", G.time)
 	var pc := _p3(xpx, ypx); _mat_ciuffi.set_shader_parameter("centro", Vector2(pc.x, pc.z))
 	var c := Vector2i(floori(xpx / G.PXM / CIUFFI_CELLA), floori(ypx / G.PXM / CIUFFI_CELLA))
@@ -684,10 +755,24 @@ func _camera() -> void:
 		var pc := Vector2(clampf(p.x, T.x - R, T.x + R), clampf(p.z, T.z - R, T.z + R))
 		a = a.min(pc); b = b.max(pc)
 		rq = maxf(rq, minf(Vector2(p.x - T.x, p.z - T.z).length(), R))
+	# le piastrelle si centrano un po' avanti nel verso della camera (nelle viste inclinate si vede più lontano davanti che dietro)
+	var ce := T + gb * Vector3(0, 0, -1) * (28.0 * sin(i))
+	_centro_suolo = (Vector2(ce.x, ce.z) + O) * G.PXM
 	if quadro: a = Vector2(T.x, T.z) - Vector2(rq, rq); b = Vector2(T.x, T.z) + Vector2(rq, rq)
 	rect_blocchi = Rect2((ab + (Vector2.ZERO if in_int else O)) * G.PXM, (bb - ab) * G.PXM)
 	var m := (b - a) * 0.04 + Vector2(3, 3)
 	a -= m; b += m
+	if not in_int:
+		rect_vista = Rect2((a + O) * G.PXM, (b - a) * G.PXM)
+		G.vista3d = rect_vista.grow(rect_vista.size.x * 0.03)
+	else: _vista_interno(a, b, vs, corto)
+	M.suolo.set_shader_parameter("vista_on", 1.0 if in_int else 0.0)
+	if not M.has("mappa") and G.m3d and G.m3d.tex_mappa:
+		M.mappa = true
+		M.suolo.set_shader_parameter("mappa", G.m3d.tex_mappa)
+		M.suolo.set_shader_parameter("mappa_rect", Vector4(-O.x, -O.y, G.WX / G.PXM, G.WY / G.PXM))
+var _centro_suolo := Vector2.ZERO
+func _vista_interno(a: Vector2, b: Vector2, vs: Vector2, corto: float) -> void:
 	# il SubViewport ha una misura fissa (cambia solo con lo schermo o l'inclinazione): il riquadro prende le sue proporzioni
 	var fis := get_tree().root.get_final_transform().get_scale().x * minf(vs.x, vs.y) / corto  # pixel per metro sullo schermo
 	var voluto := Vector2i(clampi(int((b.x - a.x) * fis * Q.suolo), 256, 2048), clampi(int((b.y - a.y) * fis * Q.suolo), 256, 2048))
@@ -697,17 +782,12 @@ func _camera() -> void:
 	if sz.x / sz.y < asp: sz.x = sz.y * asp
 	else: sz.y = sz.x / asp
 	a = cen - sz / 2
-	var rp := Rect2((a + (Vector2.ZERO if in_int else O)) * G.PXM, sz * G.PXM)  # px del gioco (negli interni il 3D non ha l'origine della città)
+	var rp := Rect2(a * G.PXM, sz * G.PXM)  # px dell'interno (il 3D lì non ha l'origine della città)
 	rect_vista = rp
 	var s := vista.size.x / rp.size.x
 	vista.canvas_transform = Transform2D(Vector2(s, 0), Vector2(0, s), -rp.position * s)
 	G.vista3d = rp.grow(rp.size.x * 0.03)  # il 2D disegna un po' di più: il riquadro del prossimo fotogramma si sposta di poco
 	M.suolo.set_shader_parameter("vista_rect", Vector4(a.x, a.y, sz.x, sz.y))
-	M.suolo.set_shader_parameter("vista_on", 1.0)
-	if not M.has("mappa") and G.m3d and G.m3d.tex_mappa:
-		M.mappa = true
-		M.suolo.set_shader_parameter("mappa", G.m3d.tex_mappa)
-		M.suolo.set_shader_parameter("mappa_rect", Vector4(-O.x, -O.y, G.WX / G.PXM, G.WY / G.PXM))
 
 # ------------------------------------------------------------------ blocchi da 250 m
 func _blocchi() -> void:
@@ -2316,6 +2396,7 @@ func _stanza() -> void:
 		if in_int: _esci_stanza()
 		return
 	if not in_int:
+		vista.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		in_int = true; _nascosti_int.clear(); M.suolo.set_shader_parameter("grana", 0.0)
 		for c in get_children():
 			if c is Node3D and c != cam and c != sole and not (c is P3D) and (c as Node3D).visible: c.visible = false; _nascosti_int.append(c)
@@ -2324,6 +2405,7 @@ func _stanza() -> void:
 	G.ev("interno creato %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 	_luce_int(I)
 func _esci_stanza() -> void:
+	vista.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	in_int = false; M.suolo.set_shader_parameter("grana", 1.0)
 	for c in _nascosti_int: if is_instance_valid(c): c.visible = true
 	_nascosti_int.clear()

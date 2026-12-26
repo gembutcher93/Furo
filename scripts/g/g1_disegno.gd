@@ -46,6 +46,7 @@ func attach(m: Node2D) -> void:
 		m.add_child(n); slot[z] = n
 		var it := Ctx.nuovo_item()
 		RenderingServer.canvas_item_set_parent(it, n.get_canvas_item())
+		RenderingServer.canvas_item_set_visibility_layer(it, Ctx.S_MOBILE)
 		dyn[z] = Ctx.new(it)
 	_prepara_texture()
 	if not blocchi_pronti: _prepara_blocchi()
@@ -115,7 +116,7 @@ func ground_chunk(cx: int, cy: int, made: Array) -> Texture2D:
 		t = ground_cache[old]; ground_cache.erase(old)
 	var mat: ShaderMaterial = t.get_meta("mat")
 	mat.set_shader_parameter("origine", Vector2(cx * GCH, cy * GCH))
-	t.shader_pieno(mat)
+	t.shader_pieno(mat); t.set_meta("nata", Engine.get_frames_drawn())
 	ground_cache[key] = t; ground_lru.append(key)
 	return t.get_texture()
 func draw_ground(x: Ctx, vx0: float, vy0: float, vx1: float, vy1: float) -> void:
@@ -173,19 +174,21 @@ func _trees_pump(cells: Array) -> void:
 		if tree_jobs.get(ci, -1) is int and tree_jobs[ci] >= 0: WorkerThreadPool.wait_for_task_completion(tree_jobs[ci])  # finito: non aspetta
 		tree_jobs.erase(ci)
 		tree_cells[ci] = {trees = d[1], trunks = d[2]}
-		var it := Ctx.nuovo_item()
-		RenderingServer.canvas_item_set_parent(it, chioma.get_canvas_item())
-		RenderingServer.canvas_item_set_material(it, chioma_mat.get_rid())
-		_paint_trees(it, d[1])
-		tree_items[ci] = it; tree_lru.append(ci)
+		tree_items[ci] = RID(); tree_lru.append(ci)  # la chioma 2D si dipinge solo se serve (0.13.3: col 3D mai)
 		while tree_lru.size() > 48:
 			var old: int = tree_lru.pop_front()
-			Ctx.libera(tree_items[old]); tree_items.erase(old); tree_cells.erase(old)
+			if tree_items[old].is_valid(): Ctx.libera(tree_items[old])
+			tree_items.erase(old); tree_cells.erase(old)
 	for c in cells:
 		var ci: int = c[0]
 		if c[1] < 0 or c[2] < 0: continue
 		if tree_items.has(ci):
 			tree_lru.erase(ci); tree_lru.append(ci)
+			if not vista3d.has_area() and not tree_items[ci].is_valid() and tree_cells.has(ci):
+				var it := Ctx.nuovo_item()
+				RenderingServer.canvas_item_set_parent(it, chioma.get_canvas_item())
+				RenderingServer.canvas_item_set_material(it, chioma_mat.get_rid())
+				_paint_trees(it, tree_cells[ci].trees); tree_items[ci] = it
 		elif not tree_jobs.has(ci):
 			tree_jobs[ci] = WorkerThreadPool.add_task(make_trees.bind(ci, c[1], c[2]))  # ogni compito va aspettato una volta
 func _paint_trees(it: RID, l: PackedFloat32Array) -> void:
@@ -263,6 +266,7 @@ var _ctx_aperti: Array = []
 func _item(z: int, list: Array) -> Ctx:
 	var it := Ctx.nuovo_item()
 	RenderingServer.canvas_item_set_parent(it, (slot[z] as Node2D).get_canvas_item())
+	RenderingServer.canvas_item_set_visibility_layer(it, Ctx.S_FERMO)
 	list.append(it)
 	var x := Ctx.new(it)
 	_ctx_aperti.append(x)
@@ -525,7 +529,9 @@ func _blocchi(vx0: float, vy0: float, vx1: float, vy1: float) -> void:
 		var old: int = blk_lru.pop_front()
 		for it in blk_items[old]: Ctx.libera(it)
 		blk_items.erase(old)
-	# elementi grandi
+	_grandi(vx0, vy0, vx1, vy1)
+## aree, acque e ferrovie più grandi di un blocco
+func _grandi(vx0: float, vy0: float, vx1: float, vy1: float) -> void:
 	for f: F in grandi:
 		var b := f.bb
 		var vis := not (b[2] < vx0 - BLK or b[0] > vx1 + BLK or b[3] < vy0 - BLK or b[1] > vy1 + BLK)
@@ -934,13 +940,12 @@ func render() -> void:
 		for z in dyn: (dyn[z] as Ctx).flush()
 		return
 	mondo_visibile(true)
+	if vista3d.has_area(): _render_3d(); return
 	var z := cam_z
 	var tk: float = CAMT.k if CAMT.k > .003 else 0.0
 	var hw := W / (2 * z) / (1 - tk); var hh := H / (2 * z) / (1 - tk)
 	if absf(camera_rot()) > .02: var R := sqrt(hw * hw + hh * hh); hw = R; hh = R  # camera girata (editor, G0.12): gli angoli restano coperti
 	vx0 = cam_x - hw; vy0 = cam_y - hh; vx1 = cam_x + hw; vy1 = cam_y + hh
-	var d3 := vista3d.has_area()  # città 3D (G0.8): si disegna il suolo di tutto quello che vede la camera 3D; tetti, alberi e auto sono in 3D
-	if d3: vx0 = vista3d.position.x; vy0 = vista3d.position.y; vx1 = vista3d.end.x; vy1 = vista3d.end.y
 	vista = Rect2(vx0, vy0, vx1 - vx0, vy1 - vy0)
 	draw_ground(dyn[Z_TERRENO], vx0, vy0, vx1, vy1)
 	_pt("r_terreno")
@@ -964,9 +969,8 @@ func render() -> void:
 			elif not d.has("it"): d.it = _fisso(Z_PAV, 1, d.lo)
 	for p in peds:
 		if p.lv == 0 and vis(p): draw_ped(xs, p)
-	if not d3:
-		for c in cars:
-			if c.lv == 0 and vis(c): draw_car(xs, c)
+	for c in cars:
+		if c.lv == 0 and vis(c): draw_car(xs, c)
 	var p_under: bool = not player.in_car and player.lv == 0
 	if p_under: draw_ped(xs, player, true)
 	_pt("r_sotto")
@@ -990,9 +994,8 @@ func render() -> void:
 		var c = nearest_car()
 		if c:
 			xm.stroke_style = Color(242 / 255.0, 182 / 255.0, 50 / 255.0, 0.5 + 0.4 * sin(time * 6)); xm.line_width = 2; xm.begin_path(); xm.arc(c.x, c.y, 30, 0, PI2); xm.stroke()
-	if not d3:
-		for c in cars:
-			if c.lv != 0 and vis(c): draw_car(xm, c)
+	for c in cars:
+		if c.lv != 0 and vis(c): draw_car(xm, c)
 	for d in DECOR:
 		if d.has("hi") and vis_r(d, d.r): d.hi.call(xm)
 	_pt("r_mezzo")
@@ -1000,7 +1003,7 @@ func render() -> void:
 	# palazzi, soletta e archi dei portici: disegnati una volta, la trasparenza è il modulate dell'elemento
 	# (moltiplica ogni forma come global_alpha: stesso risultato)
 	for P: Portico in PORTICI:
-		if d3 or not vis_r(P, P.r + 400): continue
+		if not vis_r(P, P.r + 400): continue
 		if not P.it_bld.is_valid():
 			P.it_bld = _fisso(Z_TETTI_DIN, 0, func(xt: Ctx) -> void:
 				for f: F in P.blds:
@@ -1015,27 +1018,156 @@ func render() -> void:
 			RenderingServer.canvas_item_set_modulate(P.it_bld, Color(1, 1, 1, a)); RenderingServer.canvas_item_set_modulate(P.it_slab, Color(1, 1, 1, a))
 			RenderingServer.canvas_item_set_modulate(P.it_top, Color(1, 1, 1, P.open)); RenderingServer.canvas_item_set_visible(P.it_top, P.open > .02)
 	for t: F in TETTOIE:
-		if d3: break
 		if t.bb[2] > vx0 and t.bb[0] < vx1 and t.bb[3] > vy0 and t.bb[1] < vy1: draw_tettoia(dyn[Z_TETTOIE], t)
 	_pt("r_portici")
 	draw_animals(dyn[Z_ANIMALI])
-	if d3: _trees_pump(cells)  # le celle servono ai tronchi (urti); chiome e tronchi sono in 3D
-	else: draw_canopy(cells)
+	draw_canopy(cells)
 	_pt("r_alberi")
 	var xg: Ctx = dyn[Z_GIOCATORE]
 	if not player.in_car and not p_under: draw_ped(xg, player, true)
 	_pt("r_giocatore")
 	story_draw_top(xg)
 	_pt("r_storia")
-	if not d3: draw_labels(dyn[Z_ETICHETTE])
+	draw_labels(dyn[Z_ETICHETTE])
 	_pt("r_sopra")
 	for zz in dyn: (dyn[zz] as Ctx).flush()
 	_pt("r_flush")
+
+# ------------------------------------------------------------------ città 3D (0.13.3): il suolo fermo sta nelle piastrelle di Suolo3D
+var suolo3d: Node  # Suolo3D (senza tipo: usa G, sarebbe un giro)
+var _celle_alb := Rect2i(); var _ponti3 := {}; var _ponte_sotto: Bridge
+## a ogni fotogramma si disegna solo quello che si muove (nel velo): passanti piatti, bersagli, animali, scritte e segni della storia
+func _render_3d() -> void:
+	vx0 = vista3d.position.x; vy0 = vista3d.position.y; vx1 = vista3d.end.x; vy1 = vista3d.end.y
+	vista = vista3d
+	person_budget()
+	persone_3d.clear()
+	var o: E = player.in_car if player.in_car else player
+	for P: Portico in PORTICI:
+		var dx := o.x - P.cx; var dy := o.y - P.cy; var u := dx * P.c + dy * P.s; var v := dx * P.ox + dy * P.oy
+		P.open += ((1.0 if absf(u) < P.hl + 40 and v > -P.hw and v < P.hw + 70 else 0.0) - P.open) * .12
+	Ctx.lim = Rect2(); Ctx.campo = vista; Ctx.misura = true
+	var xm: Ctx = dyn[Z_MEZZO]; var xg: Ctx = dyn[Z_GIOCATORE]
+	for d in _decor_vivi:
+		if not vis_r(d, d.r): continue
+		if d.has("chiave"): _decor_hi(d)
+		else:
+			if d.has("lo"): d.lo.call(xm)
+			if d.has("hi"): d.hi.call(xm)
+	for p in peds:
+		if vis(p) and not nascosti_3d.has(p): draw_ped(xm, p)
+	if not player.in_car: draw_ped(xg, player, true)
+	_pt("r_sotto")
+	var ps: Bridge = o.br if o.br and o.lv == 0 else null
+	if ps != _ponte_sotto:
+		var prima := _ponte_sotto; _ponte_sotto = ps
+		for B in [prima, ps]: if B: _ponte3(B)
+	story_draw(xm)
+	draw_doors(xm)
+	if not player.in_car:
+		var c = nearest_car()
+		if c:
+			xm.stroke_style = Color(242 / 255.0, 182 / 255.0, 50 / 255.0, 0.5 + 0.4 * sin(time * 6)); xm.line_width = 2; xm.begin_path(); xm.arc(c.x, c.y, 30, 0, PI2); xm.stroke()
+	_pt("r_mezzo")
+	draw_animals(dyn[Z_ANIMALI])
+	# gli alberi servono ai tronchi (urti): le celle si guardano solo quando cambiano o c'è un calcolo in corso
+	var ca := Rect2i(floori(vx0 / CS), floori(vy0 / CS), floori(vx1 / CS) - floori(vx0 / CS) + 1, floori(vy1 / CS) - floori(vy0 / CS) + 1)
+	if ca != _celle_alb or tree_jobs.size():
+		_celle_alb = ca
+		var cells: Array = []
+		for cy in range(ca.position.y, ca.end.y):
+			for cx in range(ca.position.x, ca.end.x): cells.append([gi(cx, cy), cx, cy])
+		_trees_pump(cells)
+	_pt("r_alberi")
+	story_draw_top(xg)
+	_pt("r_storia")
+	for zz in dyn: (dyn[zz] as Ctx).flush()
+	Ctx.misura = false
+	if suolo3d: suolo3d.velo(Ctx.lim, vista)
+	_pt("r_flush")
+
+## una cosa ferma per terra: in 2D si disegna a ogni fotogramma come prima; col 3D una volta sola nelle piastrelle, e si rifà
+## quando cambia `chiave`. Lo stato sta in d (il dizionario della cosa); r = riquadro in px che copre
+var _statici: Array = []  # Ctx degli elementi, da nascondere tornando al 2D
+func statico(x: Ctx, d: Dictionary, z: int, r: Rect2, fn: Callable, chiave: Variant = 0) -> void:
+	if x and not vista3d.has_area(): fn.call(x); return
+	if d.has("_sk") and d._sk == chiave: return
+	var c: Ctx = d.get("_sx")
+	if c == null:
+		var l: Array = []
+		c = _item(z, l); _ctx_aperti.erase(c); c.oversample = 2.0; d._sx = c; _statici.append(c)
+	else: RenderingServer.canvas_item_clear(c.item); c.reset()
+	var m := Ctx.misura; Ctx.misura = false
+	d._sk = chiave; fn.call(c); c.flush(); Ctx.misura = m
+	if suolo3d: suolo3d.sporca(r)
+func statici_visibili(v: bool) -> void:
+	for c: Ctx in _statici: RenderingServer.canvas_item_set_visible(c.item, v)
+## col 3D acceso quello che non si muove finisce nelle piastrelle (vale anche durante il caricamento)
+func suolo_fermo() -> bool: return citta3d > 0 and suolo3d != null
+func _quadro(x: float, y: float, r: float) -> Rect2: return Rect2(x - r, y - r, 2 * r, 2 * r)
+func _decor_hi(d: Dictionary) -> void:
+	statico(null, d, Z_MEZZO, _quadro(d.x, d.y, d.get("r_hi", d.r)), d.hi, d.chiave.call() if d.has("chiave") else 0)
+func _ponte3(B: Bridge) -> void:
+	if not _ponti3.has(B): _ponti3[B] = {}
+	statico(null, _ponti3[B], Z_PONTI, _quadro(B.cx, B.cy, B.lh + B.wh + 20), func(x: Ctx) -> void: draw_bridge(x, B), B == _ponte_sotto)
+
+## prepara quello che le piastrelle del riquadro r (px) devono contenere: blocchi 2D, terreno, portici, decorazioni, ponti;
+## a pezzi fino a `fine` (µs). true quando c'è tutto
+var _decor_vivi: Array = []  # decorazioni che si muovono (`mobile`) o cambiano (`chiave`)
+var _terr3 := {}
+func prepara_suolo(r: Rect2, fine: int) -> bool:
+	var cen := r.get_center(); var g := r.grow(BLK * 0.5); var need: Array = []
+	for by in range(floori(g.position.y / BLK), floori(g.end.y / BLK) + 1):
+		for bx in range(floori(g.position.x / BLK), floori(g.end.x / BLK) + 1):
+			var k := by * 100000 + bx
+			if blk_items.has(k): blk_lru.erase(k); blk_lru.append(k)
+			else: need.append([Vector2((bx + .5) * BLK, (by + .5) * BLK).distance_squared_to(cen), k])
+	if need.size():
+		need.sort_custom(func(a, b) -> bool: return a[0] < b[0])
+		_avanza_cantiere(need, maxi(200, fine - Time.get_ticks_usec()))
+		return false
+	while blk_lru.size() > 48:
+		var old: int = blk_lru.pop_front()
+		for it in blk_items[old]: Ctx.libera(it)
+		blk_items.erase(old)
+	_grandi(r.position.x, r.position.y, r.end.x, r.end.y)
+	# terreno: i pezzi da 500 m che bastano al livello largo, attorno al centro
+	var q := Rect2(cen, Vector2.ZERO).grow(2900.0); var made := [0]; var pezzi: Array = []; var tutti := true; var kt: Array = []
+	for cy in range(floori(q.position.y / GCH), floori(q.end.y / GCH) + 1):
+		for cx in range(floori(q.position.x / GCH), floori(q.end.x / GCH) + 1):
+			var tx := ground_chunk(cx, cy, made)
+			if tx == null or int(ground_cache["%d,%d" % [cx, cy]].get_meta("nata")) + 1 >= Engine.get_frames_drawn(): tutti = false; continue
+			pezzi.append([tx, cx, cy]); kt.append(Vector2i(cx, cy))
+	if not tutti: return false
+	statico(null, _terr3, Z_TERRENO, Rect2(), func(x: Ctx) -> void:
+		x.fill_style = "#a39f5e"; x.fill_rect(q.position.x, q.position.y, q.size.x, q.size.y)
+		for p in pezzi: x.draw_image(p[0], p[1] * GCH - 1, p[2] * GCH - 1, GCH + 2, GCH + 2), kt)
+	for P: Portico in PORTICI:
+		if not P.it_pav.is_valid() and r.grow(P.r).has_point(Vector2(P.cx, P.cy)):
+			P.it_pav = _fisso(Z_PAV, 0, draw_portico_floor.bind(P)); suolo3d.sporca(_quadro(P.cx, P.cy, P.r))
+			if Time.get_ticks_usec() > fine: return false
+	if _decor_vivi.is_empty():
+		for d in DECOR: if d.has("chiave") or d.get("mobile"): _decor_vivi.append(d)
+	for d in DECOR:
+		if d.get("mobile") or not r.grow(d.r).has_point(Vector2(d.x, d.y)): continue
+		if d.has("lo") and not d.has("it"):
+			if d.get("fisso"): d.it = _fisso(Z_PAV, 1, d.lo)
+			else: d.it = true; statico(null, d.get_or_add("_lo3", {}), Z_SOTTO, r, d.lo)
+			suolo3d.sporca(_quadro(d.x, d.y, d.r))
+			if Time.get_ticks_usec() > fine: return false
+		if d.has("hi") and not d.has("_sk"):
+			_decor_hi(d)
+			if Time.get_ticks_usec() > fine: return false
+	for cy in range(floori(r.position.y / CS), floori(r.end.y / CS) + 1):
+		for cx in range(floori(r.position.x / CS), floori(r.end.x / CS) + 1):
+			for B: Bridge in bridge_grid.get(gi(cx, cy), EMPTY): if not _ponti3.has(B): _ponte3(B)
+	return true
 
 ## elemento fisso nello strato z (disegnato una volta); ordine: indice di disegno tra i fissi dello stesso strato
 func _fisso(z: int, ordine: int, fn: Callable) -> RID:
 	var it := Ctx.nuovo_item()
 	RenderingServer.canvas_item_set_parent(it, (slot[z] as Node2D).get_canvas_item())
+	RenderingServer.canvas_item_set_visibility_layer(it, Ctx.S_FERMO)
 	RenderingServer.canvas_item_set_draw_index(it, ordine + 1)  # l'elemento dinamico dello strato resta sotto (indice 0)
 	var x := Ctx.new(it); fn.call(x); x.flush()
 	_fissi.append(x)  # tiene vive le texture usate (motivi, sfumature)

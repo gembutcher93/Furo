@@ -120,6 +120,9 @@ func osp_draw(x: Ctx) -> void:
 	if not GRAFF.has("s"): GRAFF.s = wall_spot(GRAFF.x, GRAFF.y)
 	var s: Dictionary = GRAFF.s
 	if not vis(s): return
+	statico(x, GRAFF, Z_MEZZO, _quadro(s.x, s.y, 50), _graffito)
+func _graffito(x: Ctx) -> void:
+	var s: Dictionary = GRAFF.s
 	x.save(); x.translate(s.x + cos(s.wa) * 5, s.y + sin(s.wa) * 5); x.rotate(s.wa + PI / 2); x.font("900 11px Bungee, Impact, sans-serif"); x.text_align = 1; x.text_baseline = 1
 	x.line_width = 3; x.stroke_style = "#111"; x.stroke_text("FURO", 0, 0); x.fill_style = "#e8762c"; x.fill_text("FURO", 0, 0); x.fill_style = "#f2b632"; x.circle(22, -3, 2.4); x.fill_rect(19, 0, 6, 1.5); x.restore()
 

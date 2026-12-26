@@ -167,9 +167,8 @@ func draw_plane(g: Ctx, x: float, y: float, a: float, s: float, Pl: E, shadow :=
 	g.fill_style = Color(30 / 255.0, 30 / 255.0, 30 / 255.0, .22 if Pl.sp > 20 or X.fly or X.run else 0.0); g.begin_path(); g.ellipse(24, 0, 1.2, 10, 0, 0, 6.283); g.fill()
 	g.stroke_style = "#1d1d1d"; g.line_width = 1.6; g.line_cap = 1; var e := sin(X.rot) * 9; g.begin_path(); g.move_to(24, -e); g.line_to(24, e); g.stroke()
 	g.restore()
-func osp_draw(x: Ctx) -> void:
-	super(x)
-	if INT or absf(AVIO.cx - cam_x) > 3500 or absf(AVIO.cy - cam_y) > 3500: return
+var _avio3 := {}
+func _avio_fermo(x: Ctx) -> void:
 	# pista: asfalto, bordi bianchi, mezzeria tratteggiata, numeri di testata
 	x.save(); x.translate(AVIO.cx, AVIO.cy); x.rotate(AVIO.a); var L: float = AVIO.L; var Wd: float = AVIO.Wd
 	x.fill_style = "#6b6a66"; x.fill_rect(-L / 2, -Wd / 2, L, Wd); x.fill_style = "rgba(0,0,0,.08)"
@@ -192,6 +191,10 @@ func osp_draw(x: Ctx) -> void:
 	x.fill_style = "#c4cacf"; x.fill_rect(-HGRA.hl, -4, HGRA.hl * 2, 8); x.fill_style = "#2b2b2b"; x.font("800 22px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("AVIO CHILIVANI", 0, -HGRA.hw / 2); x.restore()
 	# la H dell'elicottero
 	var hp: Dictionary = HELI2_P; x.fill_style = "#7b7d7a"; x.circle(hp.x, hp.y, 70); x.stroke_style = "#f2f2ee"; x.line_width = 4; x.begin_path(); x.arc(hp.x, hp.y, 62, 0, 6.283); x.stroke()
+func osp_draw(x: Ctx) -> void:
+	super(x)
+	if INT or absf(AVIO.cx - cam_x) > 3500 or absf(AVIO.cy - cam_y) > 3500: return
+	statico(x, _avio3, Z_MEZZO, _quadro(AVIO.cx, AVIO.cy, AVIO.L / 2 + 200), _avio_fermo)
 	# le chiavi appese al gancio, finché non le prendi
 	var k: Dictionary = AVIO_KEY; x.fill_style = "#8a8f96"; x.fill_rect(k.x - 6, k.y - 2, 12, 3)
 	if not has_item("chiavi_avio"):

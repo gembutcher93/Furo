@@ -6,6 +6,8 @@ extends RefCounted
 
 const OUTLINE_K := 1.0  # quanto spessore di contorno dare al testo rispetto a lineWidth
 
+const S_FERMO := 4   # strati di visibilità del mondo 2D (0.13.3): quello che sta fermo e quello che si muove (Suolo3D)
+const S_MOBILE := 8
 var item: RID
 var t := Transform2D.IDENTITY
 var line_width := 1.0
@@ -273,7 +275,15 @@ var _btgt := RID()
 var _keep: Array = []
 var _buv := false
 
+## 0.13.3: con misura = true `lim` è il riquadro di quello che si disegna dentro `campo` (serve al velo del suolo 3D)
+static var misura := false
+static var campo := Rect2()
+static var lim := Rect2()
+static func _segna(r: Rect2) -> void:
+	if r.intersects(campo): lim = lim.merge(r) if lim.has_area() else r
+
 func _tri(tgt: RID, pts: PackedVector2Array, idx: PackedInt32Array, c: Color, uvs := PackedVector2Array(), tex := RID()) -> void:
+	if misura and not registra: _segna(_bbox(pts).grow(.5))
 	if tgt != _btgt or tex != _btex or _bp.size() + pts.size() > 60000: flush()
 	_btgt = tgt; _btex = tex
 	var base := _bp.size()
@@ -697,6 +707,7 @@ func draw_image(tex: Texture2D, dx: float, dy: float, dw := -1.0, dh := -1.0) ->
 	if registra: push_error("Ctx: draw_image in modo registra"); return
 	if dw < 0: dw = tex.get_width(); dh = tex.get_height()
 	flush()
+	if misura: _segna(t * Rect2(dx, dy, dw, dh))
 	RenderingServer.canvas_item_add_set_transform(_target(), t)
 	RenderingServer.canvas_item_add_texture_rect(_target(), Rect2(dx, dy, dw, dh), tex.get_rid(), false, Color(1, 1, 1, global_alpha))
 	RenderingServer.canvas_item_add_set_transform(_target(), Transform2D.IDENTITY)
@@ -716,6 +727,7 @@ func draw_image_region(tex: Texture2D, sx: float, sy: float, sw: float, sh: floa
 						uv[i] = (Vector2(sx, sy) + (l - Vector2(dx, dy)) / Vector2(dw, dh) * Vector2(sw, sh)) / ts
 					RenderingServer.canvas_item_add_polygon(_target(), pz, PackedColorArray([Color(1, 1, 1, global_alpha)]), uv, tex.get_rid())
 			return
+	if misura: _segna(t * Rect2(dx, dy, dw, dh))
 	RenderingServer.canvas_item_add_set_transform(_target(), t)
 	RenderingServer.canvas_item_add_texture_rect_region(_target(), Rect2(dx, dy, dw, dh), tex.get_rid(), Rect2(sx, sy, sw, sh), Color(1, 1, 1, global_alpha))
 	RenderingServer.canvas_item_add_set_transform(_target(), Transform2D.IDENTITY)
@@ -755,6 +767,7 @@ func _text_xf(s: String, x: float, y: float) -> Array:
 	if text_baseline == 1: oy = (asc - des) / 2
 	elif text_baseline == 2: oy = asc
 	elif text_baseline == 3: oy = -des
+	if misura and not registra: _segna(t * Rect2(x + ox, y + oy - asc, wid, asc + des).grow(4))
 	var xf := t.translated_local(Vector2(x + ox, y + oy)).scaled_local(Vector2(k, k))
 	return [xf, px]
 

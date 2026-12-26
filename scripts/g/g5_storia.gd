@@ -281,12 +281,13 @@ func story_draw_top(x: Ctx) -> void:
 		x.font("800 9px Rubik, sans-serif"); x.line_width = 3; x.stroke_style = "rgba(0,0,0,.85)"; x.stroke_text("PODERE 173 TATTOO", STUDIO.x, STUDIO.y - 14)
 		x.fill_style = "#ff5ea8"; x.fill_text("PODERE 173 TATTOO", STUDIO.x, STUDIO.y - 14); x.font("700 11px Rubik, sans-serif")
 	for f in foes:
-		if f.state == "dead": continue
+		if f.state == "dead" or not vis(f): continue
 		var w := 22.0; x.fill_style = "rgba(0,0,0,.6)"; x.fill_rect(f.x - w / 2 - 1, f.y - 19, w + 2, 5); x.fill_style = "#ff4a3d"; x.fill_rect(f.x - w / 2, f.y - 18, w * maxf(0, f.hp / f.max_hp), 3)
-	if SIDE and not INT:
+	if SIDE and not INT and vis(SIDE.target):  # 0.13.3: i cerchi fuori dalla vista non si disegnano
 		var m = SIDE.target; var r := 24 + 4 * sin(time * 4)
 		x.stroke_style = "rgba(123,227,143,.9)"; x.line_width = 3; x.begin_path(); x.arc(m.x, m.y, r, 0, PI2); x.stroke(); x.fill_style = "rgba(123,227,143,.15)"; x.fill()
 	for m in MISS:
+		if not vis(m): continue
 		var r := 26 + 4 * sin(time * 4); x.stroke_style = "rgba(255,74,61,.85)"; x.line_width = 3; x.begin_path(); x.arc(m.x, m.y, r, 0, PI2); x.stroke()
 		x.fill_style = "rgba(255,74,61,.15)"; x.fill()
 	demo_draw_top(x)
@@ -355,9 +356,10 @@ func begin_game(step: int, pos = null) -> void:
 var partenza_2d := false
 ## torna true quando sono pronti tutti e due (0.13.2: il caricamento aspetta questo prima di "Tocca per iniziare")
 func prepara_partenza() -> bool:
-	var z: float = base_z * (0.5 if citta3d > 0 else 1.3)  # col 3D il suolo disegnato copre molto di più
+	if citta3d > 0: return suolo3d != null and suolo3d.get_parent().suolo_partenza()  # Citta3D
+	var z: float = base_z * 1.3
 	var pp := punti_partenza()
-	var r := 3000.0 if citta3d > 0 else 1200.0
+	var r := 1200.0
 	return prepara_intorno(pp[0].x, pp[0].y, z) and prepara_intorno(pp[1].x, pp[1].y, z) and prepara_fissi(pp[0].x, pp[0].y, r) and prepara_fissi(pp[1].x, pp[1].y, r)
 ## dove si comincia: nuova partita e partita salvata (o accanto allo studio), in px
 func punti_partenza() -> Array:
@@ -939,13 +941,15 @@ func demo_draw(x: Ctx) -> void:
 		if absf(s.x - player.x) > 1500 or absf(s.y - player.y) > 1500: continue
 		var p := stop_spot(s)
 		if not vis(p): continue
-		x.fill_style = "rgba(0,0,0,.3)"; x.circle(p.x + 9, p.y + 2, 2.5); x.fill_style = "#7a7f86"; x.fill_rect(p.x + 7, p.y - 10, 2, 12)
-		x.fill_style = "#1d4fa8"; x.begin_path(); x.round_rect(p.x + 2, p.y - 17, 12, 8, 1.5); x.fill(); x.fill_style = "#fff"; x.font("800 4px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("ARST", p.x + 8, p.y - 13)
+		statico(x, s, Z_MEZZO, _quadro(p.x, p.y, 24), func(x: Ctx) -> void:
+			x.fill_style = "rgba(0,0,0,.3)"; x.circle(p.x + 9, p.y + 2, 2.5); x.fill_style = "#7a7f86"; x.fill_rect(p.x + 7, p.y - 10, 2, 12)
+			x.fill_style = "#1d4fa8"; x.begin_path(); x.round_rect(p.x + 2, p.y - 17, 12, 8, 1.5); x.fill(); x.fill_style = "#fff"; x.font("800 4px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("ARST", p.x + 8, p.y - 13))
 	for s in STAZ:
 		if not s.has("s") or not vis(s.s): continue
 		var p: Dictionary = s.s
-		x.fill_style = "rgba(0,0,0,.3)"; x.circle(p.x + 9, p.y + 2, 2.5); x.fill_style = "#7a7f86"; x.fill_rect(p.x + 7, p.y - 12, 2, 14)
-		x.fill_style = "#2a2d33"; x.begin_path(); x.round_rect(p.x - 1, p.y - 20, 18, 9, 1.5); x.fill(); x.fill_style = "#fff"; x.font("800 4px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("STAZIONE", p.x + 8, p.y - 15.5)
+		statico(x, s, Z_MEZZO, _quadro(p.x, p.y, 24), func(x: Ctx) -> void:
+			x.fill_style = "rgba(0,0,0,.3)"; x.circle(p.x + 9, p.y + 2, 2.5); x.fill_style = "#7a7f86"; x.fill_rect(p.x + 7, p.y - 12, 2, 14)
+			x.fill_style = "#2a2d33"; x.begin_path(); x.round_rect(p.x - 1, p.y - 20, 18, 9, 1.5); x.fill(); x.fill_style = "#fff"; x.font("800 4px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("STAZIONE", p.x + 8, p.y - 15.5))
 	if QST and QST.id == "manifesti":
 		for p in POSTERS:
 			if not vis(p): continue
@@ -974,7 +978,7 @@ func demo_draw_top(x: Ctx) -> void:
 	if not sq_open() or SIDE: return
 	x.text_align = 1; x.text_baseline = 1
 	for n in NPCS:
-		if sq_fatte.has(n.id) or not n.has("s"): continue
+		if sq_fatte.has(n.id) or not n.has("s") or not vis(n.s): continue
 		var b := sin(time * 4) * 2; var nx: float = n.s.x; var ny: float = n.s.y - 24 + b
 		x.fill_style = "rgba(0,0,0,.35)"; x.circle(nx + 1, ny + 1, 7); x.fill_style = "#f2b632"; x.circle(nx, ny, 7)
 		x.stroke_style = "#111"; x.line_width = 1.2; x.begin_path(); x.arc(nx, ny, 7, 0, PI2); x.stroke(); x.fill_style = "#111"; x.font("900 10px Rubik, sans-serif"); x.fill_text("!", nx, ny + .5)

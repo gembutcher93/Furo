@@ -39,3 +39,21 @@ una palla sola oltre, spariti a 420 m; arredi piccoli fino a 150 m; contorno e o
 - Picchi (debug): "blocco messo in scena" sparito dai fotogrammi peggiori; un personaggio nuovo da 80–160 ms a circa 1 ms (il primo di ogni corpo 28–50).
 - **Celle da 125 m** (`--celle=2`): 54 + 34 mila triangoli in piazza Inclinata, 98 + 62 in auto, e solo 6–9 draw call in meno: restano quelle da 62,5.
 - **Provato e tolto, occlusione** (i muri dei blocchi come `ArrayOccluder3D`): stessi triangoli (36 contro 36, 34 contro 35), +0,35 ms di CPU del motore. Le viste sono dall'alto: i palazzi nascondono poco.
+
+## Parte 5: il suolo dipinto una volta (release)
+
+`scripts/Suolo3D.gd`: due texture ad anello, 160 m a 16 px/m (piastrelle da 16 m) e 400 m a 6,4 px/m (da 40 m); fuori la mappa piccola.
+Memoria: **52 MB fissi** (29 in qualità bassa), non crescono mai: la piastrella nuova va al posto di quella più lontana. Di norma si dipinge 1 piastrella per fotogramma, 8 dopo un viaggio.
+Quello che si muove sta in un velo da 1024 px disegnato solo se c'è qualcosa.
+
+| Tappa | mondo 2D ms prima → dopo | CPU totale prima → dopo |
+|---|---|---|
+| Piazza, Dall'alto | 3,82 → 0,79 | 11,6 → 8,7 |
+| Piazza, Media | 5,75 → 1,00 | 15,6 → 11,0 |
+| Piazza, Inclinata | 5,86 → 1,05 | 15,8 → 12,1 |
+| Auto, Dall'alto | 4,91 → 2,03 | 17,8 → 16,2 |
+| Auto, Inclinata | 6,37 → 0,86 | 20,9 → 18,9 |
+
+- Suolo sulla GPU: da circa un terzo del totale a quasi zero (0,0 ms misurati a regime; prima 0,2–0,7 a 1556 MHz e 0,4–1,1 a 980 MHz).
+- Tolto perché col 3D non serviva: chiome 2D degli alberi dipinte e mai viste, prove "sopra o sotto i tetti" dei pedoni, porte 2D a terra, cerchi di tutte le missioni anche a chilometri (anche in 2D), pista di Chilivani, pullman, muraglioni, ponti e insegne ridisegnati a ogni fotogramma.
+- Le fontane di piazza Garibaldi e Cantareddu sono in 3D con l'acqua mossa dallo shader (prima 2,3 ms di GDScript nella vista Media e Inclinata), circa 900 triangoli in tutto.

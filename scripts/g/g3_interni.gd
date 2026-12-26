@@ -249,7 +249,33 @@ func enter_door(d) -> void:
 	var pv = porta_vera(p)
 	enter_interior(p.int, {x = pv.x, y = pv.y})
 const DCOL := ["#c0392b", "#e67e22", "#2c5aa0", "#888", "#2f9e57"]
+## 0.13.3: col 3D le porte a terra stanno nelle piastrelle (solo quelle senza porta 3D) e qui restano i nomi dei locali vicini;
+## l'elenco dei vicini si rifà ogni 10 m
+var _porte_vic: Array = []; var _porte_da := Vector2.INF
+func _porte_3d() -> void:
+	var p0 := Vector2(player.x, player.y)
+	if p0.distance_squared_to(_porte_da) > 10000.0:
+		_porte_da = p0; _porte_vic.clear()
+		for p in POIS:
+			if absf(p.x - p0.x) > 900 or absf(p.y - p0.y) > 900 or not enterable(p): continue
+			var d = p.door3d if p.has("door3d") else door_of(p)
+			if d and Vector2(d.x, d.y).distance_to(p0) < 380: _porte_vic.append([p, Vector2(d.x, d.y), 3.6 if p.has("door3d") else 2.7])
+	for v in _porte_vic:
+		if p0.distance_squared_to(v[1]) < 67600.0: testo3d(v[0].n, v[1].x, v[1].y, "insegna", "", v[2])
+func prepara_suolo(r: Rect2, fine: int) -> bool:
+	if not super(r, fine): return false
+	for p in POIS:
+		if not r.grow(400).has_point(Vector2(p.x, p.y)) or not enterable(p): continue
+		if p.has("door3d"):
+			if p.has("door_it") and p.door_vis: p.door_vis = false; RenderingServer.canvas_item_set_visible(p.door_it, false)
+			continue
+		var d = door_of(p)
+		if d and not p.has("door_it"):
+			p.door_it = _fisso(Z_PAV, 2, func(xf: Ctx) -> void: _porta(xf, p, d)); p.door_vis = true; suolo3d.sporca(_quadro(d.x, d.y, 20))
+			if Time.get_ticks_usec() > fine: return false
+	return true
 func draw_doors(x: Ctx) -> void:
+	if vista3d.has_area(): _porte_3d(); return
 	if cam_z < 0.35: return
 	x.text_align = 1; x.text_baseline = 1
 	for p in POIS:
