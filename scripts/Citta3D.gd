@@ -370,7 +370,7 @@ func personaggi_pronti() -> bool: return _prep < 0 or WorkerThreadPool.is_task_c
 ## un uomo e una donna fatti e messi da parte durante il caricamento (uno per fotogramma): il primo personaggio costava 180 ms;
 ## poi il giocatore della partita salvata (con Continua non si rifà: stessa chiave dell'aspetto), altri 90 ms
 var _scaldati := 0
-const SCORTA := 20  # personaggi (metà uomini, metà donne) e combinazioni di pezzi fatti durante il caricamento
+const SCORTA := 14  # personaggi (metà uomini, metà donne) e combinazioni di pezzi fatti durante il caricamento
 func scalda_personaggi() -> bool:
 	if _scaldati > SCORTA: return P3D.lavori() == 0
 	if not personaggi_pronti(): return false
@@ -868,7 +868,7 @@ func _blocchi() -> void:
 	if blocchi.size() > Q.blocchi + 4:  # +4: quelli dietro restano un po' (se ci si gira non si rifanno); via uno per fotogramma
 		var ks := blocchi.keys(); ks.sort_custom(func(x, y) -> bool: return blocchi[x].t < blocchi[y].t)
 		for k in ks.slice(0, 1):
-			if blocchi[k].t < f - 2: (blocchi[k].n as Node).queue_free(); blocchi.erase(k)
+			if blocchi[k].t < f - 2: G.ev("blocco tolto"); (blocchi[k].n as Node).queue_free(); blocchi.erase(k)
 
 ## 0.13.3 (DebugShot): distanza in m tra il terreno 3D del blocco del giocatore e la sua quota (NAN se il blocco non c'è)
 func scarto_suolo() -> float:
@@ -883,6 +883,7 @@ func scarto_suolo() -> float:
 		if dd < best: best = dd; y = p.y
 	return absf(y - _alt(o.x, o.y))
 ## 0.13.3: il blocco arriva dal thread già fatto (_costruisci: mesh, MultiMesh e nodi); qui si aggancia soltanto alla scena
+func blocchi_pronti() -> bool: return in_int or (compiti.is_empty() and fatti.is_empty())
 func _raccogli() -> void:
 	mutex.lock()
 	var d = fatti.pop_front() if fatti.size() else null
@@ -1012,6 +1013,7 @@ func _costruisci(d: Dictionary, q: int) -> void:
 				continue
 			var me: Mesh = mesh_cesp3d if nuovi else mesh_ogg[nome]
 			var mi := _multi(me, G2[kk], nuovi, veri.get(nome, 1.0))
+			mi.set_meta("tipo", nome)
 			if nuovi: mi.set_meta("albero", true)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # G0.11: niente ombre dagli oggetti piccoli
 			if nome == "albero":

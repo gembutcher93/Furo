@@ -36,6 +36,11 @@ func _resize() -> void:
 	var s := get_viewport_rect().size
 	G.resize(s.x, s.y)
 
+## 0.13.4: per dire cosa c'era in un fotogramma lungo
+const SHADER_NUOVI := [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]
+var _c3p := 0.0
+var _shp := 0
+var _ogp := 0
 func _process(delta: float) -> void:
 	if Pronti.prepara and Pronti.fatti >= 4: print("Pronti: scritti"); get_tree().quit(); return
 	if _carico >= 0:
@@ -43,6 +48,14 @@ func _process(delta: float) -> void:
 		return
 	var dt := minf(0.05, delta)
 	G.eventi_prima = G.eventi; G.eventi = PackedStringArray()
+	var c3 := float(G.pp.get("c3d", 0))
+	G.tempi_prima = [G.ultimo_us.x / 1000.0, G.ultimo_us.y / 1000.0, $HUD/Hud.hud_us / 1000.0, (c3 - _c3p) / 1000.0]; _c3p = c3
+	var sh := 0; for m in SHADER_NUOVI: sh += int(Performance.get_monitor(m))
+	if sh > _shp and _shp: G.eventi_prima.append("%d shader compilati" % (sh - _shp))
+	_shp = sh
+	var og := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	if _ogp - og > 300: G.eventi_prima.append("pulizia della memoria: %d oggetti" % (_ogp - og))
+	_ogp = og
 	var t0 := Time.get_ticks_usec()
 	if G.puo_aggiornare() and not G.prove.has("logica"): G.update(dt)
 	var t1 := Time.get_ticks_usec()

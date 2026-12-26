@@ -106,8 +106,7 @@ func aggiorna(centro: Vector2) -> bool:
 	for liv in 2:
 		var A: Dictionary = _anello[liv]
 		if not A.pronto and Time.get_ticks_usec() < fine:
-			var tp := Time.get_ticks_usec(); A.pronto = G.prepara_suolo(finestra_px(liv), fine); tp = Time.get_ticks_usec() - tp
-			if tp > 6000: G.ev("suolo preparato %.0f ms" % (tp / 1000.0))
+			var tp := Time.get_ticks_usec(); A.pronto = G.prepara_suolo(finestra_px(liv), fine); G.ev_t("suolo preparato", tp)
 	# 4. piastrelle nuove: 1 per fotogramma; tutte e 8 se attorno al centro manca qualcosa (partenza, viaggi)
 	var manca := [_mancanti(0, centro), _mancanti(1, centro)]
 	var t0 := Vector2i((centro / PASSO[0]).floor()); var t1 := Vector2i((centro / PASSO[1]).floor())
@@ -126,7 +125,7 @@ func aggiorna(centro: Vector2) -> bool:
 				if _anello[k.x].pronto: scelta = k; break
 		if scelta == null: break
 		_sporche.erase(scelta)
-		q.liv = scelta.x; q.t = Vector2i(scelta.y, scelta.z); q.stato = 1; q.f = ora; n -= 1
+		q.liv = scelta.x; q.t = Vector2i(scelta.y, scelta.z); q.stato = 1; q.f = ora; n -= 1; G.ev("piastrella del suolo")
 		var s: float = tile / PASSO[q.liv]
 		q.vp.canvas_transform = Transform2D(Vector2(s, 0), Vector2(0, s), -Vector2(q.t) * float(tile))
 		q.vp.render_target_update_mode = SubViewport.UPDATE_ONCE

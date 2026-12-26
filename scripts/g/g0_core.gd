@@ -292,6 +292,16 @@ var prove := {}
 var eventi: PackedStringArray = []
 var eventi_prima: PackedStringArray = []
 func ev(s: String) -> void: eventi.append(s)
+## 0.13.4: lo stesso, ma solo se il lavoro cominciato a t0 (µs) è durato almeno min_ms
+func ev_t(s: String, t0: int, min_ms := 1.0) -> void:
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	if ms >= min_ms: eventi.append("%s %.1f ms" % [s, ms])
+## ms del fotogramma misurato dal dt di adesso: logica, mondo, HUD, città 3D (Main); perché = eventi + questi numeri + l'attesa (schermo e GPU)
+var tempi_prima := [0.0, 0.0, 0.0, 0.0]
+func perche(ms: float) -> String:
+	var T := tempi_prima
+	var s := "logica %.1f, mondo %.1f, HUD %.1f, città 3D %.1f, attesa %.1f ms" % [T[0], T[1], T[2], T[3], maxf(0, ms - T[0] - T[1] - T[2] - T[3])]
+	return (", ".join(eventi_prima) if eventi_prima.size() else "niente di segnato") + " (" + s + ")"
 func carica_quote() -> void:
 	var d := FileAccess.get_file_as_bytes("res://data/quote.bin").decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	if d.size() < 20 or d.slice(0, 4).get_string_from_ascii() != "FQ01": push_error("quote.bin non valido"); return

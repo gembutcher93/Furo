@@ -13,8 +13,9 @@ func _ls_load() -> void:
 var _prova: bool = Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--shot="))
 func _ls_store() -> void:
 	if _prova: return  # G0.11: le prove con DebugShot non toccano i salvataggi veri (restano in memoria)
+	var ts := Time.get_ticks_usec()
 	var f := FileAccess.open("user://furo.json", FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify(LS))
+	if f: f.store_string(JSON.stringify(LS)); ev_t("salvataggio", ts)
 func ls_get(k: String, def = null):
 	return LS.get(k, def)
 func ls_set(k: String, v) -> void: LS[k] = v; _ls_store()

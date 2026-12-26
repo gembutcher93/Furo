@@ -116,6 +116,23 @@ func _area() -> void:
 ## L'HUD di gioco si ridisegna a 30 Hz: un fotogramma il resto dell'HUD, quello dopo la minimappa (su un suo elemento sotto).
 ## Menu, intro e schermata iniziale restano a 60. Toccare funziona sempre: le zone restano quelle dell'ultimo disegno.
 var hud_us := 0
+## 0.13.4: quando finiscono caricamento, viaggio o risveglio il mondo nuovo si apre da nero: dietro ci stanno i primi fotogrammi lunghi e
+## i blocchi della città che mancano (al massimo 3 s)
+var _nero: ColorRect
+var _velo_a := 0.0
+var _velo_t := 0.0
+var _coperto := false
+func _dissolvi() -> void:
+	var cop: bool = G.fade_txt != "" or G.msg_text != "" or not G.started or G.menu_on()
+	if _coperto and not cop: _velo_a = 1.0; _velo_t = 0.0
+	_coperto = cop
+	if _nero == null:
+		_nero = ColorRect.new(); _nero.color = Color.BLACK; _nero.mouse_filter = Control.MOUSE_FILTER_IGNORE; _nero.z_index = 50; add_child(_nero); _nero.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_nero.visible = _velo_a > 0; _nero.modulate.a = _velo_a
+	if _velo_a <= 0: return
+	var dt := minf(.05, get_process_delta_time()); _velo_t += dt
+	if _velo_t < .15 or (_velo_t < 3.0 and G.c3d and G.c3d.attiva and not G.c3d.blocchi_pronti()): return
+	_velo_a -= dt / .35
 var _fase := 0
 func _process(dt: float) -> void:
 	visible = not G.prove.has("hud")
@@ -130,6 +147,7 @@ func _process(dt: float) -> void:
 	_alza_per_tastiera()
 	_inerzia(dt)
 	if dbg_on: _campiona()
+	_dissolvi()
 	hud_us = Time.get_ticks_usec() - t0
 	G.pp["hud"] = G.pp.get("hud", 0) + hud_us
 func _ridisegna() -> void:
@@ -203,13 +221,13 @@ func _disegna_mini() -> void:
 	RenderingServer.canvas_item_set_transform(xf.item, Transform2D(G.player.a, Vector2.ONE * mr.size.x / 236.0, 0, mr.get_center()))
 	var k := hash([mr, _mini_tonda, _tema_n, xm.oversample, G.chiave_mini(mr.size.x)])
 	if k == _mini_k: return
-	_mini_k = k; RenderingServer.canvas_item_clear(_it_mini); xm.reset()
+	var tm := Time.get_ticks_usec(); _mini_k = k; RenderingServer.canvas_item_clear(_it_mini); xm.reset()
 	xm.save(); xm.begin_path()
 	if _mini_tonda: xm.arc(mr.get_center().x, mr.get_center().y, mr.size.x / 2, 0, TAU)
 	else: xm.round_rect(mr.position.x, mr.position.y, mr.size.x, mr.size.y, 14 * RAGGIO)
 	xm.clip()
 	xm.translate(mr.position.x, mr.position.y); G.draw_mini(xm, mr.size.x); xm.restore()
-	xm.flush()
+	xm.flush(); G.ev_t("minimappa", tm, 2.0)
 
 # ------------------------------------------------------------------ pannello di debug: 5 tocchi veloci sulla versione in basso a sinistra
 var dbg_on := false
@@ -304,13 +322,20 @@ var prova: Node  # G0.12: Prova prestazioni (scripts/ProvaPrestazioni.gd)
 func prova_prestazioni() -> Node:
 	if not prova: prova = preload("res://scripts/ProvaPrestazioni.gd").new(); add_child(prova)
 	return prova
+var _ultima: Node
+var auto_p: Node  # 0.13.4: Prova automatica (scripts/ProvaAutomatica.gd)
+func prova_automatica() -> Node:
+	if not auto_p: auto_p = preload("res://scripts/ProvaAutomatica.gd").new(); add_child(auto_p)
+	return auto_p
 func _debug_tasti(p: Vector2) -> void:
-	var pv := prova_prestazioni()
+	var pv := prova_prestazioni(); var pa := prova_automatica()
+	if pa.attiva: t("Prova automatica: %s · un tocco la ferma" % pa.fase, p.x, p.y - 14, "700 12px Rubik", "#7be38f", 0, 1); return
 	if pv.attiva:
 		t("Prova prestazioni: tappa %d di %d · %s" % [pv.i + 1, pv.TAPPE.size(), pv.TAPPE[mini(pv.i, pv.TAPPE.size() - 1)].n], p.x, p.y - 14, "700 12px Rubik", "#7be38f", 0, 1); return
-	if pv.rapporto != "" and pv.mostra: _rapporto(pv)
-	var L0 := [["Prova prestazioni (%d s)" % pv.durata(), func(_q) -> void: pv.avvia()]]
-	if pv.rapporto != "": L0.append(["Condividi rapporto", func(_q) -> void: pv.condividi()])
+	var ult: Node = pa if pa.rapporto != "" and _ultima == pa else pv  # il rapporto dell'ultima prova fatta
+	if ult.rapporto != "" and ult.mostra: _rapporto(ult)
+	var L0 := [["Prova automatica (3 min)", func(_q) -> void: _ultima = pa; pa.avvia()], ["Prova prestazioni (%d s)" % pv.durata(), func(_q) -> void: _ultima = pv; pv.avvia()]]
+	if ult.rapporto != "": L0.append(["Condividi rapporto", func(_q) -> void: ult.condividi()])
 	for i in L0.size():
 		var stretto := p.x + 440 > W - ins.z - 6  # 0.13.3: in verticale non ci stanno di fianco, vanno sopra
 		var r := Rect2(p.x + (0 if stretto else 240), p.y - (i + 1 + (5 if stretto and G.c3d else 0)) * 30, 200, 26)

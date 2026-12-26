@@ -79,7 +79,7 @@ func noise(d: float, vol := .3, freq := 1200.0, ritardo := 0.0, q := 1.0) -> voi
 	_suona([1, d, vol if vol < .1 else snappedf(vol, .05), freq, q, randi() % 4 if d < .1 and not _solo_prepara else 0], vol * canali.s, ritardo)
 func _suona(k: Array, vol: float, ritardo: float) -> void:
 	if not _pronti.has(k):
-		_pronti[k] = null; _lavori[k] = WorkerThreadPool.add_task(_rendi.bind(k), true)
+		G.ev("suono nuovo"); _pronti[k] = null; _lavori[k] = WorkerThreadPool.add_task(_rendi.bind(k), true)
 	if _solo_prepara or muto or vol < .0002: return
 	if ritardo <= 0 and _pronti[k]: _pb.play_stream(_pronti[k], 0, linear_to_db(vol * GEN))
 	else: _coda.append([Time.get_ticks_msec() + ritardo * 1000, k, vol])
