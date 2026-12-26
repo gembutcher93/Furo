@@ -6,6 +6,8 @@ extends Node
 ##   livello 1: 400 m a 6,4 px/m (piastrelle da 40 m); oltre, la mappa piccola.
 ## Quando ci si sposta si ridipinge solo la fila nuova, al posto di quella vecchia (stesso posto nell'anello).
 ## Una piastrella: il mondo 2D si disegna in un quadretto con l'MSAA (`_q`), al fotogramma dopo si copia nell'anello.
+## 0.13.5: la copia è texture_copy del solo quadretto; prima per ogni piastrella si ridisegnava l'anello intero (2560 x 2560), che resta
+## solo per il renderer Compatibility (senza RenderingDevice).
 ## Memoria (limite fisso, non cresce mai): 2 texture da (N × TILE)² × 4 byte = 52 MB (qualità media e alta), 29 MB (bassa).
 ## Quello che si muove (passanti piatti, bersagli delle missioni, animali) sta nel velo `sopra`, disegnato solo se c'è qualcosa.
 const N := 10                      # piastrelle per lato
@@ -16,6 +18,7 @@ const BUDGET_SALTO := 14000        # finché vicino non c'è niente (partenza, v
 
 var tile := 256
 var _anello: Array = []            # per livello: {vp, it, c: Vector2i (piastrella in basso a sinistra), slot: Array, valido: Rect2i, pronto}
+var _rd := RenderingServer.get_rendering_device()
 var _q: Array = []                 # quadretti {vp, liv, t, stato, f}
 var _sporche := {}                 # Vector3i(liv, tx, ty) da ridipingere
 var sopra: SubViewport
@@ -29,29 +32,41 @@ func aggiungi_mat(m: ShaderMaterial) -> void:
 	mats.append(m)
 	for k in _par: m.set_shader_parameter(k, _par[k])
 var origine := Vector2.ZERO        # m: origine del 3D nel gioco
+var misura := false; var costi: Array = []  # DebugShot --costo-suolo: ms di CPU e GPU di ogni piastrella
 var dipinte := 0                   # per il rapporto
 
 func prepara(m: ShaderMaterial, o: Vector2, lato: int) -> void:
 	mats = [m]; origine = o; tile = lato
 	for liv in 2:
+		var slot: Array = []; slot.resize(N * N)
+		if _rd:
+			_anello.append({tex = _tela(), c = Vector2i(-99999, -99999), slot = slot, valido = Rect2i(), pronto = false}); _dai(liv, _anello[liv].tex[1]); continue
 		var vp := SubViewport.new(); vp.size = Vector2i(N * tile, N * tile); vp.disable_3d = true
 		vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE; vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		add_child(vp)
 		var cv := Ctx.nuovo_canvas(); RenderingServer.viewport_attach_canvas(vp.get_viewport_rid(), cv)
 		var it := Ctx.nuovo_item(); RenderingServer.canvas_item_set_parent(it, cv)
 		RenderingServer.canvas_item_set_default_texture_filter(it, RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_NEAREST)
-		var slot: Array = []; slot.resize(N * N)
 		_anello.append({vp = vp, it = it, c = Vector2i(-99999, -99999), slot = slot, valido = Rect2i(), pronto = false})
-		_p("anello%d" % liv, vp.get_texture())
-		var per: float = N * PASSO[liv] / 10.0
-		_p("anello%d_off" % liv, Vector3(fposmod(o.x, per), fposmod(o.y, per), per))
+		_dai(liv, vp.get_texture())
 	for i in QUADRETTI:
-		var vp := _finestra(Vector2i(tile, tile), 1 | 2 | Ctx.S_FERMO); vp.msaa_2d = Viewport.MSAA_4X
+		var vp := _finestra(Vector2i(tile, tile), 1 | 2 | Ctx.S_FERMO | Ctx.S_SOLO3D); vp.msaa_2d = Viewport.MSAA_4X
 		_q.append({vp = vp, liv = 0, t = Vector2i.ZERO, stato = 0, f = 0})
 	sopra = _finestra(Vector2i(1024, 1024), 1 | 2 | Ctx.S_MOBILE); sopra.transparent_bg = true; sopra.msaa_2d = Viewport.MSAA_2X
 	_p("sopra", sopra.get_texture())
 	_p("px_m", tile / 16.0)
 	_scrivi()
+func _dai(liv: int, t: Texture2D) -> void:
+	var per: float = N * PASSO[liv] / 10.0
+	_p("anello%d" % liv, t); _p("anello%d_off" % liv, Vector3(fposmod(origine.x, per), fposmod(origine.y, per), per))
+func _tela() -> Array:
+	var f := RDTextureFormat.new(); f.width = N * tile; f.height = N * tile; f.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM
+	f.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
+	f.add_shareable_format(RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM); f.add_shareable_format(RenderingDevice.DATA_FORMAT_R8G8B8A8_SRGB)
+	var r := _rd.texture_create(f, RDTextureView.new()); var t := Texture2DRD.new(); t.texture_rd_rid = r; return [r, t]
+func _exit_tree() -> void:
+	for A in _anello: if A.has("tex"): A.tex[1].texture_rd_rid = RID(); _rd.free_rid(A.tex[0])
+	_anello.clear()
 func _finestra(dim: Vector2i, strati: int) -> SubViewport:
 	var vp := SubViewport.new(); vp.size = dim; vp.disable_3d = true; vp.world_2d = get_tree().root.world_2d
 	vp.canvas_cull_mask = strati; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -74,18 +89,21 @@ func azzera() -> void:
 func _slot(t: Vector2i) -> int: return posmod(t.y, N) * N + posmod(t.x, N)
 
 ## una volta per fotogramma, con il centro in px del gioco. true quando tutte le piastrelle attorno sono pronte
-func aggiorna(centro: Vector2) -> bool:
+func aggiorna(centro: Vector2, piano := false) -> bool:
 	var ora := Engine.get_frames_drawn()
 	# 1. i quadretti disegnati al fotogramma prima si copiano nell'anello
 	var cambiato := false; var libero := [false, false]
 	for q in _q:
-		if q.stato == 2 and ora > q.f: q.stato = 0
+		if q.stato == 2 and ora > q.f + (5 if misura else 0):
+			q.stato = 0
+			if misura: q.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; var r: RID = q.vp.get_viewport_rid(); costi.append([RenderingServer.viewport_get_measured_render_time_cpu(r), RenderingServer.viewport_get_measured_render_time_gpu(r), q.liv])
 		if q.stato == 1 and ora > q.f:
 			var A: Dictionary = _anello[q.liv]
 			if not Rect2i(A.c, Vector2i(N, N)).has_point(q.t): q.stato = 0; continue
-			if not libero[q.liv]: RenderingServer.canvas_item_clear(A.it); libero[q.liv] = true
-			RenderingServer.canvas_item_add_texture_rect(A.it, Rect2(Vector2(posmod(q.t.x, N), posmod(q.t.y, N)) * tile, Vector2(tile, tile)), q.vp.get_texture().get_rid())
-			A.vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			var a := Vector2(posmod(q.t.x, N), posmod(q.t.y, N)) * tile
+			if _rd: _rd.texture_copy(RenderingServer.texture_get_rd_texture(q.vp.get_texture().get_rid()), A.tex[0], Vector3.ZERO, Vector3(a.x, a.y, 0), Vector3(tile, tile, 1), 0, 0, 0, 0)
+			elif not libero[q.liv]: RenderingServer.canvas_item_clear(A.it); libero[q.liv] = true
+			if not _rd: RenderingServer.canvas_item_add_texture_rect(A.it, Rect2(a, Vector2(tile, tile)), q.vp.get_texture().get_rid()); A.vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 			A.slot[_slot(q.t)] = q.t; q.stato = 2; q.f = ora; dipinte += 1; cambiato = true
 	# 2. la finestra segue il centro (si sposta quando è fuori di 3/4 di piastrella: niente avanti e indietro sul confine)
 	for liv in 2:
@@ -102,7 +120,7 @@ func aggiorna(centro: Vector2) -> bool:
 		for A in _anello: A.valido = _valido(A)
 		_scrivi()
 	# 3. quello che va dipinto sotto (blocchi 2D, decorazioni, porte): a pezzi, prima il vicino
-	var fine := Time.get_ticks_usec() + (BUDGET if _anello[0].valido.has_area() and not G.fretta() else BUDGET_SALTO)
+	var fine := Time.get_ticks_usec() + (BUDGET if _anello[0].valido.has_area() and not G.fretta() or piano else BUDGET_SALTO)
 	for liv in 2:
 		var A: Dictionary = _anello[liv]
 		if not A.pronto and Time.get_ticks_usec() < fine:
@@ -112,7 +130,7 @@ func aggiorna(centro: Vector2) -> bool:
 	var t0 := Vector2i((centro / PASSO[0]).floor()); var t1 := Vector2i((centro / PASSO[1]).floor())
 	var dentro := func(r: Rect2i, t: Vector2i) -> bool: return r.size.x > 2 and r.size.y > 2 and r.grow(-1).has_point(t)
 	var salto: bool = not dentro.call(_anello[0].valido, t0) or not dentro.call(_anello[1].valido, t1)
-	var n := QUADRETTI if salto or G.fretta() else 1
+	var n := 1 if piano else QUADRETTI if salto or G.fretta() else 1
 	var giri: Array = [1, 0] if not (_anello[1].valido as Rect2i).has_point(t1) else [0, 1]
 	for q in _q:
 		if n <= 0: break
@@ -128,7 +146,7 @@ func aggiorna(centro: Vector2) -> bool:
 		q.liv = scelta.x; q.t = Vector2i(scelta.y, scelta.z); q.stato = 1; q.f = ora; n -= 1; G.ev("piastrella del suolo")
 		var s: float = tile / PASSO[q.liv]
 		q.vp.canvas_transform = Transform2D(Vector2(s, 0), Vector2(0, s), -Vector2(q.t) * float(tile))
-		q.vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		q.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if misura else SubViewport.UPDATE_ONCE  # Godot misura solo chi disegna di seguito
 	return not salto and manca[0].is_empty() and manca[1].is_empty()
 ## piastrelle della finestra non ancora dipinte né in lavorazione, la più vicina al centro per prima
 func _mancanti(liv: int, centro: Vector2) -> Array:

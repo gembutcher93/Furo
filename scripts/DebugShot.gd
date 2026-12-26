@@ -86,6 +86,7 @@ func _process(dt: float) -> void:
 	if _args.has("prova-finestra"): _prova_finestra()
 	if _args.has("senza-hud"): get_tree().root.get_node("Main/HUD").visible = false
 	# --seq=N: un fotogramma ogni N salvato accanto a --shot (nome_000.png…): per vedere il parallasse della città 3D
+	if _args.has("esporta-terreno") and _frame == 30: G.esporta_terreno(_args["esporta-terreno"]); get_tree().quit(); return  # 0.13.5: per tools/terrazze.py
 	if _args.has("autoprova"):  # 0.13.4: la Prova automatica intera, poi chiude (0 = tutto a posto); --autoprova=3min: come sul telefono
 		var pa = get_tree().root.get_node("Main/HUD/Hud").prova_automatica()
 		var ap := str(_args.autoprova).split(":")
@@ -93,6 +94,14 @@ func _process(dt: float) -> void:
 		if _frame == 30: pa.fetta = ap[1].split("/") if ap.size() > 1 else PackedStringArray(); pa.avvia(ap[0] != "3min", ap[0] if ap[0] in pa.FASI else "")
 		elif _frame > 30 and not pa.attiva: get_tree().quit(0 if pa._male.is_empty() else 1)
 		return
+	if _args.has("costo-suolo") and _frame > 30 and G.c3d and G.c3d.attiva:  # 0.13.5: ms di ogni piastrella camminando per 45 s dallo studio alla piazza e oltre
+		var su: Suolo3D = G.c3d.suolo
+		if not su.misura: G.c3d.misura_suolo(true); su.misura = true
+		if _frame == 200: su.costi.clear()
+		if _frame > 200: G.player.x += 4.0; G.player.y -= 1.0
+		if _frame == 1400:
+			for liv in 2:
+				for i in 2: var v: Array = su.costi.filter(func(e) -> bool: return e[2] == liv).map(func(e) -> float: return e[i]); v.sort(); print("COSTO suolo livello %d %s: %d piastrelle, metà %.2f, 95%% %.2f, max %.2f ms" % [liv, ["CPU", "GPU"][i], v.size(), v[v.size() / 2], v[int(v.size() * .95)], v[-1]] if v.size() else "nessuna")
 	if _args.has("salto"):  # 0.13.4: --salto=N: davanti alla sbarra dell'ospedale, salta al fotogramma N (con --seq per vederlo)
 		if _frame == 5: G.player.x = G.SB.x + 13; G.player.y = G.SB.y + G.SB.len / 2; G.player.a = PI; G.cam_x = G.player.x; G.cam_y = G.player.y
 		if _frame == int(_args.salto): print("SALTO proposta ", G.proposta()); G.salto_premi()
