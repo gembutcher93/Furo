@@ -6,8 +6,8 @@ extends Node
 
 const SEGNO := "user://prova-automatica.json"  # da dove riprendere
 const FILE := "user://prova-automatica.txt"
-const FASI := ["Ospedale", "Salto", "Quote", "Punti", "Porte"]
-const SECONDI := {Salto = 45.0, Quote = 30.0, Punti = 30.0, Porte = 65.0}  # sul telefono; le altre fasi durano poco
+const FASI := ["Ospedale", "Salto", "Quote", "Muri", "Strade", "Punti", "Porte"]
+const SECONDI := {Salto = 25.0, Quote = 20.0, Muri = 20.0, Punti = 20.0, Porte = 130.0}  # sul telefono; le altre fasi durano poco
 const TOLL := .20  # m: quanto può galleggiare o sprofondare un oggetto
 
 var attiva := false
@@ -93,7 +93,8 @@ func _tempo(t0: int) -> bool: return _stop or (not tutto and Time.get_ticks_msec
 func _a_giro(L: Array, cosa: String, fa: Callable) -> void:
 	if fetta: L = range(int(fetta[0]) - 1, L.size(), int(fetta[1])).map(func(i): return L[i])
 	var t0 := Time.get_ticks_msec(); var da: int = int(_segno.get(cosa, 0)) % maxi(1, L.size()); var n := 0
-	while n < L.size() and not _tempo(t0):
+	var meta := L.size() if tutto or cosa != "Porte" else ceili(L.size() / 2.0)  # 0.13.5: sul telefono le porte metà e metà, due prove le fanno tutte
+	while n < meta and not _tempo(t0):
 		await fa.call(L[(da + n) % L.size()]); n += 1
 		if tutto and n % 25 == 0: print("AUTOPROVA %s %d/%d, %.0f s, %d problemi" % [cosa, n, L.size(), (Time.get_ticks_msec() - t0) / 1000.0, _male.size()])
 	_segno[cosa] = (da + n) % maxi(1, L.size())
@@ -196,22 +197,119 @@ func _quote() -> void:
 				if not is_nan(h) and absf(C._alt(w.x, w.y) - h) > TOLL and G.on_road_at(w.x, w.y): _problema("Quota, chi cammina", w.x, w.y, "%.0f cm dal terreno" % ((C._alt(w.x, w.y) - h) * 100))
 			await get_tree().process_frame
 	_fatto.append("Quote: %d punti in %d blocchi, da %d posti" % [n, visti.size(), posti])
-## vertici del terreno del blocco per cella da 5 m
+## triangoli del terreno del blocco per cella da 5 m (0.13.5: la mesh è più fitta vicino ai muri)
 func _griglia(B: Node3D) -> Dictionary:
 	var out := {}
 	for mi in B.get_children():
-		if mi is MeshInstance3D and mi.has_meta("terra"):
-			for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: out[Vector2i(roundi(v.x / 5.0 * 4), roundi(v.z / 5.0 * 4))] = v
+		if not (mi is MeshInstance3D and mi.has_meta("terra")): continue
+		var a: Array = mi.mesh.surface_get_arrays(0); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for t in range(0, I.size(), 3):
+			var m := (V[I[t]] + V[I[t + 1]] + V[I[t + 2]]) / 3.0; var c := Vector2i(floori(m.x / 5.0), floori(m.z / 5.0))
+			if not out.has(c): out[c] = PackedVector3Array()
+			out[c].append(V[I[t]]); out[c].append(V[I[t + 1]]); out[c].append(V[I[t + 2]])
 	return out
-## quota della mesh sotto o (tra i quattro vertici attorno)
+## quota della mesh sotto o
 func _altezza(g: Dictionary, o: Vector3) -> float:
-	if not g.has("_o"): var v: Vector3 = g.values()[0]; g["_o"] = Vector2(fposmod(v.x, 5.0), fposmod(v.z, 5.0))
-	var b: Vector2 = g["_o"]; var x0 := floorf((o.x - b.x) / 5.0) * 5.0 + b.x; var z0 := floorf((o.z - b.y) / 5.0) * 5.0 + b.y; var q: Array = []
-	for d in [[0, 0], [5, 0], [0, 5], [5, 5]]:
-		var v = g.get(Vector2i(roundi((x0 + d[0]) / 5.0 * 4), roundi((z0 + d[1]) / 5.0 * 4)))
-		if v == null: return NAN
-		q.append(v.y)
-	return lerpf(lerpf(q[0], q[1], (o.x - x0) / 5.0), lerpf(q[2], q[3], (o.x - x0) / 5.0), (o.z - z0) / 5.0)
+	for d: Vector2i in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, -Vector2i.ONE, Vector2i.ONE]:
+		var T = g.get(Vector2i(floori(o.x / 5.0), floori(o.z / 5.0)) + d)
+		if T == null: continue
+		for t in range(0, T.size(), 3):
+			var a := Vector2(T[t + 1].x - T[t].x, T[t + 1].z - T[t].z); var b := Vector2(T[t + 2].x - T[t].x, T[t + 2].z - T[t].z); var k := a.cross(b)
+			if absf(k) < 1e-6: continue
+			var v := Vector2(o.x - T[t].x, o.z - T[t].z); var wa := v.cross(b) / k; var wb := a.cross(v) / k
+			if wa > -.001 and wb > -.001 and wa + wb < 1.001: return T[t].y + wa * (T[t + 1].y - T[t].y) + wb * (T[t + 2].y - T[t].y)
+	return NAN
+
+# ------------------------------------------------------------------ 0.13.5: muraglioni e strade
+## in fondo a ogni muraglione si torna su a piedi (e in cima non si resta chiusi); 40 salti giù da altezze diverse
+func _muri() -> void:
+	var L: Array = []
+	for M in G.TMU:
+		var p: PackedFloat32Array = M.p; var alto := 0.0; var c := 0
+		for i in p.size() / 5 - 1: var h: float = (p[i * 5 + 3] - p[i * 5 + 2] + p[i * 5 + 8] - p[i * 5 + 7]) / 2; if h > alto: alto = h; c = i
+		if alto > 1.0 and M.s: L.append([M, c, alto])
+	await _a_giro(L, "Muraglioni", func(q: Array) -> void:
+		var D := _lato(q[0], q[1])
+		for z in [[-1.0, "in fondo al muro"], [1.0, "in cima al muro"]]:
+			for r: float in [13.0, 18.0]:
+				var w: Vector2 = D[0] + D[1] * z[0] * r
+				if not G.free_circle(w.x, w.y, 7) or G.trunk_hit(w.x, w.y, 6) or (G.livello(w.x, w.y) > D[2]) != (z[0] > 0): continue
+				var giu := false
+				if z[0] > 0: _vai(w.x, w.y); G.player.a = (-D[1]).angle(); var S: Dictionary = G.salto_trova(G.player, -D[1].x, -D[1].y, 1.0); giu = S.k > 0 and S.q0 > S.q1  # da un terrazzino si può sempre saltare giù
+				if not giu and not _alla_strada(w): _problema("Muro alto %.1f m" % q[2], w.x, w.y, "%s si resta chiusi" % z[1])
+				break
+		if randf() < .1: await get_tree().process_frame)
+	var fatti := 0; var alt := [0, 0, 0]; var t0 := Time.get_ticks_msec(); var voluti := 40; var prove := 0; var c0 := G.cam_x
+	while fatti < voluti and prove < 3000 and not _stop and (tutto or Time.get_ticks_msec() - t0 < 40000):
+		prove += 1
+		if prove % 40 == 0: await get_tree().process_frame
+		var q: Array = L[randi() % L.size()]; var M: Dictionary = q[0]; var D := _lato(M, randi() % (M.p.size() / 5 - 1)); var p: Vector2 = D[0] + D[1] * 14
+		var a := 0 if D[3] <= 2 else (1 if D[3] <= 4 else 2)
+		if D[3] < 1.0 or D[3] > 6.8 or alt[a] > voluti / 3 or not G.free_circle(p.x, p.y, 7) or G.trunk_hit(p.x, p.y, 6) or G.livello(p.x, p.y) < D[2]: continue
+		_vai(p.x, p.y); G.player.hp = 100.0; G.player.a = (-D[1]).angle()
+		var S: Dictionary = G.salto_trova(G.player, -D[1].x, -D[1].y, 1.0)
+		if S.k == 0 or S.q0 - S.q1 < .8: continue  # di là c'è una casa o un albero
+		await _salta(S); fatti += 1; alt[a] += 1; var voluto: float = 100.0 - G.danno_caduta(S.q0 - S.q1)[0]; var w := Vector2(G.player.x, G.player.y)
+		if absf(G.player.hp - voluto) > .1: _problema("Salto giù di %.1f m" % (S.q0 - S.q1), p.x, p.y, "restano %.0f punti vita invece di %.0f" % [G.player.hp, voluto])
+		if G.ostacolo(w.x, w.y, 7) > 0: _problema("Salto giù", w.x, w.y, "arrivo dentro un ostacolo")
+		elif not _alla_strada(w): _problema("Salto giù", w.x, w.y, "da lì non si torna alla strada")
+	_fatto.append("Salti giù: %d (fino a 2 m %d, fino a 4 m %d, oltre %d)" % [fatti, alt[0], alt[1], alt[2]])
+	if fatti < voluti and not _stop: _fatto.append("  (trovati meno di %d posti da cui saltare)" % voluti)
+## a metà del tratto i del muro: [punto px, verso il lato alto, quota a metà del salto, salto]
+func _lato(M: Dictionary, i: int) -> Array:
+	var p: PackedFloat32Array = M.p; var k := i * 5; var a := Vector2(p[k], p[k + 1]); var b := Vector2(p[k + 5], p[k + 6]); var d := (b - a).normalized()
+	var lo := (p[k + 2] + p[k + 7]) / 2; var hi := (p[k + 3] + p[k + 8]) / 2
+	return [(a + b) / 2 * G.PXM, Vector2(-d.y, d.x), (lo + hi) / 2, hi - lo]
+## punto della strada a s px dall'inizio del tratto che finisce in i (anche nei tratti prima e dopo)
+func _lungo(p: PackedFloat32Array, i: int, s: float) -> Vector2:
+	while true:
+		var a := Vector2(p[i - 2], p[i - 1]); var b := Vector2(p[i], p[i + 1]); var l := a.distance_to(b)
+		if s < 0 and i > 2: i -= 2; s += Vector2(p[i - 2], p[i - 1]).distance_to(Vector2(p[i], p[i + 1])); continue
+		if s > l and i < p.size() - 2: s -= l; i += 2; continue
+		return a + (b - a) / maxf(l, .1) * s
+	return Vector2.ZERO
+## le strade in auto: nessun muro in carreggiata, nessun gradino; i giri dei tre posti con l'ingombro vero dell'auto; poi 10 s di traffico guardato
+func _strade() -> void:
+	var L: Array = G.ROADS.filter(func(f) -> bool: return f.pr >= 2 and f.p.size() >= 4 and G.quota(f.p[0], f.p[1]) != G.quota0(f.p[0], f.p[1]))
+	var t0 := Time.get_ticks_msec(); var metri := 0.0; var n := 0
+	for f in L:
+		if _stop: break
+		n += 1
+		if n % 20 == 0: await get_tree().process_frame
+		var giro: bool = f.name in ["Via Vittorio Veneto", "Via Trento", "Via San Michele", "Via Amsicora"] or (f.name in ["Via Roma", "Via Colle Cappuccini", ""] and Vector2(f.p[0], f.p[1]).distance_to(Vector2(304300, 257220)) < 1000)
+		var c = G.make_car(0, 0, 0, "", "#e8c13a"); var visto := false
+		for i in range(2, f.p.size(), 2):
+			var a := Vector2(f.p[i - 2], f.p[i - 1]); var b := Vector2(f.p[i], f.p[i + 1]); var l := a.distance_to(b); var d := (b - a) / maxf(l, .1); var s := 0.0; var d0 := d; metri += l / G.PXM
+			while s < l and not visto:
+				d = d0; var q := a + d * s; s += 10.0
+				if (i == 2 and s < 35) or (i == f.p.size() - 2 and l - s < 25): continue  # in cima a una strada chiusa il muso sporge
+				var dq := absf(G.quota(q.x, q.y) - G.quota(q.x + d.x * 10, q.y + d.y * 10))
+				if dq > .6 and G.ponte_vicino(q.x, q.y) == false: _problema("Strada " + f.name, q.x, q.y, "gradino di %.0f cm" % (dq * 100)); visto = true
+				var r1 := _lungo(f.p, i, s - 28); var r2 := _lungo(f.p, i, s + 8); d = (r2 - r1).normalized(); q = (r1 + r2) / 2  # in curva l'auto sta sulla corda, non gira sullo spigolo
+				for lato: float in ([0.0, -.15, .15] if f.w > 45 else [0.0]):
+					var w: Vector2 = q + Vector2(-d.y, d.x) * f.w * lato
+					if G.muro_auto(w.x, w.y, d.angle()): _problema("Strada " + f.name, w.x, w.y, "un muro tocca le auto"); visto = true; break
+				if giro and not visto:
+					G.cur_o = c; c.x = q.x; c.y = q.y
+					var no: bool = G.car_hits(q.x, q.y, d.angle())
+					if no: G._t3d = false; G._celle.clear(); no = not G.car_hits(q.x, q.y, d.angle()); G._t3d = true; G._celle.clear()  # già chiusa anche senza muri: non c'entra
+					if no: _problema("Giro in auto, " + f.name, q.x, q.y, "l'auto non passa"); visto = true
+					G.cur_o = null
+	_fatto.append("Strade: %d (%.1f km) senza muri in mezzo né gradini" % [n, metri / 1000.0] if _male.is_empty() else "Strade: %d (%.1f km)" % [n, metri / 1000.0])
+	# il traffico e la gente per 10 s al Gobbo e all'ospedale: nessuno cambia livello di colpo
+	var visti := {}; var g0: float = G.player.hp
+	for p: Vector2 in [Vector2(30200, 25090), Vector2(30430, 25716)]:
+		var q: Vector2 = G.debug_libero(p.x * G.PXM, p.y * G.PXM); _vai(q.x, q.y); await _citta(8000); G.prove.logica = false; var prima := {}; var t1 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t1 < 5000 and not _stop:
+			await get_tree().process_frame; G.player.hp = 100.0
+			for o in G.cars + G.peds:
+				if o.br != null or o.salto != null or (o is Object and o.get("heli")): continue
+				var h: float = G.quota(o.x, o.y); var e = prima.get(o)
+				if e and Vector2(e.x, e.y).distance_to(Vector2(o.x, o.y)) < 15 and absf(h - e.z) > .8: _problema("Traffico e pedoni", o.x, o.y, "salto di quota di %.1f m" % absf(h - e.z))
+				prima[o] = Vector3(o.x, o.y, h); visti[o] = 1
+		G.prove.logica = true
+	G.player.hp = g0
+	_fatto.append("Traffico: %d tra auto e pedoni seguiti per 10 s" % visti.size())
 
 # ------------------------------------------------------------------ 4. punti delle missioni, personaggi fissi e fermate: ci si arriva a piedi
 func _punti() -> void:
