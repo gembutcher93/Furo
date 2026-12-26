@@ -573,7 +573,7 @@ func prepara_fissi(x: float, y: float, r: float, budget := 4000) -> bool:
 			if Time.get_ticks_usec() > lim: return false
 	for d in DECOR:
 		if d.get("fisso") and d.has("lo") and not d.has("it") and absf(d.x - x) < r + d.r and absf(d.y - y) < r + d.r:
-			d.it = _fisso(Z_PAV, 1, d.lo)
+			d.it = _fisso(Z_PAV, 1, d.lo, d.get("solo3d", false))
 			if Time.get_ticks_usec() > lim: return false
 	return true
 func prepara_intorno(x: float, y: float, z: float, budget := 3000) -> bool:
@@ -970,7 +970,7 @@ func render() -> void:
 	for d in DECOR:
 		if d.has("lo") and vis_r(d, d.r):
 			if not d.get("fisso"): d.lo.call(xs)
-			elif not d.has("it"): d.it = _fisso(Z_PAV, 1, d.lo)
+			elif not d.has("it"): d.it = _fisso(Z_PAV, 1, d.lo, d.get("solo3d", false))
 	for p in peds:
 		if p.lv == 0 and vis(p): draw_ped(xs, p)
 	for c in cars:
@@ -1155,7 +1155,7 @@ func prepara_suolo(r: Rect2, fine: int) -> bool:
 	for d in DECOR:
 		if d.get("mobile") or not r.grow(d.r).has_point(Vector2(d.x, d.y)): continue
 		if d.has("lo") and not d.has("it"):
-			if d.get("fisso"): d.it = _fisso(Z_PAV, 1, d.lo)
+			if d.get("fisso"): d.it = _fisso(Z_PAV, 1, d.lo, d.get("solo3d", false))
 			else: d.it = true; statico(null, d.get_or_add("_lo3", {}), Z_SOTTO, r, d.lo)
 			suolo3d.sporca(_quadro(d.x, d.y, d.r))
 			if Time.get_ticks_usec() > fine: return false
@@ -1168,10 +1168,10 @@ func prepara_suolo(r: Rect2, fine: int) -> bool:
 	return true
 
 ## elemento fisso nello strato z (disegnato una volta); ordine: indice di disegno tra i fissi dello stesso strato
-func _fisso(z: int, ordine: int, fn: Callable) -> RID:
+func _fisso(z: int, ordine: int, fn: Callable, solo3d := false) -> RID:
 	var it := Ctx.nuovo_item()
 	RenderingServer.canvas_item_set_parent(it, (slot[z] as Node2D).get_canvas_item())
-	RenderingServer.canvas_item_set_visibility_layer(it, Ctx.S_FERMO)
+	RenderingServer.canvas_item_set_visibility_layer(it, Ctx.S_SOLO3D if solo3d else Ctx.S_FERMO)
 	RenderingServer.canvas_item_set_draw_index(it, ordine + 1)  # l'elemento dinamico dello strato resta sotto (indice 0)
 	var x := Ctx.new(it); fn.call(x); x.flush()
 	_fissi.append(x)  # tiene vive le texture usate (motivi, sfumature)

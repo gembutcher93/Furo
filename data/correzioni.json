@@ -1867,6 +1867,14 @@
     "3032,2536": -0.2,
     "3033,2520": -0.2
    }
+  },
+  {
+   "id": "gobbo-scala",
+   "tipo": "strada",
+   "quando": "2026-12-26",
+   "commento": "Curva del Gobbo: scala con ringhiera accanto al muro, da via Vittorio Veneto bassa a quella alta (0.13.5)",
+   "classe": "steps",
+   "punti": [[30197.5, 25103.5], [30190.8, 25096.5], [30190.8, 25109.5], [30173.5, 25111.5]]
   }
  ]
 }

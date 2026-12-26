@@ -2,8 +2,8 @@ class_name Pronti
 ## 0.13.3: conti fatti una volta e riusati (mappa già letta, mappe dipinte, menu 3D, porte). Ogni file porta l'impronta dei dati da cui
 ## nasce: se cambiano i dati o le bozze dell'editor non vale più, si rifà il conto e il risultato resta in user://pronti.
 ## I file del gioco stanno in data/pronti (non su git) e li fa tools/prepara.sh, che tools/esporta.sh lancia da solo.
-const DATI := ["data.json", "correzioni.json", "oggetti.json", "derivati.json", "quote.bin", "ombre.rilievo"]
-const FORMATO := 5  # da alzare quando cambia il codice che fa i conti: i file in user:// dei telefoni si rifanno
+const DATI := ["data.json", "correzioni.json", "oggetti.json", "derivati.json", "quote.bin", "ombre.rilievo", "terrazze.bin"]
+const FORMATO := 6  # da alzare quando cambia il codice che fa i conti: i file in user:// dei telefoni si rifanno
 const RES := "res://data/pronti/"
 const USER := "user://pronti/"
 static var chiave := ""

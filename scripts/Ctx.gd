@@ -8,6 +8,7 @@ const OUTLINE_K := 1.0  # quanto spessore di contorno dare al testo rispetto a l
 
 const S_FERMO := 4   # strati di visibilità del mondo 2D (0.13.3): quello che sta fermo e quello che si muove (Suolo3D)
 const S_MOBILE := 8
+const S_SOLO3D := 16  # 0.13.5: si vede solo sul suolo della città 3D (DECOR con solo3d)
 var item: RID
 var t := Transform2D.IDENTITY
 var line_width := 1.0

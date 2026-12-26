@@ -312,10 +312,14 @@ func _q(i: int, j: int) -> float: return QB.decode_u16((clampi(j, 0, QH - 1) * Q
 ## quota in metri sul livello del mare nel punto (x, y) del gioco (px), interpolata
 func quota(x: float, y: float) -> float:
 	if QW == 0: return 0.0
-	if TERR3D.is_empty() or not TERR3D_BB.has_point(Vector2(x, y)): return quota0(x, y)
+	return quota0(x, y) + _ritocco(x, y)
+## ritocchi dell'editor (celle3d) sommati alla quota
+func _ritocco(x: float, y: float) -> float:
+	if TERR3D.is_empty() or not TERR3D_BB.has_point(Vector2(x, y)): return 0.0
 	var c := TERR_CELL; var gx := x / c - .5; var gy := y / c - .5; var i := floori(gx); var j := floori(gy); var fx := gx - i; var fy := gy - j
 	var g := func(a: int, b: int) -> float: return TERR3D.get(str(a) + "," + str(b), 0.0)
-	return quota0(x, y) + (g.call(i, j) * (1 - fx) + g.call(i + 1, j) * fx) * (1 - fy) + (g.call(i, j + 1) * (1 - fx) + g.call(i + 1, j + 1) * fx) * fy
+	return (g.call(i, j) * (1 - fx) + g.call(i + 1, j) * fx) * (1 - fy) + (g.call(i, j + 1) * (1 - fx) + g.call(i + 1, j + 1) * fx) * fy
+func quota_hud(x: float, y: float) -> float: return quota0(x, y)
 func quota0(x: float, y: float) -> float:
 	if QW == 0: return 0.0
 	var gx := clampf(x / QC, 0, QW - 1.001); var gy := clampf(y / QC, 0, QH - 1.001)
@@ -1714,7 +1718,7 @@ func update(dt: float) -> void:
 		info_t = 0.4
 		var dn := district_at(player.x, player.y)
 		if dn != cur_district: cur_district = dn; show_district(dn)
-		cur_street = street_at(player.x, player.y); cur_alt = roundi(quota(player.x, player.y))  # quota vera (la web app usava HG)
+		cur_street = street_at(player.x, player.y); cur_alt = roundi(quota_hud(player.x, player.y))  # quota vera (la web app usava HG)
 
 func set_zoom(z: float) -> void:
 	user_zoom = clamp_(z, 0.5, 2.4)

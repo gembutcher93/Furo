@@ -1,0 +1,127 @@
+{
+ "nota": "0.13.5: quello che si decide a mano sulle terrazze di Ozieri. Lo legge tools/terrazze.py, che rifà data/terrazze.bin e data/terrazze.json. Coordinate in metri come in data.json.",
+ "ancore": [
+  [
+   30433.5,
+   25731,
+   430.0
+  ],
+  [
+   30453,
+   25741,
+   429.6
+  ],
+  [
+   30320.5,
+   25273,
+   366.0
+  ]
+ ],
+ "piazze": [
+  {
+   "n": "Piazza San Francesco",
+   "quota": 370.3,
+   "dentro": [
+    30300,
+    25262
+   ]
+  }
+ ],
+ "tagli": [
+  {
+   "n": "Muraglione dell'ospedale",
+   "p": [
+    [
+     30386,
+     25716.6
+    ],
+    [
+     30395,
+     25715.6
+    ],
+    [
+     30410,
+     25717.6
+    ],
+    [
+     30425,
+     25722.3
+    ],
+    [
+     30440,
+     25729.2
+    ],
+    [
+     30455,
+     25734.1
+    ],
+    [
+     30467,
+     25737.1
+    ],
+    [
+     30473.2,
+     25738.4
+    ]
+   ],
+   "aspetto": 3,
+   "solido": false
+  },
+  {
+   "n": "Via San Michele sopra via Roma: muro basso di cemento",
+   "p": [
+    [
+     30428.5,
+     25718.05
+    ],
+    [
+     30433,
+     25718.9
+    ],
+    [
+     30440.5,
+     25721.9
+    ]
+   ],
+   "aspetto": 2,
+   "solido": true
+  }
+ ],
+ "varchi": [
+  [
+   30666,
+   25471.5,
+   6
+  ],
+  [
+   30452,
+   25372.5,
+   3.5
+  ],
+  [
+   30380.6,
+   25044.5,
+   4
+  ]
+ ],
+ "aspetti": [
+  [
+   30440,
+   25722,
+   45,
+   2
+  ],
+  [
+   30190,
+   25095,
+   48,
+   1
+  ],
+  [
+   30305,
+   25262,
+   40,
+   0
+  ]
+ ]
+}

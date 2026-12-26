@@ -4,7 +4,16 @@
 set -e
 cd "$(dirname "$0")/.."
 GODOT=${GODOT:-C:/Godot/Godot.exe}
-ORA=$(cat data/data.json data/correzioni.json data/oggetti.json data/derivati.json data/quote.bin data/ombre.rilievo scripts/Pronti.gd scripts/Menu3D.gd scripts/g/*.gd 2>/dev/null | md5sum | cut -d' ' -f1)
+# 0.13.5: quote delle strade, piazze e muraglioni (data/terrazze.bin e .json, su git). Si rifanno solo se cambiano i dati della mappa,
+# le regole o lo script (2 minuti); il segno è in data/terrazze.md5, su git: su un altro PC non si rifà niente.
+TERR=$(cat data/data.json data/correzioni.json data/oggetti.json data/derivati.json data/quote.bin data/terrazze-regole.json tools/terrazze.py | tr -d '\r' | md5sum | cut -d' ' -f1)
+if [ "$TERR" != "$(cat data/terrazze.md5 2>/dev/null)" ] || [ ! -s data/terrazze.bin ]; then
+  echo "prepara: rifaccio le terrazze"; mkdir -p tools/shots
+  timeout 120 "$GODOT" --path . --resolution 960x432 -- --esporta-terreno=C:/Progetti/furo-godot/tools/shots/terreno.json --wait=99999 2>&1 | grep "SCRIPT ERROR" | head -5 || true
+  PYTHONIOENCODING=utf-8 python tools/terrazze.py tools/shots/terreno.json || { echo "prepara: terrazze non riuscite (servono Python, numpy e scipy)"; exit 1; }
+  echo "$TERR" > data/terrazze.md5
+fi
+ORA=$(cat data/data.json data/correzioni.json data/oggetti.json data/derivati.json data/quote.bin data/ombre.rilievo data/terrazze.bin scripts/Pronti.gd scripts/Terrazze3D.gd scripts/Menu3D.gd scripts/g/*.gd 2>/dev/null | md5sum | cut -d' ' -f1)
 [ "$ORA" = "$(cat data/pronti/fatto.txt 2>/dev/null)" ] && exit 0
 rm -f data/pronti/*
 timeout 120 "$GODOT" --path . --resolution 960x432 -- --prepara --log=C:/Progetti/furo-godot/tools/shots/prepara.txt --menu --citta3d=1 --wait=99999 2>&1 | grep -E "SCRIPT ERROR|Pronti:" | head -5 || true

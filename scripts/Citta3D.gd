@@ -326,10 +326,16 @@ func _ready() -> void:
 	add_child(vista)
 	M.suolo = ShaderMaterial.new(); M.suolo.shader = load("res://shaders/c3d_suolo.gdshader")
 	M.suolo.set_shader_parameter("vista", vista.get_texture())
+	var sb := Shader.new(); sb.code = (M.suolo.shader as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define BUCO")
+	M.suolo_b = ShaderMaterial.new(); M.suolo_b.shader = sb; PIENI[M.suolo_b] = M.suolo  # 0.13.5: quello che si dirada, solo vicino al giocatore
 	_nuovo_suolo()
-	for t in ["erba", "terra", "asfalto", "pietra"]: M.suolo.set_shader_parameter("t_" + t, load("res://assets/terreno/%s.png" % t))  # G0.13
+	for t in ["erba", "terra", "asfalto", "pietra"]:  # G0.13
+		for m in [M.suolo, M.suolo_b]: m.set_shader_parameter("t_" + t, load("res://assets/terreno/%s.png" % t))
 	M.facciata = ShaderMaterial.new(); M.facciata.shader = load("res://shaders/c3d_facciata.gdshader")
 	for t in ["intonaco", "sassi"]: M.facciata.set_shader_parameter("t_" + t, load("res://assets/facciate/%s.png" % t))
+	M.muro = ShaderMaterial.new(); M.muro.shader = load("res://shaders/c3d_muro.gdshader")
+	for t in ["intonaco", "sassi"]: M.muro.set_shader_parameter("t_" + t, load("res://assets/facciate/%s.png" % t))
+	M.ferro = ShaderMaterial.new(); M.ferro.shader = load("res://shaders/c3d_ringhiera.gdshader")
 	M.tetto = ShaderMaterial.new(); M.tetto.shader = load("res://shaders/c3d_tetto.gdshader")
 	M.colore = ShaderMaterial.new(); M.colore.shader = load("res://shaders/c3d_colore.gdshader")
 	M.lucido = ShaderMaterial.new(); M.lucido.shader = M.colore.shader; M.lucido.set_shader_parameter("lucido", 1.0)
@@ -345,12 +351,12 @@ func _ready() -> void:
 	for k in ["albero", "albero_l", "cesp"]:
 		M[k] = ShaderMaterial.new(); M[k].shader = sp if k == "albero_l" else sa; M[k].set_shader_parameter("foglie", fo)
 		M[k].set_shader_parameter("lontano", {albero = 0.0, albero_l = 1.0, cesp = -1.0}[k])
-	for k in ["facciata", "tetto", "colore", "albero", "albero_l", "cesp"]:
+	for k in ["facciata", "muro", "tetto", "colore", "albero", "albero_l", "cesp"]:
 		var sh := Shader.new(); sh.code = (M[k].shader as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define PIENO")
 		var m := ShaderMaterial.new(); m.shader = sh; PIENI[M[k]] = m
 		if k.begins_with("albero") or k == "cesp":
 			for pn in ["foglie", "lontano"]: m.set_shader_parameter(pn, M[k].get_shader_parameter(pn))
-		if k == "facciata":
+		if k == "facciata" or k == "muro":
 			for pn in ["t_intonaco", "t_sassi"]: m.set_shader_parameter(pn, M[k].get_shader_parameter(pn))
 	vignetta = MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(1, 1); vignetta.mesh = qm
 	var mv := ShaderMaterial.new(); mv.shader = load("res://shaders/c3d_vignetta.gdshader"); vignetta.material_override = mv
@@ -363,6 +369,8 @@ func _exit_tree() -> void:
 	P3D.aspetta_lavori()
 	for k in compiti: WorkerThreadPool.wait_for_task_completion(compiti[k])
 	compiti.clear()
+	for d in fatti: if is_instance_valid(d.get("n")): (d.n as Node).free()  # blocchi mai messi in scena: liberati dopo il motore grafico lo facevano cadere in uscita
+	fatti.clear()
 	if _prep >= 0: WorkerThreadPool.wait_for_task_completion(_prep); _prep = -1
 
 # ------------------------------------------------------------------ 0.13.2: caricamento (prima di "Tocca per iniziare")
@@ -467,7 +475,7 @@ var mondo3d := false
 func _nuovo_suolo() -> void:
 	if suolo: suolo.queue_free()
 	suolo = Suolo3D.new(); suolo.name = "Suolo3D"; add_child(suolo)
-	suolo.prepara(M.suolo, O, 192 if qualita == 0 else 256)
+	suolo.prepara(M.suolo, O, 192 if qualita == 0 else 256); suolo.aggiungi_mat(M.suolo_b)
 	if _mat_ciuffi: suolo.aggiungi_mat(_mat_ciuffi)
 	G.suolo3d = suolo
 func _mondo3d(on: bool) -> void:
@@ -511,6 +519,7 @@ func _lavora(dt: float) -> void:
 	for z in G.Z_SOLO_2D: (G.slot[z] as Node2D).visible = false  # mondo_visibile() li riaccende uscendo dagli interni
 	_camera()
 	if not in_int and not G.prove.has("suolo"): suolo.aggiorna(_centro_suolo)
+	elif in_int and G.int_return: suolo.aggiorna(Vector2(G.int_return.x, G.int_return.y), true)  # 0.13.5: attorno alla porta è già pronto quando si esce, una piastrella per volta
 	_effetti()
 	if not in_int:
 		_blocchi()
@@ -533,7 +542,7 @@ func _lavora(dt: float) -> void:
 		if j < 4: ids[j] = id; al[j] = _dir[id].a; j += 1
 	for m: ShaderMaterial in [M.albero, M.albero_l, PIENI[M.albero], PIENI[M.albero_l]]: m.set_shader_parameter("centro", _pp(G.cam_x, G.cam_y))
 	if Engine.get_process_frames() % 10 == 5: _alberi_vicini()
-	for k in ["facciata", "tetto", "colore", "lucido", "sud", "albero", "albero_l", "cesp"]:
+	for k in ["facciata", "muro", "ferro", "suolo_b", "tetto", "colore", "lucido", "sud", "albero", "albero_l", "cesp"]:
 		var m: ShaderMaterial = M[k]
 		m.set_shader_parameter("occhio", cam.global_position); m.set_shader_parameter("bersaglio", testa); m.set_shader_parameter("buco_on", 1.0)
 		m.set_shader_parameter("dir_id", ids); m.set_shader_parameter("dir_a", al)
@@ -585,6 +594,10 @@ func coperto(p: Vector3, cp := Vector3.INF) -> bool:
 	if cp == Vector3.INF: cp = cam.global_position
 	var box := Rect2(Vector2(cp.x, cp.z), Vector2.ZERO).expand(Vector2(p.x, p.z)).grow(1.0)
 	var L := cp.distance_to(p); var n := maxi(2, ceili(L / 1.0))
+	if not in_int:  # 0.13.5: anche una terrazza (entro 12 m: più in là la linea è già alta)
+		for s in range(2, mini(n, 13)):
+			var q := p.lerp(cp, float(s) / n)
+			if _alt((q.x + O.x) * G.PXM, (q.z + O.y) * G.PXM) > q.y: return true
 	for k in blocchi:
 		var bx: int = k % 100000; var by: int = k / 100000
 		if not Rect2(bx * BLK / G.PXM - O.x, by * BLK / G.PXM - O.y, BLK / G.PXM, BLK / G.PXM).grow(150.0).intersects(box): continue
@@ -826,8 +839,7 @@ func _camera() -> void:
 	M.suolo.set_shader_parameter("vista_on", 1.0 if in_int else 0.0)
 	if not M.has("mappa") and G.m3d and G.m3d.tex_mappa:
 		M.mappa = true
-		M.suolo.set_shader_parameter("mappa", G.m3d.tex_mappa)
-		M.suolo.set_shader_parameter("mappa_rect", Vector4(-O.x, -O.y, G.WX / G.PXM, G.WY / G.PXM))
+		for mz in [M.suolo, M.suolo_b]: mz.set_shader_parameter("mappa", G.m3d.tex_mappa); mz.set_shader_parameter("mappa_rect", Vector4(-O.x, -O.y, G.WX / G.PXM, G.WY / G.PXM))
 var _centro_suolo := Vector2.ZERO
 func _vista_interno(a: Vector2, b: Vector2, vs: Vector2, corto: float) -> void:
 	# il SubViewport ha una misura fissa (cambia solo con lo schermo o l'inclinazione): il riquadro prende le sue proporzioni
@@ -905,6 +917,7 @@ func _raccogli() -> void:
 	_pieni()
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	G.ev("blocco messo in scena %.1f ms" % ms)
+	if G._prova: print("Città3D: blocco %d calcolato in %.0f ms (terreno %.0f), %d triangoli di suolo" % [k, d.ms, d.ms_t, d.tri.suolo])
 	if ms > 2.0: print("Città3D: blocco %d messo in scena in %.1f ms" % [k, ms])
 
 ## 0.13.3: celle dentro il blocco (la metà per suolo e arredi), così quello che sta di lato o dietro la camera non si disegna.
@@ -972,9 +985,10 @@ func _costruisci(d: Dictionary, q: int) -> void:
 	var metti := func(mi: GeometryInstance3D, m: Material, c: int) -> void:
 		n.add_child(mi); mi.set_meta("m", m); mi.material_override = PIENI.get(m, m)
 		if PIENI.has(m): celle[c][2].append(mi)
-	for t in d.terra:
-		var mt := _mesh(n, t, M.suolo, false); mt.set_meta("terra", true)
-	for L in [[d.muri, M.facciata, true], [d.tetti, M.tetto, true], [d.piatti, M.colore, true], [d.vetri, M.lucido, false]]:
+	for i in 4:
+		var mt := _mesh(n, d.terra[i], M.suolo, false); mt.set_meta("terra", true); mt.set_meta("m", M.suolo_b); mt.material_override = M.suolo
+		celle.append([Rect2((bx + (i % 2) * .5) * BLK, (by + (i / 2) * .5) * BLK, BLK / 2, BLK / 2), false, [mt]])
+	for L in [[d.muri, M.facciata, true], [d.tetti, M.tetto, true], [d.piatti, M.colore, true], [d.terr, M.muro, true], [d.ferro, M.ferro, false], [d.vetri, M.lucido, false]]:
 		var P := _dividi(L[0], ox, oz, N_CELLE)
 		for c in P:
 			var mi := _mesh(n, P[c], L[1], L[2])
@@ -1120,10 +1134,12 @@ class Arr:
 		return a
 
 func _calcola_blocco(k: int) -> void:
+	var t_b := Time.get_ticks_usec()
 	var bx := k % 100000; var by := k / 100000
 	var d := {k = k, ogg = {albero = [], cespuglio = [], lampione = [], panchina = [], tavolino = [], cassonetto = [], ombrellone = []}, portici = []}
 	d.terra = []  # 0.13.3: a quarti
 	for i in 4: d.terra.append(_terreno((bx + (i % 2) * 0.5) * BLK, (by + (i / 2) * 0.5) * BLK))
+	d.ms_t = (Time.get_ticks_usec() - t_b) / 1000.0
 	var muri := Arr.new(); muri.uv = true; muri.uv2 = true
 	var tetti := Arr.new(); tetti.uv = true
 	var piatti := Arr.new()
@@ -1146,15 +1162,21 @@ func _calcola_blocco(k: int) -> void:
 	for w in G.MURETTI3D:
 		if floori((w[0] + w[2]) / 2 / BLK) == bx and floori((w[1] + w[3]) / 2 / BLK) == by: _muretto(piatti, w[0], w[1], w[2], w[3], w[4], w[5], Color(w[6]))
 	d.pezzi = _editor3d(bx, by, piatti, d.ogg)
-	_scale3d(bx, by, piatti)
+	var terr := Arr.new(); terr.uv = true; var ferro := Arr.new(); ferro.uv = true
+	_scale3d(bx, by, piatti, ferro)
+	_arredi_terrazze(bx, by, d.ogg)
 	var vetri := Arr.new()
 	_porte3d(bx, by, piatti, vetri)
+	Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro)
+	d.terr = terr.arrays(); d.ferro = ferro.arrays()
 	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays(); d.vetri = vetri.arrays()
 	_costruisci(d, maxi(qualita, 0))
+	d.ms = (Time.get_ticks_usec() - t_b) / 1000.0
 	mutex.lock(); fatti.append(d); mutex.unlock()
 
 ## terreno del blocco: griglia a 5 m sulle quote vere (il colore lo dà il suolo 2D)
 func _terreno(x0: float, y0: float) -> Array:
+	if G.TN and x0 >= G.TX0 and y0 >= G.TY0 and x0 < G.TX0 + (G.TN - 1) * G.TP and y0 < G.TY0 + (G.TN - 1) * G.TP: return Terrazze3D.terreno(G, Vector3(O.x, q0, O.y), x0, y0)
 	var n := 26; var st := BLK / 2 / (n - 1)
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var I := PackedInt32Array()
 	V.resize(n * n); N.resize(n * n)
@@ -1223,6 +1245,8 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 	for q in pts:
 		var g := G.quota((q.x + O.x) * G.PXM, (q.y + O.y) * G.PXM) - q0
 		gmin = minf(gmin, g); gmax = maxf(gmax, g)
+	for pz: PackedVector2Array in pezzi:  # 0.13.5: anche lungo i lati, dal lato di fuori (sotto può passare una terrazza)
+		for i in pz.size(): gmin = minf(gmin, _terra_lato(pz[i], pz[(i + 1) % pz.size()])[0])
 	var base := gmin - 0.6
 	var piani: int = fo.piani
 	var top := gmax + piani * PIANO + 0.05
@@ -1260,12 +1284,16 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 					nt.append([maxf(s0, tg[0]), minf(s1, tg[1]), 100.0])
 					if s1 < tg[1]: nt.append([s1, tg[1], 0.0])
 				pezzi_m = nt
+			var q_l := _terra_lato(a, b)
 			for tg in pezzi_m:
+				# 0.13.5: dove la strada è più bassa la facciata ha più piani (le finestre restano allineate a quelle di sopra)
+				var gt: float = q_l[1] if tg[2] == 0.0 else _terra_lato(a + e * (tg[0] / L), a + e * (tg[1] / L))[1]
+				var pu := clampi(floori((gmax - gt) / PIANO + .15), 0, 6); var gu := gmax - pu * PIANO
 				var pa: Vector2 = a + e * (tg[0] / L); var pb: Vector2 = a + e * (tg[1] / L)
 				var ua := lerpf(u0, u1, tg[0] / L); var ub := lerpf(u0, u1, tg[1] / L)
 				var A := Vector3(pa.x, base, pa.y); var Bv := Vector3(pb.x, base, pb.y)
 				var A2 := Vector3(pa.x, top + para, pa.y); var B2 := Vector3(pb.x, top + para, pb.y)
-				muri.quad(A, Bv, B2, A2, n, col, Vector2(ua, base - gmax), Vector2(ub, base - gmax), Vector2(ub, top + para - gmax), Vector2(ua, top + para - gmax), Vector2(seme, piani + tg[2]))
+				muri.quad(A, Bv, B2, A2, n, col, Vector2(ua, base - gu), Vector2(ub, base - gu), Vector2(ub, top + para - gu), Vector2(ua, top + para - gu), Vector2(seme + 100.0 * pu, piani + tg[2]))
 			if para > 0: piatti.quad(Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), Vector3(b.x, top + para, b.y), Vector3(a.x, top + para, a.y), -n, Color("#c9c2b4"))
 			u0 = u1 + 0.5
 	var tcol := Color(G.ROOFS[f.ri]) if f.ri < G.ROOFS.size() else Color("#c79a72")
@@ -1288,6 +1316,13 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 		_:
 			for pz in pezzi: _tetto_contorno(pz, top, tcol, tetti)
 	return top
+## quota (minima, massima) del terreno mezzo metro fuori da un lato, ogni 2 m; un lato attaccato a un'altra casa vale lo stesso
+func _terra_lato(a: Vector2, b: Vector2) -> Vector2:
+	var L := a.distance_to(b)
+	if L < .05: return Vector2(INF, -INF)
+	var f := Vector2(b.y - a.y, a.x - b.x) / L * .5; var n := clampi(ceili(L / 2.0), 1, 30); var r := Vector2(INF, -INF)
+	for i in n + 1: var p := a.lerp(b, clampf(float(i) / n, .05, .95)) + f + O; var g: float = G.quota(p.x * G.PXM, p.y * G.PXM) - q0; r.x = minf(r.x, g); r.y = maxf(r.y, g)
+	return r
 func _disco(a: Arr, c: Vector3, r: float, col: Color) -> void:
 	for i in 24:
 		var a0 := TAU * i / 24; var a1 := TAU * (i + 1) / 24
@@ -1773,10 +1808,18 @@ func _tendina(a: Arr, pp: Callable, an: float, hw: float, col: Color) -> void:
 	a.scatola(pp.call(0, .5, 2.66), hw, .5, .07, an, col)
 	a.scatola(pp.call(0, .98, 2.45), hw, .03, .25, an, col.lightened(.15))
 
-func _scale3d(bx: int, by: int, a: Arr) -> void:
+## 0.13.5: alberi e arbusti dell'aiuola del Gobbo, lampioni di piazza San Francesco
+func _arredi_terrazze(bx: int, by: int, ogg: Dictionary) -> void:
+	if G.TN == 0: return
+	var qui := func(q: Array) -> bool: return floori(q[0] * G.PXM / BLK) == bx and floori(q[1] * G.PXM / BLK) == by
+	for q in G.GOBBO_ALBERI: if qui.call(q): _un_albero(ogg, q[0] * G.PXM, q[1] * G.PXM, q[2], 0)
+	for q in G.GOBBO_ARBUSTI:
+		if qui.call(q): var h := G.h2(int(q[0] * 10), int(q[1] * 10)); ogg.cespuglio.append([_tr(q[0] * G.PXM, q[1] * G.PXM, h * TAU, .8 + h * .7), Color(.9, 1, .8), Color(5 / 8.0, h, 0, 0)])
+	for q in G.SF_LAMPIONI: if qui.call(q): ogg.lampione.append([_tr(q[0] * G.PXM, q[1] * G.PXM, q[2], 1.0), Color.WHITE])
+func _scale3d(bx: int, by: int, a: Arr, ferro: Arr) -> void:
 	for S in G.SCALE:
 		if floori(S.cx / BLK) != bx or floori(S.cy / BLK) != by: continue
-		var P: Array = S.P; var w: float = maxf(1.2, S.w)
+		var P: Array = S.P; var w: float = maxf(1.2, S.w); var fe = ferro if G.CORR_IDX.R.get(S.f.rdi) == "gobbo-scala" else null  # ringhiera di ferro come nelle foto
 		for i in range(1, P.size()):
 			var A: Vector2 = P[i - 1]; var B: Vector2 = P[i]; var Lm: float = S.cum[i] - S.cum[i - 1]
 			if Lm < 0.05: continue
@@ -1791,7 +1834,7 @@ func _scale3d(bx: int, by: int, a: Arr) -> void:
 				for q in S.pezzi:
 					if q[1] > s0 + t + 0.001 and q[0] < s0 + t2 - 0.001: pz = q; break
 				if pz == null:
-					for L in lati: _parapetto(a, L)
+					for L in lati: _parapetto(a, L, fe)
 					lati = [[], []]; t = t2; continue
 				var ta: float = maxf(t, float(pz[0]) - s0); var tb: float = minf(t2, float(pz[1]) - s0)
 				if tb < t2 - 0.001: t2 = tb  # il pezzo finisce dentro questa pedata: si riprende da lì
@@ -1808,16 +1851,17 @@ func _scale3d(bx: int, by: int, a: Arr) -> void:
 					var c: Vector2 = mid + nrm * lato * (w / 2 + 0.12) * G.PXM
 					lati[k].append([c, h + 0.85, lo, h - _alt(q.x, q.y) > 0.6, nrm * lato])
 				t = t2 if t2 > t_ + 0.001 else t_ + 0.02
-			for L in lati: _parapetto(a, L)
+			for L in lati: _parapetto(a, L, fe)
 
 ## muro continuo da una lista di punti [centro px, cima, fondo, serve, normale]: solo dove serve, cima che segue i gradini
-func _parapetto(a: Arr, L: Array) -> void:
+func _parapetto(a: Arr, L: Array, ferro = null) -> void:
 	var col := Color("#a59d8c")
 	for j in range(1, L.size()):
 		var p0: Array = L[j - 1]; var p1: Array = L[j]
 		if not (p0[3] or p1[3]): continue
 		var n: Vector2 = p1[4]; var off := Vector3(n.x, 0, n.y) * 0.12
 		var b0 := Vector3(p0[0].x / G.PXM - O.x, 0, p0[0].y / G.PXM - O.y); var b1 := Vector3(p1[0].x / G.PXM - O.x, 0, p1[0].y / G.PXM - O.y)
+		if ferro: Terrazze3D.ringhiera(ferro, b0 + Vector3(0, p0[1] - .85, 0), b1 + Vector3(0, p1[1] - .85, 0), j * .3, j * .3 + b0.distance_to(b1), .5); continue
 		var lo := minf(p0[2], p1[2])
 		var t0 := b0 + Vector3(0, p0[1], 0); var t1 := b1 + Vector3(0, p1[1], 0)
 		var f0 := b0 + Vector3(0, lo, 0); var f1 := b1 + Vector3(0, lo, 0)

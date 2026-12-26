@@ -200,7 +200,10 @@ func scala_h(S: Dictionary, s: float) -> float:
 	var d := (b - a).normalized() if b.distance_squared_to(a) > 0.01 else Vector2.RIGHT
 	var lat := Vector2(-d.y, d.x) * (maxf(1.2, S.w) / 2 + 0.1) * PXM
 	var h := -INF
-	for p: Vector2 in [a, b, m, a + lat, a - lat, b + lat, b - lat, m + lat, m - lat]: h = maxf(h, quota(p.x, p.y))
+	var qm := quota(m.x, m.y)
+	for p: Vector2 in [a, b, m, a + lat, a - lat, b + lat, b - lat, m + lat, m - lat]:
+		var q1 := quota(p.x, p.y)
+		if q1 < qm + .8: h = maxf(h, q1)  # 0.13.5: di là dal muro è un altro piano
 	return h + 0.04
 ## quanto alzare chi cammina sopra una scala rispetto al terreno (m); 0 fuori dalle scale
 func scala_su(x: float, y: float) -> float:

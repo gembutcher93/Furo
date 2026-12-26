@@ -3,6 +3,9 @@
 shader_type spatial;
 render_mode cull_back, specular_schlick_ggx;
 #include "res://shaders/c3d_anelli.gdshaderinc"
+#ifdef BUCO
+#include "res://shaders/c3d_comune.gdshaderinc"
+#endif
 uniform sampler2D vista : source_color, filter_linear, repeat_disable;  // solo negli interni: il pavimento
 uniform sampler2D sopra : filter_linear, repeat_disable;  // quello che si muove (alfa già moltiplicato)
 uniform vec4 sopra_rett = vec4(0.0, 0.0, 1.0, 1.0);
@@ -31,8 +34,18 @@ vec4 materiale(vec3 c) {
 	return vec4(erba, terra, resto - pietra, pietra);
 }
 varying vec2 wxz;
-void vertex() { wxz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
+varying float wy;
+void vertex() {
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wxz = w.xz; wy = w.y;
+#ifdef BUCO
+	bid = 0.0;
+#endif
+}
 void fragment() {
+#ifdef BUCO
+	// 0.13.5: una terrazza più alta tra la camera e il giocatore si dirada come i palazzi (solo quello che sta sopra i suoi piedi)
+	if (wy > bersaglio.y - 0.3 && scarta(vec3(wxz.x, wy, wxz.y), FRAGCOORD.xy)) discard;
+#endif
 	vec3 c;
 	if (vista_on > 0.5) c = texture(vista, clamp((wxz - vista_rect.xy) / vista_rect.zw, 0.0, 1.0)).rgb;  // interno
 	else {

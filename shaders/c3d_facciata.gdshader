@@ -42,11 +42,12 @@ void fragment() {
 #ifndef PIENO
 	if (scarta(wpos, FRAGCOORD.xy)) discard;
 #endif
-	float PK = floor(par.x / 10.0);
+	float pu = floor(par.x / 100.0), sm = par.x - pu * 100.0;  // 0.13.5: piani in più dove la strada è più bassa
+	float PK = floor(sm / 10.0);
 	bool libera = par.y > 50.0;  // 0.13.2: parete della porta 3D (piani + 100): al piano terra niente finestre, portoni o vetrine
-	float seed = par.x - PK * 10.0, piani = libera ? par.y - 100.0 : par.y;
+	float seed = sm - PK * 10.0, piani = libera ? par.y - 100.0 : par.y;
 	float y = UV.y, bx = floor(UV.x), cx = fract(UV.x) - 0.5;
-	float top = piani * HP;
+	float top = (piani + pu) * HP;
 	bool moderno = piani >= 4.5;
 	vec3 c = COLOR.rgb;
 	// case vecchie (COLOR.a = 1): un isolato di OpenStreetMap è spesso una fila di case; ogni 2–4 campate cambia l'intonaco

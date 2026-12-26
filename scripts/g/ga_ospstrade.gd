@@ -64,7 +64,7 @@ var OW_GATES: Array = []
 
 func dopo_core() -> void:
 	super()
-	MUR_PTS = P("osp.muraglione"); MUR = wall_line(MUR_PTS, 8)
+	MUR_PTS = P("osp.muraglione"); MUR = wall_line(MUR_PTS, 8, 1.0)  # 0.13.5: ringhiera; dal basso non si sale perché il piano è più alto (livello)
 	SB_TIP = {x = SB.x, y = SB.y + SB.len}
 	SB_MURO = P("osp.muro_sbarra_fine"); SB_BOLL = P("osp.bollardi_pedonale")
 	wall_line([[SB_MURO[0], (SB_TIP.y + 8) / PXM], SB_MURO], 8, 1.0); MURETTI3D.append([SB_MURO[0] * PXM, SB_TIP.y + 12, SB_MURO[0] * PXM, SB_MURO[1] * PXM, .5, 1.0, "#bdb5a4"])
