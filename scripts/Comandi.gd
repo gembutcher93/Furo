@@ -20,6 +20,7 @@ const BTN := {
 	"atk": [82, 18, 128, "#e8473b", "#fff", 13],
 	"act": [74, 112, 132, "#7be38f", "#111", 11],
 	"wpn": [54, 32, 222, "rgba(16,19,24,.74)", "#f6f1e4", 24],
+	"jump": [64, 112, 22, "#8fc9ea", "#111", 11],
 	"radio": [44, 24, 128, "#2a2433", "#f6ead0", 20],
 	"radiooff": [44, 76, 128, "#2a2433", "#f6ead0", 18],
 }
@@ -27,7 +28,7 @@ const BTN := {
 ## G0.13: disposizione nuova a ventaglio (diametro, destra, basso), stile e grandezza dal tema dell'HUD
 const BTN_NUOVA := {
 	"car": [66, 26, 112], "hand": [80, 16, 18], "atk": [80, 16, 18], "act": [66, 110, 16],
-	"wpn": [50, 106, 98], "radio": [44, 108, 100], "radiooff": [44, 158, 96],
+	"wpn": [50, 106, 98], "jump": [60, 170, 74], "radio": [44, 108, 100], "radiooff": [44, 158, 96],
 }
 var tema := {}
 var SUN := "#f2b632"
@@ -36,7 +37,7 @@ func _misure(nome: String) -> Array:
 	if int(tema.get("disp", 0)) == 1: b = BTN_NUOVA[nome]
 	else:  # 0.13.1: la radio spenta sopra l'altra (toccava AZIONE in elicottero); in orizzontale sopra COLPISCI c'è la minimappa:
 		if nome == "radiooff": b = [44, 24, 180]  # l'arma va dov'è la mano (a piedi non c'è)
-		elif nome == "wpn" and size.x > size.y: b = [54, 117, 27]
+		elif nome == "wpn" and size.x > size.y: b = [54, 186, 27] if G.c3d and G.c3d.attiva else [54, 117, 27]  # 0.13.4: accanto a SALTA
 	var k: float = Tema.DIM[int(tema.get("dim", 1))][1]
 	return [b[0] * k, b[1] * k, b[2] * k]  # 0.13.1: anche le distanze crescono coi pulsanti (prima i grandi si toccavano)
 const Tema := preload("res://scripts/Tema.gd")
@@ -164,7 +165,7 @@ func _draw() -> void:
 			draw_string(f, Vector2(co.x - sw0 / 2, co.y + r * 0.42 + f.get_ascent(fs) / 2), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, fg)
 			continue
 		var righe := t.split("\n")
-		if st != 0:  # G0.13: negli stili nuovi la scritta sta sempre dentro il cerchio
+		if st != 0 or nome == "jump":  # G0.13: negli stili nuovi la scritta sta sempre dentro il cerchio
 			var lw := 0.0
 			for rg in righe: lw = maxf(lw, f.get_string_size(rg, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 			if lw > r * 1.7: fs = maxi(7, floori(fs * r * 1.7 / lw))
@@ -202,6 +203,12 @@ func _icona(nome: String, t: String, c: Vector2, s: float, col: Color) -> bool:
 				P.call([[-0.95, 0.35], [-0.95, -0.05], [-0.6, -0.6], [0.6, -0.6], [0.95, -0.05], [0.95, 0.35], [-0.95, 0.35]])
 				draw_circle(c + Vector2(-0.55, 0.5) * s, s * 0.2, col); draw_circle(c + Vector2(0.55, 0.5) * s, s * 0.2, col)
 			else: return false
+		"jump":
+			P.call([[-0.95, 0.85], [0.95, 0.85]])  # terra
+			if t == "SALTA": P.call([[0, 0.45], [0, -0.85]]); P.call([[-0.5, -0.35], [0, -0.85], [0.5, -0.35]])
+			else:  # muretto (alto se ci si arrampica) e la freccia che lo passa
+				var hm := 0.15 if t == "SCAVALCA" else -0.35
+				P.call([[-0.1, 0.85], [-0.1, hm], [0.35, hm], [0.35, 0.85]]); P.call([[-0.85, 0.5], [-0.6, hm - 0.35], [0.1, hm - 0.55], [0.8, hm - 0.2]]); P.call([[0.45, hm - 0.5], [0.8, hm - 0.2], [0.85, hm - 0.65]])
 		"hand":  # freno: cerchio con la barra
 			draw_arc(c, s * 0.8, 0, TAU, 32, col, w, true); P.call([[-0.4, 0], [0.4, 0]])
 		"act":  # mano aperta

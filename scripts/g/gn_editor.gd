@@ -79,7 +79,7 @@ func _cel_bit(x: float, y: float) -> int:
 func solid_at(x: float, y: float, car := false) -> bool:
 	var v = blocco_at(x, y)
 	if v != null:
-		if v == "tutti" or (v == "pedoni" and not car) or (v == "auto" and car): SOLID_HARD = true; return true
+		if v == "tutti" or (v == "pedoni" and not car) or (v == "auto" and car): SOLID_HARD = true; SOLID_H = INF; return true
 		if v == "libero": SOLID_HARD = false; return false
 	return super(x, y, car)
 func car_blocked(x: float, y: float) -> bool:
@@ -101,7 +101,7 @@ func _corr_oggetto(c: Dictionary):
 	var e = super(c)
 	if c.get("blocca") and c.get("pos") and not c.get("cosa") in ["strisce", "stalli", "sbarra", "paletti"]:
 		var m := misure_ogg(c)
-		add_solid(box_poly(_cM(c.pos[0]), _cM(c.pos[1]), float(c.get("angolo", 0)), _cM(m.x), _cM(m.y)))
+		add_solid(box_poly(_cM(c.pos[0]), _cM(c.pos[1]), float(c.get("angolo", 0)), _cM(m.x), _cM(m.y)), c.get("altezza", ALTEZZE.get(c.get("cosa"), PEZZI[c.pezzo].misure[2] * float(c.get("scala", 1.0)) if PEZZI.has(c.get("pezzo", "")) else INF)))
 	return e
 const KIT_COL := {natura = "#5f8a3e", borgo = "#9a7a56", citta = "#8a8f96"}
 func corr_draw_obj(g: Ctx, c: Dictionary) -> void:

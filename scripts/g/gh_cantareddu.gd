@@ -55,9 +55,10 @@ func dopo_core() -> void:
 	CT_PALETTI = P("cantareddu.paletti_via_eritrea"); CT_STRETTA = [P("cantareddu.strettoia"), ctW(1.6, -3.3)]
 	car_blk(CT_PALETTI[0], CT_PALETTI[1], 16); car_blk(CT_STRETTA[0], CT_STRETTA[1], 16)
 	car_blk(ctW(0, -3.4), ctW(CT_RL, -3.4), 12); car_blk(ctW(0, 3.4), ctW(CT_RL, 3.4), 12)
-	for w in CT_PARA: CT_PARA_PX.append([w[0][0] * PXM, w[0][1] * PXM, w[1][0] * PXM, w[1][1] * PXM])
-	add_solid(box_poly(CT_KIOSK.x * PXM, CT_KIOSK.y * PXM, 0, CT_KIOSK.w * PXM / 2, CT_KIOSK.h * PXM / 2)); add_solid(box_poly(CT_FONT.x * PXM, CT_FONT.y * PXM, 0, CT_FONT.r * PXM * .8, CT_FONT.r * PXM * .8))
-	add_solid(box_poly(CT_FIOR.x * PXM, CT_FIOR.y * PXM, 0, CT_FIOR.r * PXM * .8, CT_FIOR.r * PXM * .8))
+	for w in CT_PARA:
+		CT_PARA_PX.append([w[0][0] * PXM, w[0][1] * PXM, w[1][0] * PXM, w[1][1] * PXM]); MURETTI3D.append(CT_PARA_PX[-1] + [.35, CT_PARA_H, "#a59d8c"])
+	add_solid(box_poly(CT_KIOSK.x * PXM, CT_KIOSK.y * PXM, 0, CT_KIOSK.w * PXM / 2, CT_KIOSK.h * PXM / 2)); add_solid(box_poly(CT_FONT.x * PXM, CT_FONT.y * PXM, 0, CT_FONT.r * PXM * .8, CT_FONT.r * PXM * .8), .6)
+	add_solid(box_poly(CT_FIOR.x * PXM, CT_FIOR.y * PXM, 0, CT_FIOR.r * PXM * .8, CT_FIOR.r * PXM * .8), .6)
 	_ct_alberi()
 	DECOR.append({x = (CT_AREA[0][0] + 44) * PXM, y = (CT_AREA[0][1] + 46) * PXM, r = 900, fisso = true, lo = ct_paint})
 	DECOR.append({x = (CT_AREA[0][0] + 44) * PXM, y = (CT_AREA[0][1] + 46) * PXM, r = 900, hi = ct_hi, chiave = _ct_stato})
@@ -70,13 +71,14 @@ func dopo_core() -> void:
 	var o := ctW(6, 0); CT_OUT = {x = o[0] * PXM, y = o[1] * PXM, a = atan2(-CT_U[1], -CT_U[0])}; CT_KOUT = {x = (CT_KDOOR[0] - 1.4) * PXM, y = CT_KDOOR[1] * PXM, a = PI}
 
 ## chi va a piedi: muretti e ringhiere
+const CT_PARA_H := .95  # m
 func _cel_bit(x: float, y: float) -> int:
 	var v := super(x, y)
 	return v & 1 if not CT.is_empty() and x > CT.bb[0] - CEL_R and x < CT.bb[2] + CEL_R and y > CT.bb[1] - CEL_R and y < CT.bb[3] + CEL_R else v
 func solid_at(x: float, y: float, car := false) -> bool:
 	if not car and ct_in(x, y):
 		for w in CT_PARA_PX:
-			if seg_d2(x, y, w[0], w[1], w[2], w[3]) < 20: SOLID_HARD = true; return true
+			if seg_d2(x, y, w[0], w[1], w[2], w[3]) < 20: SOLID_HARD = true; SOLID_H = CT_PARA_H; return true
 	return super(x, y, car)
 
 ## alberi: lungo il viale (tutti e due i lati) e i vialetti attorno all'uovo; via quelli che finivano su rampa e scale

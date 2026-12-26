@@ -148,9 +148,9 @@ func solid_at(x: float, y: float, car := false) -> bool:
 			if pip(PARKP, x, y) or pip(VALP, x, y): SOLID_HARD = true; return true
 		else:
 			for w in CNT_WALLS:
-				if seg_d2(x, y, w[0], w[1], w[2], w[3]) < 30: SOLID_HARD = true; return true
+				if seg_d2(x, y, w[0], w[1], w[2], w[3]) < 30: SOLID_HARD = true; SOLID_H = 1.2; return true
 			for d in CNT_DOTS:
-				if Vector2(x - d[0], y - d[1]).length() < d[2]: SOLID_HARD = true; return true
+				if Vector2(x - d[0], y - d[1]).length() < d[2]: SOLID_HARD = true; SOLID_H = d[3]; return true
 	return super(x, y, car)
 ## macchine parcheggiate negli stalli quando si passa di lì (spariscono come le altre quando si è lontani)
 func cnt_cars() -> void:
@@ -175,6 +175,7 @@ func osp_tick(dt: float) -> void:
 var CNT_AIU: Array; var CNT_PRATI: Array; var CNT_ANF: Array; var CNT_PALCO: Array; var CNT_GIOCHI: Array; var CNT_TAV: Dictionary
 var CNT_BLOCK: Array = []; var CNT_HEDGE: Array = []; var CNT_DOTS: Array = []; var CNT_PALCO_P: Array = []
 var CNT_TAVOLI: Array = []; var CNT_OMBR: Array = []; var CNT_QUIETE: Array = []
+const GIOCO_H := {giostrina = .9, panchina = .5, molla = .75}  # m; scivolo e altalena non si scavalcano
 const GIOCO_R := {scivolo = 1.3, altalena = 1.4, giostrina = 1.2, panchina = .7, molla = .5}
 func cnt_parco_nuovo() -> void:
 	CNT_AIU = P("cantaro.aiuole"); CNT_PRATI = P("cantaro.prati"); CNT_ANF = P("cantaro.anfiteatro"); CNT_PALCO = P("cantaro.palco"); CNT_GIOCHI = P("cantaro.giochi"); CNT_TAV = P("cantaro.tavolini")
@@ -193,7 +194,7 @@ func cnt_parco_nuovo() -> void:
 	var c: Array = CNT_PALCO[0]; var dir: float = deg_to_rad(CNT_PALCO[1]); var hw: float = CNT_PALCO[2]; var dep: float = CNT_PALCO[3]
 	var ux := -cos(dir); var uy := -sin(dir); var vx := -uy; var vy := ux
 	for k in 25: var a := -PI / 2 + k * PI / 24; CNT_PALCO_P.append([c[0] + ux * cos(a) * dep + vx * sin(a) * hw, c[1] + uy * cos(a) * dep + vy * sin(a) * hw])
-	for gg in CNT_GIOCHI: CNT_DOTS.append([gg[1] * PXM, gg[2] * PXM, GIOCO_R.get(gg[0], .8) * PXM])
+	for gg in CNT_GIOCHI: CNT_DOTS.append([gg[1] * PXM, gg[2] * PXM, GIOCO_R.get(gg[0], .8) * PXM, GIOCO_H.get(gg[0], INF)])
 	# tavolini e ombrelloni: due file lungo il vialetto, passaggio stretto in mezzo
 	if CNT_TAV.get("estate"):
 		for lo in CNT_TAV.locali:

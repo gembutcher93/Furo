@@ -139,7 +139,7 @@ func o_draw_foes(x: Ctx) -> void:
 		x.save(); x.translate(f.x, f.y); x.rotate(f.a)
 		if f.state == "dead": x.fill_style = f.look.shirtHex; x.fill_rect(-8, -5, 14, 10); x.fill_style = "#1b1b1f"; x.circle(9, 0, 4); x.restore(); continue
 		if f.hurt > 0: x.global_alpha = .6
-		draw_person(x, f.look, {walk = f.walk, atk = .15 if f.wind > 0 else f.atk, weapon = 2, bandana = f.x_.get("bandana", ""), a = f.a}); x.global_alpha = 1; x.restore()
+		draw_person(x, f.look, {walk = f.walk, atk = .15 if f.wind > 0 else f.atk, weapon = 2, bandana = f.x_.get("bandana", ""), a = f.a, chi = f}); x.global_alpha = 1; x.restore()
 		var w := 22.0; x.fill_style = "rgba(0,0,0,.6)"; x.fill_rect(f.x - w / 2 - 1, f.y - 19, w + 2, 5); x.fill_style = "#ff4a3d"; x.fill_rect(f.x - w / 2, f.y - 18, w * maxf(0, f.hp / f.max_hp), 3)
 func osp_draw_int(x: Ctx, I: Dictionary) -> void:
 	super(x, I)

@@ -333,6 +333,10 @@ func _ready() -> void:
 	M.tetto = ShaderMaterial.new(); M.tetto.shader = load("res://shaders/c3d_tetto.gdshader")
 	M.colore = ShaderMaterial.new(); M.colore.shader = load("res://shaders/c3d_colore.gdshader")
 	M.lucido = ShaderMaterial.new(); M.lucido.shader = M.colore.shader; M.lucido.set_shader_parameter("lucido", 1.0)
+	var pv := StandardMaterial3D.new(); pv.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; pv.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pv.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; pv.vertex_color_use_as_albedo = true; pv.disable_receive_shadows = true; M.polvere = pv
+	var pg := Gradient.new(); pg.colors = PackedColorArray([Color(1, 1, 1, .8), Color(1, 1, 1, 0)]); var pt := GradientTexture2D.new(); pt.gradient = pg; pt.width = 32; pt.height = 32
+	pt.fill = GradientTexture2D.FILL_RADIAL; pt.fill_from = Vector2(.5, .5); pt.fill_to = Vector2(1, .5); pv.albedo_texture = pt
 	M.sud = ShaderMaterial.new(); M.sud.shader = M.colore.shader; M.sud.set_shader_parameter("opaco", 0.3)  # muro verso la camera negli interni
 	# G0.12: le stesse senza i puntini (niente discard): sulle GPU dei telefoni (Adreno) un discard nello shader spegne il test
 	# di profondità anticipato per tutto quello che lo usa. I blocchi lontani dal giocatore usano queste (_pieni)
@@ -366,12 +370,19 @@ func personaggi_pronti() -> bool: return _prep < 0 or WorkerThreadPool.is_task_c
 ## un uomo e una donna fatti e messi da parte durante il caricamento (uno per fotogramma): il primo personaggio costava 180 ms;
 ## poi il giocatore della partita salvata (con Continua non si rifà: stessa chiave dell'aspetto), altri 90 ms
 var _scaldati := 0
+const SCORTA := 20  # personaggi (metà uomini, metà donne) e combinazioni di pezzi fatti durante il caricamento
 func scalda_personaggi() -> bool:
-	if _scaldati >= 3: return true
+	if _scaldati > SCORTA: return P3D.lavori() == 0
 	if not personaggi_pronti(): return false
 	pronti_personaggi()
-	if _scaldati < 2:
-		var p := _nuovo(); p.imposta(P3D.casuale(7 + _scaldati, _scaldati == 1)); p.visible = false; _pool.append(p)
+	if _scaldati == 0:  # 0.13.4: le combinazioni dei passanti, tutte unite nei thread prima di cominciare
+		P3D.veloce = true
+		for i in SCORTA:
+			var R := P3D.casuale(7 + i, i % 2 == 1); P3D.prepara_unione(R.corpo, P3D.visibili(R), false, R.pezzi)
+		for f in FISSI: var R := P3D.ricetta(f[2]); P3D.prepara_unione(R.corpo, P3D.visibili(R)); P3D.scalda_texture(R)
+		P3D.veloce = false
+	if _scaldati < SCORTA:
+		var p := P3D.new(); add_child(p); p.imposta(P3D.casuale(7 + _scaldati, _scaldati % 2 == 1)); p.visible = false; _pool.append(p)
 	else:
 		var sv = G.load_save()
 		if sv and sv.get("look") is Dictionary and not gem:
@@ -505,6 +516,7 @@ func _lavora(dt: float) -> void:
 		_blocchi()
 		if Engine.get_process_frames() % 10 == 0: _pieni()
 		_auto()
+		_sbarre()
 		_velivoli()
 		_muovi_manichino(dt)
 	if G.prove.has("pers"):
@@ -1129,6 +1141,8 @@ func _calcola_blocco(k: int) -> void:
 	_piazza(bx, by, piatti, d.ogg)
 	_cantaro(bx, by, piatti, d.ogg)
 	_sseb(bx, by, piatti)
+	for w in G.MURETTI3D:
+		if floori((w[0] + w[2]) / 2 / BLK) == bx and floori((w[1] + w[3]) / 2 / BLK) == by: _muretto(piatti, w[0], w[1], w[2], w[3], w[4], w[5], Color(w[6]))
 	d.pezzi = _editor3d(bx, by, piatti, d.ogg)
 	_scale3d(bx, by, piatti)
 	var vetri := Arr.new()
@@ -1584,7 +1598,7 @@ func _editor3d(bx: int, by: int, piatti: Arr, ogg: Dictionary) -> Array:
 	var dentro := func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by
 	var M := G.PXM
 	for c in G.CORR_WALLS:
-		var st: Array = STILI_MURO.get(c.get("stile", "muretto"), STILI_MURO.muretto); var P: Array = c.punti
+		var st: Array = STILI_MURO.get(c.get("stile", "muretto"), STILI_MURO.muretto).duplicate(); st[1] = c.get("altezza", st[1]); var P: Array = c.punti
 		for i in range(1, P.size()):
 			var x0: float = P[i - 1][0] * M; var y0: float = P[i - 1][1] * M; var x1: float = P[i][0] * M; var y1: float = P[i][1] * M
 			if dentro.call((x0 + x1) / 2, (y0 + y1) / 2): _muretto(piatti, x0, y0, x1, y1, st[0], st[1], Color(st[2]))
@@ -2170,6 +2184,20 @@ func _auto() -> void:
 	for c in auto3d.keys():
 		if not visti.has(c): (auto3d[c] as Node).queue_free(); auto3d.erase(c)
 
+## 0.13.4: le sbarre dell'ospedale e del parcheggio, a 1 m da terra (prima si vedevano solo dipinte a terra): il braccio si alza davvero
+var _sbar: Array = []
+func _sbarre() -> void:
+	if _sbar.is_empty():
+		for s in [G.SB, G.PB]:
+			var n := Node3D.new(); n.position = _p3(s.x, s.y); n.rotation.y = -float(s.a); add_child(n)
+			var a := Arr.new(); a.scatola(Vector3.ZERO, .22, .22, 1.15, 0, Color("#f2c230"))
+			var pal := MeshInstance3D.new(); pal.mesh = _am(a); pal.material_override = M.colore; n.add_child(pal)
+			var b := Arr.new(); var L: float = s.len / G.PXM; var k := 0; var u := 0.0
+			while u < L: var l := minf(.6, L - u); b.scatola(Vector3(u + l / 2, -.05, 0), l / 2, .05, .1, 0, Color("#d23c2c") if k % 2 else Color("#f6f4ee")); u += .6; k += 1
+			var br := MeshInstance3D.new(); br.mesh = _am(b); br.material_override = M.colore; br.position.y = .95; n.add_child(br); _sbar.append([s, n, br])
+	for q in _sbar:
+		q[1].visible = rect_vista.grow(100).has_point(Vector2(q[0].x, q[0].y)); q[2].rotation.z = float(q[0].open) * 1.35
+
 # ------------------------------------------------------------------ elicotteri (ospedale e Chilivani) e aerei leggeri (aerei.js)
 ## generati in codice; in data/modelli3d.json "elicottero" e "aereo" per i modelli veri (muso verso +X, rotore a parte)
 ## ponytail: quota stilizzata (elicottero fino a ~25 m, aereo ~30 m): più in alto uscirebbero dalla camera che guarda il suolo
@@ -2250,34 +2278,64 @@ func gem_casuale() -> void:  # tasto di debug: un aspetto a caso per GemButcher 
 func gem_vero() -> void:
 	gem_ricetta = P3D.gembutcher()
 	if gem: gem.imposta(gem_ricetta)
-## 0.13.2: personaggi nuovi al massimo per 6 ms a fotogramma (almeno uno): entrando in partita nascevano tutti insieme (160 ms)
+## 0.13.4: un personaggio nuovo a fotogramma, di quelli già fatti durante il caricamento (_scorta) con una combinazione di pezzi già unita
 var _nascite_f := -1
-var _nascite_t := 0
 func _puo_nascere() -> bool:
 	var f := Engine.get_process_frames()
-	if f != _nascite_f: _nascite_f = f; _nascite_t = Time.get_ticks_usec(); return true
-	return Time.get_ticks_usec() - _nascite_t < 6000
-func _nuovo() -> Node3D:
-	G.ev("personaggio nuovo")
-	var p: Node3D = _pool.pop_back() if _pool.size() else P3D.new()
+	if f == _nascite_f: return false
+	_nascite_f = f; return true
+func _nuovo(R: Dictionary) -> Node3D:
+	var t0 := Time.get_ticks_usec(); var p: Node3D = null
+	for i in _pool.size():
+		if _pool[i].corpo == R.corpo: p = _pool.pop_at(i); break
+	var fatto := p == null
+	if fatto: p = P3D.new()
 	if not p.get_parent(): add_child(p)
-	p.visible = true; p.scale = Vector3.ONE * PERS_SCALA; p.scala = PERS_SCALA; p.contorno(contorno_on())
+	p.visible = true; p.dentro(false); p.scale = Vector3.ONE * PERS_SCALA; p.scala = PERS_SCALA; p.con_contorno = contorno_on(); p.salta(null)
+	var u := P3D.pronta(R); p.imposta(R)
+	G.ev("personaggio nuovo %.1f ms%s%s" % [(Time.get_ticks_usec() - t0) / 1000.0, ", scheletro da fare" if fatto else "", "" if u else ", pezzi da unire"])
 	return p
 func _libera(o) -> void:
 	var p: Node3D = passanti[o]; p.visible = false; _pool.append(p); passanti.erase(o); _stato.erase(o); G.nascosti_3d.erase(o)
 ## stato del personaggio dal 2D: velocità dal movimento, pugno quando parte l'attacco, colpito quando parte il dolore, a terra se KO
 func _anima(p: Node3D, o, dt: float, lont: bool) -> void:
 	var st: Dictionary = _stato.get(o, {x = o.x, y = o.y, atk = 0.0, hurt = 0.0, v = 0.0})
-	var v := Vector2(o.x - st.x, o.y - st.y).length() / G.PXM / maxf(dt, .001)
-	st.v = lerpf(st.v, minf(v, 14.0), .3)
+	_velocita(st, Vector2(o.x, o.y), dt)
+	var S = o.salto; if lont: S = null
 	if o.atk > st.atk + .01: p.pugno()
-	if o.hurt > st.hurt + .01: p.colpito()
+	if o.hurt > st.hurt + .01: st.dopo = true
+	if st.get("dopo", false) and S == null: st.dopo = false; p.colpito()  # 0.13.4: prima finisce il salto, poi reagisce
+	_salto(p, o, S)
 	p.a_terra(o.state == "ko" or o.state == "dead" or o.lying or o.hp <= 0)
-	p.muovi(st.v)
-	st.x = o.x; st.y = o.y; st.atk = o.atk; st.hurt = o.hurt; _stato[o] = st
-	p.position = _pp(o.x, o.y); p.rotation.y = PI / 2 - o.a
+	p.muovi(st.v, dt)
+	st.atk = o.atk; st.hurt = o.hurt; _stato[o] = st
+	p.position = _pp(o.x, o.y, o.z); p.rotation.y = PI / 2 - o.a
 	p.lontano(lont)
 	if lont: p.avanza_lontano(dt)
+## 0.13.4: velocità vera (anche in salita) di chi si aggiorna a passi alterni o dieci volte al secondo: strada diviso il tempo tra due
+## spostamenti, non per fotogramma (prima andava a scatti tra 0 e il doppio, e i piedi pattinavano)
+func _velocita(st: Dictionary, q: Vector2, dt: float) -> void:
+	st.tt = st.get("tt", 0.0) + dt
+	var d := Vector2(q.x - st.x, q.y - st.y).length() / G.PXM
+	if d < .001 and st.tt < .22: return
+	if d > .001 and not in_int: d = Vector2(d, G.quota(q.x, q.y) - G.quota(st.x, st.y)).length()
+	var v := minf(d / maxf(st.tt, .001), 14.0)
+	st.v = v if d < .001 and v < .1 else lerpf(st.v, v, 1 - exp(-22 * st.tt))
+	st.x = q.x; st.y = q.y; st.tt = 0.0
+func _salto(p: Node3D, o, S) -> void:
+	if S == null: p.salta(null); return
+	var d := Vector2(S.x1 - S.x0, S.y1 - S.y0).normalized(); var b := Vector2(S.x0, S.y0) + d * (float(S.b) + 1.5)
+	p.salta(S, _pp(b.x, b.y, S.h + .06), Vector3(-d.y, 0, d.x))
+## sbuffo di polvere (o fili d'erba) all'atterraggio
+var _polv: CPUParticles3D
+func polvere(xpx: float, ypx: float, suolo_: String) -> void:
+	if not _polv:
+		_polv = CPUParticles3D.new(); _polv.one_shot = true; _polv.emitting = false; _polv.amount = 10; _polv.lifetime = .45; _polv.explosiveness = 1.0
+		_polv.direction = Vector3.UP; _polv.spread = 85.0; _polv.initial_velocity_min = .8; _polv.initial_velocity_max = 2.0; _polv.gravity = Vector3(0, -2.5, 0)
+		_polv.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; _polv.emission_sphere_radius = .3; _polv.local_coords = false
+		var c := Curve.new(); c.add_point(Vector2(0, .4)); c.add_point(Vector2(.3, 1)); c.add_point(Vector2(1, 0)); _polv.scale_amount_curve = c
+		var q := QuadMesh.new(); q.size = Vector2(.35, .35); q.material = M.polvere; _polv.mesh = q; add_child(_polv)
+	_polv.position = _pp(xpx, ypx, .1); _polv.color = Color("#7d9a55", .8) if suolo_ == "erba" else Color("#cfc4ae", .7); _polv.visible = true; _polv.restart()
 var _gem_k := 0
 var _piatti := {}  # passanti nascosti senza 3D (vista inclinata)
 func _personaggi(dt: float) -> void:
@@ -2317,8 +2375,8 @@ func _personaggi(dt: float) -> void:
 		var o = c[i][1]; tenuti[o] = true
 		if not passanti.has(o):
 			if not _puo_nascere(): continue  # 0.13.2: resta piatto (2D) finché non tocca a lui
-			var p := _nuovo(); passanti[o] = p
-			p.imposta(P3D.da_look(o.look if o.look else {}, int(o.seed * 1000) + i, G.SKINS) if o.look is Dictionary else P3D.casuale(int(o.seed * 1000)))
+			var sm := int(o.seed * 1000)
+			passanti[o] = _nuovo(P3D.simile(P3D.da_look(o.look, sm + i, G.SKINS) if o.look is Dictionary else P3D.casuale(sm)))
 		G.nascosti_3d[o] = true
 		var dm := sqrt(c[i][0]) / G.PXM
 		passanti[o].vicino(dm < PERS_VICINO)
@@ -2348,13 +2406,12 @@ func _fissi(dt: float) -> void:
 		if bi < 0:
 			if not _puo_nascere(): continue  # 0.13.2: compare al prossimo fotogramma
 			var nome := _nome_fisso(L)
-			var p := _nuovo()
-			p.imposta(P3D.ricetta(nome) if nome != "" else P3D.da_look(L if L is Dictionary else {}, hash(L), G.SKINS))
-			fissi.append({p = p, L = L, pos = pos, atk = 0.0, v = 0.0, nome = nome}); bi = fissi.size() - 1
+			var p := _nuovo(P3D.ricetta(nome) if nome != "" else P3D.simile(P3D.da_look(L if L is Dictionary else {}, hash(L), G.SKINS)))
+			fissi.append({p = p, L = L, pos = pos, x = pos.x, y = pos.y, atk = 0.0, v = 0.0, nome = nome}); bi = fissi.size() - 1
 		usati[bi] = true
 		var f: Dictionary = fissi[bi]; var p: Node3D = f.p
-		var v := pos.distance_to(f.pos) / G.PXM / maxf(dt, .001)
-		f.v = lerpf(f.v, minf(v, 14.0), .3); f.pos = pos
+		_velocita(f, pos, dt); f.pos = pos
+		var chi = o.get("chi"); _salto(p, chi, chi.salto if chi else null)
 		var atk: float = o.get("atk", 0.0)
 		if atk > f.atk + .01: p.pugno()
 		f.atk = atk
@@ -2363,12 +2420,12 @@ func _fissi(dt: float) -> void:
 		if f.nome != "" and G.dlg_open and G.dlg_who == f.nome: p.posa("parla")  # parla e guarda il giocatore (il 2D lo gira già)
 		elif f.nome != "" and f.v < .15: p.posa(P3D.dati().personaggi[f.nome].get("posa", ""))
 		elif o.get("sit", false): p.posa("seduto")
-		p.muovi(f.v)
+		p.muovi(f.v, dt); p.dentro(in_int)
 		if steso:  # G0.13: la testa dalla parte dell'angolo come nel 2D, il corpo un po' verso i piedi (la testa resta sul cuscino),
 			# la schiena sul piano del lettino (0,6 m): prima testa e braccia entravano nel muro e le gambe nel lettino
 			var d := Vector2(cos(e[1]), sin(e[1])) * 0.5 * G.PXM
 			p.position = _pp(pos.x - d.x, pos.y - d.y, .64); p.rotation.y = PI / 2 - e[1] + PI
-		else: p.position = _pp(pos.x, pos.y); p.rotation.y = PI / 2 - e[1]
+		else: p.position = _pp(pos.x, pos.y, chi.z if chi else 0.0); p.rotation.y = PI / 2 - e[1]
 		var dm := Vector2(pos.x - pl.x, pos.y - pl.y).length() / G.PXM; var lont := dm > PERS_LONTANO
 		p.vicino(dm < PERS_VICINO)
 		p.lontano(lont)

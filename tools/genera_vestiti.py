@@ -9,7 +9,7 @@
 # si liscia (niente muscoli dipinti), si gonfia verso fuori. Niente spessore: il materiale si disegna dai due lati (con il Solidify il contorno da
 # fumetto copriva il vestito). I pesi dello scheletro restano quelli
 # del corpo, quindi il vestito segue il corpo e non lo buca. Sotto i vestiti i pezzi di pelle coperti si nascondono.
-import bpy, bmesh, math, json, os
+import bpy, bmesh, math, json, os, sys
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
@@ -44,6 +44,7 @@ ANIM = {
     'Idle_Talking_Loop': 'parla', 'Idle_FoldArms_Loop': 'braccia_conserte', 'Idle_TalkingPhone_Loop': 'telefono', 'Idle_No_Loop': 'no',
     'Yes': 'si', 'Dance_Loop': 'balla', 'PickUp_Table': 'prende', 'Walk_Carry_Loop': 'porta', 'Crouch_Idle_Loop': 'accovacciato',
     'Fixing_Kneeling': 'ripara', 'Consume': 'beve',
+    'Jump_Start': 'stacco', 'Jump_Land': 'atterra', 'ClimbUp_1m': 'arrampica',  # 0.13.4
 }
 
 
@@ -844,7 +845,9 @@ def animazioni():
 
 
 os.makedirs(OUT, exist_ok=True)
-tutto = {'uomo': genera('Male', 'uomo'), 'donna': genera('Female', 'donna'), 'animazioni': animazioni()}
+if '--solo-animazioni' in sys.argv:  # 0.13.4: i corpi non si rifanno
+    tutto = json.load(open(OUT + 'pezzi.json')); tutto['animazioni'] = animazioni()
+else: tutto = {'uomo': genera('Male', 'uomo'), 'donna': genera('Female', 'donna'), 'animazioni': animazioni()}
 json.dump(tutto, open(OUT + 'pezzi.json', 'w'), indent=1, ensure_ascii=False)
 for k in ('uomo', 'donna'):
     t = tutto[k]['triangoli']

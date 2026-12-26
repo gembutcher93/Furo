@@ -109,6 +109,9 @@ var STATION_YARD := {}
 
 # ------------------------------------------------------------------ combattimento
 var foes: Array = []
+## 0.13.4 (gp_salto): il passo di chi insegue e i suoi salti
+func insegui(_f: E, _dx: float, _dy: float, _d: float, _v: float, _dt: float) -> void: pass
+func salta_lui(_f: E, _dt: float) -> bool: return false
 var crate = null
 var carrying := false
 func make_foe(x: float, y: float) -> E:
@@ -146,6 +149,7 @@ func update_foes(dt: float) -> void:
 		if f.atk > 1: f.atk = 0
 		var dx = player.x - f.x; var dy = player.y - f.y; var d := Vector2(dx, dy).length()
 		if d == 0: d = 0.01
+		if salta_lui(f, dt): continue  # 0.13.4
 		if player.in_car and not aloft():
 			var s := Vector2(player.in_car.vx, player.in_car.vy).length()
 			if d < 26 and s > 65: f.state = "dead"; f.t = 999; sfx("down"); continue
@@ -158,9 +162,7 @@ func update_foes(dt: float) -> void:
 		if f.state != "chase": continue
 		f.a = atan2(dy, dx)
 		if d > 22 and f.wind <= 0:
-			var sp := 78.0; var nx = f.x + dx / d * sp * dt; var ny = f.y + dy / d * sp * dt
-			if free_circle(nx, f.y, 7): f.x = nx
-			if free_circle(f.x, ny, 7): f.y = ny
+			insegui(f, dx, dy, d, 78.0, dt)
 			f.walk += dt * 16
 		f.cd -= dt
 		if d < 28 and f.cd <= 0 and f.wind <= 0: f.wind = 0.32
@@ -266,7 +268,7 @@ func story_draw(x: Ctx) -> void:
 				var s := h2(int(f.seed), k); x.circle((s - .5) * 14, (h2(k, int(f.seed)) - .5) * 14, 4 + s * 5)
 			x.fill_style = f.look.shirtHex; x.fill_rect(-8, -5, 14, 10); x.fill_style = "#9b1c1c"; x.circle(9, 0, 4); x.restore(); continue
 		if f.hurt > 0: x.global_alpha = .6
-		draw_person(x, f.look, {walk = f.walk, atk = 0.15 if f.wind > 0 else f.atk, weapon = 2, bandana = f.x_.bandana, a = f.a}); x.global_alpha = 1; x.restore()
+		draw_person(x, f.look, {walk = f.walk, atk = 0.15 if f.wind > 0 else f.atk, weapon = 2, bandana = f.x_.bandana, a = f.a, chi = f}); x.global_alpha = 1; x.restore()
 func story_draw_top(x: Ctx) -> void:
 	x.text_align = 1; x.text_baseline = 1; x.font("700 11px Rubik, sans-serif")
 	var s3: bool = citta3d > 0 and STUDIO_3D.size() > 0  # 0.13.2: col 3D la porta dello studio è un oggetto vero
@@ -747,9 +749,9 @@ func guards_update(dt: float) -> bool:
 		if d == 0: d = 0.01
 		if g.state != "caccia" and seen(g): g.state = "caccia"; g.x_.lost = 0.0; sfx("grunt"); banner("TI HANNO VISTO!", "Scappa e riprova", 1800)
 		if g.state == "caccia":
-			chase = true; g.a = atan2(dy, dx); var sp := 88.0; var nx := g.x + dx / d * sp * dt; var ny := g.y + dy / d * sp * dt
-			if free_circle(nx, g.y, 7): g.x = nx
-			if free_circle(g.x, ny, 7): g.y = ny
+			chase = true
+			if salta_lui(g, dt): continue
+			g.a = atan2(dy, dx); insegui(g, dx, dy, d, 88.0, dt)
 			g.walk += dt * 16
 			if d < 16 and not player.in_car: caught(); return true
 			g.x_.lost = g.x_.lost + dt if (d > 300 or not seen(g)) else 0.0

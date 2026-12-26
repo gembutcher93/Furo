@@ -3,7 +3,7 @@ extends SceneTree
 ## che prima Suono.gd faceva campione per campione durante il gioco. Si lancia solo se cambiano:
 ##   C:\Godot\Godot.exe --headless --path . --script tools/suoni.gd     e poi     C:\Godot\Godot.exe --headless --path . --import
 ## Ogni file è diviso per il numero in Suono.DIV (così sta in 16 bit), che al volume si rimoltiplica.
-const DIV := {vento = 2.0, brusio = 1.8, motore = 2.0, aereo = 2.0, elicottero = 2.0, intro_vento = 1.0, tumbu = .21, quadra = 1.0, accordo = .36}
+const DIV := {vento = 2.0, brusio = 1.8, motore = 2.0, aereo = 2.0, elicottero = 2.0, intro_vento = 1.0, tumbu = .21, quadra = 1.0, accordo = .36, stacco = 1.0, atterra_asfalto = 1.0, atterra_pietra = 1.0, atterra_erba = 1.0}
 
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute("res://assets/suoni")
@@ -38,6 +38,13 @@ func _init() -> void:
 			var ph := fmod(f * i / A, 1.0)
 			ac[i] += .045 * pow(.001 / .045, float(i) / ac.size()) * (2 * ph - 1 if f < 200 else 1 - 4 * absf(ph - .5))
 	scrivi("accordo", A, ac)
+	# 0.13.4: spinta e atterraggio (rumore filtrato che si spegne, più un colpo basso): [secondi, taglio Hz, rumore, colpo Hz, colpo]
+	for e in [["stacco", .16, 1500.0, .5, 120.0, .15], ["atterra_asfalto", .2, 1100.0, .8, 75.0, .7], ["atterra_pietra", .17, 2600.0, .8, 95.0, .5], ["atterra_erba", .3, 700.0, 1.1, 60.0, .45]]:
+		var s := PackedFloat32Array(); s.resize(int(A * e[1])); var y := 0.0; var kk := 1.0 - exp(-TAU * e[2] / A)
+		for i in s.size():
+			var g := minf(1.0, i / 60.0) * pow(.002, float(i) / s.size()); y += (randf() * 2 - 1 - y) * kk
+			s[i] = (y * e[3] * 1.6 + sin(TAU * e[4] * i / A) * e[5]) * g
+		scrivi(e[0], A, s)
 	quit()
 func _motore(R: int, f1: float, f2: float, lp: float) -> PackedFloat32Array:
 	var o := PackedFloat32Array(); o.resize(R); var y := 0.0; var k := 1.0 - exp(-TAU * lp / R)

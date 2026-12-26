@@ -7,6 +7,8 @@ extends Node3D
 
 const VEL_CAMMINA := 0.97  # m/s del ciclo Walk_Loop (root motion della versione _RM: 1,30 m in 1,33 s)
 const VEL_CORSA := 5.36    # Jog_Fwd_Loop: 5 m in 0,93 s
+const PASSO_M := 1.30      # 0.13.4: metri per ciclo delle due animazioni (misurati: tools/prova_passi.gd)
+const CORSA_M := 5.6
 const GESTI := ["parla", "braccia_conserte", "telefono", "seduto", "seduto_parla", "guida", "accovacciato", "ripara", "spinge", "balla", "no"]
 const COLPI := ["jab", "diretto", "gancio"]
 const CICLI := ["fermo", "cammina", "corre", "sprint", "seduto", "seduto_parla", "spinge", "guida", "parla", "braccia_conserte", "telefono", "no", "balla", "porta", "accovacciato"]
@@ -86,6 +88,7 @@ static var _avvio := -2  # compito del thread (-2 = mai partito); Main lo fa par
 static func avvia() -> int:
 	if _avvio == -2: _avvio = WorkerThreadPool.add_task(prepara_tutto, true, "personaggi 3D")
 	return _avvio
+static func scalda_texture(R: Dictionary) -> void: _texture(R.get("stampa", "")); _texture(R.get("tatuaggi", ""))
 static func prepara_tutto() -> void:
 	libreria(); dati(); pezzi_info()
 	for c in ["uomo", "donna"]: prepara(c)
@@ -94,7 +97,7 @@ static func prepara_tutto() -> void:
 func imposta(R: Dictionary) -> void:
 	if R.corpo != corpo:
 		if radice: radice.queue_free()
-		unito = null; _forma = null
+		unito = null; _forma = null; _ik = null; _in_salto = false
 		corpo = R.corpo
 		prepara(corpo)
 		radice = (_leggera[corpo] if UNISCI else _scene[corpo]).instantiate(); add_child(radice)
@@ -107,22 +110,9 @@ func imposta(R: Dictionary) -> void:
 		for mi: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
 			_mesh[_pezzo(String(mi.name))] = mi; mi.material_override = mat
 		_albero()
-	var D := dati(); var ins: Dictionary = D.insieme
-	var accesi := {"occhi": true, "sopracciglia": true}
-	for p in R.pezzi:
-		accesi[p] = true
-		for q in ins.get(p, []): accesi[q] = true
-	var nasc := {}
-	var N: Dictionary = pezzi_info()[corpo].nasconde
-	for k in N:
-		if accesi.has(_pezzo(k)):
-			for q in N[k]: nasc[q] = true
-	var vis: Array = []
-	for p in _pezzi[corpo]:
-		var on: bool = (not nasc.has(p)) if String(p).begins_with("pelle_") else accesi.has(p)
-		if _mesh.has(p): _mesh[p].visible = false
-		if on: vis.append(p)
-	_unisci(vis)
+	for p in _mesh: _mesh[p].visible = false
+	_unisci(visibili(R))
+	var D := dati()
 	var tav := PackedColorArray(); tav.resize(16)
 	var posti: Array = D.posti
 	var col: Dictionary = D.colori_base.duplicate(); col.merge(R.colori, true)
@@ -143,6 +133,23 @@ func imposta(R: Dictionary) -> void:
 			_forma = preload("res://scripts/Forma3D.gd").new(); radice.find_child("Skeleton3D", true, false).add_child(_forma)
 		_forma.imposta(f)
 
+## i pezzi che si vedono con questa ricetta (0.13.4: anche senza un personaggio, per preparare le unioni)
+static func visibili(R: Dictionary) -> Array:
+	var ins: Dictionary = dati().insieme; var corpo: String = R.corpo
+	var accesi := {"occhi": true, "sopracciglia": true}
+	for p in R.pezzi:
+		accesi[p] = true
+		for q in ins.get(p, []): accesi[q] = true
+	var nasc := {}
+	var N: Dictionary = pezzi_info()[corpo].nasconde
+	for k in N:
+		if accesi.has(_pezzo(k)):
+			for q in N[k]: nasc[q] = true
+	var out: Array = []
+	for p in _pezzi[corpo]:
+		if (not nasc.has(p)) if String(p).begins_with("pelle_") else accesi.has(p): out.append(p)
+	return out
+
 ## G0.11: tutti i pezzi visibili (pelle, vestiti, capelli, accessori) uniti in una mesh sola con un materiale solo: una
 ## chiamata di disegno per personaggio (più il contorno e l'ombra) invece di una per pezzo (9 personaggi facevano 480 draw
 ## call nel bar Taras). Le mesh unite si tengono per combinazione di pezzi (i colori sono nel materiale), al massimo UNITE_MAX.
@@ -154,30 +161,54 @@ static var _unite := {}  # chiave -> [mesh coi livelli, mesh leggera]
 static var _unite_ordine: Array = []
 var unito: MeshInstance3D
 static var UNISCI := true  # false: i pezzi separati come nella G0.10 (prove)
+static func chiave_di(c: String, vis: Array) -> String:
+	vis.sort(); return c + "|" + ",".join(vis)
+static func pronta(R: Dictionary) -> bool: return _unite.has(chiave_di(R.corpo, visibili(R)))
+static func lavori() -> int: return _lavori.size()
+## 0.13.4: unisce i pezzi in un thread. Le quattro mesh si caricano una per fotogramma (pausa tra l'una e l'altra), tranne dietro il
+## caricamento; quella intera (20 mila triangoli) solo per anteprima e vetrina
+static var veloce := false
+static func prepara_unione(c: String, vis: Array, intera := false, pezzi := []) -> String:
+	var k := chiave_di(c, vis)
+	if pezzi: _combinazioni[k] = [c, pezzi.duplicate()]
+	var mm: Array = _unite.get(k, [])
+	if (mm.is_empty() or (intera and mm[0] == null)) and not _lavori.has(k):
+		# G0.12: l'unione si fa tutta in un thread (sul thread principale costava 9–38 ms); il personaggio compare appena è pronta
+		var PZ: Dictionary = _pezzi[c]; var ms: Array = vis.map(func(p): return PZ[p]); var pausa := 0 if veloce else 20
+		_lavori[k] = WorkerThreadPool.add_task(func() -> void:
+			var t0 := Time.get_ticks_usec(); var ap := arrays_uniti(ms); var r := mesh_unite(ap[0], ap[1], intera, pausa)
+			t_unione = (Time.get_ticks_usec() - t0) / 1000.0; _finito.call_deferred(k, r), veloce, "unione personaggio")
+	return k
+## la stessa persona coi pezzi di una combinazione già pronta (colori suoi): i passanti non fanno mai nascere mesh nuove in partita
+static var _combinazioni := {}  # chiave -> [corpo, pezzi]
+static func simile(R: Dictionary) -> Dictionary:
+	if pronta(R): return R
+	var best = null; var bn := -1
+	for k in _combinazioni:
+		if _combinazioni[k][0] != R.corpo or not _unite.has(k): continue
+		var n := 0
+		for p in _combinazioni[k][1]: if p in R.pezzi: n += 1
+		if n > bn: bn = n; best = _combinazioni[k][1]
+	if best != null: R.pezzi = best.duplicate()
+	return R
 func _unisci(vis: Array) -> void:
 	if not UNISCI:
 		for p in vis: _mesh[p].visible = true
 		return
-	vis.sort()
-	_chiave = corpo + "|" + ",".join(vis)
+	_vis = vis; _chiave = prepara_unione(corpo, vis, dettaglio >= 1.0)
 	var mm: Array = _unite.get(_chiave, [])
-	if mm.is_empty() and not _lavori.has(_chiave):
-		# G0.12: l'unione si fa tutta in un thread (sul thread principale costava 9–38 ms); il personaggio compare appena è pronta
-		var PZ: Dictionary = _pezzi[corpo]; var ms: Array = vis.map(func(p): return PZ[p]); var k := _chiave
-		_lavori[k] = WorkerThreadPool.add_task(func() -> void:
-			var t0 := Time.get_ticks_usec(); var ap := arrays_uniti(ms); var r := mesh_unite(ap[0], ap[1])
-			t_unione = (Time.get_ticks_usec() - t0) / 1000.0; _finito.call_deferred(k, r), false, "unione personaggio")
 	if not unito:
 		unito = MeshInstance3D.new(); unito.name = "unito"; radice.find_child("Skeleton3D", true, false).add_child(unito)
 		unito.skeleton = NodePath(".."); unito.skin = _skin[corpo]; unito.material_override = mat
 		unito.lod_bias = dettaglio if LOD_PROVA < 0 else LOD_PROVA
 	unito.mesh = null if mm.is_empty() else _quale(mm)
 var _chiave := ""
+var _vis: Array = []
 ## 0.13.3: in gioco un personaggio è alto 100-200 pixel: 18-21 mila triangoli (più contorno e ombra) erano quasi tutto il disegno del bar.
 ## Anteprima e vetrina: intera; giocatore: primo livello (circa 9.000); gli altri: il secondo (circa 5.000); lontani: sotto LONTANO_TRI
 var principale := false
 func _quale(mm: Array) -> Mesh:
-	return mm[0] if dettaglio >= 1.0 else (mm[1] if _lontano else mm[3 if principale else 2])
+	return (mm[0] if mm[0] else mm[3]) if dettaglio >= 1.0 else (mm[1] if _lontano or _dentro else mm[3 if principale else 2])
 ## G0.12: in gioco il livello di dettaglio scende prima (nel bar Taras 9 personaggi facevano 167 mila triangoli); 1 = come Godot
 ## (anteprima della creazione e vetrina)
 var dettaglio := 0.4
@@ -187,10 +218,13 @@ static var _lavori := {}  # chiave -> lavoro nel WorkerThreadPool
 ## nel thread principale, a lavoro finito: la mesh coi livelli va a chi ha quella combinazione
 static func _finito(k: String, r: Array) -> void:
 	if _lavori.has(k): WorkerThreadPool.wait_for_task_completion(_lavori[k]); _lavori.erase(k)
-	_unite[k] = r; _unite_ordine.append(k)
+	if not _unite.has(k): _unite_ordine.append(k)
+	_unite[k] = r
 	if _unite_ordine.size() > UNITE_MAX: _unite.erase(_unite_ordine.pop_front())
 	for p in _vivi:
-		if is_instance_valid(p) and p._chiave == k and p.unito: p.unito.mesh = p._quale(r)
+		if is_instance_valid(p) and p._chiave == k and p.unito:
+			p.unito.mesh = p._quale(r)
+			if p.dettaglio >= 1.0 and r[0] == null: p._unisci(p._vis)
 static var _vivi: Array = []  # personaggi esistenti (per _finito)
 func _enter_tree() -> void: if not _vivi.has(self): _vivi.append(self)
 func _exit_tree() -> void: _vivi.erase(self)
@@ -199,18 +233,22 @@ static func aspetta_lavori() -> void:
 	for k in _lavori: WorkerThreadPool.wait_for_task_completion(_lavori[k])
 	_lavori.clear()
 ## [mesh coi livelli di dettaglio, mesh leggera per i lontani] (nel thread)
-static func mesh_unite(arr: Array, parti: Array) -> Array:
+static func mesh_unite(arr: Array, parti: Array, intera := true, pausa := 0) -> Array:
 	var lv := _livelli_uniti(parti)  # [[bordo, indici]...] dal livello 1 in giù
-	var lods := {}
-	for l in lv: lods[l[0]] = l[1]
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods)
+	var m: ArrayMesh = null
+	if intera:
+		var lods := {}
+		for l in lv: lods[l[0]] = l[1]
+		m = ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods)
 	var lo: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 	for l in lv:
 		lo = l[1]
 		if lo.size() / 3 <= LONTANO_TRI: break
 	var out := [m]
 	for ix in [lo, lv[mini(1, lv.size() - 1)][1] if lv.size() else lo, lv[0][1] if lv.size() else lo]:
-		var ml := ArrayMesh.new(); ml.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _compatta(arr, ix)); out.append(ml)
+		var ml := ArrayMesh.new(); var co := _compatta(arr, ix)
+		if pausa: OS.delay_msec(pausa)
+		ml.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, co); out.append(ml)
 	return out
 ## 0.13.3: solo i vertici usati da questi indici: la GPU muove con lo scheletro tutti i vertici della mesh, anche quelli non disegnati
 static func _compatta(arr: Array, ix: PackedInt32Array) -> Array:
@@ -309,12 +347,15 @@ func _albero() -> void:
 	at.add_animation_library("", libreria())
 	at.root_node = NodePath(".."); at.tree_root = _bt; at.active = true
 	at.set("parameters/stato/transition_request", "piedi")
-	at.set("parameters/posa/transition_request", "loco")
+	at.set("parameters/posa/transition_request", "loco"); at.set("parameters/aria/transition_request", "terra")
 static var _bt: AnimationNodeBlendTree  # 0.13.3: uno per tutti (i parametri stanno in ogni AnimationTree)
 func _fai_albero() -> AnimationNodeBlendTree:
 	var bt := AnimationNodeBlendTree.new()
 	var bs := AnimationNodeBlendSpace1D.new(); bs.sync = true; bs.min_space = 0; bs.max_space = 2
-	bs.add_blend_point(_an("fermo"), 0, -1, "fermo"); bs.add_blend_point(_an("cammina"), 1, -1, "cammina"); bs.add_blend_point(_an("corre"), 2, -1, "corre")  # senza nome Godot stampa un avviso (30 ms l'uno)
+	# 0.13.4: passo e corsa durano tutti e due 1 s di ciclo, così nel misto i piedi battono insieme (prima 1,33 e 0,93 s: pattinavano)
+	var ca := _an("cammina"); var co := _an("corre")
+	for n: AnimationNodeAnimation in [ca, co]: n.use_custom_timeline = true; n.stretch_time_scale = true; n.timeline_length = 1.0; n.loop_mode = Animation.LOOP_LINEAR
+	bs.add_blend_point(_an("fermo"), 0, -1, "fermo"); bs.add_blend_point(ca, 1, -1, "cammina"); bs.add_blend_point(co, 2, -1, "corre")  # senza nome Godot stampa un avviso (30 ms l'uno)
 	bt.add_node("loco", bs); bt.add_node("ts", AnimationNodeTimeScale.new()); bt.connect_node("ts", 0, "loco")
 	# posa: in piedi che si muove, oppure un gesto fermo (personaggi fissi)
 	var po := AnimationNodeTransition.new(); po.xfade_time = .35; po.add_input("loco")
@@ -327,27 +368,77 @@ func _fai_albero() -> AnimationNodeBlendTree:
 	bt.add_node("lettino_ts", AnimationNodeTimeScale.new()); bt.add_node("lettino_a", _an("rialzati"))
 	bt.connect_node("lettino_ts", 0, "lettino_a"); bt.connect_node("stato", 2, "lettino_ts")
 	# quale gesto lo sceglie un parametro di ognuno (AnimationNodeTransition): l'albero è di tutti e non si cambia
-	for o in [["colpito", "stato", ["colpito", "colpito_testa"]], ["pugno", "colpito", COLPI], ["azione", "pugno", ["tocca", "prende", "si", "beve", "rialzati", "siede", "si_alza"]]]:
+	for o in [["colpito", "stato", ["colpito", "colpito_testa"]], ["pugno", "colpito", COLPI], ["azione", "pugno", ["tocca", "prende", "si", "beve", "rialzati", "siede", "si_alza", "atterra"]]]:
 		var os := AnimationNodeOneShot.new(); os.fadein_time = .08; os.fadeout_time = .2
 		bt.add_node(o[0], os); bt.connect_node(o[0], 0, o[1])
 		var sc := AnimationNodeTransition.new(); for g in o[2]: sc.add_input(g)
 		bt.add_node(o[0] + "_a", sc); bt.connect_node(o[0], 1, o[0] + "_a")
 		for i in o[2].size(): bt.add_node(o[0] + "_" + o[2][i], _an(o[2][i])); bt.connect_node(o[0] + "_a", i, o[0] + "_" + o[2][i])
-	bt.connect_node("output", 0, "azione")
+	# 0.13.4: il salto sta sopra a tutto; il tempo dell'animazione lo dà il salto stesso (salta())
+	var sa := AnimationNodeTransition.new(); sa.xfade_time = .06
+	for i in SALTI.size(): sa.add_input(SALTI[i]); bt.add_node("salto_" + SALTI[i], _an(SALTI[i]))
+	bt.add_node("salto_a", sa)
+	for i in SALTI.size(): bt.connect_node("salto_a", i, "salto_" + SALTI[i])
+	bt.add_node("salto_t", AnimationNodeTimeSeek.new()); bt.connect_node("salto_t", 0, "salto_a")
+	var ar := AnimationNodeTransition.new(); ar.xfade_time = .1; ar.add_input("terra"); ar.add_input("aria")
+	bt.add_node("aria", ar); bt.connect_node("aria", 0, "azione"); bt.connect_node("aria", 1, "salto_t")
+	bt.connect_node("output", 0, "aria")
 	return bt
 
-## v in m al secondo (già divisa per la scala del personaggio fuori); chiamare ogni fotogramma
-func muovi(v: float) -> void:
+static var PIEGA := [0.0, .85, .25]  # radianti: salta, scavalca, arrampica
+const SALTI := ["stacco", "arrampica"]
+var _in_salto := false
+var _att := false  # sta finendo l'atterraggio da fermo: se riparte si interrompe
+var _ik: TwoBoneIK3D
+var _mani: Array = []
+## 0.13.4: S = salto in corso (gp_salto) o null; bordo = punto del mondo dove si appoggiano le mani, lato = verso destra (unitario)
+func salta(S, bordo := Vector3.ZERO, lato := Vector3.ZERO) -> void:
 	if not at: return
-	var vv := v / scala
+	if S == null:
+		if not _in_salto: return
+		_in_salto = false; at.set("parameters/aria/transition_request", "terra")
+		if _ik: _ik.active = false
+		radice.rotation.x = 0.0
+		if _b < .3: azione("atterra"); _att = true
+		return
+	var u: float = S.get("u", 0.0); var k: int = S.k
+	if not _in_salto:
+		_in_salto = true; at.set("parameters/aria/transition_request", "aria"); at.set("parameters/salto_a/transition_request", SALTI[mini(k, 1)])
+		if k and _ik == null: _fai_ik()
+		if _ik: _ik.active = k > 0
+	# la salita di ClimbUp_1m dura 0,667 s
+	at.set("parameters/salto_t/seek_request", u * S.dur if k == 0 else .66 * (smoothstep(.02, .85, u) if k == 1 else clampf((u - .18) / .56, 0, 1)))
+	if k == 0: return
+	# il busto si butta in avanti finché le mani sono sul bordo: i personaggi sono alti 3,2 m (scala 1,8) e da dritti a un muretto non ci arrivano
+	# (sotto i 90 cm si passa di slancio, senza mani)
+	var mani: bool = S.h > .85
+	radice.rotation.x = PIEGA[k] * smoothstep(0.0, .14, u) * (1 - smoothstep(.3, .7, u)) if mani else 0.0
+	var a := .14 if k == 1 else .16; var b := .25 if k == 1 else .3  # poi il corpo è già sopra e le mani lasciano
+	_ik.influence = 0.0 if not mani else smoothstep(a - .08, a, u) * (1 - smoothstep(b, b + .1, u))
+	for i in 2: (_mani[i] as Node3D).global_position = bordo + lato * (.2 if i else -.2) * scala
+func _fai_ik() -> void:
+	var sk: Skeleton3D = radice.find_child("Skeleton3D", true, false)
+	_ik = TwoBoneIK3D.new(); sk.add_child(_ik); _ik.set_setting_count(2); _mani.clear()
+	for i in 2:
+		var l := "_r" if i else "_l"; var m := Node3D.new(); m.top_level = true; _ik.add_child(m); _mani.append(m)
+		var g := Node3D.new(); g.position = Vector3(-.7 if i else .7, 1.0, -.6); _ik.add_child(g)  # gomiti in fuori e indietro
+		_ik.set_root_bone_name(i, "upperarm" + l); _ik.set_middle_bone_name(i, "lowerarm" + l); _ik.set_end_bone_name(i, "hand" + l)
+		_ik.set_target_node(i, _ik.get_path_to(m)); _ik.set_pole_node(i, _ik.get_path_to(g))
+
+## v in m al secondo (già divisa per la scala del personaggio fuori); chiamare ogni fotogramma
+func muovi(v: float, dt := .0167) -> void:
+	if not at: return
+	var vv := v / (scala * radice.scale.y)  # 0.13.4: chi è più basso fa passi più corti
 	if vv > .15 and _posa != "": posa("")
+	if _att and vv > .4: _att = false; at.set("parameters/azione/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
 	var voluto := 0.0
 	if vv > .15: voluto = clampf(vv / VEL_CAMMINA, .35, 1.0) if vv < VEL_CAMMINA * 1.8 else clampf(1 + (vv - VEL_CAMMINA * 1.8) / (VEL_CORSA - VEL_CAMMINA * 1.8), 1, 2)
-	_b = lerpf(_b, voluto, .25)
+	_b = lerpf(_b, voluto, 1 - exp(-17 * dt))
 	at.set("parameters/loco/blend_position", _b)
 	# velocità dei piedi = velocità vera: il ciclo misto corre a una velocità di riferimento tra passo e corsa
-	var rif := lerpf(VEL_CAMMINA, VEL_CORSA, clampf(_b - 1, 0, 1))
-	at.set("parameters/ts/scale", clampf(vv / rif, .5, 2.2) if vv > .15 else 1.0)
+	# 0.13.4: metri per ciclo (il ciclo dura 1 s): passo 1,30, corsa 5,0; sotto il passo il misto col fermo accorcia il passo
+	var rif := lerpf(PASSO_M, CORSA_M, _b - 1) if _b > 1 else PASSO_M * maxf(_b, .35)
+	at.set("parameters/ts/scale", clampf(vv / rif, .3, 2.6) if vv > .15 else 1.0)
 
 ## gesto fermo ("" = torna a camminare)
 func posa(g: String) -> void:
@@ -394,8 +485,26 @@ var _vicino := true
 func vicino(on: bool) -> void:
 	if on == _vicino: return
 	_vicino = on
-	if unito: unito.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if unito: unito.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on and not _dentro else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if mat: mat.next_pass = null if _lontano or not on or not con_contorno else contorno_mat()
+## 0.13.4: negli interni livello leggero e una macchia scura sotto i piedi al posto dell'ombra vera (il bar Taras: 46 mila triangoli e 101 mila di ombre)
+var _dentro := false
+var _macchia: MeshInstance3D
+static var _macchia_m: Array = []
+func dentro(on: bool) -> void:
+	if on == _dentro: return
+	_dentro = on
+	if on and not _macchia:
+		if _macchia_m.is_empty():
+			var g := Gradient.new(); g.colors = PackedColorArray([Color(0, 0, 0, .45), Color(0, 0, 0, 0)])
+			var tx := GradientTexture2D.new(); tx.gradient = g; tx.fill = GradientTexture2D.FILL_RADIAL; tx.fill_from = Vector2(.5, .5); tx.fill_to = Vector2(1, .5); tx.width = 64; tx.height = 64
+			var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_texture = tx
+			var q := PlaneMesh.new(); q.size = Vector2(.95, .95); q.material = m; _macchia_m = [q]
+		_macchia = MeshInstance3D.new(); _macchia.mesh = _macchia_m[0]; _macchia.position.y = .03; _macchia.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_macchia)
+	if _macchia: _macchia.visible = on
+	if unito:
+		if _unite.has(_chiave): unito.mesh = _quale(_unite[_chiave])
+		unito.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _vicino and not on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func lontano(on: bool) -> void:
 	if not at or on == _lontano: return
 	_lontano = on

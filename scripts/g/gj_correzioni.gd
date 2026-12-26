@@ -24,14 +24,15 @@ func _cM(v: float) -> float: return v * PXM
 func _corr_muro(c: Dictionary):
 	var Pt: Array = c.get("punti", [])
 	if Pt.size() < 2: return "muro senza punti"
-	var ferma: String = c.get("ferma", "tutti")
+	var ferma: String = c.get("ferma", "tutti"); var h0: float = c.get("altezza", ALTEZZE.get(c.get("stile", "muretto"), .8))
 	for i in range(1, Pt.size()):
 		var a: Array = Pt[i - 1]; var b: Array = Pt[i]
+		var ha: float = a[2] if a.size() > 2 else h0; var hb: float = b[2] if b.size() > 2 else h0  # 0.13.4: [x, y, altezza]
 		if ferma == "auto": car_blk(a, b, 12)
-		elif ferma == "pedoni": CORR_FOOT.append([_cM(a[0]), _cM(a[1]), _cM(b[0]), _cM(b[1]), 4.5])
+		elif ferma == "pedoni": CORR_FOOT.append([_cM(a[0]), _cM(a[1]), _cM(b[0]), _cM(b[1]), 4.5, maxf(ha, hb)])
 		else:
 			var L := Vector2(b[0] - a[0], b[1] - a[1]).length()
-			add_solid(box_poly(_cM((a[0] + b[0]) / 2), _cM((a[1] + b[1]) / 2), atan2(b[1] - a[1], b[0] - a[0]), _cM(L / 2 + .15), _cM(.22)))
+			add_solid(box_poly(_cM((a[0] + b[0]) / 2), _cM((a[1] + b[1]) / 2), atan2(b[1] - a[1], b[0] - a[0]), _cM(L / 2 + .15), _cM(.22)), ha, hb)
 	CORR_WALLS.append(c); return null
 func _corr_livello(c: Dictionary):
 	var Pt: Array = c.get("poligono", [])
@@ -52,7 +53,7 @@ func _corr_livello(c: Dictionary):
 			cuts.sort(); cuts.append(L + 99)
 			for k: float in cuts:
 				var t1 := minf(L, k - 1.6)
-				if t1 - t0 > .3: CORR_FOOT.append([_cM(a[0] + (b[0] - a[0]) * t0 / L), _cM(a[1] + (b[1] - a[1]) * t0 / L), _cM(a[0] + (b[0] - a[0]) * t1 / L), _cM(a[1] + (b[1] - a[1]) * t1 / L), 4.5])
+				if t1 - t0 > .3: CORR_FOOT.append([_cM(a[0] + (b[0] - a[0]) * t0 / L), _cM(a[1] + (b[1] - a[1]) * t0 / L), _cM(a[0] + (b[0] - a[0]) * t1 / L), _cM(a[1] + (b[1] - a[1]) * t1 / L), 4.5, ALTEZZE.muretto])
 				t0 = k + 1.6
 	CORR_LV.append(c); return null
 ## un'attività dei dati dal riferimento: stesso nome, entro 15 m dal punto
@@ -86,8 +87,8 @@ func _corr_oggetto(c: Dictionary):
 	var pos: Array = c.get("pos", [0, 0]); var X := _cM(pos[0]); var Y := _cM(pos[1]); var a: float = c.get("angolo", 0)
 	match c.get("cosa"):
 		"albero": _add_tree(X, Y, 26 + (14 if c.get("grande") else 0)); tree_cells.erase(gi(floori(X / CS), floori(Y / CS)))
-		"panchina": add_solid(box_poly(X, Y, a, _cM(.85), _cM(.3)))
-		"fontana": add_solid(box_poly(X, Y, 0, _cM(1), _cM(1)))
+		"panchina": add_solid(box_poly(X, Y, a, _cM(.85), _cM(.3)), ALTEZZE.panchina)
+		"fontana": add_solid(box_poly(X, Y, 0, _cM(1), _cM(1)), ALTEZZE.fontana)
 		"lampione": add_solid(box_poly(X, Y, 0, _cM(.15), _cM(.15)))
 		"sbarra", "paletti":
 			if c.get("fine"): car_blk(pos, c.fine, 14)
@@ -100,7 +101,7 @@ func _cel_bit(x: float, y: float) -> int:
 func solid_at(x: float, y: float, car := false) -> bool:
 	if not car:
 		for w in _zona("F", CORR_FOOT, x, y):
-			if absf(x - (w[0] + w[2]) / 2) < absf(w[2] - w[0]) / 2 + 30 and absf(y - (w[1] + w[3]) / 2) < absf(w[3] - w[1]) / 2 + 30 and seg_d2(x, y, w[0], w[1], w[2], w[3]) < 20: SOLID_HARD = true; return true
+			if absf(x - (w[0] + w[2]) / 2) < absf(w[2] - w[0]) / 2 + 30 and absf(y - (w[1] + w[3]) / 2) < absf(w[3] - w[1]) / 2 + 30 and seg_d2(x, y, w[0], w[1], w[2], w[3]) < 20: SOLID_HARD = true; SOLID_H = w[5]; return true
 	return super(x, y, car)
 
 # ------------------------------------------------------------------ disegno: livelli (ombra o luce), muri e ringhiere, oggetti

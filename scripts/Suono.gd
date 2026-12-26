@@ -47,6 +47,7 @@ func _ready() -> void:
 	mus = AudioStreamPlayer.new(); mus.bus = "Musica"; mus.volume_linear = 0; add_child(mus)
 	for n in [["vento", "Master"], ["brusio", "Master"], ["motore", "Master"], ["intro_vento", "Intro"], ["tumbu", "Launeddas"], ["quadra", "Launeddas"], ["quadra2", "Launeddas"]]:
 		var p := AudioStreamPlayer.new(); p.bus = n[1]; p.stream = _file(n[0].trim_suffix("2")); add_child(p); _loop[n[0]] = p
+	for n in ["stacco", "atterra_asfalto", "atterra_pietra", "atterra_erba"]: _effetti[n] = _file(n)
 	_solo_prepara = true
 	for k in ["drum", "big", "slashbig", "swing", "slash", "hit", "down", "hurt", "tick", "grunt", "door", "pick"]: G.sfx(k)
 	for f in [523, 659, 784, 1046]: tone(f, .4, "triangle", .25)
@@ -82,6 +83,10 @@ func _suona(k: Array, vol: float, ritardo: float) -> void:
 	if _solo_prepara or muto or vol < .0002: return
 	if ritardo <= 0 and _pronti[k]: _pb.play_stream(_pronti[k], 0, linear_to_db(vol * GEN))
 	else: _coda.append([Time.get_ticks_msec() + ritardo * 1000, k, vol])
+## 0.13.4: registrazioni corte (spinta e atterraggio), già in memoria
+var _effetti := {}
+func effetto(n: String, vol: float) -> void:
+	if not muto: _pb.play_stream(_effetti[n], 0, linear_to_db(maxf(.001, vol * canali.s * GEN)), randf_range(.94, 1.06))
 ## accordo della fine dell'intro (nove secondi, otto voci: file)
 func accordo() -> void:
 	if not muto: _pb.play_stream(_file("accordo"), 0, linear_to_db(DIV.accordo * canali.s * GEN))

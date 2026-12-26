@@ -6,12 +6,13 @@ extends "res://scripts/g/g9_intro.gd"
 const CADUTA_MURAGLIONE := false  # true: chi sfonda la ringhiera a tutta velocità cade sulla strada di sotto
 const P_PARK := 2  # euro della sbarra del parcheggio grande
 
-## muri: solidi per tutti, poligoni sottili lungo una spezzata
-func wall_line(pts: Array, th: float) -> Array:
+## muri: solidi per tutti, poligoni sottili lungo una spezzata. 0.13.4: alt = altezza in m (INF = non si scavalca); un punto può
+## avere la sua, [x, y, altezza], e tra due punti il muro sale o scende
+func wall_line(pts: Array, th: float, alt := INF) -> Array:
 	var out: Array = []
 	for i in range(1, pts.size()):
 		var a := Mm(pts[i - 1][0], pts[i - 1][1]); var b := Mm(pts[i][0], pts[i][1]); var L := Vector2(b.x - a.x, b.y - a.y).length()
-		add_solid(box_poly((a.x + b.x) / 2, (a.y + b.y) / 2, atan2(b.y - a.y, b.x - a.x), L / 2 + th, th)); out.append(a)
+		add_solid(box_poly((a.x + b.x) / 2, (a.y + b.y) / 2, atan2(b.y - a.y, b.x - a.x), L / 2 + th, th), pts[i - 1][2] if pts[i - 1].size() > 2 else alt, pts[i][2] if pts[i].size() > 2 else alt); out.append(a)
 	out.append(Mm(pts[-1][0], pts[-1][1])); return out
 
 ## sbarramenti solo per la macchina del giocatore (bollardi, sbarre abbassate, recinzione): a piedi si passa. Spessi apposta
@@ -22,6 +23,9 @@ func car_blk(p1: Array, p2: Array, r: float, on := Callable()) -> Dictionary:
 	var a := Mm(p1[0], p1[1]); var b := Mm(p2[0], p2[1])
 	var s := {x1 = a.x, y1 = a.y, x2 = b.x, y2 = b.y, r = r, on = on, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, R = Vector2(b.x - a.x, b.y - a.y).length() / 2 + r + 40}
 	CARBLK.append(s); _cb.append([a.x, a.y, b.x, b.y, r]); return s
+## 0.13.4: sbarre che fermano anche chi va a piedi (sottili come sono davvero: quelle per le auto sono spesse apposta)
+func foot_blk(p1: Array, p2: Array, alt: float, on: Callable) -> void:
+	var s := car_blk(p1, p2, 4, on); CARBLK.pop_back(); _cb.pop_back(); s.alt = alt; FOOTBLK.append(s)
 func blk_hit(L: Array, x: float, y: float, r: float) -> bool:
 	for s in L:
 		if absf(x - s.cx) > s.R or absf(y - s.cy) > s.R: continue
@@ -33,10 +37,15 @@ func _cel_bit(x: float, y: float) -> int:
 func car_blocked(x: float, y: float) -> bool:
 	if super(x, y): return true
 	return not INT and cur_o and cur_o == player.in_car and blk_hit(CARBLK, x, y, 0)
-## la sbarra abbassata ferma anche chi va a piedi (si passa dal pedonale accanto al gabbiotto)
+## la sbarra abbassata ferma anche chi va a piedi (si passa dal pedonale accanto al gabbiotto, o si scavalca)
 func free_circle(x: float, y: float, r: float) -> bool:
 	if not super(x, y, r): return false
-	return not (not INT and cur_o and cur_o == player and blk_hit(FOOTBLK, x, y, r))
+	return INT or not blk_hit(FOOTBLK, x, y, r)
+func ostacolo(x: float, y: float, r: float) -> float:
+	var h := super(x, y, r)
+	if not INT:
+		for s in FOOTBLK: if blk_hit([s], x, y, r): h = maxf(h, s.alt)
+	return h
 
 var MUR_PTS: Array = []
 var MUR: Array = []
@@ -58,10 +67,11 @@ func dopo_core() -> void:
 	MUR_PTS = P("osp.muraglione"); MUR = wall_line(MUR_PTS, 8)
 	SB_TIP = {x = SB.x, y = SB.y + SB.len}
 	SB_MURO = P("osp.muro_sbarra_fine"); SB_BOLL = P("osp.bollardi_pedonale")
-	wall_line([[SB_MURO[0], (SB_TIP.y + 8) / PXM], SB_MURO], 8)
+	wall_line([[SB_MURO[0], (SB_TIP.y + 8) / PXM], SB_MURO], 8, 1.0); MURETTI3D.append([SB_MURO[0] * PXM, SB_TIP.y + 12, SB_MURO[0] * PXM, SB_MURO[1] * PXM, .5, 1.0, "#bdb5a4"])
 	for ab in SB_BOLL: car_blk(ab[0], ab[1], 8)
 	var sb_blk: Array = P("osp.sbarra_inizio_blocco")
-	FOOTBLK.append(car_blk(sb_blk, [sb_blk[0], SB_TIP.y / PXM], 12, func() -> bool: return SB.open < .7))
+	var sb_giu := func() -> bool: return SB.open < .7
+	car_blk(sb_blk, [sb_blk[0], SB_TIP.y / PXM], 12, sb_giu); foot_blk(sb_blk, [sb_blk[0], SB_TIP.y / PXM], 1.0, sb_giu)
 	SB.wait = 0.0
 	# dopo la sbarra: 10 posti auto lungo il muraglione, sei occupati
 	for s in P("osp.posti_auto"): SLOTS.append({x = s[0] * PXM, y = s[1] * PXM, a = float(s[2])})
@@ -74,9 +84,10 @@ func dopo_core() -> void:
 	for p in P("osp.piazzetta"): PIAZZETTA.append(Vector2(p[0] * PXM, p[1] * PXM))
 	# parcheggio grande: sbarra automatica a pagamento all'ingresso, recinto per le auto
 	PB_M = P("osp.sbarra_parcheggio"); PB = {x = PB_M[0] * PXM, y = PB_M[1] * PXM, a = PI / 2, len = 62.0, open = 0.0, wait = 0.0, paid = 0, warn = 0}
-	wall_line([[PB_M[0], PB_M[1] - 1], [PB_M[0], PB_M[1] - 4]], 8)
+	wall_line([[PB_M[0], PB_M[1] - 1], [PB_M[0], PB_M[1] - 4]], 8, 1.0); MURETTI3D.append([PB_M[0] * PXM, (PB_M[1] - 1) * PXM, PB_M[0] * PXM, (PB_M[1] - 4) * PXM, .5, 1.0, "#bdb5a4"])
 	var n0 := CARBLK.size()
-	car_blk(PB_M, [PB_M[0], PB_M[1] + 6.2], 12, func() -> bool: return PB.open < .7)
+	var pb_giu := func() -> bool: return PB.open < .7
+	car_blk(PB_M, [PB_M[0], PB_M[1] + 6.2], 12, pb_giu); foot_blk(PB_M, [PB_M[0], PB_M[1] + 6.2], 1.0, pb_giu)
 	for ab in P("osp.recinto_parcheggio"): car_blk(ab[0], ab[1], 10)
 	var recinto := CARBLK.slice(maxi(n0, CARBLK.size() - 4))
 	for p in P("osp.salita"): SALITA.append(Vector2(p[0] * PXM, p[1] * PXM))

@@ -167,7 +167,7 @@ func _piazza_garibaldi() -> void:
 			_add_tree((r[0] + r[2] * t2 + r[4] * 5.5) * M, (r[1] + r[3] * t2 + r[5] * 5.5) * M, 26, atan2(r[3], r[2]))
 			if t2 + 6.5 <= r[6]:
 				var x: float = (r[0] + r[2] * (t2 + 6.5) + r[4] * 5.5) * M; var y: float = (r[1] + r[3] * (t2 + 6.5) + r[5] * 5.5) * M; var aa := atan2(r[3], r[2])
-				BEN.append([x, y, aa]); add_solid(box_poly(x, y, aa, 9, 2.6))
+				BEN.append([x, y, aa]); add_solid(box_poly(x, y, aa, 9, 2.6), .5)
 			t2 += 13
 	PANCHINE = BEN
 	for b in BEN:
@@ -182,7 +182,7 @@ func _piazza_garibaldi() -> void:
 	if true:
 		var AI: Array = P("garibaldi.aiuola"); var ax: float = AI[0][0]; var ay: float = AI[0][1]; var bx: float = AI[1][0]; var by: float = AI[1][1]; var aa := atan2(by - ay, bx - ax); var L := Vector2(bx - ax, by - ay).length() * M / 2
 		var acx := (ax + bx) / 2 * M; var acy := (ay + by) / 2 * M
-		add_solid(box_poly(acx, acy, aa, L, 10))
+		add_solid(box_poly(acx, acy, aa, L, 10), .5)
 		var t3 := -L + 20
 		while t3 <= L - 20: _add_tree(acx + cos(aa) * t3, acy + sin(aa) * t3, 36, INF); t3 += 42
 		DECOR.append({x = acx, y = acy, r = L + 30, fisso = true, lo = func(x: Ctx) -> void:

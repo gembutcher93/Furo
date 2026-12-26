@@ -86,6 +86,10 @@ func _process(dt: float) -> void:
 	if _args.has("prova-finestra"): _prova_finestra()
 	if _args.has("senza-hud"): get_tree().root.get_node("Main/HUD").visible = false
 	# --seq=N: un fotogramma ogni N salvato accanto a --shot (nome_000.png…): per vedere il parallasse della città 3D
+	if _args.has("salto"):  # 0.13.4: --salto=N: davanti alla sbarra dell'ospedale, salta al fotogramma N (con --seq per vederlo)
+		if _frame == 5: G.player.x = G.SB.x + 13; G.player.y = G.SB.y + G.SB.len / 2; G.player.a = PI; G.cam_x = G.player.x; G.cam_y = G.player.y
+		if _frame == int(_args.salto): print("SALTO proposta ", G.proposta()); G.salto_premi()
+		if _frame == int(_args.salto) + 60: print("SALTO arrivo %.1f,%.1f da %.1f, libero %s, ostacoli %s" % [G.player.x, G.player.y, G.SB.x, G.free_circle(G.player.x, G.player.y, 7), G.player.salto])
 	if _args.has("seq") and _frame > (0 if _args.has("seq0") else 2 + _attesa / 3) and _frame % int(_args.seq) == 0:
 		get_viewport().get_texture().get_image().save_png(_args.shot.get_basename() + "_%03d.png" % (_frame / int(_args.seq)))
 	# --ruota=N: al fotogramma N la finestra si gira come il telefono (larghezza e altezza scambiate)
@@ -153,7 +157,7 @@ func _process(dt: float) -> void:
 			if G.c3d.attiva: print("DebugShot: triangoli 3D per tipo %s · qualità %d" % [str(G.c3d.triangoli()), G.c3d.qualita])
 			var P3 = preload("res://scripts/Personaggio3D.gd")
 			for k in P3._unite.keys().slice(0, 3):
-				var su: Dictionary = RenderingServer.mesh_get_surface(P3._unite[k][0].get_rid(), 0); var lv: Array = su.get("lods", [])
+				var su: Dictionary = RenderingServer.mesh_get_surface(P3._unite[k][3].get_rid(), 0); var lv: Array = su.get("lods", [])
 				print("DebugShot: mesh unita %d triangoli, livelli %s" % [su.get("index_count", 0) / 3, str(lv.map(func(l): return l.index_data.size() / (2 if su.get("vertex_count", 0) < 65536 else 4) / 3))])
 			if G.c3d.gem and G.c3d.gem.visible:
 				var vp := G.c3d.get_viewport(); var sp: Vector2 = vp.get_camera_3d().unproject_position(G.c3d.gem.global_position); var vs := vp.get_visible_rect().size
@@ -404,7 +408,7 @@ func _sovrapposti() -> void:
 			for h in hud.hits:
 				var r: Rect2 = h[0]
 				if h.size() == 2 and r.size.x < 140 and r.size.y < 140: rq.append(r)
-			for gruppo in [["car", "atk", "wpn", "act"], ["car", "hand", "radio", "radiooff", "act"]]:
+			for gruppo in [["car", "atk", "wpn", "act", "jump"], ["car", "hand", "radio", "radiooff", "act"]]:
 				var cer: Array = []
 				for n in gruppo: var m: Array = cm._misure(n); cer.append([n, cm._centro(n), m[0] / 2.0])
 				for a in cer.size():

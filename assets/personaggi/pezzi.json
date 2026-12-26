@@ -1283,6 +1283,8 @@
  },
  "animazioni": [
   "accovacciato",
+  "arrampica",
+  "atterra",
   "balla",
   "beve",
   "braccia_conserte",
@@ -1310,6 +1312,7 @@
   "spinge",
   "spinto_via",
   "sprint",
+  "stacco",
   "telefono",
   "tocca"
  ]

@@ -52,6 +52,8 @@ class F:
 	var sp := ""
 	var kind = null
 	var hard := false
+	var alt := INF   # 0.13.4: altezza in m di un ostacolo (add_solid); alt2 = al capo opposto (muri che cambiano altezza)
+	var alt2 := INF
 	var tables: Array = []
 	var obb_done := false
 	var bande: Array = []  # indice a fasce per i poligoni grandi (pip veloce, stesso risultato)
@@ -131,6 +133,9 @@ class E:
 	var atk_cd := 0.0
 	var lying := false
 	var sit := false
+	var salto = null   # 0.13.4: salto in corso (gp_salto), z = m sopra il terreno, pausa = fermo dopo una caduta
+	var z := 0.0
+	var pausa := 0.0
 	var keep := false  # non sparisce quando è lontana (furgoni delle missioni, Panda, 0.23)
 	var plane := false
 	var slp := 0.0  # pendenza sotto i piedi (0.31)
@@ -425,9 +430,17 @@ func bg_add(f: F) -> F:
 			bgrid[i].append(f)
 	return f
 ## ostacoli invisibili (ringhiere, sedute, pilastri, panchine)
-func add_solid(p: PackedFloat32Array) -> F:
-	var f := F.new(); f.p = p; f.pv = to_v2(p); f.bb = bb_of(p); f.hard = true
+## alt = altezza in m (0.13.4): fino a 1,2 si scavalca, fino a 2 ci si arrampica, INF = non si passa. alt2: altezza al capo opposto
+## del rettangolo di box_poly, per i muri che salgono o scendono (nel mezzo si interpola)
+func add_solid(p: PackedFloat32Array, alt := INF, alt2 := -1.0) -> F:
+	var f := F.new(); f.alt = alt; f.alt2 = alt if alt2 < 0 else alt2; f.p = p; f.pv = to_v2(p); f.bb = bb_of(p); f.hard = true
 	return bg_add(f)
+func alt_di(f: F, x: float, y: float) -> float:
+	if f.alt == f.alt2: return f.alt
+	var a := Vector2(f.p[0], f.p[1]); var d := Vector2(f.p[2], f.p[3]) - a
+	return lerpf(f.alt, f.alt2, clampf((Vector2(x, y) - a).dot(d) / d.length_squared(), 0, 1))
+## altezze degli ostacoli con uno stile o un nome (muri dell'editor e oggetti posati); "altezza" nei dati vince
+const ALTEZZE := {siepe = 1.1, muro = 1.8, muretto = .8, ringhiera = 1.0, recinzione = 1.6, panchina = .5, fontana = .55, cespuglio = .8, cassonetto = 1.1, tavolino = .8}
 static func box_poly(cx: float, cy: float, a: float, hl: float, hw: float) -> PackedFloat32Array:
 	var c := cos(a); var s := sin(a); var p := PackedFloat32Array(); p.resize(8)
 	var k := 0
@@ -472,9 +485,10 @@ func portico_at(x: float, y: float):
 		if absf(PU) < P.hl and absf(PV) < P.hw: return P
 	return null
 func pillar_hit(P: Portico) -> bool: return PV > P.hw - 7 and absf(fmod(PU + P.hl, P.sp) - P.sp / 2) < 3.5
+var SOLID_H := INF  # 0.13.4: altezza in m di quello che ha toccato l'ultimo solid_at (vale solo se ha risposto sì)
 var SOLID_HARD := false  # l'ultimo solid_at ha toccato un ostacolo duro (muro, ringhiera, portico) e non solo un edificio
 func solid_at(x: float, y: float, car := false) -> bool:
-	SOLID_HARD = true
+	SOLID_HARD = true; SOLID_H = INF
 	if not (x > 20 and y > 20 and x < WX - 20 and y < WY - 20): return true
 	if PORTICI.size():
 		var P_ = portico_at(x, y)
@@ -485,7 +499,7 @@ func solid_at(x: float, y: float, car := false) -> bool:
 		var b := f.bb
 		if x < b[0] or x > b[2] or y < b[1] or y > b[3]: continue
 		if pip_f(f, x, y):
-			if f.hard: SOLID_HARD = true; return true
+			if f.hard: SOLID_HARD = true; SOLID_H = INF if hit else alt_di(f, x, y); return true
 			hit = true
 	return (car or not ped_at(x, y)) if hit else false
 
@@ -592,6 +606,7 @@ func lv_clash(a: E, b: E) -> bool: return a.br != null and a.br == b.br and a.lv
 var cur_o: E = null
 ## zone rialzate (piazza Cantareddu): {p, bb, allow: Callable}
 var RAISED: Array = []
+var MURETTI3D: Array = []  # 0.13.4: muretti che ferma chi va a piedi, da vedere anche in 3D [x0, y0, x1, y1 (px), largo, alto (m), colore]
 ## corridoio delle strade carrabili (0.26): nelle vie strette le case di OSM sporgono sulla carreggiata. Lungo la mezzeria,
 ## per 1,7 m a destra e a sinistra (2,8 m intorno ai vertici e agli incroci), gli edifici non fermano le auto (muri, ringhiere e portici sì)
 const DRIVE_CORE := 17.0
@@ -682,6 +697,17 @@ func free_circle(x: float, y: float, r: float) -> bool:
 	if INT: return int_free(x, y, r)
 	if cur_o and cur_o.br and br_blk(cur_o, x, y, r): return false
 	return not _sol(x - r, y - r) and not _sol(x + r, y - r) and not _sol(x - r, y + r) and not _sol(x + r, y + r) and not _sol(x, y) and not water_at(x, y)
+## 0.13.4: altezza di quello che ferma un cerchio (le stesse prove di free_circle più i tronchi): 0 = libero, INF = non si scavalca
+func ostacolo(x: float, y: float, r: float) -> float:
+	if INT: return 0.0 if int_free(x, y, r) else INF
+	var h := 0.0
+	for i in 5:
+		if _sol(x + OST_X[i] * r, y + OST_Y[i] * r):
+			h = maxf(h, SOLID_H)
+			if h == INF: return h
+	return INF if (cur_o and cur_o.br and br_blk(cur_o, x, y, r)) or trunk_hit(x, y, 6) or water_at(x, y) else h
+const OST_X := [0, -1, 1, -1, 1]
+const OST_Y := [0, -1, -1, 1, 1]
 func _sol(x: float, y: float) -> bool: return not cel(x, y) & 2 and solid_at(x, y)
 
 # ------------------------------------------------------------------ vegetazione
