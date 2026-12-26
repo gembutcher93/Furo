@@ -43,17 +43,20 @@ func _qualita() -> void:
 			if mi.get_meta("m") == M.albero_l or mi.multimesh.mesh == mesh_ogg.albero:
 				if mi.visibility_range_begin == 0.0: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Q.ombre_alberi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			elif mi.has_meta("piccolo"): mi.visibility_range_end = minf(Q.ogg, ARREDI_FINE) if mi.get_meta("piccolo") else Q.ogg
-## 0.13.3: risoluzione 3D automatica (Impostazioni, `furo_ris3d`): se per mezzo secondo i fotogrammi arrivano in ritardo e il tempo va
-## nella GPU, il 3D scende di un gradino (fino al 60%); risale quando per 4 s c'è margine. Se dopo la risalita torna in ritardo,
-## la prova successiva aspetta il doppio. L'HUD è 2D e resta sempre a piena risoluzione
+## 0.13.3: risoluzione 3D automatica (Impostazioni, `furo_ris3d`): se per mezzo secondo i fotogrammi arrivano in ritardo e la GPU
+## supera l'85% del tempo a disposizione, il 3D scende di un gradino (fino al 60%). 0.13.3.1: se dopo due gradini gli fps non migliorano si
+## ferma; risale quando per 4 s c'è margine sulla GPU, anche se il fotogramma è lungo per altri motivi (CPU, blocco di Android).
+## Se dopo la risalita torna in ritardo, la prova successiva aspetta il doppio. L'HUD è 2D e resta sempre a piena risoluzione
 const SCALA_MIN_3D := 0.6
 var scala3d := 1.0
-var _ad := {t = 0.0, n = 0, gpu = 0.0, buoni = 0.0, attesa = 4.0, salita = 99.0}
+var _ad := {t = 0.0, n = 0, gpu = 0.0, passi = 0, ms0 = 0.0, fermo = false, buoni = 0.0, attesa = 4.0, salita = 99.0}
 var _ad_on := false
 func _risoluzione(dt: float) -> void:
 	var rv := get_viewport().get_viewport_rid()
-	var on: bool = bool(G.ls_get("furo_ris3d", true)) and not G.prove.has("scala")
-	if on != _ad_on: _ad_on = on; RenderingServer.viewport_set_measure_render_time(rv, on)
+	var on: bool = bool(G.ls_get("furo_ris3d", true)) and not G.prove.has("scala") and not G.prove.has("prova")  # durante la prova resta quella della qualità
+	if on != _ad_on:
+		_ad_on = on
+		if on or not G.prove.has("prova"): RenderingServer.viewport_set_measure_render_time(rv, on)
 	if not on:
 		if not G.prove.has("scala"): _scala(Q.scala)
 		return
@@ -65,11 +68,18 @@ func _risoluzione(dt: float) -> void:
 	_scala(adatta(_ad, scala3d, ms, gpu, meta, Q.scala))
 ## la decisione ogni mezzo secondo, senza toccare niente (così si prova da sola: --bench)
 static func adatta(s: Dictionary, scala: float, ms: float, gpu: float, meta: float, mas: float) -> float:
-	if ms > meta * 1.06 and gpu > meta * 0.6:
+	if ms > meta * 1.06 and gpu > meta * 0.85:
 		s.buoni = 0.0
+		if s.fermo: return scala
+		if s.passi == 0: s.ms0 = ms
+		elif s.passi == 2:
+			if ms > s.ms0 * 0.95: s.fermo = true; return scala
+			s.ms0 = ms; s.passi = 0
+		s.passi += 1
 		if s.salita < 6.0: s.attesa = minf(60.0, s.attesa * 2.0)
 		return maxf(minf(SCALA_MIN_3D, mas), scala - 0.06)
-	s.buoni = s.buoni + 0.5 if ms < meta * 1.05 and gpu < meta * 0.6 else 0.0
+	s.passi = 0; s.fermo = false
+	s.buoni = s.buoni + 0.5 if gpu * ((scala + 0.06) / scala) ** 2 < meta * 0.75 else 0.0
 	if s.buoni >= s.attesa and scala < mas: s.buoni = 0.0; s.salita = 0.0; return minf(mas, scala + 0.06)
 	return minf(scala, mas)
 func _scala(v: float) -> void:

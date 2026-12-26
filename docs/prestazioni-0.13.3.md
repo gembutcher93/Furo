@@ -126,9 +126,9 @@ PC, release (`sh tools/misura.sh release`), HUD con minimappa e pulsanti:
 | Bar Taras | 0,97 → 0,13 ms |
 
 - **HUD a pezzi**: stato, obiettivo, icone, minimappa e pulsanti hanno ognuno il suo disegno e si rifanno solo quando cambia quello che mostrano. La minimappa sposta la texture già pronta, la freccia sta sopra per conto suo. Foto vecchio/nuovo uguali in tutti gli stili, nei due orientamenti.
-- **Risoluzione 3D automatica** (Impostazioni → Grafica, accesa): se la scheda grafica non sta nei tempi scende a passi fino al 60%, poi risale. L'HUD resta nitido. La logica è provata con `--bench`; sul PC non serve mai, quindi **l'effetto vero si vede solo sul telefono**.
+- **Risoluzione 3D automatica** (Impostazioni → Grafica, accesa): se la scheda grafica non sta nei tempi scende a passi fino al 60%, poi risale (soglie riviste nella 0.13.3.1). L'HUD resta nitido. La logica è provata con `--bench`; sul PC non serve mai, quindi **l'effetto vero si vede solo sul telefono**.
 - **Fotogrammi al secondo**: 30, 60 (predefinito), 90, 120 al massimo. Durante la prova dal pannello la risoluzione resta fissa, altrimenti i numeri non si confrontano.
-- **Ritmo dei fotogrammi su Android** (Swappy): era già acceso in Godot; ora segue il limite scelto invece di decidere da solo (poteva scendere a 30). Non misurabile sul PC.
+- **Ritmo dei fotogrammi su Android** (Swappy): **scelta sbagliata, corretta nella 0.13.3.1**. Avevo messo `swappy_mode=0` pensando che spegnesse gli fps automatici; in Godot 4.7.2 li accende (0 e 2 sono scambiati), e il telefono restava a 30.
 - **Thread di disegno separato**: provato e **scartato**. Stessa CPU, un salto da 57 ms e un errore di Godot sulle immagini.
 - **Sessione di 10 minuti** (`--sessione=600`, posti a caso ogni 6 secondi, a piedi e in auto): 58,3–59,9 fps dall'inizio alla fine, nessun calo. Memoria video tra 1430 e 1860 MB senza salire nel tempo, nodi stabili; gli oggetti di Godot crescono del 5% (104 → 109 mila). I fotogrammi oltre 33 ms (0–5 ogni 30 s, fino a 149 ms) capitano con i salti da un posto all'altro, che nel gioco normale sono solo viaggi e risvegli.
 - Corretto un blocco nato nella parte 8: entrando in un interno col 3D mentre i personaggi si preparavano, il gioco si fermava.
@@ -160,3 +160,23 @@ PC, release (`sh tools/misura.sh release`), HUD con minimappa e pulsanti:
 La GPU non si confronta: la scheda del PC cambia frequenza da sola (1,2–4,2 ms secondo la prova).
 
 APK release: 84 MB (la prova 1 era 58,6): la differenza sono i dati pronti della parte 8.
+
+## 0.13.3.1: il blocco a 30 fps
+
+Rapporto di Gem dal Realme GT2 Pro (0.13.3 release, qualità media): 33,3 ms fissi in tutte le tappe.
+
+| Tappa | fps | CPU ms | GPU ms |
+|---|---|---|---|
+| Piazza Garibaldi a piedi | 30 | 15,3 | 13,3 |
+| Cantaro a piedi | 30 | 15,1 | 12,1 |
+| In auto in centro | 30 | 17,7 | 12,2 |
+| Piazza, Inclinata | 30 | 16,1 | 13,7 |
+| In auto, Inclinata | 30 | 18,2 | 14,0 |
+| Dentro il bar Taras | 30 | 10,0 | 11,7 |
+
+Questi ms non dicono quanto è veloce il gioco: a 30 fissi il telefono probabilmente abbassa le frequenze.
+
+- Tolta `swappy_mode=0`: torna il valore predefinito 2 (il perché in `CLAUDE.md`).
+- Risoluzione automatica: scendeva già con la GPU al 60% del tempo, quindi col blocco finiva al minimo senza guadagnare niente. Ora serve l'85%, si ferma dopo due gradini inutili e risale quando la GPU ha margine.
+- Rapporto: in testa limite di fps, Swappy e risoluzione automatica; "limite: ritmo dei fotogrammi" quando è fermo a 33,3 ms con CPU e GPU sotto 16,7.
+- Due APK per decidere sul telefono: A (questa configurazione) e B (uguale, con `enable_frame_pacing=false`).

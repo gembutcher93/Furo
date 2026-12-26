@@ -53,8 +53,16 @@ func debug_moduli(a: Dictionary) -> void:
 ## prova della griglia delle collisioni (DebugShot --bench)
 func debug_bench() -> void:
 	super()
+	var nuovo := func() -> Dictionary: return {passi = 0, ms0 = 0.0, fermo = false, buoni = 0.0, attesa = 4.0, salita = 99.0}
+	# 0.13.3.1: bloccato a 30 con la GPU tranquilla: non scende e, se era scesa, risale
+	var s1: Dictionary = nuovo.call(); var b1 := 0.6
+	for i in 80: b1 = c3d.adatta(s1, b1, 33.3, 12.0 * (b1 / 0.78) ** 2, 16.7, 0.78); s1.salita += 0.5
+	# GPU pesante ma fps che non cambiano: due gradini e basta
+	var s2: Dictionary = nuovo.call(); var b2 := 0.78
+	for i in 80: b2 = c3d.adatta(s2, b2, 33.3, 25.0, 16.7, 0.78); s2.salita += 0.5
+	print("BENCH risoluzione 3D: bloccato a 30 %.0f%%, senza guadagno %.0f%% %s" % [b1 * 100, b2 * 100, "OK" if b1 == 0.78 and is_equal_approx(b2, 0.66) else "NO"])
 	# risoluzione automatica: 20 ms di GPU a piena risoluzione (calano col quadrato) devono fermarsi sotto i 16,7 senza ballare
-	var st := {buoni = 0.0, attesa = 4.0, salita = 99.0}; var sc := 0.78; var cambi := 0; var fine := 0.0
+	var st: Dictionary = nuovo.call(); var sc := 0.78; var cambi := 0; var fine := 0.0
 	for i in 240:
 		var gp := 20.0 * (sc / 0.78) ** 2; var prima := sc; sc = c3d.adatta(st, sc, maxf(16.7, gp), gp, 16.7, 0.78); st.salita += 0.5
 		if i > 20 and sc != prima: cambi += 1

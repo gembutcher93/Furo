@@ -59,6 +59,7 @@ func _tappe(breve: bool) -> Array:
 func avvia(breve := false) -> void:
 	if attiva or not G.started: return
 	TAPPE = _tappe(breve)
+	G.prove.prova = true  # Citta3D: risoluzione 3D ferma a quella della qualità scelta
 	attiva = true; mostra = true; rapporto = ""; corto = ""; i = -1; _vista0 = -1; _peggiori = []; _esiti = []
 	_rid = [get_viewport().get_viewport_rid()]
 	if G.c3d: G.c3d.misura_suolo(true)
@@ -164,6 +165,9 @@ func _scrivi_tappa() -> void:
 func limite() -> String:
 	for e in _esiti:
 		if e[0] == "Inclinata: normale" or e[0] == "Piazza, Inclinata":
+			# 0.13.3.1: fermo a 30 con CPU e GPU che starebbero nei 16,7 ms: è Android che tiene il ritmo, non il gioco
+			if Engine.max_fps > 30 and absf(1000.0 / e[3] - 33.3) < 1.5 and maxf(e[1], e[2]) < 16.7:
+				return "limite: ritmo dei fotogrammi (fermo a 33,3 ms; CPU %.1f ms, GPU %.1f ms su 16,7)" % [e[1], e[2]]
 			if maxf(e[1], e[2]) < 14.0: return "limite: nessuno dei due (CPU %.1f ms, GPU %.1f ms su 16,7)" % [e[1], e[2]]
 			return "limite: %s (CPU %.1f ms, GPU %.1f ms su 16,7)" % ["CPU" if e[1] > e[2] else "GPU", e[1], e[2]]
 	return "limite: non misurato"
@@ -177,8 +181,15 @@ static func termico() -> String:
 	var st = pm.getCurrentThermalStatus()
 	return ["normale", "tiepido", "caldo (limita poco)", "molto caldo (limita)", "critico", "emergenza", "spegnimento"][clampi(int(st), 0, 6)] if st != null else "non disponibile"
 
+## in Godot 4.7.2 i valori 0 e 2 fanno il contrario del nome (vedi CLAUDE.md)
+static func swappy() -> String:
+	var k := "display/window/frame_pacing/android/"
+	if not ProjectSettings.get_setting(k + "enable_frame_pacing", true): return "Swappy spento"
+	var m := int(ProjectSettings.get_setting(k + "swappy_mode", 2))
+	return "Swappy modalità %d (fps automatici %s)" % [m, "spenti" if m == 2 else "accesi"]
+
 func _fine() -> void:
-	attiva = false
+	attiva = false; G.prove.erase("prova")
 	G.joy_x = 0; G.joy_y = 0; G.joy_mag = 0
 	for r in _rid: RenderingServer.viewport_set_measure_render_time(r, false)
 	if get_parent().dbg_on: RenderingServer.viewport_set_measure_render_time(_rid[0], true)
@@ -188,6 +199,7 @@ func _fine() -> void:
 	testa += "%s · %s · %s\n" % [OS.get_model_name(), RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method()]
 	testa += "schermo %dx%d a %.0f Hz · città 3D %s · qualità 3D %s · temperatura: %s\n" % [ws.x, ws.y, DisplayServer.screen_get_refresh_rate(), ["spenta", "giorno", "tramonto"][clampi(G.citta3d, 0, 2)],
 		q[clampi(G.c3d.qualita, 0, 2)] if G.c3d and G.c3d.attiva else "-", termico()]
+	testa += "limite scelto %d fps · %s · risoluzione 3D automatica %s (ferma durante la prova)\n" % [Engine.max_fps, swappy(), "accesa" if G.ls_get("furo_ris3d", true) else "spenta"]
 	var peg := "Fotogrammi peggiori:\n"
 	for p in _peggiori: peg += "  %.0f ms · %s · %s\n" % [p[0], p[1], p[2]]
 	rapporto = testa + "vista %dx%d\n\n" % [vs.x, vs.y] + rapporto + "\n" + peg + limite() + "\n"
