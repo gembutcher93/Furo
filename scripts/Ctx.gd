@@ -617,6 +617,7 @@ func circle(x: float, y: float, r: float) -> void:
 	_tri(_target(), pts, idx, c)
 
 # ---------------------------------------------------------------- ritaglio
+static var _clip_noti := {}
 func clip() -> void:
 	_flush_sub()
 	var polys: Array = []
@@ -629,7 +630,14 @@ func clip() -> void:
 			for b in polys: out.append_array(Geometry2D.intersect_polygons(a, b))
 		_clip = out
 	if _clip.is_empty(): _clip = [PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])]
-	_clip_info = {poly = _clip[0], q = 0} if _clip.size() == 1 else {}
+	if _clip.size() != 1: _clip_info = {}; return
+	if Thread.is_main_thread():  # 0.13.3: i ritagli dell'HUD sono sempre gli stessi: il rettangolo interno si calcola una volta
+		var h := hash(_clip[0])
+		if not _clip_noti.has(h):
+			if _clip_noti.size() > 200: _clip_noti.clear()
+			_clip_noti[h] = {poly = _clip[0], q = 0}
+		_clip_info = _clip_noti[h]
+	else: _clip_info = {poly = _clip[0], q = 0}
 
 ## r (spazio dell'elemento) sta tutto dentro il ritaglio? Se sì si disegna senza ritagliare: stesso risultato, molto meno lavoro.
 ## Poligono convesso: rettangolo interno. Non convesso: dopo 48 domande si fa una griglia 48×48 di celle sicuramente interne

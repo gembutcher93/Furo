@@ -114,3 +114,21 @@ Le fasi dopo la mappa vanno insieme, quindi non si sommano.
 - **Triangoli del menu**: da 1.222.000 a 345.000 in verticale e circa 400.000 in orizzontale. Un terzo dei triangoli delle chiome aveva area zero; colline e boschi sono a settori e quelli fuori vista non si disegnano. Foto a tempo fermo uguali a occhio.
 - **Controlli**: impronta di strade, archi, scale, nodi e case identica a prima (`--bench`); mappa grande uguale pixel per pixel; guida uguale al web; ricarica dell'editor con le bozze, porte, viaggi e arresti a posto.
 - Resta il salto subito dopo il tocco (126-148 ms, dentro i primi 3 secondi).
+
+## Parte 6: HUD, risoluzione, fotogrammi al secondo
+
+PC, release (`sh tools/misura.sh release`), HUD con minimappa e pulsanti:
+
+| Tappa | HUD prima → dopo |
+|---|---|
+| Auto, Dall'alto | 2,21 → 0,47 ms |
+| Auto, Inclinata | 2,19 → 0,52 ms |
+| Bar Taras | 0,97 → 0,13 ms |
+
+- **HUD a pezzi**: stato, obiettivo, icone, minimappa e pulsanti hanno ognuno il suo disegno e si rifanno solo quando cambia quello che mostrano. La minimappa sposta la texture già pronta, la freccia sta sopra per conto suo. Foto vecchio/nuovo uguali in tutti gli stili, nei due orientamenti.
+- **Risoluzione 3D automatica** (Impostazioni → Grafica, accesa): se la scheda grafica non sta nei tempi scende a passi fino al 60%, poi risale. L'HUD resta nitido. La logica è provata con `--bench`; sul PC non serve mai, quindi **l'effetto vero si vede solo sul telefono**.
+- **Fotogrammi al secondo**: 30, 60 (predefinito), 90, 120 al massimo. Durante la prova dal pannello la risoluzione resta fissa, altrimenti i numeri non si confrontano.
+- **Ritmo dei fotogrammi su Android** (Swappy): era già acceso in Godot; ora segue il limite scelto invece di decidere da solo (poteva scendere a 30). Non misurabile sul PC.
+- **Thread di disegno separato**: provato e **scartato**. Stessa CPU, un salto da 57 ms e un errore di Godot sulle immagini.
+- **Sessione di 10 minuti** (`--sessione=600`, posti a caso ogni 6 secondi, a piedi e in auto): 58,3–59,9 fps dall'inizio alla fine, nessun calo. Memoria video tra 1430 e 1860 MB senza salire nel tempo, nodi stabili; gli oggetti di Godot crescono del 5% (104 → 109 mila). I fotogrammi oltre 33 ms (0–5 ogni 30 s, fino a 149 ms) capitano con i salti da un posto all'altro, che nel gioco normale sono solo viaggi e risvegli.
+- Corretto un blocco nato nella parte 8: entrando in un interno col 3D mentre i personaggi si preparavano, il gioco si fermava.

@@ -76,12 +76,14 @@ func prepara_mappa() -> void:
 	map_tela = ImageTexture.create_from_image(im); _map_pronta = true
 	print("G: mappa piccola dipinta in %d ms (%d pezzi)" % [Time.get_ticks_msec() - t0, pezzi])
 
-func dots(c: Ctx, ox: float, oy: float, sc: float) -> void:
+func dots(c: Ctx, ox: float, oy: float, sc: float, freccia := true) -> void:
 	for car in cars:
 		if car.ai != "police": continue
 		c.fill_style = "#ff3030" if int(time * 6) % 2 else "#3a8bff"; c.circle((car.x - ox) * sc, (car.y - oy) * sc, 5)
-	c.save(); c.translate((player.x - ox) * sc, (player.y - oy) * sc); c.rotate(player.a); c.fill_style = "#fff"; c.stroke_style = "#000"; c.line_width = 2; c.join("miter")
-	c.begin_path(); c.move_to(10, 0); c.line_to(-7, -7); c.line_to(-3, 0); c.line_to(-7, 7); c.close_path(); c.fill(); c.stroke(); c.restore()
+	if freccia: c.save(); c.translate((player.x - ox) * sc, (player.y - oy) * sc); c.rotate(player.a); freccia_mini(c); c.restore()
+func freccia_mini(c: Ctx) -> void:
+	c.fill_style = "#fff"; c.stroke_style = "#000"; c.line_width = 2; c.join("miter")
+	c.begin_path(); c.move_to(10, 0); c.line_to(-7, -7); c.line_to(-3, 0); c.line_to(-7, 7); c.close_path(); c.fill(); c.stroke()
 
 ## minimappa: c è un Ctx con l'origine nell'angolo della minimappa, lato `lato` px CSS (la web app usa una tela 236×236 per 118 px)
 func draw_mini(c: Ctx, lato: float) -> void:
@@ -95,8 +97,20 @@ func draw_mini(c: Ctx, lato: float) -> void:
 		if out: var a := atan2(y - w / 2, x - w / 2); var r := w / 2 - 12; x = w / 2 + cos(a) * r; y = w / 2 + sin(a) * r
 		c.fill_style = "#ff4a3d"; c.stroke_style = "#fff"; c.line_width = 2; c.begin_path(); c.arc(x, y, 7 if out else 9, 0, PI2); c.fill(); c.stroke()
 	demo_mini(c, ox, oy, sc, w)
-	dots(c, ox, oy, sc)
+	dots(c, ox, oy, sc, false)  # 0.13.3: la freccia del giocatore è un elemento suo (Hud): si gira senza ridisegnare la mappa
 	c.restore()
+## tutto quello da cui dipende la minimappa, a passi di un quarto di px: Hud la ridisegna solo quando cambia
+var _marche: Array = []; var _marche_t := -1.0
+func chiave_mini(lato: float) -> Array:
+	if absf(time - _marche_t) > 0.5: _marche_t = time; _marche = osp_marks().map(func(m) -> Vector2: return Vector2(m.x, m.y))  # scorre tutti i posti: due volte al secondo
+	var q := 12000.0 / lato / 4.0; var k: Array = [int(time * 6) % 2, map_img() != null, sq_fatte.size()]
+	var via: Array = MISS.map(func(m) -> Vector2: return Vector2(m.x, m.y)); via.append_array(_marche); via.append(Vector2(player.x, player.y))
+	var pol := false
+	for car in cars:
+		if car.ai == "police" and absf(car.x - player.x) < 6500 and absf(car.y - player.y) < 6500: pol = true; via.append(Vector2(car.x, car.y))
+	if not pol: k[0] = 0
+	for v: Vector2 in via: k.append(Vector2i((v / q).round()))
+	return k
 func demo_mini(c: Ctx, ox: float, oy: float, sc: float, w: float) -> void:
 	if not sq_open(): return
 	var lst: Array = []

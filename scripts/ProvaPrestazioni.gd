@@ -71,9 +71,10 @@ func _senza(k: String, via: bool) -> void:
 	if via: G.prove[k] = true
 	else: G.prove.erase(k)
 	if not G.c3d: return
+	if TAPPE[i].has("senza"): G.c3d._scala(G.c3d.Q.scala)  # i casi si confrontano a parità di risoluzione
 	match k:
 		"ombre": G.c3d.sole.shadow_enabled = not via and G.c3d.Q.ombre
-		"scala": get_viewport().scaling_3d_scale = 0.5 if via else float(G.c3d.Q.scala)
+		"scala": get_viewport().scaling_3d_scale = 0.5 if via else float(G.c3d.scala3d)
 		"bagliore": G.c3d.env.glow_enabled = not via
 		"contorno": G.c3d.contorno(not via)
 		"nebbia": G.c3d.env.fog_enabled = not via
@@ -136,7 +137,7 @@ func _process(dt: float) -> void:
 		for k in [[RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, "dc", "tri"], [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, "dco", "trio"]]:
 			c[k[1]] += RenderingServer.viewport_get_render_info(_rid[0], k[0], RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
 			c[k[2]] += RenderingServer.viewport_get_render_info(_rid[0], k[0], RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
-		if G.c3d and G.c3d.attiva: c.pers += G.c3d.n_pers
+		if G.c3d and G.c3d.attiva: c.pers += G.c3d.n_pers; c.scala = c.get("scala", 0.0) + get_viewport().scaling_3d_scale
 	if t >= T.s:
 		if G.c3d and G.c3d.attiva: c.tipi = G.c3d.disegnati()  # fuori dalla misura: guarda ogni mesh
 		_scrivi_tappa(); _prossima()
@@ -153,7 +154,7 @@ func _scrivi_tappa() -> void:
 	var ks := sez.keys().filter(func(k) -> bool: return not k in ["c3d", "audio", "hud"] and sez[k] >= 0.05)
 	ks.sort_custom(func(x, y) -> bool: return sez[x] > sez[y])
 	s += "  sezioni: %s\n" % ", ".join(ks.map(func(k) -> String: return "%s %.2f" % [k, sez[k]]))
-	s += "  disegnati: %.0f mila triangoli, %.0f draw call · ombre: %.0f mila, %.0f · %.1f personaggi 3D\n" % [c.tri / n / 1000.0, c.dc / n, c.trio / n / 1000.0, c.dco / n, c.pers / n]
+	s += "  disegnati: %.0f mila triangoli, %.0f draw call · ombre: %.0f mila, %.0f · %.1f personaggi 3D · risoluzione 3D %.0f%%\n" % [c.tri / n / 1000.0, c.dc / n, c.trio / n / 1000.0, c.dco / n, c.pers / n, c.get("scala", 0.0) / n * 100.0]
 	if not (c.tipi as Dictionary).is_empty():
 		s += "  in vista per tipo (mila triangoli / mesh): %s\n" % ", ".join(c.tipi.keys().map(func(k) -> String: return "%s %.1f / %d" % [k, c.tipi[k][0] / 1000.0, c.tipi[k][1]]))
 	rapporto += s

@@ -100,8 +100,15 @@ func _input(e: InputEvent) -> void:
 		queue_redraw()
 		get_viewport().set_input_as_handled()
 
+## 0.13.3: si ridisegnano solo quando cambia qualcosa (il tocco chiama queue_redraw da solo); si guarda a fotogrammi alterni
+var _firma := 0
 func _process(_dt: float) -> void:
-	if touch: queue_redraw()
+	if not touch or Engine.get_process_frames() % 2: return
+	var k: Array = [size, ins, tema, SUN]
+	for nome in BTN:
+		if visibile(nome): k.append(nome); k.append(G.btn_testo(nome))
+	var h := hash(k)
+	if h != _firma: _firma = h; queue_redraw()
 
 func _draw() -> void:
 	if not touch: return

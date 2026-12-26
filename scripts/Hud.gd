@@ -24,6 +24,7 @@ func applica_tema(c = null) -> void:
 	var k := Tema.colori(tema)
 	PANEL = k.PANEL; LINE = k.LINE; SUN = k.SUN; FG = k.FG; MUTED = k.MUTED; OK = k.OK; TENUE = k.TENUE
 	CARTA = k.CARTA; CELLA = k.CELLA; CELLA2 = k.CELLA2; SU_ACC = k.TESTO_SU_ACC; TITOLO = k.TITOLO; RAGGIO = k.RAGGIO
+	_tema_n += 1
 	var cm = get_node_or_null("../Comandi")
 	if cm: cm.tema = tema; cm.SUN = SUN
 func salva_tema() -> void: G.ls_set("furo_tema", tema.duplicate()); applica_tema(tema)
@@ -71,7 +72,8 @@ func _ready() -> void:
 	xm = Ctx.new(_it_mini)
 	_it = Ctx.nuovo_item()
 	RenderingServer.canvas_item_set_parent(_it, get_canvas_item())
-	x = Ctx.new(_it)
+	x = Ctx.new(_it); _x0 = x; xs = _nuovo_strato()
+	RenderingServer.canvas_item_set_draw_index(_it_mini, 0); RenderingServer.canvas_item_set_draw_index(_it, 2); RenderingServer.canvas_item_set_draw_index(xs.item, 1000)
 	touch = DisplayServer.is_touchscreen_available() or "--touch" in OS.get_cmdline_user_args()
 	nome_edit = LineEdit.new(); nome_edit.max_length = 18; nome_edit.placeholder_text = "Il tuo nome"; nome_edit.visible = false
 	nome_edit.add_theme_font_override("font", Furo.font_rubik(600)); nome_edit.add_theme_font_size_override("font_size", 17)
@@ -84,7 +86,7 @@ func _ready() -> void:
 			if G.cv_submit(tx): nome_edit.text = ""
 		else: G.creator_start(tx))
 	nome_edit.focus_exited.connect(func() -> void: DisplayServer.virtual_keyboard_hide())
-	add_child(nome_edit)
+	nome_edit.z_index = 1; add_child(nome_edit)  # sopra i pannelli (xs)
 	ed = load("res://scripts/Editor.gd").new(); ed.hud = self; ed.name = "Editor"; add_child(ed); G.ed = ed  # G0.12
 	stemma = load("res://assets/logo/furo-stemma-menu.png")  # già senza fondo grigio (tools: preparato con PIL)
 
@@ -133,16 +135,42 @@ func _process(dt: float) -> void:
 func _ridisegna() -> void:
 	W = size.x; H = size.y; _area()
 	G.bW = W; G.bH = H
+	x = _x0
 	RenderingServer.canvas_item_clear(_it); x.reset(); hits.clear()
+	RenderingServer.canvas_item_clear(xs.item); xs.reset()
+	for k in _pz: _pz[k].usato = false
 	_nome_vis = false; _mini_on = false
 	_disegna()
 	if _premuto_r.has_area(): rr(_premuto_r, 12.0 * RAGGIO, "rgba(255,255,255,.18)")
-	x.flush()
-	if not _mini_on: RenderingServer.canvas_item_clear(_it_mini)
+	x.flush(); x = _x0; x.flush()
+	for q in _pz.values():
+		if q.usato != q.vis: q.vis = q.usato; RenderingServer.canvas_item_set_visible(q.x.item, q.vis)
+	if not _mini_on and _mini_k != 0: _mini_k = 0; RenderingServer.canvas_item_clear(_it_mini); RenderingServer.canvas_item_set_visible(xf.item, false)
 	# il campo del nome si mostra/nasconde solo quando cambia: nasconderlo toglie il fuoco e Android chiude la tastiera
 	if nome_edit.visible != _nome_vis:
 		nome_edit.visible = _nome_vis
 		if not _nome_vis: nome_edit.release_focus()
+## 0.13.3: l'HUD di gioco è a pezzi, ognuno col suo elemento: si ridisegna solo quando cambia la sua chiave (tutto quello che ci si
+## legge dentro). Sotto ci sono frecce, notte e scritte 3D (_x0, a ogni giro), sopra pannelli e finestre (xs)
+var _pz := {}     # nome -> {x, k, hits, usato, vis}
+var _x0: Ctx
+var xs: Ctx
+var xf: Ctx       # freccia della minimappa
+var _mini_k := 0
+var _tema_n := 0
+func _nuovo_strato() -> Ctx:
+	var it := Ctx.nuovo_item(); RenderingServer.canvas_item_set_parent(it, get_canvas_item())
+	return Ctx.new(it)
+func _pezzo(nome: String, chiave: Array, fn: Callable) -> void:
+	if not _pz.has(nome): _pz[nome] = {x = _nuovo_strato(), k = 0, hits = [], usato = false, vis = true}; RenderingServer.canvas_item_set_draw_index(_pz[nome].x.item, 3)
+	var q: Dictionary = _pz[nome]; q.usato = true
+	var k := hash([chiave, W, H, ins, _tema_n, _x0.oversample])
+	if k != q.k:
+		q.k = k; var h0 := hits; var x0 := x
+		hits = []; x = q.x; x.oversample = _x0.oversample
+		RenderingServer.canvas_item_clear(x.item); x.reset(); fn.call(); x.flush()
+		q.hits = hits; hits = h0; x = x0
+	hits.append_array(q.hits)
 func _disegna() -> void:
 	if tema.is_empty(): applica_tema()
 	if not G.loaded:
@@ -156,6 +184,7 @@ func _disegna() -> void:
 		if G.ed_prova and not G.pause_open:  # G0.12: dopo "Prova qui" si torna all'editor da qui
 			var r := Rect2(W / 2 - 60, ins.y + 10, 120, 36); rr(r, 12, "rgba(16,19,24,.84)", SUN, 2); t("✎ Editor", r.get_center().x, r.get_center().y, "800 15px Rubik", SUN, 1, 1)
 			hit(r, func(_p) -> void: G.ed_prova = false; ed.apri())
+	x = xs; xs.oversample = _x0.oversample
 	_sovrapposti()
 	_versione()
 	if fps_on() and not cr_open: _fps()
@@ -166,9 +195,15 @@ var _mini_on := false
 var _mini_r := Rect2()
 var _mini_tonda := false
 func _disegna_mini() -> void:
-	RenderingServer.canvas_item_clear(_it_mini); xm.reset()
 	if not _mini_on: return
 	var mr := _mini_r
+	if xf == null:
+		xf = _nuovo_strato(); RenderingServer.canvas_item_set_draw_index(xf.item, 1); G.freccia_mini(xf); xf.flush()
+	RenderingServer.canvas_item_set_visible(xf.item, true)
+	RenderingServer.canvas_item_set_transform(xf.item, Transform2D(G.player.a, Vector2.ONE * mr.size.x / 236.0, 0, mr.get_center()))
+	var k := hash([mr, _mini_tonda, _tema_n, xm.oversample, G.chiave_mini(mr.size.x)])
+	if k == _mini_k: return
+	_mini_k = k; RenderingServer.canvas_item_clear(_it_mini); xm.reset()
 	xm.save(); xm.begin_path()
 	if _mini_tonda: xm.arc(mr.get_center().x, mr.get_center().y, mr.size.x / 2, 0, TAU)
 	else: xm.round_rect(mr.position.x, mr.position.y, mr.size.x, mr.size.y, 14 * RAGGIO)
@@ -528,7 +563,27 @@ func _hud() -> void:
 	if show_money: hpan += 5 + 15
 	if tl_open: hpan += 6 + 2 + 20 + 18 + 18
 	hpan += 7
-	var r := Rect2(px, py, 150, hpan)
+	var lampeggio: bool = G.wanted > 0 and G.time - G.last_crime < 16 and int(_t * 4) % 2 == 1
+	var auto = G.player.in_car
+	var k := [inside, tl_open, G.wanted, lampeggio, ceili(clampf(G.player.hp, 0, 100) * 3), G.player.money]
+	if tl_open: k.append_array([roundi(absf(auto.sp) * 0.36) if auto else -1, G.cur_street, G.cur_district, G.cur_alt, G.weapon_label()])
+	_pezzo("stato", k, _stato.bind(Rect2(px, py, 150, hpan), show_money))
+	# obiettivo (G0.13: con la disposizione nuova, in orizzontale sta in alto al centro)
+	var oriz := W > H
+	var side = G.SIDE; var m = G.MISS[0] if G.MISS.size() else null
+	if G.main_obj != "" or side:
+		_pezzo("obiettivo", [inside, tl_open, G.main_obj, G.obj_min, _dist(m), side.text if side else "", side.t if side else "", ceili(side.timer) if side and side.has("timer") else 0, _dist(side.target) if side else ""], func() -> void:
+			if nuova_disp() and oriz: _obiettivo(W / 2, 10 + ins.y, true)
+			else: _obiettivo(px, py + (150.0 if tl_open else 84.0) - 10 + 10))
+	# minimappa
+	var md := 118.0 if not nuova_disp() else (112.0 if oriz else 96.0)
+	var mr := Rect2(W - ins.z - (10.0 if not nuova_disp() else 12.0) - md, (10.0 if not nuova_disp() else 12.0) + ins.y, md, md)
+	if not inside: _mini_on = true; _mini_r = mr; _mini_tonda = int(tema.get("mappa", 0)) == 1  # si disegna nel fotogramma dopo, sul suo elemento
+	_pezzo("icone", [inside, dlg, G.bag_count(), G.c3d.vista_i if G.c3d and G.c3d.attiva else -1, touch], _icone.bind(inside, dlg, mr))
+	_zona(inside)
+func _dist(m) -> String: return " · " + _fmt_d(Vector2(m.x - G.player.x, m.y - G.player.y).length() / G.PXM) if m and not G.INT else ""
+func _stato(r: Rect2, show_money: bool) -> void:
+	var px := r.position.x; var py := r.position.y
 	pannello(r)
 	var carta := int(tema.get("stile", 0)) == 2
 	var spento := "rgba(43,29,18,.22)" if carta else "rgba(255,255,255,.18)"
@@ -561,16 +616,9 @@ func _hud() -> void:
 		t(_taglia(st, "12px Rubik", 132), px + 9, yy + 14, "12px Rubik", FG, 0, 0); yy += 18
 		t(G.weapon_label(), px + 9, yy + 14, "700 12px Rubik", SUN, 0, 0)
 	hit(r, func(_p) -> void: tl_open = not tl_open; G.sfx("tick"))
-	# obiettivo (G0.13: con la disposizione nuova, in orizzontale sta in alto al centro)
-	var oriz := W > H
-	if nuova_disp() and oriz: _obiettivo(W / 2, 10 + ins.y, true)
-	else: _obiettivo(px, py + (150.0 if tl_open else 84.0) - 10 + 10)
-	# minimappa
-	var tonda := int(tema.get("mappa", 0)) == 1
-	var md := 118.0 if not nuova_disp() else (112.0 if oriz else 96.0)
-	var mr := Rect2(W - ins.z - (10.0 if not nuova_disp() else 12.0) - md, (10.0 if not nuova_disp() else 12.0) + ins.y, md, md)
+func _icone(inside: bool, dlg: bool, mr: Rect2) -> void:
+	var oriz := W > H; var tonda := int(tema.get("mappa", 0)) == 1; var md := mr.size.x
 	if not inside:
-		_mini_on = true; _mini_r = mr; _mini_tonda = tonda  # la minimappa si disegna nel fotogramma dopo, sul suo elemento
 		var cm := mr.get_center()
 		match int(tema.get("stile", 0)):
 			1:
@@ -622,7 +670,11 @@ func _hud() -> void:
 		var vr := Rect2(pv, Vector2(40, 40))
 		icona.call(vr); _icona_vista(vr.get_center(), G.c3d.vista_i)
 		hit(vr, func(_p) -> void: G.c3d.cambia_vista(); G.sfx("tick"))
-	# zona
+	if not touch:
+		var hint := "WASD muovi · E sali/entra · F colpisci · Q arma · B zaino · Spazio freno · M mappa" + (" · V vista" if G.c3d and G.c3d.attiva else "")
+		var hw2 := tw(hint, "12px Rubik") + 20
+		rr(Rect2(12, H - ins.w - 12 - 26, hw2, 26), 8, PANEL); t(hint, 22, H - ins.w - 12 - 13, "12px Rubik", MUTED, 0, 1)
+func _zona(inside: bool) -> void:
 	if G.district_st:
 		var ds: Dictionary = G.district_st; var now := Time.get_ticks_msec(); var a := 1.0
 		if now > ds.fino: a = clampf(1 - (now - ds.fino) / 350.0, 0, 1)
@@ -634,10 +686,6 @@ func _hud() -> void:
 			else: ombra_testo(ds.n, W / 2, 140 + ins.y + 24 - 6 * (1 - ain), "%dpx Bungee" % clampi(roundi(W * 0.06), 22, 40), SUN, 3, 3)
 			x.global_alpha = 1
 		elif now > ds.fino + 400: G.district_st = null
-	if not touch:
-		var hint := "WASD muovi · E sali/entra · F colpisci · Q arma · B zaino · Spazio freno · M mappa" + (" · V vista" if G.c3d and G.c3d.attiva else "")
-		var hw2 := tw(hint, "12px Rubik") + 20
-		rr(Rect2(12, H - ins.w - 12 - 26, hw2, 26), 8, PANEL); t(hint, 22, H - ins.w - 12 - 13, "12px Rubik", MUTED, 0, 1)
 
 ## occhio e raggio inclinato come la vista scelta, col numero dei gradi sotto
 func _icona_vista(c: Vector2, vi: int) -> void:
@@ -667,8 +715,7 @@ func _obiettivo(px: float, py: float, centra := false) -> void:
 	var padx := 9.0 if mn else 10.0; var pady := 5.0 if mn else 7.0
 	var righe: Array = []  # [testo, spec, colore, x]
 	var m = G.MISS[0] if G.MISS.size() else null
-	var dist := ""
-	if m and not G.INT: dist = " · " + _fmt_d(Vector2(m.x - G.player.x, m.y - G.player.y).length() / G.PXM)
+	var dist := _dist(m)
 	var cw := maxw - 2 * padx - 3
 	var h := pady
 	var lines: Array = []
@@ -680,7 +727,7 @@ func _obiettivo(px: float, py: float, centra := false) -> void:
 		if G.main_obj != "": h += 5 + 4
 		var sd := ""
 		if G.SIDE.has("timer"): sd += " · " + str(ceili(G.SIDE.timer)) + " s"
-		if not G.INT: sd += " · " + _fmt_d(Vector2(G.SIDE.target.x - G.player.x, G.SIDE.target.y - G.player.y).length() / G.PXM)
+		sd += _dist(G.SIDE.target)
 		lines.append(["💼 " + G.SIDE.t, "600 13px Rubik", OK, sd]); h += 17.5
 		if not mn:
 			for l in a_capo(side, "600 13px Rubik", cw): lines.append([l, "600 13px Rubik", OK, ""]); h += 17.5
@@ -879,6 +926,10 @@ func _impostazioni() -> void:
 		G.sfx("tick"); G.ls_set("furo_vicoli", not bool(G.ls_get("furo_vicoli", true)))))
 	righe.append(b.call("Qualità 3D: " + ["bassa", "media", "alta"][clampi(int(G.ls_get("furo_qualita3d", 1)), 0, 2)], func(_p) -> void:
 		G.ls_set("furo_qualita3d", (clampi(int(G.ls_get("furo_qualita3d", 1)), 0, 2) + 1) % 3)))
+	righe.append(b.call("Risoluzione 3D automatica: " + ("sì" if G.ls_get("furo_ris3d", true) else "no"), func(_p) -> void:  # 0.13.3
+		G.sfx("tick"); G.ls_set("furo_ris3d", not bool(G.ls_get("furo_ris3d", true)))))
+	righe.append(b.call("Fotogrammi al secondo: %d al massimo" % Engine.max_fps, func(_p) -> void:
+		G.sfx("tick"); G.ls_set("furo_maxfps", {30: 60, 60: 90, 90: 120}.get(Engine.max_fps, 30)); Engine.max_fps = int(G.ls_get("furo_maxfps", 60))))
 	righe.append(b.call("Contorno fumetto: " + ("sì" if G.ls_get("furo_contorno", true) else "no"), func(_p) -> void:
 		var on := not bool(G.ls_get("furo_contorno", true)); G.ls_set("furo_contorno", on)
 		if G.c3d: G.c3d.contorno(on)))

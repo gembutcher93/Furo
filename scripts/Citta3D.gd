@@ -30,7 +30,7 @@ func _qualita() -> void:
 	qualita = q; Q = QUALITA[q]
 	if suolo and suolo.tile != (192 if q == 0 else 256): _nuovo_suolo()
 	var vp := get_viewport()
-	vp.scaling_3d_scale = Q.scala
+	_scala(Q.scala)
 	vp.msaa_3d = Viewport.MSAA_2X if Q.aa == 2 else Viewport.MSAA_DISABLED
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if Q.aa == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 	sole.shadow_enabled = Q.ombre
@@ -43,6 +43,38 @@ func _qualita() -> void:
 			if mi.get_meta("m") == M.albero_l or mi.multimesh.mesh == mesh_ogg.albero:
 				if mi.visibility_range_begin == 0.0: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Q.ombre_alberi else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			elif mi.has_meta("piccolo"): mi.visibility_range_end = minf(Q.ogg, ARREDI_FINE) if mi.get_meta("piccolo") else Q.ogg
+## 0.13.3: risoluzione 3D automatica (Impostazioni, `furo_ris3d`): se per mezzo secondo i fotogrammi arrivano in ritardo e il tempo va
+## nella GPU, il 3D scende di un gradino (fino al 60%); risale quando per 4 s c'è margine. Se dopo la risalita torna in ritardo,
+## la prova successiva aspetta il doppio. L'HUD è 2D e resta sempre a piena risoluzione
+const SCALA_MIN_3D := 0.6
+var scala3d := 1.0
+var _ad := {t = 0.0, n = 0, gpu = 0.0, buoni = 0.0, attesa = 4.0, salita = 99.0}
+var _ad_on := false
+func _risoluzione(dt: float) -> void:
+	var rv := get_viewport().get_viewport_rid()
+	var on: bool = bool(G.ls_get("furo_ris3d", true)) and not G.prove.has("scala")
+	if on != _ad_on: _ad_on = on; RenderingServer.viewport_set_measure_render_time(rv, on)
+	if not on:
+		if not G.prove.has("scala"): _scala(Q.scala)
+		return
+	_ad.t += dt; _ad.n += 1; _ad.salita += dt; _ad.gpu += RenderingServer.viewport_get_measured_render_time_gpu(rv)
+	if _ad.t < 0.5: return
+	var ms: float = _ad.t * 1000.0 / _ad.n; var gpu: float = _ad.gpu / _ad.n
+	_ad.t = 0.0; _ad.n = 0; _ad.gpu = 0.0; RenderingServer.viewport_set_measure_render_time(rv, true)  # il pannello di debug e la prova la spengono
+	var meta := 1000.0 / minf(Engine.max_fps if Engine.max_fps > 0 else 240, maxf(30.0, DisplayServer.screen_get_refresh_rate()))
+	_scala(adatta(_ad, scala3d, ms, gpu, meta, Q.scala))
+## la decisione ogni mezzo secondo, senza toccare niente (così si prova da sola: --bench)
+static func adatta(s: Dictionary, scala: float, ms: float, gpu: float, meta: float, mas: float) -> float:
+	if ms > meta * 1.06 and gpu > meta * 0.6:
+		s.buoni = 0.0
+		if s.salita < 6.0: s.attesa = minf(60.0, s.attesa * 2.0)
+		return maxf(minf(SCALA_MIN_3D, mas), scala - 0.06)
+	s.buoni = s.buoni + 0.5 if ms < meta * 1.05 and gpu < meta * 0.6 else 0.0
+	if s.buoni >= s.attesa and scala < mas: s.buoni = 0.0; s.salita = 0.0; return minf(mas, scala + 0.06)
+	return minf(scala, mas)
+func _scala(v: float) -> void:
+	scala3d = v
+	if not is_equal_approx(get_viewport().scaling_3d_scale, v): get_viewport().scaling_3d_scale = v
 ## 0.13.3: quello che la camera disegna davvero adesso: tipo -> [triangoli, mesh], ombre escluse (AABB contro il tronco di vista e distanza massima)
 func disegnati() -> Dictionary:
 	var t := {}; var piani := cam.get_frustum(); var cp := cam.global_position
@@ -445,12 +477,14 @@ func _lavora(dt: float) -> void:
 	if G.fretta(): for i in 3: _raccogli()
 	var coperto: bool = G.intro_on() or (G.menu_aperto and not G.started)
 	var on: bool = G.citta3d > 0 and G.loaded and not G.dyn.is_empty() and not coperto and not (G.INT and G.INT.get("garage", false))
+	# 0.13.3: aspettare qui il thread dei personaggi bloccherebbe tutto (per caricare le risorse gli serve il thread principale)
+	if on and not attiva and not personaggi_pronti(): return
 	if on != attiva: _accendi(on)
 	if not attiva:
 		if G.loaded and not porte_fatte: _prepara_porte(14.0 if G.fretta() else 3.0)  # 0.13.2: dietro il menu
 		if mondo3d and G.citta3d == 0: _mondo3d(false)
 		return
-	_qualita()
+	_qualita(); _risoluzione(dt)
 	_stanza()
 	if sera != (G.citta3d == 2) and not in_int: _luce()
 	for z in G.Z_SOLO_2D: (G.slot[z] as Node2D).visible = false  # mondo_visibile() li riaccende uscendo dagli interni

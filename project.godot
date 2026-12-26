@@ -38,6 +38,7 @@ window/size/window_height_override=824
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=6
+window/frame_pacing/android/swappy_mode=0
 
 [importer_defaults]
 

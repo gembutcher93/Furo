@@ -976,6 +976,7 @@ func prima_della_mappa(m: Node2D) -> void:
 	_ls_load()
 	muted = bool(ls_get("furo_muto", false))
 	carica_impostazioni()
+	if not _prova: Engine.max_fps = clampi(int(ls_get("furo_maxfps", 60)), 30, 120)
 	if not suono: suono = load("res://scripts/Suono.gd").new(); suono.name = "Suono"; m.add_child(suono); suono.muto = muted
 	_q_init(); _dr(); _sc(); _intro_pronta = true
 	boot_open = true; menu_aperto = false; paused = true

@@ -120,6 +120,7 @@ func _process(dt: float) -> void:
 		var o = G.get(_args.vicino)
 		if o is Dictionary: G.player.x = o.x; G.player.y = o.y + 30; G.player.a = -PI / 2
 		elif _args.vicino == "BAGNO" and G.INT: var q: Array = G.IP(255, 420); G.player.x = q[0]; G.player.y = q[1]; G.player.a = -PI / 2  # G0.13
+	if _args.has("sessione") and _frame > 60: _sessione(dt)
 	if _frame > 2:
 		_t += dt
 		if _args.has("joy"):
@@ -247,6 +248,22 @@ func _prepara() -> void:
 	if _args.has("pannello"):  # come 5 tocchi sulla versione
 		var hud = get_tree().root.get_node("Main/HUD/Hud")
 		hud.dbg_on = true; RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+
+## --sessione=S (0.13.3): S secondi di gioco in posti a caso (6 s l'uno, uno su due in auto), ogni 30 s fps, scatti e memoria; poi chiude
+var _se := {t = 0.0, giro = 0.0, riga = 0.0, n = 0, peg = 0.0, oltre = 0, da = 0.0}
+func _sessione(dt: float) -> void:
+	_se.t += dt; _se.giro -= dt; _se.riga += dt; _se.n += 1; _se.peg = maxf(_se.peg, dt * 1000.0); _se.oltre += 1 if dt > 0.0335 else 0
+	G.player.hp = 100.0; G.wanted = 0; G.joy_x = cos(_se.t * 0.7); G.joy_y = sin(_se.t * 0.7); G.joy_mag = 1.0
+	if _se.giro <= 0.0:
+		_se.giro = 6.0; G.player.in_car = null
+		var q: Dictionary = G.POIS[randi() % G.POIS.size()]; var p: Vector2 = G.debug_libero(q.x, q.y); G.player.x = p.x; G.player.y = p.y; G.cam_x = p.x; G.cam_y = p.y
+		if randi() % 2: var car = G.make_car(p.x, p.y, 0.0, "", "#e8c13a"); G.cars.append(car); G.player.in_car = car
+	if _se.riga >= 30.0:
+		print("SESSIONE %3.0f s · %.1f fps · peggiore %.0f ms · %d oltre 33 ms · memoria %.0f MB · video %.0f MB · nodi %d · oggetti %d · auto %d" % [_se.t, _se.n / _se.riga, _se.peg, _se.oltre,
+			Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+			Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT), G.cars.size()])
+		_se.riga = 0.0; _se.n = 0; _se.peg = 0.0; _se.oltre = 0
+	if _se.t > float(_args.sessione): get_tree().quit()
 
 ## --mappa-dita (con --fai=mappa --touch): due dita che si allargano sulla mappa grande, poi un dito che la sposta (G0.13)
 func _prova_mappa_dita() -> void:
