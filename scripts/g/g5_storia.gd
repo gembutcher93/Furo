@@ -1012,10 +1012,8 @@ func sfx(k: String) -> void:
 		"win":
 			var fs := [523, 659, 784, 1046]
 			for i in 4: dopo_timer(i * .13 + 0.001, func() -> void: tone(fs[i], .4, "triangle", .25))
-func drone_start() -> void:
-	if suono and not muted: suono.drone(true)
-func drone_stop() -> void:
-	if suono: suono.drone(false)
+func drone_start() -> void: pass  # gl_audio: la musica del menu
+func drone_stop() -> void: pass
 ## Impostazioni (G0.7): schermo e ombre dei rilievi, salvate come l'audio
 const SCHERMI := ["Automatico", "Verticale", "Orizzontale"]
 var schermo := 0  # indice in SCHERMI

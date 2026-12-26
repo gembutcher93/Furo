@@ -1,17 +1,15 @@
 extends AudioStreamPlayer
-## L'audio sintetizzato della web app (WebAudio in story.js) rifatto con AudioStreamGenerator:
-## tone(f, durata, forma, volume, slide) e noise(durata, volume, frequenza del passa-banda), stessi inviluppi esponenziali,
-## volume generale 0,55 e il bordone del menu (55, 82,4 e 110,1 Hz con passa-basso a 420 Hz).
+## L'audio della web app (WebAudio in story.js). 0.13.3: durante il gioco non si sintetizza niente nel thread principale.
+## - tone() e noise(): stessi inviluppi esponenziali di prima, resi in un thread la prima volta che servono (quelli di sfx() all'avvio)
+##   e poi riusati; li suona questo nodo con AudioStreamPolyphonic.
+## - vento, brusio, motori e suoni continui dell'intro: registrazioni in loop (assets/suoni, fatte da tools/suoni.gd); qui cambiano solo
+##   volume e pitch_scale.
+## Volume generale 0,55 come il web.
 
-const RATE := 22050.0
-var voci: Array = []
+const RATE := 22050
+const GEN := .55
+const DIV := {vento = 2.0, brusio = 1.8, motore = 2.0, aereo = 2.0, elicottero = 2.0, intro_vento = 1.0, tumbu = .21, quadra = 1.0, accordo = .36}  # come in tools/suoni.gd
 var muto := false
-var _pb: AudioStreamGeneratorPlayback
-var drone_g := 0.0
-var drone_target := 0.0
-var drone_vel := 0.0
-var drone_ph := [0.0, 0.0, 0.0]
-var drone_lp := [0.0, 0.0, 0.0, 0.0]
 ## suoni continui dell'intro (iaStart della web app): vento, tumbu (bordone) e melodia delle launeddas
 var intro_on := false
 var i_wind := 0.0
@@ -22,29 +20,47 @@ var i_bord_k := .8
 var i_mel := 440.0
 var i_mel2 := 659.3
 var i_lp := 16000.0
-var _ph := [0.0, 0.0, 0.0, 0.0, 0.0]
-var _bp := [0.0, 0.0, 0.0, 0.0]
-var _lpb := [0.0, 0.0]
-var _lpm := 0.0
 var _t := 0.0
 ## tre canali come il web 0.26 (BUS in story.js): m musica, s effetti, v voci; volumi già moltiplicati per sì/no
 var canali := {m = .7, s = .8, v = .8}
-## ambiente continuo di audio.js (canale effetti): vento, brusio della città, motore del veicolo
-var amb := {wind = 0.0, wind_t = 0.0, wind_f = 380.0, hum = 0.0, hum_t = 0.0, eng = 0.0, eng_t = 0.0, f1 = 38.0, f2 = 19.0, efl = 320.0}
-var _aw := [0.0, 0.0, 0.0, 0.0]; var _ae := [0.0, 0.0, 0.0]
+## ambiente continuo di audio.js (canale effetti): vento, brusio della città, motore del veicolo (eng_k = quale registrazione, f1 = giri)
+var amb := {wind = 0.0, wind_t = 0.0, wind_f = 300.0, hum = 0.0, hum_t = 0.0, eng = 0.0, eng_t = 0.0, eng_k = "motore", f1 = 38.0}
+const MOT_F := {motore = 38.0, aereo = 70.0, elicottero = 32.0}  # f1 della registrazione
+var _loop := {}  # nome -> AudioStreamPlayer
 ## musica (file in assets/musica, resi da scripts/Musica.gd) sul suo bus con il passa-basso per i locali visti da fuori
 var mus: AudioStreamPlayer
 var mus_st := ""; var mus_vol := 0.0; var mus_t := 0.0; var _mus_lp: AudioEffectLowPassFilter
+var _int_lp: AudioEffectLowPassFilter
 
-var _amb_s := 0.0
+var _pb: AudioStreamPlaybackPolyphonic
+var _pronti := {}   # chiave -> AudioStreamWAV (null = in preparazione)
+var _lavori := {}   # chiave -> lavoro nel thread
+var _coda: Array = []  # [istante in ms, chiave, volume]: ritardi e suoni non ancora pronti
+var _solo_prepara := false
+
 func _ready() -> void:
-	var g := AudioStreamGenerator.new(); g.mix_rate = RATE; g.buffer_length = 0.12
-	stream = g; volume_db = 0.0
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	play(); _pb = get_stream_playback()
-	var bi := AudioServer.bus_count; AudioServer.add_bus(bi); AudioServer.set_bus_name(bi, "Musica"); AudioServer.set_bus_send(bi, "Master")
-	_mus_lp = AudioEffectLowPassFilter.new(); _mus_lp.cutoff_hz = 18000; AudioServer.add_bus_effect(bi, _mus_lp)
-	mus = AudioStreamPlayer.new(); mus.bus = "Musica"; mus.process_mode = Node.PROCESS_MODE_ALWAYS; mus.volume_linear = 0; add_child(mus)
+	var ps := AudioStreamPolyphonic.new(); ps.polyphony = 64; stream = ps; play(); _pb = get_stream_playback()
+	_mus_lp = _bus("Musica", "Master", 18000)
+	_int_lp = _bus("Intro", "Master", 16000)
+	_bus("Launeddas", "Intro", 2200)
+	mus = AudioStreamPlayer.new(); mus.bus = "Musica"; mus.volume_linear = 0; add_child(mus)
+	for n in [["vento", "Master"], ["brusio", "Master"], ["motore", "Master"], ["intro_vento", "Intro"], ["tumbu", "Launeddas"], ["quadra", "Launeddas"], ["quadra2", "Launeddas"]]:
+		var p := AudioStreamPlayer.new(); p.bus = n[1]; p.stream = _file(n[0].trim_suffix("2")); add_child(p); _loop[n[0]] = p
+	_solo_prepara = true
+	for k in ["drum", "big", "slashbig", "swing", "slash", "hit", "down", "hurt", "tick", "grunt", "door", "pick"]: G.sfx(k)
+	for f in [523, 659, 784, 1046]: tone(f, .4, "triangle", .25)
+	for d in [[.05, .05, 500], [.05, .07, 1500]]: noise(d[0], d[1], d[2], 0, 1.2)
+	_solo_prepara = false
+func _exit_tree() -> void:
+	for id in _lavori.values(): WorkerThreadPool.wait_for_task_completion(id)
+	_lavori.clear()
+func _file(n: String) -> AudioStream: return load("res://assets/suoni/%s.wav" % n)
+func _bus(nome: String, verso: String, taglio: float) -> AudioEffectLowPassFilter:
+	var i := AudioServer.get_bus_index(nome)
+	if i < 0: i = AudioServer.bus_count; AudioServer.add_bus(i); AudioServer.set_bus_name(i, nome); AudioServer.add_bus_effect(i, AudioEffectLowPassFilter.new())
+	AudioServer.set_bus_send(i, verso)
+	var lp: AudioEffectLowPassFilter = AudioServer.get_bus_effect(i, 0); lp.cutoff_hz = taglio; return lp
 ## musica(stile, volume, passa-basso): come musTick, con la salita/discesa di 0,3 s del web
 func musica(st: String, vol: float, lp: float) -> void:
 	if muto: vol = 0
@@ -54,24 +70,54 @@ func musica(st: String, vol: float, lp: float) -> void:
 		else: mus.stream = load("res://assets/musica/%s.wav" % st); mus.play(randf() * mus.stream.get_length() * (0.0 if st == "menu" else .9))
 	mus_t = vol * canali.m
 	_mus_lp.cutoff_hz = lp
-func _physics_process(dt: float) -> void:
-	if not mus: return
-	mus_vol += (mus_t - mus_vol) * minf(1, dt / .3)
-	mus.volume_linear = mus_vol * .55
 
 func tone(f: float, d: float, tipo := "sine", vol := .3, slide := 0.0, ritardo := 0.0, canale := "s", lp := 0.0) -> void:
-	if muto: return
-	vol *= canali[canale]
-	if vol < .0002: return
-	voci.append({k = 0, f = f, f1 = slide if slide > 0 else f, d = d, v = vol, t = -ritardo, ph = 0.0, tipo = tipo, lp = 1.0 - exp(-TAU * lp / RATE) if lp > 0 else 0.0, y0 = 0.0})
-
+	_suona([0, f, slide if slide > 0 else f, d, vol if vol < .1 else snappedf(vol, .05), tipo, lp], vol * canali[canale], ritardo)
 func noise(d: float, vol := .3, freq := 1200.0, ritardo := 0.0, q := 1.0) -> void:
-	if muto: return
-	vol *= canali.s
-	if vol < .0002: return
-	var w0 := TAU * freq / RATE; var al := sin(w0) / (2.0 * q)
-	var a0 := 1 + al
-	voci.append({k = 1, d = d, v = vol, t = -ritardo, b0 = al / a0, b2 = -al / a0, a1 = -2 * cos(w0) / a0, a2 = (1 - al) / a0, x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0})
+	# i rumori corti che si ripetono (passi) hanno quattro versioni
+	_suona([1, d, vol if vol < .1 else snappedf(vol, .05), freq, q, randi() % 4 if d < .1 and not _solo_prepara else 0], vol * canali.s, ritardo)
+func _suona(k: Array, vol: float, ritardo: float) -> void:
+	if not _pronti.has(k):
+		_pronti[k] = null; _lavori[k] = WorkerThreadPool.add_task(_rendi.bind(k), true)
+	if _solo_prepara or muto or vol < .0002: return
+	if ritardo <= 0 and _pronti[k]: _pb.play_stream(_pronti[k], 0, linear_to_db(vol * GEN))
+	else: _coda.append([Time.get_ticks_msec() + ritardo * 1000, k, vol])
+## accordo della fine dell'intro (nove secondi, otto voci: file)
+func accordo() -> void:
+	if not muto: _pb.play_stream(_file("accordo"), 0, linear_to_db(DIV.accordo * canali.s * GEN))
+
+## nel thread: il suono intero a volume pieno (il volume si dà quando si suona)
+func _rendi(k: Array) -> void:
+	var dt := 1.0 / RATE; var d: float = k[3] if k[0] == 0 else k[1]; var vol: float = k[4] if k[0] == 0 else k[2]
+	var n := int((d + .02) * RATE); var pk := PackedByteArray(); pk.resize(n * 2)
+	var giu := pow(minf(1, .001 / vol), dt / d); var g := 1.0; var y := 0.0
+	if k[0] == 0:
+		var f: float = k[1]; var su := pow(float(k[2]) / f, dt / d); var p := 0.0; var y0 := 0.0; var tipo: String = k[5]
+		var lp := 1.0 - exp(-TAU * float(k[6]) / RATE) if k[6] > 0 else 0.0
+		for i in n:
+			p = fmod(p + f * dt, 1.0)
+			match tipo:
+				"square": y = 1.0 if p < 0.5 else -1.0
+				"sawtooth": y = 2.0 * p - 1.0
+				"triangle": y = 1.0 - 4.0 * absf(p - 0.5)
+				_: y = sin(TAU * p)
+			if lp > 0: y0 += (y - y0) * lp; y = y0
+			pk.encode_s16(i * 2, int(y * g * 32767))
+			if i * dt < d: g *= giu; f *= su
+	else:
+		var r := RandomNumberGenerator.new(); r.seed = int(k[5]) + 7
+		var w0 := TAU * float(k[3]) / RATE; var al := sin(w0) / (2.0 * float(k[4])); var a0 := 1 + al
+		var b := al / a0; var a1 := -2 * cos(w0) / a0; var a2 := (1 - al) / a0; var x1 := 0.0; var x2 := 0.0; var y1 := 0.0; var y2 := 0.0
+		for i in n:
+			var x0 := r.randf() * 2.0 - 1.0
+			y = b * x0 - b * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x0; y2 = y1; y1 = y
+			pk.encode_s16(i * 2, int(clampf(y * g, -1, 1) * 32767))
+			if i * dt < d: g *= giu
+	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = RATE; w.data = pk
+	_pronto.call_deferred(k, w)
+func _pronto(k: Array, w: AudioStreamWAV) -> void:
+	if _lavori.has(k): WorkerThreadPool.wait_for_task_completion(_lavori[k]); _lavori.erase(k)
+	_pronti[k] = w
 
 ## musica e suoni ovattati (fumo, notte.js): passa-basso a 650 Hz sull'uscita
 func ovattato(on: bool) -> void:
@@ -80,106 +126,41 @@ func ovattato(on: bool) -> void:
 		var lp := AudioEffectLowPassFilter.new(); lp.cutoff_hz = 650; AudioServer.add_bus_effect(b, lp)
 	elif not on:
 		while AudioServer.get_bus_effect_count(b) > 0: AudioServer.remove_bus_effect(b, 0)
-func drone(on: bool) -> void:
-	if on and not muto: drone_target = .16; drone_vel = .16 / 3.0
-	else: drone_target = 0.0; drone_vel = drone_g / 1.5 if drone_g > 0 else 1.0
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if G.prove.has("audio"): return
 	var t0 := Time.get_ticks_usec()
-	_genera()
+	mus_vol += (mus_t - mus_vol) * minf(1, dt / .3); mus.volume_linear = mus_vol * GEN
+	if _coda.size():
+		var ora := Time.get_ticks_msec()
+		for i in range(_coda.size() - 1, -1, -1):
+			var q: Array = _coda[i]
+			if q[0] <= ora and _pronti[q[1]]:
+				_coda.remove_at(i)
+				if ora - q[0] < 400: _pb.play_stream(_pronti[q[1]], 0, linear_to_db(q[2] * GEN))  # arrivato troppo tardi: si lascia perdere
+	var A: Dictionary = amb; var s: float = canali.s * GEN * (0.0 if muto else 1.0)
+	A.wind += (A.wind_t - A.wind) * minf(1, dt / .8); A.hum += (A.hum_t - A.hum) * minf(1, dt); A.eng += (A.eng_t - A.eng) * minf(1, dt / .15)
+	# il passa-basso del vento che si sposta = la registrazione più veloce o più lenta (la radice tiene l'energia di prima)
+	var vf: float = A.wind_f / 300.0
+	_continuo("vento", A.wind * sqrt(vf) * s, vf); _continuo("brusio", A.hum * s, 1)
+	if A.eng > .0003 or A.eng_t > 0:
+		var m: AudioStreamPlayer = _loop.motore; var k: String = A.eng_k
+		if m.get_meta("k", "motore") != k: m.stream = _file(k); m.set_meta("k", k)
+		_continuo("motore", A.eng * s, A.f1 / MOT_F[k])
+	elif _loop.motore.playing: _loop.motore.stop()
+	if intro_on or i_wind > .0005 or i_bord > .0005:
+		_t += dt; var m: float = canali.m * GEN * (0.0 if muto else 1.0); _int_lp.cutoff_hz = i_lp
+		i_wind += (i_wind_t - i_wind) * minf(1, dt / .6); i_bord += (i_bord_t - i_bord) * minf(1, dt / i_bord_k)
+		_continuo("intro_vento", i_wind * m, 1); _continuo("tumbu", i_bord * m, 1)
+		# mancosa (melodia, vibrato 5,2 Hz) e mancosedda
+		_continuo("quadra", i_bord * m * .07 / .9, (i_mel + 3.0 * sin(TAU * 5.2 * _t)) / 440); _continuo("quadra2", i_bord * m * .035 / .9, i_mel2 / 440)
+	elif _loop.tumbu.playing or _loop.intro_vento.playing:
+		for k in ["intro_vento", "tumbu", "quadra", "quadra2"]: _loop[k].stop()
 	G.pp["audio"] = G.pp.get("audio", 0) + Time.get_ticks_usec() - t0  # nel profilo di DebugShot
-func _genera() -> void:
-	if not _pb: return
-	var n := _pb.get_frames_available()
-	if n <= 0: return
-	var buf := PackedVector2Array(); buf.resize(n)
-	var dt := 1.0 / RATE
-	# bordone (passa-basso a un polo, abbastanza vicino al biquad della web app)
-	var lpk := 1.0 - exp(-TAU * 420.0 / RATE)
-	var fr := [55.0, 82.4, 110.1]
-	for i in n:
-		var s := 0.0
-		if drone_g > 0.0001 or drone_target > 0:
-			if drone_g < drone_target: drone_g = minf(drone_target, drone_g + drone_vel * dt)
-			elif drone_g > drone_target: drone_g = maxf(drone_target, drone_g - drone_vel * dt)
-			var dsum := 0.0
-			for k in 3:
-				drone_ph[k] = fmod(drone_ph[k] + fr[k] * dt, 1.0)
-				var p: float = drone_ph[k]
-				dsum += (2.0 * p - 1.0) if k < 2 else (1.0 - 4.0 * absf(p - 0.5))
-			drone_lp[0] += (dsum - drone_lp[0]) * lpk
-			drone_lp[1] += (drone_lp[0] - drone_lp[1]) * lpk
-			s += drone_lp[1] * drone_g * canali.m
-		if intro_on or i_wind > 0.0005 or i_bord > 0.0005:
-			_t += dt
-			i_wind += (i_wind_t - i_wind) * dt / .6; i_bord += (i_bord_t - i_bord) * dt / i_bord_k
-			# vento: rumore in un passa-banda che respira (LFO 0,17 Hz ± 230 Hz attorno a 420)
-			var f := 420.0 + 230.0 * sin(TAU * .17 * _t)
-			var w0 := TAU * f / RATE; var al := sin(w0) / (2 * .8); var a0 := 1 + al
-			var x0 := randf() * 2 - 1
-			var y = (al / a0) * x0 - (al / a0) * _bp[1] - (-2 * cos(w0) / a0) * _bp[2] - ((1 - al) / a0) * _bp[3]
-			_bp[1] = _bp[0]; _bp[0] = x0; _bp[3] = _bp[2]; _bp[2] = y
-			s += y * i_wind
-			# launeddas: tumbu 110 Hz quadra + 110,4 dente di sega, mancosa (melodia, vibrato 5,2 Hz) e mancosedda
-			var fr2 := [110.0, 110.4, i_mel + 3.0 * sin(TAU * 5.2 * _t), i_mel2]
-			var vv := [.16, .05, .07, .035]
-			var ss := 0.0
-			for k in 4:
-				_ph[k] = fmod(_ph[k] + fr2[k] * dt, 1.0)
-				ss += ((1.0 if _ph[k] < .5 else -1.0) if k != 1 else (2.0 * _ph[k] - 1.0)) * vv[k]
-			var lk := 1.0 - exp(-TAU * 2200.0 / RATE)
-			_lpb[0] += (ss - _lpb[0]) * lk; _lpb[1] += (_lpb[0] - _lpb[1]) * lk
-			s += _lpb[1] * i_bord
-			var lk2 := 1.0 - exp(-TAU * i_lp / RATE)
-			_lpm += (s - _lpm) * lk2; s = _lpm * canali.m
-		# ambiente un campione su 4 (vento, brusio e motore sono suoni bassi: a 5,5 kHz bastano, e costano un quarto)
-		if i & 3 == 0 and (amb.wind > .0003 or amb.wind_t > 0 or amb.hum > .0003 or amb.hum_t > 0 or amb.eng > .0003 or amb.eng_t > 0):
-			var d4 := dt * 4; var r4 := RATE / 4
-			amb.wind += (amb.wind_t - amb.wind) * d4 / .8; amb.hum += (amb.hum_t - amb.hum) * d4; amb.eng += (amb.eng_t - amb.eng) * d4 / .15
-			var x0 := randf() * 2 - 1
-			var kw := 1.0 - exp(-TAU * amb.wind_f / r4)
-			_aw[0] += (x0 - _aw[0]) * kw; _aw[1] += (_aw[0] - _aw[1]) * kw  # vento: passa-basso
-			var kh := 1.0 - exp(-TAU * 220.0 / r4)
-			_aw[2] += (x0 - _aw[2]) * kh; _aw[3] += (_aw[2] - _aw[3]) * kh * .5  # brusio: passa-banda alla buona
-			var e := 0.0
-			if amb.eng > .0003:
-				_ae[0] = fmod(_ae[0] + amb.f1 * d4, 1.0); _ae[1] = fmod(_ae[1] + amb.f2 * d4, 1.0)
-				var ke := 1.0 - exp(-TAU * amb.efl / r4)
-				_ae[2] += ((2 * _ae[0] - 1) + (1.0 if _ae[1] < .5 else -1.0) - _ae[2]) * ke; e = _ae[2] * amb.eng
-			_amb_s = (_aw[1] * 2.5 * amb.wind + (_aw[2] - _aw[3]) * 3 * amb.hum + e) * canali.s
-		elif i & 3 == 0: _amb_s = 0.0
-		s += _amb_s
-		buf[i] = Vector2(s, s)
-	var morte: Array = []
-	for v in voci:
-		var d: float = v.d; var vol: float = v.v
-		for i in n:
-			var t: float = v.t
-			if t > d + 0.02: break
-			if t < 0: v.t = t + dt; continue
-			var g := vol * pow(0.001 / vol, minf(t, d) / d) if vol > 0.001 else 0.0
-			var y := 0.0
-			if v.k == 0:
-				var f: float = v.f * pow(v.f1 / v.f, minf(t, d) / d)
-				v.ph = fmod(v.ph + f * dt, 1.0)
-				var p: float = v.ph
-				match v.tipo:
-					"square": y = 1.0 if p < 0.5 else -1.0
-					"sawtooth": y = 2.0 * p - 1.0
-					"triangle": y = 1.0 - 4.0 * absf(p - 0.5)
-					_: y = sin(TAU * p)
-				if v.lp > 0: v.y0 += (y - v.y0) * v.lp; y = v.y0
-			else:
-				var x0 := randf() * 2.0 - 1.0
-				y = v.b0 * x0 + v.b2 * v.x2 - v.a1 * v.y1 - v.a2 * v.y2
-				v.x2 = v.x1; v.x1 = x0; v.y2 = v.y1; v.y1 = y
-			var smp := y * g
-			buf[i] += Vector2(smp, smp)
-			v.t = t + dt
-		if v.t > d + 0.02: morte.append(v)
-	for v in morte: voci.erase(v)
-	for i in n:
-		var s := clampf(buf[i].x * 0.55, -1, 1)
-		buf[i] = Vector2(s, s)
-	_pb.push_buffer(buf)
+func _continuo(n: String, vol: float, giri: float) -> void:
+	var p: AudioStreamPlayer = _loop[n]
+	if vol < .0002:
+		if p.playing: p.stop()
+		return
+	p.volume_linear = vol * DIV.get(p.get_meta("k", n), 1.0); p.pitch_scale = maxf(.05, giri)
+	if not p.playing: p.play()

@@ -91,8 +91,7 @@ func _aud_tick() -> void:
 	if v:
 		var rpm: float = v.x_.get("rpm", 0.0) if v.heli and v.x_ is Dictionary else 0.0
 		A.f1 = (70 + sp * .06 if v.plane else 24 + rpm * 8) if air else 38 + sp * .2
-		A.f2 = (140 + sp * .12 if v.plane else 12.0) if air else 19 + sp * .1
-		A.efl = (900.0 if v.plane else 260.0) if air else 260 + sp * 1.3
+		A.eng_k = ("aereo" if v.plane else "elicottero") if air else "motore"
 	if not out or muted: return
 	var dt := .1; AMB.ev -= dt; AMB.bell -= dt
 	if AMB.bell <= 0:
@@ -103,15 +102,15 @@ func _aud_tick() -> void:
 	if AMB.ev > 0: return
 	AMB.ev = 2 + randf() * 5; var r := randf()
 	if is_night():
-		for i in 6: suono.tone(4600 + randf() * 200, .03, "sine", .012, 0, i * .07)  # grilli
+		for i in 6: suono.tone(4600 + randi() % 5 * 50, .03, "sine", .012, 0, i * .07)  # grilli
 		if r < .2: AMB.ev = .5
 	elif r < (.45 if tf else .75):  # uccelli
-		var f := 2600 + randf() * 1800
-		for i in 2 + randi() % 4: suono.tone(f * (1 + randf() * .2), .08, "sine", .02, f * (1.4 if randf() < .5 else .7), i * .12)
+		var f := 2600 + randi() % 10 * 200
+		for i in 2 + randi() % 4: suono.tone(f + randi() % 4 * 150, .08, "sine", .02, f * (1.4 if randf() < .5 else .7), i * .12)
 	elif tf:
 		if r < .8:  # voci lontane
-			for i in 3 + randi() % 5: suono.noise(.09, .035, 300 + randf() * 600, i * .13 + randf() * .05, 4)
-		else: suono.noise(1.6, .04, 500, 0, .5); suono.tone(55 + randf() * 20, 1.4, "sawtooth", .012, 40, 0, "s", 240)  # una macchina che passa
+			for i in 3 + randi() % 5: suono.noise(.09, .035, 300 + randi() % 7 * 100, i * .13 + randf() * .05, 4)
+		else: suono.noise(1.6, .04, 500, 0, .5); suono.tone(55 + randi() % 5 * 5, 1.4, "sawtooth", .012, 40, 0, "s", 240)  # una macchina che passa
 	elif r < .85:
 		for i in 2: suono.noise(.12, .03, 900, i * .22, 3)  # un cane lontano
 

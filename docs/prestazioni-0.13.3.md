@@ -77,3 +77,16 @@ Due numeri = due misure: il traffico è a caso e un'auto ferma contro un muro co
 - Auto parcheggiate: niente fisica finché sono ferme; tra loro si provano ogni 30 passi. Pulsante azione cercato 12 volte al secondo finché non c'è niente da fare.
 
 **Sopra 1,5 ms resta** (Inclinata e in auto): fisica delle auto vicine ai muri (`car_hits` → `car_blocked` → `solid_at`, `veg_c`, `forest_at`: fino a 24 prove da 20 µs per auto), pedoni lungo le case, auto del giocatore. In C++ (GDExtension) queste funzioni andrebbero circa 20–50 volte più veloci (stima, non misurata): si risparmierebbero 1–2 ms su PC nei casi peggiori. Non fatto: serve l'ok di Gem.
+
+## Parte 3: l'audio (release)
+
+| Tappa | audio ms prima → dopo |
+|---|---|
+| Piazza (tre viste) | 0,56–1,07 → 0,02–0,03 |
+| Auto | 0,59–0,67 → 0,03 |
+| Bar Taras | 0,51 → 0,02 |
+
+- Vento, brusio, motore, aereo, elicottero, vento e launeddas dell'intro, accordo finale: registrazioni in `assets/suoni/` (1,1 MB, circa 0,3 nell'APK) fatte da `tools/suoni.gd`. Motore e vento cambiano con `pitch_scale` e volume; i passa-basso li fanno i bus di Godot.
+- Effetti (`tone`, `noise`): resi in un thread la prima volta e riusati; quelli più comuni all'avvio. I passi hanno quattro versioni.
+- Confronto vecchio/nuovo registrando l'uscita, 12 suoni: volume entro 0,4 dB (aereo -3 dB), timbro uguale o appena più pulito.
+- Tolto il bordone vecchio del menu: non lo usava più nessuno (c'è la musica).

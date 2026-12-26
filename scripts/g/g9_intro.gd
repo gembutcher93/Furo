@@ -840,10 +840,10 @@ func ia_drum(v: float) -> void: tone(78, .6, "sine", v, 36); noise(.12, v * .35,
 func ia_impact(big: bool) -> void:
 	if not suono or not suono.intro_on: return
 	ia_drum(1.0 if big else .6); noise(.8 if big else .35, .7 if big else .35, 380.0 if big else 900.0)
-	for i in (4 if big else 2): dopo_timer(i * .03 + .001, func() -> void: tone(1400 + randf() * 1600, .18, "square", .04))
+	for i in (4 if big else 2): dopo_timer(i * .03 + .001, func() -> void: tone(1400 + randi() % 17 * 100, .18, "square", .04))
 func ia_chord() -> void:
 	if muted: return
-	for f in [55, 110, 164.8, 220, 277.2, 329.6, 440, 554.4]: tone(f, 9, "sawtooth" if f < 200 else "triangle", .045)
+	if suono: suono.accordo()
 func ia_stop() -> void:
 	if suono: suono.intro_on = false; suono.i_wind_t = 0; suono.i_bord_t = 0
 
