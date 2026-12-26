@@ -132,3 +132,29 @@ PC, release (`sh tools/misura.sh release`), HUD con minimappa e pulsanti:
 - **Thread di disegno separato**: provato e **scartato**. Stessa CPU, un salto da 57 ms e un errore di Godot sulle immagini.
 - **Sessione di 10 minuti** (`--sessione=600`, posti a caso ogni 6 secondi, a piedi e in auto): 58,3–59,9 fps dall'inizio alla fine, nessun calo. Memoria video tra 1430 e 1860 MB senza salire nel tempo, nodi stabili; gli oggetti di Godot crescono del 5% (104 → 109 mila). I fotogrammi oltre 33 ms (0–5 ogni 30 s, fino a 149 ms) capitano con i salti da un posto all'altro, che nel gioco normale sono solo viaggi e risvegli.
 - Corretto un blocco nato nella parte 8: entrando in un interno col 3D mentre i personaggi si preparavano, il gioco si fermava.
+
+## Parte 9: ritocchi alla grafica
+
+- Facciate: colore e seme del palazzo passano allo shader senza interpolazione (niente righe sbagliate sui bordi) e i dettagli delle finestre sfumano solo oltre 22 cm di muro per pixel (prima 9).
+- Piazza Garibaldi: i due cerchi verdi accanto al gazebo sono due alberi piccoli. Sono i "filari" della mappa: vale per tutti e 25, solo col 3D (il 2D è come prima). Gli alberi nati nella pietra hanno il quadrato di terra di 1 m con la cornice di 10 cm.
+- Studio: i clienti hanno la testa sul cuscino in tutte e tre le postazioni.
+- Anelli di minimappa e pulsanti chiusi (mancava l'ultimo pezzo di ogni cerchio pieno, in tutto il gioco); "45°" dentro il pulsante anche nello stile rotondo.
+
+## Fine (0.13.3, dopo la parte 9)
+
+| Tappa | tipo | CPU totale | logica | mondo 2D | HUD | città 3D | audio | fps medio | peggiore |
+|---|---|---|---|---|---|---|---|---|---|
+| Piazza, Dall'alto | release | 5,0 | 1,77 | 0,87 | 0,46 | 1,55 | 0,03 | 60 | 16,7 |
+| Piazza, Media | release | 5,2 | 2,39 | 0,95 | 0,32 | 1,10 | 0,02 | 60 | 16,7 |
+| Piazza, Inclinata | release | 5,7 | 2,59 | 1,13 | 0,32 | 1,22 | 0,03 | 60 | 16,7 |
+| Auto, Dall'alto | release | 6,8 | 3,30 | 1,26 | 0,50 | 1,22 | 0,03 | 60 | 16,7 |
+| Auto, Inclinata | release | 7,0 | 3,28 | 0,80 | 0,55 | 1,79 | 0,03 | 60 | 16,7 |
+| Bar Taras | release | 2,2 | 0,34 | 0,86 | 0,12 | 0,31 | 0,02 | 60 | 16,7 |
+| Piazza, Dall'alto | debug | 5,8 | 1,87 | 1,03 | 0,57 | 1,95 | 0,03 | 60 | 17,1 |
+| Piazza, Media | debug | 5,6 | 2,31 | 1,08 | 0,40 | 1,39 | 0,03 | 60 | 16,7 |
+| Piazza, Inclinata | debug | 5,9 | 2,33 | 1,09 | 0,39 | 1,60 | 0,03 | 60 | 16,7 |
+| Auto, Dall'alto | debug | 9,0 | 3,24 | 2,19 | 0,89 | 2,17 | 0,04 | 58 | 64,6 |
+| Auto, Inclinata | debug | 8,8 | 3,69 | 0,95 | 0,56 | 3,03 | 0,04 | 60 | 16,7 |
+| Bar Taras | debug | 2,5 | 0,40 | 1,01 | 0,15 | 0,37 | 0,03 | 60 | 16,7 |
+
+La GPU non si confronta: la scheda del PC cambia frequenza da sola (1,2–4,2 ms secondo la prova).

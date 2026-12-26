@@ -151,7 +151,7 @@ func move_to(x: float, y: float) -> void:
 
 func line_to(x: float, y: float) -> void:
 	if not _has_cur: move_to(x, y); return
-	_cur.append(t * Vector2(x, y))
+	_cur.append(t * Vector2(x, y)); _cur_closed = false
 
 func close_path() -> void:
 	if _cur.size() == 0: return
@@ -168,6 +168,7 @@ func arc(x: float, y: float, r: float, a0: float, a1: float, ccw := false) -> vo
 	var sw := _sweep(a0, a1, ccw)
 	var n := _segs(r * _scale(), sw)
 	var last := n if absf(sw) < TAU - 0.0001 else n - 1  # cerchio pieno: niente punto doppio in fondo
+	_cur_closed = last < n and _cur.size() < 2  # 0.13.3: il cerchio pieno è chiuso (nel contorno restava una tacca a destra)
 	for i in last + 1:
 		var a := a0 + sw * i / n
 		var p := t * Vector2(x + cos(a) * r, y + sin(a) * r)
@@ -187,6 +188,7 @@ func ellipse(x: float, y: float, rx: float, ry: float, rot: float, a0: float, a1
 	var n := _segs(maxf(rx, ry) * _scale(), sw)
 	var cr := cos(rot); var sr := sin(rot)
 	var last := n if absf(sw) < TAU - 0.0001 else n - 1
+	_cur_closed = last < n and _cur.size() < 2
 	for i in last + 1:
 		var a := a0 + sw * i / n
 		var ex := cos(a) * rx; var ey := sin(a) * ry

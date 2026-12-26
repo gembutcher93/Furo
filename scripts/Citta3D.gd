@@ -1114,7 +1114,7 @@ func _calcola_blocco(k: int) -> void:
 	for t in B.get("te", []): _tettoia(t, piatti, d.ogg)
 	for P in G.PORTICI:
 		if floori(P.cx / BLK) == bx and floori(P.cy / BLK) == by: d.portici.append(_portico(P)); d.edif.append_array(d.portici[-1].edif)
-	_alberi(bx, by, d.ogg)
+	_alberi(bx, by, d.ogg, piatti)
 	_strade(B.get("strade", []), d.ogg)
 	_piazza(bx, by, piatti, d.ogg)
 	_cantaro(bx, by, piatti, d.ogg)
@@ -1445,12 +1445,49 @@ func _specie(x: float, y: float, tipo: int) -> Vector2i:
 	elif sp == 1: forma = 2 if h4 < 0.5 else 0
 	elif sp == 0: forma = 2 if h4 < 0.3 else 0
 	return Vector2i(sp, forma)
-func _alberi(bx: int, by: int, ogg: Dictionary) -> void:
+## 0.13.3: un albero nato nella pietra sta in un quadrato di terra di 1 m con la cornice (10 cm, alta 10 cm)
+func _in_pietra(x: float, y: float) -> bool:
+	var t := 9; var o := -1.0
+	for f in G.cell_l(0, G.gi(floori(x / G.CS), floori(y / G.CS))):
+		if f.o >= o and G.pip_f(f, x, y): o = f.o; t = f.t
+	return t in [4, 11, 13]
+func _cornice(x: float, y: float, a: float, piatti: Arr) -> void:
+	if a == INF or not _in_pietra(x, y): return
+	var c := _p3(x, y) - Vector3(0, 0.3, 0); var u := Vector3(cos(a), 0, sin(a)) * 0.55; var w := Vector3(-sin(a), 0, cos(a)) * 0.55
+	var pietra := Color("#938c7e")
+	piatti.scatola(c, 0.5, 0.5, 0.35, a, Color("#5b4330"))
+	for s in [-1, 1]: piatti.scatola(c + u * s, 0.05, 0.6, 0.4, a, pietra); piatti.scatola(c + w * s, 0.5, 0.05, 0.4, a, pietra)
+func _un_albero(ogg: Dictionary, x: float, y: float, r: float, tipo: int) -> void:
+	var hh := G.h2(int(x), int(y)); var h3 := G.h2(int(y), int(x) + 11)
+	var c := Color(0.75 + hh * 0.3, 0.85 + hh * 0.2, 0.7 + hh * 0.2) if tipo == 2 else Color(0.62, 0.72 + hh * 0.15, 0.62)
+	var sf := _specie(x, y, tipo); var sc := clampf(r, 1.4, 6.5)
+	var t := Transform3D(Basis(Vector3.UP, -hh * TAU).scaled(Vector3(sc, sc * (0.85 + 0.35 * h3), sc)), _p3(x, y))
+	ogg.albero.append([_tr(x, y, hh * TAU, sc), c, Color(sf.x / 8.0, G.h2(int(x) + 5, int(y)), 0, 0), sf.y, t, x, y])
+## 0.13.3: i filari della mappa (nel 2D cerchi verdi ogni 7 m) in 3D sono alberi piccoli
+func _filari(cx: int, cy: int, dentro: Callable, ogg: Dictionary, piatti: Arr) -> void:
+	for f in G.cell_l(1, G.gi(cx, cy)):
+		if f.t != 2: continue
+		var p: PackedFloat32Array = f.p
+		for i in range(2, p.size(), 2):
+			var a := Vector2(p[i - 2], p[i - 1]); var b := Vector2(p[i], p[i + 1]); var L := a.distance_to(b); var d := 0.0
+			while d < L:
+				var q := a.lerp(b, d / L); d += 70.0
+				if floori(q.x / G.CS) != cx or floori(q.y / G.CS) != cy or not dentro.call(q.x, q.y) or G.solid_at(q.x, q.y) or G.on_road_at(q.x, q.y): continue
+				var libero := true
+				for j in 9:
+					for t in G.REALT.get(G.gi(cx + j % 3 - 1, cy + j / 3 - 1), []): libero = libero and Vector2(t[0], t[1]).distance_to(q) > 45.0
+				if not libero: continue
+				_un_albero(ogg, q.x, q.y, 2.2, 2); _cornice(q.x, q.y, (b - a).angle(), piatti)
+func _alberi(bx: int, by: int, ogg: Dictionary, piatti: Arr) -> void:
 	var cs: float = G.CS
 	var x0 := bx * BLK; var y0 := by * BLK
+	var dentro := func(x: float, y: float) -> bool: return x >= x0 and x < x0 + BLK and y >= y0 and y < y0 + BLK
 	for cy in range(floori(y0 / cs), floori((y0 + BLK - 1) / cs) + 1):
 		for cx in range(floori(x0 / cs), floori((x0 + BLK - 1) / cs) + 1):
 			if cx < 0 or cy < 0: continue
+			_filari(cx, cy, dentro, ogg, piatti)
+			for q in G.REALT.get(G.gi(cx, cy), []):
+				if dentro.call(q[0], q[1]): _cornice(q[0], q[1], q[3] if q.size() > 3 else 0.0, piatti)
 			var l: PackedFloat32Array = G.alberi_cella(G.gi(cx, cy), cx, cy)
 			for i in range(0, l.size(), 4):
 				var x := l[i]; var y := l[i + 1]
@@ -1459,11 +1496,8 @@ func _alberi(bx: int, by: int, ogg: Dictionary) -> void:
 				if tipo == 1:
 					ogg.cespuglio.append([_tr(x, y, hh * TAU, clampf(r * 0.7, 0.8, 2.5)), Color(0.85 + hh * 0.2, 0.95, 0.8), Color(5 / 8.0, hh, 0, 0)])
 				else:
-					var c := Color(0.75 + hh * 0.3, 0.85 + hh * 0.2, 0.7 + hh * 0.2) if tipo == 2 else Color(0.62, 0.72 + hh * 0.15, 0.62)
-					var sf := _specie(x, y, tipo)
-					var sc := clampf(r, 1.4, 6.5); var h3 := G.h2(int(y), int(x) + 11)
-					var t := Transform3D(Basis(Vector3.UP, -hh * TAU).scaled(Vector3(sc, sc * (0.85 + 0.35 * h3), sc)), _p3(x, y))
-					ogg.albero.append([_tr(x, y, hh * TAU, sc), c, Color(sf.x / 8.0, G.h2(int(x) + 5, int(y)), 0, 0), sf.y, t, x, y])
+					var h3 := G.h2(int(y), int(x) + 11)
+					_un_albero(ogg, x, y, r, tipo)
 					# più macchia bassa ai bordi dei boschi
 					if tipo == 0 and G.forest_v(x, y) < 0.6 and h3 < 0.25:
 						var bx2 := x + (hh - 0.5) * 60; var by2 := y + (h3 - 0.5) * 60

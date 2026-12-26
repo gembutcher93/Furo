@@ -38,7 +38,7 @@ func dopo_core() -> void:
 	LUCA = {x = 0.0, y = 0.0, a = 0.0, walk = 0.0, look = STAFF_LOOK.luca, name = "Luca", id = "luca", home = "L"}
 	ALDO = {x = 0.0, y = 0.0, a = 0.0, walk = 0.0, look = STAFF_LOOK.aldo, name = "Aldo", id = "aldo", home = "A", seated = true}
 	STAFF = [GEM, VICKY, LUCA, ALDO]
-	CLIENT = client(442, 606, PI / 2)
+	CLIENT = client(442, 606, -PI / 2)  # 0.13.3: testa sul cuscino (in alto e a sinistra), prima erano al contrario
 	STUDIO_INT = {name = "Studio Podere 173", studio = true, w = (460 - 178) * IK, h = (1162 - 275) * IK,
 		floors = [{r = IR(178, 275, 460, 852), c = "#c9c6bf", tile = 14}, {r = IR(178, 862, 460, 1162), c = "#6b4a33", wood = true}, {r = IR(178, 275, 332, 462), c = "#e4e7ea", tile = 8}],
 		walls = [IR(178, 456, 332, 464), IR(326, 275, 334, 400), IR(178, 384, 250, 390), IR(178, 848, 332, 862), IR(402, 848, 460, 862)],
@@ -57,7 +57,7 @@ func dopo_core() -> void:
 			{r = IR(428, 1118, 460, 1158), k = "teca", c = "#9fd3e6", l = "Teca"}],
 		chairs = [IP(196, 892), IP(196, 945), IP(318, 975), IP(262, 1030)],
 		door = {x = IP(337, 1162)[0], w = (420 - 255) * IK}, spawn = IP(366, 1120),
-		npcs = [client(237, 530, 0), CLIENT, client(235, 831, 0), GEM, VICKY, LUCA, ALDO], svc = []}
+		npcs = [client(237, 530, PI), CLIENT, client(235, 831, PI), GEM, VICKY, LUCA, ALDO], svc = []}
 	for k in SN: SN[k] = IP(SN[k][0], SN[k][1])
 	for e in "H-G H-V H-L H-S H-Dn Dn-Ds Ds-A0 A0-A Ds-F Ds-R Ds-P0 P0-P1 P0-P2 P0-P3".split(" "):
 		var ab := e.split("-")

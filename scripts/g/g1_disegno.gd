@@ -9,7 +9,7 @@ const GRES := 500
 const SPR_M := 24.0
 const LW := "rgba(255,255,255,.88)"
 
-enum {Z_TERRENO = -100, Z_AREE = -90, Z_TE = -89, Z_ACQUE = -88, Z_MARC = -87, Z_CORDOLO = -86, Z_ASF = -85, Z_STRISCE = -76, Z_FERR = -75,
+enum {Z_TERRENO = -100, Z_AREE = -91, Z_TE = -90, Z_ACQUE = -89, Z_FILARI = -88, Z_MARC = -87, Z_CORDOLO = -86, Z_ASF = -85, Z_STRISCE = -76, Z_FERR = -75,
 	Z_SALITE = -77, Z_PAV = -71, Z_SOTTO = -70, Z_PONTI = -69, Z_MEZZO = -68, Z_OMBRE = -62, Z_TETTI = -61, Z_TETTI_DIN = -60, Z_TAGLI = -59, Z_PEDSOPRA = -58, Z_TETTOIE = -56,
 	Z_ANIMALI = -55, Z_CHIOMA = -54, Z_TRONCHI = -53, Z_RILIEVO = -52, Z_GIOCATORE = -51, Z_ETICHETTE = -50}
 
@@ -35,7 +35,7 @@ func attach_base(m: Node2D) -> void:
 	tele = Node.new(); tele.name = "Tele"; m.add_child(tele)
 func attach(m: Node2D) -> void:
 	if tele == null: attach_base(m)
-	for z in [Z_TERRENO, Z_AREE, Z_TE, Z_ACQUE, Z_MARC, Z_CORDOLO] + range(Z_ASF, Z_ASF + 8) + [Z_SALITE, Z_STRISCE, Z_FERR, Z_PAV, Z_SOTTO, Z_PONTI, Z_MEZZO, Z_OMBRE, Z_TETTI, Z_TETTI_DIN, Z_TAGLI, Z_PEDSOPRA, Z_TETTOIE, Z_ANIMALI, Z_CHIOMA, Z_TRONCHI, Z_RILIEVO, Z_GIOCATORE, Z_ETICHETTE]:
+	for z in [Z_TERRENO, Z_AREE, Z_TE, Z_ACQUE, Z_FILARI, Z_MARC, Z_CORDOLO] + range(Z_ASF, Z_ASF + 8) + [Z_SALITE, Z_STRISCE, Z_FERR, Z_PAV, Z_SOTTO, Z_PONTI, Z_MEZZO, Z_OMBRE, Z_TETTI, Z_TETTI_DIN, Z_TAGLI, Z_PEDSOPRA, Z_TETTOIE, Z_ANIMALI, Z_CHIOMA, Z_TRONCHI, Z_RILIEVO, Z_GIOCATORE, Z_ETICHETTE]:
 		var n: Node2D
 		n = Node2D.new()
 		if z == Z_CHIOMA:
@@ -314,7 +314,7 @@ func lavori_blocco(k: int) -> Dictionary:
 					for tb in t.tables: _draw_table(x, tb[0], tb[1]))
 	if B.acque.size():
 		var x := _item(Z_ACQUE, items)
-		for f in B.acque: J.append(draw_water.bind(x, f))
+		for f in B.acque: J.append(draw_water.bind(x if f.t != 2 else _item(Z_FILARI, items), f))
 	if B.strade.size(): _draw_roads(B.strade, items, J)
 	if B.ferrovie.size():
 		var x := _item(Z_FERR, items)
@@ -542,7 +542,7 @@ func _grandi(vx0: float, vy0: float, vx1: float, vy1: float) -> void:
 		if vis and not grandi_items.has(f.id):
 			var items: Array = []
 			if f.L == 0: _draw_area_static(_item(Z_AREE, items), f)
-			elif f.L == 1: draw_water(_item(Z_ACQUE, items), f)
+			elif f.L == 1: draw_water(_item(Z_FILARI if f.t == 2 else Z_ACQUE, items), f)
 			else: draw_rail(_item(Z_FERR, items), f)
 			_chiudi_ctx()
 			grandi_items[f.id] = items
@@ -925,7 +925,7 @@ var DECOR: Array = []
 var nascosti_3d := {}  # città 3D (G0.9): persone disegnate in 3D, il 2D le salta
 var persone_3d: Array = []  # città 3D (G0.10): le persone fuori dai pedoni (personaggi fissi, nemici…) [pos, angolo, look, stato]; Citta3D le fa in 3D
 ## strati che con la città 3D non vanno nel suolo (sono in 3D o non servono): ombre e tetti degli edifici, tettoie, alberi, rilievo, etichette
-const Z_SOLO_2D := [Z_OMBRE, Z_TETTI, Z_TETTI_DIN, Z_TETTOIE, Z_CHIOMA, Z_TRONCHI, Z_RILIEVO, Z_ETICHETTE]
+const Z_SOLO_2D := [Z_FILARI, Z_OMBRE, Z_TETTI, Z_TETTI_DIN, Z_TETTOIE, Z_CHIOMA, Z_TRONCHI, Z_RILIEVO, Z_ETICHETTE]
 var vx0 := 0.0
 var vy0 := 0.0
 var vx1 := 0.0

@@ -8,7 +8,7 @@ render_mode cull_back, specular_schlick_ggx;
 uniform sampler2D t_intonaco : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D t_sassi : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 wpos;
-varying vec2 par;
+varying flat vec2 par;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; par = UV2; bid = CUSTOM0.r; }
 
 const float HP = 3.1;
@@ -127,10 +127,10 @@ void fragment() {
 			}
 		}
 	}
-	// 0.13.2: da lontano (più di 9 cm di muro per pixel) i dettagli delle finestre sfumano nel muro un po' più scuro:
+	// 0.13.2: da lontano (più di 22 cm di muro per pixel) i dettagli delle finestre sfumano nel muro un po' più scuro:
 	// prima, nelle viste inclinate, le finestre lontane sfarfallavano
 	float fw = max(fwidth(UV.x) * 3.0, fwidth(y));
-	float lod = smoothstep(0.09, 0.22, fw) * step(zt, y) * step(y, top - 0.4);
+	float lod = smoothstep(0.22, 0.45, fw) * step(zt, y) * step(y, top - 0.4);
 	c = mix(c, muro * (moderno ? 0.62 : 0.74), lod);
 	em *= 1.0 - 0.6 * lod;
 	rough = mix(rough, 0.92, lod); spec = mix(spec, 0.2, lod);

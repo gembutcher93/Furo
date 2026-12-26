@@ -689,6 +689,7 @@ func _zona(inside: bool) -> void:
 
 ## occhio e raggio inclinato come la vista scelta, col numero dei gradi sotto
 func _icona_vista(c: Vector2, vi: int) -> void:
+	c.y -= 4  # 0.13.3: tutto dentro anche nei pulsanti tondi (la scritta usciva in basso a destra)
 	var g: float = [14.0, 30.0, 45.0][vi]
 	var a := deg_to_rad(90.0 - g)  # dalla linea del suolo
 	var o := c + Vector2(-9, 3)
@@ -697,7 +698,7 @@ func _icona_vista(c: Vector2, vi: int) -> void:
 	var e := o + Vector2(cos(a), -sin(a)) * 15
 	x.begin_path(); x.move_to(o.x + 4, o.y + 2); x.line_to(e.x + 4, e.y + 2); x.stroke()
 	x.fill_style = SUN; x.circle(e.x + 4, e.y + 2, 3.5)
-	t("%d°" % roundi(g), c.x + 7, c.y + 13, "800 8px Rubik", FG, 1, 1)
+	t("%d°" % roundi(g), c.x, c.y + 12, "800 8px Rubik", FG, 1, 1)
 func _euro(n: int) -> String:
 	var s := str(absi(n)); var o := ""
 	while s.length() > 3: o = "." + s.substr(s.length() - 3) + o; s = s.substr(0, s.length() - 3)

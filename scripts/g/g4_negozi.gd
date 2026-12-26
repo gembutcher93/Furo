@@ -129,10 +129,11 @@ func piazza_update(dt: float) -> void:
 			if Vector2(o.x - q.x, o.y - q.y).length() < 40: busy = true; break
 		if busy: continue
 		q.car = make_car(q.x, q.y, q.a, ""); cars.append(q.car)
-func _add_tree(x: float, y: float, r: float) -> void:
+## 0.13.3: ang = verso della cornice di pietra col 3D (INF = è già in un'aiuola, niente cornice)
+func _add_tree(x: float, y: float, r: float, ang := 0.0) -> void:
 	var k := gi(floori(x / CS), floori(y / CS))
 	if not REALT.has(k): REALT[k] = []
-	REALT[k].append([x, y, r])
+	REALT[k].append([x, y, r, ang])
 var PANCHINE: Array = []  # [x, y, angolo] delle panchine della piazza: le usa la città 3D (G0.8)
 func _piazza_garibaldi() -> void:
 	var M := PXM
@@ -163,7 +164,7 @@ func _piazza_garibaldi() -> void:
 	for r in P("garibaldi.alberi_panchine"):
 		var t2 := 12.0
 		while t2 <= r[6]:
-			_add_tree((r[0] + r[2] * t2 + r[4] * 5.5) * M, (r[1] + r[3] * t2 + r[5] * 5.5) * M, 26)
+			_add_tree((r[0] + r[2] * t2 + r[4] * 5.5) * M, (r[1] + r[3] * t2 + r[5] * 5.5) * M, 26, atan2(r[3], r[2]))
 			if t2 + 6.5 <= r[6]:
 				var x: float = (r[0] + r[2] * (t2 + 6.5) + r[4] * 5.5) * M; var y: float = (r[1] + r[3] * (t2 + 6.5) + r[5] * 5.5) * M; var aa := atan2(r[3], r[2])
 				BEN.append([x, y, aa]); add_solid(box_poly(x, y, aa, 9, 2.6))
@@ -183,7 +184,7 @@ func _piazza_garibaldi() -> void:
 		var acx := (ax + bx) / 2 * M; var acy := (ay + by) / 2 * M
 		add_solid(box_poly(acx, acy, aa, L, 10))
 		var t3 := -L + 20
-		while t3 <= L - 20: _add_tree(acx + cos(aa) * t3, acy + sin(aa) * t3, 36); t3 += 42
+		while t3 <= L - 20: _add_tree(acx + cos(aa) * t3, acy + sin(aa) * t3, 36, INF); t3 += 42
 		DECOR.append({x = acx, y = acy, r = L + 30, fisso = true, lo = func(x: Ctx) -> void:
 			x.save(); x.translate(acx, acy); x.rotate(aa); x.fill_style = "rgba(0,0,0,.25)"; x.fill_rect(-L + 2, -7, 2 * L, 20)
 			x.fill_style = "#b7ad99"; x.fill_rect(-L, -10, 2 * L, 20); x.fill_style = "#5b4330"; x.fill_rect(-L + 2.5, -7.5, 2 * L - 5, 15)
