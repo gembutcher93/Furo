@@ -13,7 +13,9 @@ mkdir -p build; sh tools/prepara.sh
 # uno alla volta: due Godot insieme scriverebbero la stessa cartella .godot
 for c in "Android|$NOME" "Android Compatibility|$NOME-compat"; do
   [ -n "$SOLO_MOBILE" ] && [ "${c%%|*}" != "Android" ] && continue
-  "$GODOT" --headless --path . "--export-$TIPO" "${c%%|*}" "build/${c##*|}.apk" 2>&1 | grep -iE "error|fail" | grep -v "ObjectDB" || true
+  "$GODOT" --headless --path . "--export-$TIPO" "${c%%|*}" "build/in-corso-${c##*|}.apk" 2>&1 | grep -iE "error|fail" | grep -v "ObjectDB" || true
+  [ -s "build/in-corso-${c##*|}.apk" ] && mv -f "build/in-corso-${c##*|}.apk" "build/${c##*|}.apk"  # 0.13.6: col suo nome solo quando è finito
+  rm -f "build/in-corso-${c##*|}.apk.idsig"
 done
 BT=$(ls -d "$LOCALAPPDATA"/Android/Sdk/build-tools/* | sort -V | tail -1)
 export JAVA_HOME="$(val java_sdk_path)"

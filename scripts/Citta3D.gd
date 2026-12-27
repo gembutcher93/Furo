@@ -240,6 +240,7 @@ var sole: DirectionalLight3D
 var env: Environment
 var vista: SubViewport
 var vignetta: MeshInstance3D
+var sotto: MeshInstance3D
 var M := {}  # materiali: suolo, facciata, tetto, colore
 ## quota di base del 3D (piazza Garibaldi). 0.13.3: calcolata al primo uso, da chiunque (porte, blocchi nei thread, camera);
 ## prima si impostava solo in _camera() e i blocchi preparati nel caricamento nascevano 360 m più in alto
@@ -338,6 +339,7 @@ func _ready() -> void:
 	M.ferro = ShaderMaterial.new(); M.ferro.shader = load("res://shaders/c3d_ringhiera.gdshader")
 	M.tetto = ShaderMaterial.new(); M.tetto.shader = load("res://shaders/c3d_tetto.gdshader")
 	M.colore = ShaderMaterial.new(); M.colore.shader = load("res://shaders/c3d_colore.gdshader")
+	M.scale = ShaderMaterial.new(); M.scale.shader = M.colore.shader  # 0.13.6: le scale da sole, così l'editor le rifà senza il resto
 	M.lucido = ShaderMaterial.new(); M.lucido.shader = M.colore.shader; M.lucido.set_shader_parameter("lucido", 1.0)
 	var pv := StandardMaterial3D.new(); pv.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; pv.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pv.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; pv.vertex_color_use_as_albedo = true; pv.disable_receive_shadows = true; M.polvere = pv
@@ -351,7 +353,7 @@ func _ready() -> void:
 	for k in ["albero", "albero_l", "cesp"]:
 		M[k] = ShaderMaterial.new(); M[k].shader = sp if k == "albero_l" else sa; M[k].set_shader_parameter("foglie", fo)
 		M[k].set_shader_parameter("lontano", {albero = 0.0, albero_l = 1.0, cesp = -1.0}[k])
-	for k in ["facciata", "muro", "tetto", "colore", "albero", "albero_l", "cesp"]:
+	for k in ["facciata", "muro", "tetto", "colore", "scale", "albero", "albero_l", "cesp"]:
 		var sh := Shader.new(); sh.code = (M[k].shader as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define PIENO")
 		var m := ShaderMaterial.new(); m.shader = sh; PIENI[M[k]] = m
 		if k.begins_with("albero") or k == "cesp":
@@ -506,7 +508,7 @@ func _process(dt: float) -> void:
 	_lavora(dt)
 	if attiva: G.pp["c3d"] = G.pp.get("c3d", 0) + Time.get_ticks_usec() - t0  # nel profilo di DebugShot e nel pannello di debug
 func _lavora(dt: float) -> void:
-	_raccogli()
+	_raccogli(); _raccogli_terra()
 	if G.fretta(): for i in 3: _raccogli()
 	var coperto: bool = G.intro_on() or (G.menu_aperto and not G.started)
 	var on: bool = G.citta3d > 0 and G.loaded and not G.dyn.is_empty() and not coperto and not (G.INT and G.INT.get("garage", false))
@@ -546,7 +548,7 @@ func _lavora(dt: float) -> void:
 		if j < 4: ids[j] = id; al[j] = _dir[id].a; j += 1
 	for m: ShaderMaterial in [M.albero, M.albero_l, PIENI[M.albero], PIENI[M.albero_l]]: m.set_shader_parameter("centro", _pp(G.cam_x, G.cam_y))
 	if Engine.get_process_frames() % 10 == 5: _alberi_vicini()
-	for k in ["facciata", "muro", "ferro", "suolo_b", "tetto", "colore", "lucido", "sud", "albero", "albero_l", "cesp"]:
+	for k in ["facciata", "muro", "ferro", "suolo_b", "tetto", "colore", "scale", "lucido", "sud", "albero", "albero_l", "cesp"]:
 		var m: ShaderMaterial = M[k]
 		m.set_shader_parameter("occhio", cam.global_position); m.set_shader_parameter("bersaglio", testa); m.set_shader_parameter("buco_on", 1.0)
 		m.set_shader_parameter("dir_id", ids); m.set_shader_parameter("dir_a", al)
@@ -864,7 +866,12 @@ func _vista_interno(a: Vector2, b: Vector2, vs: Vector2, corto: float) -> void:
 
 # ------------------------------------------------------------------ blocchi da 250 m
 func _blocchi() -> void:
+	if G.ed_terra: return  # 0.13.6: l'editor sta per cambiare il terreno, nessun thread deve leggerlo
+	if _terra_id >= 0: return
 	var f := Engine.get_process_frames()
+	for k: int in da_rifare.keys():  # 0.13.6: blocchi toccati dall'editor: si rifanno interi, quello vecchio resta finché il nuovo è pronto
+		if not blocchi.has(k): da_rifare.erase(k)
+		elif not compiti.has(k) and compiti.size() < 2: da_rifare.erase(k); compiti[k] = WorkerThreadPool.add_task(_calcola_blocco.bind(k), false, "città 3D")
 	var r := (rect_blocchi if rect_blocchi.has_area() else rect_vista).grow(400.0)
 	for by in range(floori(r.position.y / BLK), floori(r.end.y / BLK) + 1):
 		for bx in range(floori(r.position.x / BLK), floori(r.end.x / BLK) + 1):
@@ -917,12 +924,62 @@ func _raccogli() -> void:
 		if sc == null: continue
 		var ist: Node3D = sc.instantiate(); ist.transform = pz[1]; n.add_child(ist)
 	portici.append_array(d.nodi_portici)
+	if blocchi.has(k): (blocchi[k].n as Node).queue_free()
 	blocchi[k] = {n = n, t = Engine.get_process_frames(), tri = d.tri, edif = d.edif, tess = d.tess, q = d.q, celle = d.celle}
 	_pieni()
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	G.ev("blocco messo in scena %.1f ms" % ms)
 	if G._prova: print("Città3D: blocco %d calcolato in %.0f ms (terreno %.0f), %d triangoli di suolo" % [k, d.ms, d.ms_t, d.tri.suolo])
 	if ms > 2.0: print("Città3D: blocco %d messo in scena in %.1f ms" % [k, ms])
+
+## 0.13.6: l'editor cambia il terreno. Prima (terra_subito) solo i quarti di blocco, i muri, le ringhiere e le scale nel riquadro toccato,
+## in un thread; poi (rifai_blocchi, quando chi modifica si ferma) i blocchi interi: case, porte, alberi e arredi alla quota nuova
+var da_rifare := {}
+var _terra_id := -1
+var _terra_f: Array = []
+var terra_ms := 0.0
+func libera_terreno() -> bool: return compiti.is_empty() and _terra_id < 0
+func terra_subito(r: Rect2) -> void:
+	var L: Array = []
+	for k: int in blocchi:
+		var bx := k % 100000; var by := k / 100000; var q: Array = []
+		for i in 4: if Rect2((bx + (i % 2) * .5) * BLK, (by + (i / 2) * .5) * BLK, BLK / 2, BLK / 2).grow(50).intersects(r): q.append(i)
+		if q.size() or Rect2(bx * BLK, by * BLK, BLK, BLK).grow(600).intersects(r): L.append([k, q])
+	# un compito per quarto di terreno e uno per i muri di ogni blocco: si dividono tra i processori
+	var J: Array = []; _terra_f.clear()
+	for e in L: for i: int in e[1] + [-1]: J.append([e[0], i]); _terra_f.append(null)
+	if J.size(): _terra_t0 = Time.get_ticks_usec(); _terra_id = WorkerThreadPool.add_group_task(_calcola_terra.bind(J), J.size(), -1, true, "terreno dell'editor")
+var _terra_t0 := 0
+func _calcola_terra(n: int, J: Array) -> void:
+	var k: int = J[n][0]; var i: int = J[n][1]; var bx := k % 100000; var by := k / 100000; var d := {k = k, terra = {}, parti = []}
+	if i >= 0: d.terra[i] = _terreno((bx + (i % 2) * .5) * BLK, (by + (i / 2) * .5) * BLK)
+	else:
+		var terr := Arr.new(); terr.uv = true; var ferro := Arr.new(); ferro.uv = true; var sca := Arr.new()
+		_scale3d(bx, by, sca, ferro); Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro)
+		d.parti = [[terr.arrays(), M.muro, true], [ferro.arrays(), M.ferro, false], [sca.arrays(), M.scale, true]]
+	_terra_f[n] = d
+func _raccogli_terra() -> void:
+	if _terra_id < 0 or not WorkerThreadPool.is_group_task_completed(_terra_id): return
+	WorkerThreadPool.wait_for_group_task_completion(_terra_id); _terra_id = -1; terra_ms = (Time.get_ticks_usec() - _terra_t0) / 1000.0
+	for d in _terra_f:
+		if not blocchi.has(d.k): continue
+		var B: Dictionary = blocchi[d.k]; var n: Node3D = B.n; var bx: int = d.k % 100000; var by: int = d.k / 100000
+		for mi in n.get_children():
+			if mi.has_meta("terra") and d.terra.has(mi.get_meta("quarto")):
+				var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d.terra[mi.get_meta("quarto")]); mi.mesh = am
+			elif d.parti and mi.has_meta("m") and mi.get_meta("m") in [M.muro, M.ferro, M.scale]:
+				for c in B.celle: c[2].erase(mi)
+				mi.queue_free()
+		for L in d.parti: _metti_celle(n, L, bx * BLK / G.PXM - O.x, by * BLK / G.PXM - O.y, B.celle)
+	_terra_f.clear()
+func rifai_blocchi(r: Rect2) -> void:
+	for k: int in blocchi: if Rect2(k % 100000 * BLK, k / 100000 * BLK, BLK, BLK).grow(50).intersects(r): da_rifare[k] = true
+## i triangoli di un materiale, divisi per cella, dentro il nodo del blocco
+func _metti_celle(n: Node3D, L: Array, ox: float, oz: float, celle: Array) -> void:
+	var P := _dividi(L[0], ox, oz, N_CELLE)
+	for c in P:
+		var mi := _mesh(n, P[c], L[1], L[2])
+		if mi: mi.set_meta("m", L[1]); mi.material_override = PIENI.get(L[1]) if not celle[c][1] else L[1]; if PIENI.has(L[1]): celle[c][2].append(mi)
 
 ## 0.13.3: celle dentro il blocco (la metà per suolo e arredi), così quello che sta di lato o dietro la camera non si disegna.
 ## Misure in docs/prestazioni-0.13.3.md; --celle=N per provarne altre
@@ -990,13 +1047,9 @@ func _costruisci(d: Dictionary, q: int) -> void:
 		n.add_child(mi); mi.set_meta("m", m); mi.material_override = PIENI.get(m, m)
 		if PIENI.has(m): celle[c][2].append(mi)
 	for i in 4:
-		var mt := _mesh(n, d.terra[i], M.suolo, false); mt.set_meta("terra", true); mt.set_meta("m", M.suolo_b); mt.material_override = M.suolo
+		var mt := _mesh(n, d.terra[i], M.suolo, false); mt.set_meta("terra", true); mt.set_meta("quarto", i); mt.set_meta("m", M.suolo_b); mt.material_override = M.suolo
 		celle.append([Rect2((bx + (i % 2) * .5) * BLK, (by + (i / 2) * .5) * BLK, BLK / 2, BLK / 2), false, [mt]])
-	for L in [[d.muri, M.facciata, true], [d.tetti, M.tetto, true], [d.piatti, M.colore, true], [d.terr, M.muro, true], [d.ferro, M.ferro, false], [d.vetri, M.lucido, false]]:
-		var P := _dividi(L[0], ox, oz, N_CELLE)
-		for c in P:
-			var mi := _mesh(n, P[c], L[1], L[2])
-			if mi: mi.set_meta("m", L[1]); mi.material_override = PIENI.get(L[1]); if PIENI.has(L[1]): celle[c][2].append(mi)
+	for L in [[d.muri, M.facciata, true], [d.tetti, M.tetto, true], [d.piatti, M.colore, true], [d.terr, M.muro, true], [d.ferro, M.ferro, false], [d.scale, M.scale, true], [d.vetri, M.lucido, false]]: _metti_celle(n, L, ox, oz, celle)
 	var nt := func(a: Array) -> int: return 0 if a.is_empty() else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	var tri := {suolo = 0, palazzi = nt.call(d.muri) + nt.call(d.piatti), tetti = nt.call(d.tetti), oggetti = 0}
 	for t in d.terra: tri.suolo += (t[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
@@ -1167,12 +1220,12 @@ func _calcola_blocco(k: int) -> void:
 		if floori((w[0] + w[2]) / 2 / BLK) == bx and floori((w[1] + w[3]) / 2 / BLK) == by: _muretto(piatti, w[0], w[1], w[2], w[3], w[4], w[5], Color(w[6]))
 	d.pezzi = _editor3d(bx, by, piatti, d.ogg)
 	var terr := Arr.new(); terr.uv = true; var ferro := Arr.new(); ferro.uv = true
-	_scale3d(bx, by, piatti, ferro)
+	var sca := Arr.new(); _scale3d(bx, by, sca, ferro)
 	_arredi_terrazze(bx, by, d.ogg)
 	var vetri := Arr.new()
 	_porte3d(bx, by, piatti, vetri)
 	Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro)
-	d.terr = terr.arrays(); d.ferro = ferro.arrays()
+	d.terr = terr.arrays(); d.ferro = ferro.arrays(); d.scale = sca.arrays()
 	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays(); d.vetri = vetri.arrays()
 	_costruisci(d, maxi(qualita, 0))
 	d.ms = (Time.get_ticks_usec() - t_b) / 1000.0
@@ -1823,7 +1876,7 @@ func _arredi_terrazze(bx: int, by: int, ogg: Dictionary) -> void:
 func _scale3d(bx: int, by: int, a: Arr, ferro: Arr) -> void:
 	for S in G.SCALE:
 		if floori(S.cx / BLK) != bx or floori(S.cy / BLK) != by: continue
-		var P: Array = S.P; var w: float = maxf(1.2, S.w); var fe = ferro if G.CORR_IDX.R.get(S.f.rdi) == "gobbo-scala" else null  # ringhiera di ferro come nelle foto
+		var P: Array = S.P; var w: float = maxf(1.2, S.w); var cima: String = S.cima; var fe = ferro if cima == "ringhiera" else null  # 0.13.6: ringhiera, muretto o niente; "" = muretto dove serve
 		for i in range(1, P.size()):
 			var A: Vector2 = P[i - 1]; var B: Vector2 = P[i]; var Lm: float = S.cum[i] - S.cum[i - 1]
 			if Lm < 0.05: continue
@@ -1853,7 +1906,7 @@ func _scale3d(bx: int, by: int, a: Arr, ferro: Arr) -> void:
 					var lato := -1.0 if k == 0 else 1.0
 					var q: Vector2 = mid + nrm * lato * (w / 2 + 0.6) * G.PXM
 					var c: Vector2 = mid + nrm * lato * (w / 2 + 0.12) * G.PXM
-					lati[k].append([c, h + 0.85, lo, h - _alt(q.x, q.y) > 0.6, nrm * lato])
+					lati[k].append([c, h + 0.85, lo, cima != "niente" and (S.sempre or h - _alt(q.x, q.y) > 0.6), nrm * lato])
 				t = t2 if t2 > t_ + 0.001 else t_ + 0.02
 			for L in lati: _parapetto(a, L, fe)
 
@@ -2562,11 +2615,19 @@ func a_schermo(xpx: float, ypx: float, su: float, dim: Vector2) -> Vector2:
 func da_schermo(s: Vector2, dim: Vector2) -> Vector2:
 	var vs := get_viewport().get_visible_rect().size; var q := s * vs / dim
 	var o := cam.project_ray_origin(q); var n := cam.project_ray_normal(q)
-	var y := _alt(G.cam_x, G.cam_y); var p := o
-	for i in 3:
-		p = o + n * ((y - o.y) / minf(n.y, -0.02))
-		y = _alt((p.x + O.x) * G.PXM, (p.z + O.y) * G.PXM)
+	var alt := func(v: Vector3) -> float: return _alt((v.x + O.x) * G.PXM, (v.z + O.y) * G.PXM)
+	var ny := minf(n.y, -0.02); var y: float = _alt(G.cam_x, G.cam_y) + 25; var p := o + n * ((y - o.y) / ny); var prima := p
+	for i in 140:  # 0.13.6: si scende lungo il raggio finché tocca terra: con i muri il punto è quello che si vede
+		if p.y <= alt.call(p): break
+		prima = p; p += n * (-.5 / ny)
+	for i in 6:
+		var m := (prima + p) / 2
+		if m.y <= alt.call(m): p = m
+		else: prima = m
 	return Vector2((p.x + O.x) * G.PXM, (p.z + O.y) * G.PXM)
+## 0.13.6: come a_schermo, ma con la quota vera (m sul mare) invece del terreno in quel punto; (-9999, ·) = dietro la camera
+func a_schermo_q(x: float, y: float, q: float, dim: Vector2) -> Vector2:
+	var p := Vector3(x - O.x, q - q0, y - O.y); return Vector2(-9999, -9999) if cam.is_position_behind(p) else cam.unproject_position(p) * dim / get_viewport().get_visible_rect().size
 func _pp(xpx: float, ypx: float, su := 0.0) -> Vector3:
 	return Vector3(xpx / G.PXM, Y_INT + su, ypx / G.PXM) if in_int else _p3(xpx, ypx, su + G.scala_su(xpx, ypx))  # G0.13: sui gradini
 

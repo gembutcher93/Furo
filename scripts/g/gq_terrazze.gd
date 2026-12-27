@@ -65,12 +65,17 @@ func _tratto(M: Dictionary, i: int, j: int) -> void:
 func quota(x: float, y: float) -> float:
 	var gx := (x - TX0) / TP; var gy := (y - TY0) / TP
 	if TN == 0 or gx < 0 or gy < 0 or gx >= TN - 1 or gy >= TN - 1: return super(x, y)
-	var i := int(gx); var j := int(gy); var k := j * TN + i; var fx := gx - i; var fy := gy - j; var h := 0.0
-	if TFLAG[k]: h = _quota_tagliata(j, i, Vector2(fx, fy))
-	else:
-		k *= 2; var s := TN * 2
-		h = TBASE + .01 * ((TQ.decode_u16(k) * (1 - fx) + TQ.decode_u16(k + 2) * fx) * (1 - fy) + (TQ.decode_u16(k + s) * (1 - fx) + TQ.decode_u16(k + s + 2) * fx) * fy)
-	return h if TERR3D.is_empty() else h + _ritocco(x, y)
+	return quota_t(x, y) if TERR3D.is_empty() else quota_t(x, y) + _ritocco(x, y)
+## la stessa senza i ritocchi del pennello Terreno, solo dentro il riquadro delle terrazze (gr_ritocchi ci lavora sopra)
+func quota_t(x: float, y: float) -> float:
+	var gx := clampf((x - TX0) / TP, 0, TN - 1.001); var gy := clampf((y - TY0) / TP, 0, TN - 1.001)
+	var i := int(gx); var j := int(gy); var k := j * TN + i; var fx := gx - i; var fy := gy - j
+	if TFLAG[k]: return _quota_tagliata(j, i, Vector2(fx, fy))
+	k *= 2; var s := TN * 2
+	# 0.13.6: gli stessi due triangoli della mesh (sui pendii ripidi l'interpolazione dei quattro angoli stava fino a 21 cm più in alto)
+	var a := TQ.decode_u16(k); var c := TQ.decode_u16(k + s + 2)
+	if fx >= fy: var b := TQ.decode_u16(k + 2); return TBASE + .01 * (a + (b - a) * fx + (c - b) * fy)
+	var d := TQ.decode_u16(k + s); return TBASE + .01 * (a + (d - a) * fy + (c - d) * fx)
 func quota_hud(x: float, y: float) -> float: return quota(x, y) if _t3d else super(x, y)
 const ANG := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
 ## una cella tagliata: [centro, zone]; zona = [punti (0..1) in senso orario, quote, quota al centro]: i triangoli sono centro + due punti di fila

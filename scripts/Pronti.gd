@@ -3,7 +3,7 @@ class_name Pronti
 ## nasce: se cambiano i dati o le bozze dell'editor non vale più, si rifà il conto e il risultato resta in user://pronti.
 ## I file del gioco stanno in data/pronti (non su git) e li fa tools/prepara.sh, che tools/esporta.sh lancia da solo.
 const DATI := ["data.json", "correzioni.json", "oggetti.json", "derivati.json", "quote.bin", "ombre.rilievo", "terrazze.bin"]
-const FORMATO := 6  # da alzare quando cambia il codice che fa i conti: i file in user:// dei telefoni si rifanno
+const FORMATO := 7  # da alzare quando cambia il codice che fa i conti: i file in user:// dei telefoni si rifanno
 const RES := "res://data/pronti/"
 const USER := "user://pronti/"
 static var chiave := ""

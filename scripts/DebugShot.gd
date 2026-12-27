@@ -121,6 +121,7 @@ func _process(dt: float) -> void:
 		var ed = get_tree().root.get_node("Main/HUD/Hud").ed; ed.apri()
 		if _args.editor != "": ed.scegli_strumento(_args.editor.get_slice(":", 0)); ed.scegli_modo(_args.editor.get_slice(":", 1)) if ":" in _args.editor else null
 	if _args.has("ed-prova") and _frame >= 8: _ed_prova()
+	if _args.has("ed-terr") and _frame == 60: _ed_terr()
 	if _args.has("editor") and _frame == 9:  # --ed-tap=x,y (metri): un tocco lì; --ed-cat=kit: catalogo aperto
 		var ed = get_tree().root.get_node("Main/HUD/Hud").ed
 		if _args.has("ed-tap"): var q: PackedStringArray = _args["ed-tap"].split(","); var m := Vector2(float(q[0]), float(q[1])); ed.tap(ed.a_schermo(m)); print("EDTAP ", m, " -> ", ed.da_schermo(ed.a_schermo(m)), " sel=", ed.sel.get("id") if ed.sel else null, " pal=", ed._palazzo_a(m))
@@ -555,3 +556,75 @@ func _missione(id: String) -> void:
 			G.talk_vicky()
 		"imbriagos": G.sq_fatte.origas = 1; G.start_imbriagos()
 		"consolle": G.talk_luciennn()
+
+## --ed-terr[=nome,…] (0.13.6, con --editor=terrazze --citta3d=1 --wait=99999): usa gli strumenti di Terrazze come col dito; una foto a passo
+## in tools/shots/terr-*.png, ms di calcolo, avvisi; alla fine esporta, ricarica da zero e confronta quote, muri e scale
+func _ed_terr() -> void:
+	var hud = get_tree().root.get_node("Main/HUD/Hud"); var ed = hud.ed; var te = ed.te; var solo: PackedStringArray = str(_args["ed-terr"]).split(",", false)
+	var fermo := func() -> void:
+		await get_tree().process_frame
+		for i in 900:
+			await get_tree().process_frame
+			if not te._serve and not te._acc.has_area() and te._coda.is_empty() and G.c3d.libera_terreno() and G.c3d.da_rifare.is_empty(): break
+		for i in 20: await get_tree().process_frame
+		if te._serve or te._acc.has_area() or te._coda.size() or not G.c3d.da_rifare.is_empty(): print("EDTERR non si ferma: serve %s, da rifare %s, controlli %d, blocchi %s, compiti %d" % [te._serve, te._acc, te._coda.size(), G.c3d.da_rifare.keys(), G.c3d.compiti.size()])
+	var foto := func(n: String) -> void:
+		await fermo.call(); get_viewport().get_texture().get_image().save_png("C:/Progetti/furo-godot/tools/shots/terr-%s.png" % n)
+		print("EDTERR %s: %s %s · terreno %.0f ms + mesh %.0f ms · avvisi %s" % [n, ed.sel.get("tipo", "-"), JSON.stringify(ed.sel).length(), te.ms, G.c3d.terra_ms, te.avvisi.map(func(a) -> String: return a.t)])
+	var vai := func(x: float, y: float, z := 1.0, incl := 30.0) -> void: G.cam_x = x * 10; G.cam_y = y * 10; G.cam_z = G.base_z * z; G.c3d.incl = incl; await fermo.call()
+	var tocca := func(x: float, y: float) -> void: var s: Vector2 = ed.a_schermo(Vector2(x, y)); ed.tocco(s, true, false, false, 0); ed.tocco(s, false, true, false, 0)
+	var va := func(n: String) -> bool: return solo.is_empty() or n in solo
+	var base: Vector2 = Vector2(30305, 25262)
+	if _args.has("at"): var q: PackedStringArray = str(_args.at).split(","); base = Vector2(float(q[0]), float(q[1]))
+	ed.bozze.clear(); ed._ridisegna(); await fermo.call()
+	# il muro alto più vicino
+	var bm := {}; var bd := INF
+	for M in G.TMU:
+		var k: int = (M.p.size() / 10) * 5; var d := base.distance_to(Vector2(M.p[k], M.p[k + 1]))
+		if M.p[k + 3] - M.p[k + 2] > 1.5 and M.u[-1] > 12 and d < bd: bd = d; bm = {x = M.p[k], y = M.p[k + 1]}
+	print("EDTERR muro a %.1f, %.1f" % [bm.x, bm.y])
+	if va.call("altezze"): await vai.call(bm.x, bm.y, .7, 0.0); te.altezze = true; for i in 60: await get_tree().process_frame
+	if va.call("altezze"): await foto.call("altezze"); te.altezze = false
+	await vai.call(bm.x, bm.y)
+	var h0: float = G.quota(bm.x * 10, bm.y * 10)
+	if va.call("modifica"):
+		ed.scegli_modo(""); tocca.call(bm.x, bm.y); await foto.call("modifica1")
+		te._metti_campo(ed.sel if not ed.fai() else {}, "sopra", te._livello(ed.sel, 3) + 1); ed.sel.aspetto = 3; ed.sel.cima = "muretto"; ed._ridisegna(); await foto.call("modifica2"); ed.annulla(); await fermo.call()
+	if va.call("varco"): ed.scegli_modo("varco"); tocca.call(bm.x, bm.y); await foto.call("varco"); ed.annulla(); await fermo.call()
+	if va.call("togli"): ed.scegli_modo("togli"); tocca.call(bm.x, bm.y); await foto.call("togli"); ed.fai(); ed.sel.come = "rampa"; ed._ridisegna(); await foto.call("togli-rampa"); ed.annulla(); ed.annulla(); await fermo.call()
+	if va.call("piano"):
+		ed.scegli_modo("piano"); ed.sel = {}
+		for q in [[-9, -6], [9, -6], [9, 6], [-9, 6]]: tocca.call(base.x + q[0], base.y + q[1])
+		await vai.call(base.x, base.y, .8); ed.fine_tratto(); await foto.call("piano")
+	if va.call("strada"):
+		var f = null; var best := INF
+		for r in G.ROADS: if r.pr >= 3 and r.p.size() > 4: var d := base.distance_to(Vector2(r.p[2], r.p[3]) / 10); if d < best and d > 25: best = d; f = r
+		var p := Vector2(f.p[2], f.p[3]) / 10; await vai.call(p.x, p.y, .7); ed.scegli_modo("strada"); tocca.call(p.x, p.y); ed.fai(); te._metti_campo(ed.sel, "alza", ed.sel.base + 1.5); ed._ridisegna(); await foto.call("strada")
+	if va.call("scala"):
+		var S = null; var best := INF
+		for q in G.SCALE: var d := base.distance_to(Vector2(q.cx, q.cy) / 10); if d < best and absf(q.hb - q.ha) > 1 and q.f.rdi >= 0: best = d; S = q
+		var p: Vector2 = G.scala_punto(S, (S.pezzi[0][0] + S.pezzi[0][1]) / 2) / 10; await vai.call(p.x, p.y, 1.2); ed.scegli_modo("scala"); tocca.call(p.x, p.y); await foto.call("scala1"); ed.fai(); te._metti_campo(ed.sel, "larghezza", 5.0); ed.sel.cima = "ringhiera"; ed._ridisegna(); await foto.call("scala2")
+	if va.call("prova"):  # un po' di tutto, poi: terreno rifatto da zero come nel gioco finito, "Prova qui", ritorno all'editor
+		ed.scegli_modo("piano"); for q in [[-9, -6], [9, -6], [9, 6], [-9, 6]]: tocca.call(base.x + q[0], base.y + 45 + q[1])
+		ed.fine_tratto(); await fermo.call(); await vai.call(bm.x, bm.y); ed.scegli_modo("varco"); ed.sel = {}; tocca.call(bm.x, bm.y); await fermo.call()
+		var qui: String = G.impronta_terreno(); var l: Array = JSON.parse_string(JSON.stringify(ed.elementi())); var g2 = G.get_script().new(); g2.CORR = l; g2.carica_quote()
+		print("EDTERR gioco finito = editor: ", "OK" if g2.impronta_terreno() == qui else "DIVERSI", " (%d modifiche)" % g2.RITO.size()); g2.free()
+		var cam: Dictionary = ed.camera_stato(); ed.applica(true); for i in 90: await get_tree().process_frame
+		print("EDTERR prova qui: editor chiuso %s, prova %s, giocatore a %.1f m dal punto, %.2f m da terra" % [not G.ed_on, G.ed_prova, Vector2(G.player.x - cam.x, G.player.y - cam.y).length() / 10, G.player.z if "z" in G.player else 0.0])
+		get_viewport().get_texture().get_image().save_png("C:/Progetti/furo-godot/tools/shots/terr-provaqui.png")
+		G.ed_prova = false; ed.apri(G.ed_cam); await foto.call("ritorno"); print("EDTERR ritorno: camera spostata di %.2f m, storia %d" % [Vector2(G.cam_x - cam.x, G.cam_y - cam.y).length() / 10, ed.storia.size()])
+		while ed.storia.size(): ed.annulla()
+		await fermo.call(); g2 = G.get_script().new(); g2.CORR = ed.gioco.duplicate(true); g2.carica_quote(); print("EDTERR annullato tutto = terreno di partenza: ", "OK" if g2.impronta_terreno() == G.impronta_terreno() else "DIVERSI"); g2.free()
+	if va.call("scalaprova"):  # una scala della mappa cambiata, poi "Prova qui": qui la mappa si rifà davvero
+		var S = null; var best := INF
+		for q in G.SCALE: var d := base.distance_to(Vector2(q.cx, q.cy) / 10); if d < best and absf(q.hb - q.ha) > 1 and q.f.rdi >= 0: best = d; S = q
+		var p: Vector2 = G.scala_punto(S, (S.pezzi[0][0] + S.pezzi[0][1]) / 2) / 10; await vai.call(p.x, p.y, 1.2); ed.scegli_modo("scala"); tocca.call(p.x, p.y); ed.fai(); te._metti_campo(ed.sel, "qa", te.quote_scala(ed.sel)[0] + .8); te._metti_campo(ed.sel, "larghezza", 4.0); ed._ridisegna(); await foto.call("scalaprova1")
+		var fs := func() -> Array: var o: Array = G.SCALE.map(func(q) -> String: return "%.0f,%.0f %.2f %.2f %d %.1f %s" % [q.P[0].x, q.P[0].y, q.ha, q.hb, q.n, q.w, q.cima]); o.sort(); return o
+		var qui: String = G.impronta_terreno(); var s0: Array = fs.call(); G.started = true; ed.applica(true)
+		for i in 60: await get_tree().process_frame
+		for i in 1500: await get_tree().process_frame; if G.loaded and G.started and not G.menu_on() and G.c3d and G.c3d.attiva: break
+		for i in 120: await get_tree().process_frame
+		var s1: Array = fs.call(); var div: Array = s0.filter(func(q) -> bool: return not q in s1)
+		print("EDTERR mappa rifatta: terreno %s, scale %s %s, prova %s" % ["OK" if G.impronta_terreno() == qui else "DIVERSO", "OK" if s0 == s1 else "DIVERSE", [s0.size(), s1.size(), div.slice(0, 3)], G.ed_prova])
+		ed = get_tree().root.get_node("Main/HUD/Hud").ed; ed.apri(G.ed_cam); print("EDTERR ritorno: storia %d, bozze %d" % [ed.storia.size(), ed.bozze.size()])
+	print("EDTERR fine: %d bozze, storia %d" % [ed.bozze.size(), ed.storia.size()]); ed.salva(); get_tree().quit()

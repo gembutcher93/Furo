@@ -61,10 +61,12 @@ static func terreno(G: Node, org: Vector3, x0: float, y0: float) -> Array:
 	return a
 static func _tagliata(G: Node, j: int, i: int, V: PackedVector3Array, N: PackedVector3Array, I: PackedInt32Array, o: Vector3, passo: float) -> void:
 	var Z: Array = G.zone_cella(j, i); var c: Vector2 = Z[0]; var su: float = o.y - (G.TBASE)
+	var rit: bool = not G.TERR3D.is_empty()  # 0.13.6: il pennello Terreno alza insieme le due parti di un muro
+	var ri := func(q: Vector2) -> float: return G._ritocco(G.TX0 + (i + q.x) * G.TP, G.TY0 + (j + q.y) * G.TP) if rit else 0.0
 	for z: Array in Z[1]:
 		var P: PackedVector2Array = z[0]; var H: PackedFloat32Array = z[1]; var m := V.size()
-		V.append(Vector3(o.x + (i + c.x) * passo, su + z[2], o.z + (j + c.y) * passo))
-		for k in P.size(): V.append(Vector3(o.x + (i + P[k].x) * passo, su + H[k], o.z + (j + P[k].y) * passo))
+		V.append(Vector3(o.x + (i + c.x) * passo, su + z[2] + ri.call(c), o.z + (j + c.y) * passo))
+		for k in P.size(): V.append(Vector3(o.x + (i + P[k].x) * passo, su + H[k] + ri.call(P[k]), o.z + (j + P[k].y) * passo))
 		var no := Vector3.ZERO
 		for k in P.size() - 1: no -= (V[m + 1 + k] - V[m]).cross(V[m + 2 + k] - V[m]); I.append(m); I.append(m + 1 + k); I.append(m + 2 + k)
 		no = no.normalized() if no.length() > 1e-6 else Vector3.UP
@@ -84,7 +86,8 @@ static func muri(G: Node, org: Vector3, k: int, a: Object, fe: Object) -> void:
 			var m := (nn + Vector2(-d2.y, d2.x).normalized())
 			return nn if m.length() < .5 else m.normalized() / maxf(.5, m.normalized().dot(nn))
 		var g0: Vector2 = giunto.call(e.y, e.y - 1); var g1: Vector2 = giunto.call(e.y + 1, e.y + 2)
-		var lo0 := p[i + 2] - org.y; var hi0 := p[i + 3] - org.y; var lo1 := p[i + 7] - org.y; var hi1 := p[i + 8] - org.y
+		var y0: float = org.y - G._ritocco(P0.x * G.PXM, P0.y * G.PXM); var y1: float = org.y - G._ritocco(P1.x * G.PXM, P1.y * G.PXM)
+		var lo0 := p[i + 2] - y0; var hi0 := p[i + 3] - y0; var lo1 := p[i + 7] - y1; var hi1 := p[i + 8] - y1
 		var ring := p[i + 4] > 0 and p[i + 9] > 0
 		var mur: float = G.MURETTO_H if ring and M.muretto else 0.0
 		var u0: float = M.u[e.y]; var u1 := u0 + L; var asp := Color(M.a / 4.0, 0, 0)

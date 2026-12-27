@@ -201,7 +201,9 @@ func _disegna() -> void:
 		_hud()
 		if G.ed_prova and not G.pause_open:  # G0.12: dopo "Prova qui" si torna all'editor da qui
 			var r := Rect2(W / 2 - 60, ins.y + 10, 120, 36); rr(r, 12, "rgba(16,19,24,.84)", SUN, 2); t("✎ Editor", r.get_center().x, r.get_center().y, "800 15px Rubik", SUN, 1, 1)
-			hit(r, func(_p) -> void: G.ed_prova = false; ed.apri())
+			hit(r, func(_p) -> void: G.ed_prova = false; ed.apri(G.ed_cam))
+			var ra := Rect2(r.end.x + 8, r.position.y, 84, 36); rr(ra, 12, "rgba(16,19,24,.84)", "rgba(255,255,255,.3)", 1); t("🚗 Auto", ra.get_center().x, ra.get_center().y, "800 14px Rubik", "#f6f1e4", 1, 1)  # 0.13.6: per provare anche a guidare
+			if G.player.in_car == null and not G.INT: hit(ra, func(_p) -> void: var q := G.free_spot_near(G.player.x + 30, G.player.y); G.cars.append(G.make_car(q.x, q.y, 0.0, "", "#e8c13a")))
 	x = xs; xs.oversample = _x0.oversample
 	_sovrapposti()
 	_versione()

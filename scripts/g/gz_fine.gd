@@ -1,4 +1,4 @@
-extends "res://scripts/g/gq_terrazze.gd"
+extends "res://scripts/g/gr_ritocchi.gd"
 ## Ultimo anello della catena dei moduli: è l'autoload G.
 
 ## --fai per fotografare i pannelli (prove in verticale): pausa, mappa, codici, fine, zaino, parole, negozio

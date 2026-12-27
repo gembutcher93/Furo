@@ -4,7 +4,5 @@
 # Gli script fuori dalla catena vedono come errore gli autoload (G, Furo): quelli si saltano.
 cd "$(dirname "$0")/.."
 if [ -n "$1" ]; then L="$1"; else L="$(ls scripts/g/*.gd scripts/*.gd | sed 's|^|res://|')"; fi
-for S in $L; do
-	C:/Godot/Godot.exe --headless --path . --check-only --script "$S" 2>&1 | grep -E "SCRIPT ERROR|at: GDScript" | grep -v "^$" \
-		| awk '/Identifier not found: (G|Furo)$/ {salta=1; next} /at: GDScript/ && salta {salta=0; next} {salta=0; print}' | head -20
-done
+# 0.13.6: sei insieme (uno alla volta ci metteva più di un minuto)
+echo "$L" | tr ' ' '\n' | xargs -P 6 -I{} sh -c 'C:/Godot/Godot.exe --headless --path . --check-only --script "$1" 2>&1 | grep -E "SCRIPT ERROR|at: GDScript" | awk "/Identifier not found: (G|Furo)\$/ {salta=1; next} /at: GDScript/ && salta {salta=0; next} {salta=0; print}" | head -20' _ {}

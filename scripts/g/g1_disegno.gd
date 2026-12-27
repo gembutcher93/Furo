@@ -1087,7 +1087,7 @@ func _render_3d() -> void:
 	_pt("r_storia")
 	for zz in dyn: (dyn[zz] as Ctx).flush()
 	Ctx.misura = false
-	if suolo3d: suolo3d.velo(Ctx.lim, vista)
+	if suolo3d: suolo3d.velo(vista if get("ed_on") else Ctx.lim, vista)  # 0.13.6: lo strato dell'editor copre tutto quello che si vede
 	_pt("r_flush")
 
 ## una cosa ferma per terra: in 2D si disegna a ogni fotogramma come prima; col 3D una volta sola nelle piastrelle, e si rifà

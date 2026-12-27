@@ -63,7 +63,7 @@ func _centro(nome: String) -> Vector2:
 	return Vector2(size.x - ins.z - b[1] - d / 2, size.y - ins.w - b[2] - d / 2)
 
 func visibile(nome: String) -> bool:
-	if not touch or not G.started or G.dlg_open or G.menu_on(): return false
+	if not touch or not G.started or G.dlg_open or G.menu_on() or G.ed_on: return false
 	return G.btn_visibile(nome)
 
 func _input(e: InputEvent) -> void:

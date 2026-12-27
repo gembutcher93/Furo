@@ -35,9 +35,33 @@ func dopo_core() -> void:
 		v.sort_custom(func(a, b) -> bool: return absf(a.hb - a.ha) > absf(b.hb - b.ha))
 		for S in v.slice(0, 12): print("SCALA a %d,%d m: %.1f m, dislivello %.1f m, %d gradini" % [S.cx / PXM, S.cy / PXM, S.L, S.hb - S.ha, S.n])
 
-func _profilo_scala(f: F) -> Dictionary:
+## 0.13.6: scale come sono nelle correzioni dell'editor, senza rifare la mappa (rdi_di: id -> numero della strada della mappa che sostituisce)
+var SCALE0: Array = []
+func scale_vive(l: Array, rdi_di: Dictionary) -> void:
+	if SCALE0.is_empty(): SCALE0 = SCALE.duplicate()
+	var cambiate := {}; var via := {}; var nel_gioco := {}
+	for c in CORR: nel_gioco[c.get("id", "")] = c
+	for c in l:
+		if c.get("tipo") != "strada": continue
+		if nel_gioco.has(c.id) and JSON.stringify(nel_gioco[c.id]) == JSON.stringify(c): continue
+		cambiate[c.id] = c
+		if rdi_di.has(c.id): via[rdi_di[c.id]] = 1
+	for id in nel_gioco: if not l.any(func(c) -> bool: return c.get("id") == id): cambiate[id] = {}  # annullata
+	SCALE = SCALE0.filter(func(S) -> bool: return not cambiate.has(CORR_IDX.R.get(S.f.rdi, "")) and not via.has(S.f.rdi)).map(func(S) -> Dictionary:
+		var T := _profilo_scala(S.f); T.pezzi = S.pezzi; T.tagli = S.tagli; SCALA_DI[S.f] = T; return T)  # le quote sotto possono essere cambiate
+	for id in cambiate:
+		var c: Dictionary = cambiate[id]
+		if c.get("classe") != "steps" or c.get("elimina") or c.get("annullata") or c.get("punti", []).size() < 2: continue
+		var f := F.new(); f.L = 2; f.cls = "steps"; f.rdi = -1; f.pw = float(c.get("larghezza", 3.0)) * PXM / 2
+		for q in c.punti: f.p.append(q[0] * PXM); f.p.append(q[1] * PXM)
+		f.bb = bb_of(f.p); var S := _profilo_scala(f, c)
+		if S.size(): _taglia_scala(S); SCALE.append(S)
+func _profilo_scala(f: F, ed_c := {}) -> Dictionary:
+	var c = CORR_IDX.R.get(f.rdi) if f.rdi >= 0 else null; var C := ed_c
+	if ed_c.is_empty() and c is String: for cc in CORR: if cc.get("id") == c: C = cc
 	var P: Array[Vector2] = []
-	for i in range(0, f.p.size(), 2): P.append(Vector2(f.p[i], f.p[i + 1]))
+	if C.get("punti"): for q in C.punti: P.append(Vector2(q[0], q[1]) * PXM)  # 0.13.6: i punti veri (nella mappa sono arrotondati a mezzo metro)
+	else: for i in range(0, f.p.size(), 2): P.append(Vector2(f.p[i], f.p[i + 1]))
 	var cum: Array[float] = [0.0]
 	for i in range(1, P.size()): cum.append(cum[i - 1] + P[i].distance_to(P[i - 1]) / PXM)
 	var L: float = cum[-1]
@@ -49,15 +73,14 @@ func _profilo_scala(f: F) -> Dictionary:
 		if absf(angle_difference(a, b)) > deg_to_rad(30): piani.append([maxf(0.0, cum[i] - PIANEROTTOLO), minf(L, cum[i] + PIANEROTTOLO)])
 	var piano := 0.0
 	for q in piani: piano += q[1] - q[0]
-	var ha := quota(P[0].x, P[0].y); var hb := quota(P[-1].x, P[-1].y); var dh := hb - ha
-	var n := 0
-	var c = CORR_IDX.R.get(f.rdi) if f.rdi >= 0 else null
-	var a_mano := false
-	if c is String:
-		for cc in CORR: if cc.get("id") == c and cc.get("gradini"): n = int(cc.gradini); a_mano = true
+	var ha := quota(P[0].x, P[0].y); var hb := quota(P[-1].x, P[-1].y)
+	if C.get("quote"): ha = float(C.quote[0]); hb = float(C.quote[1])  # quote scelte nell'editor
+	var dh := hb - ha; var n := 0; var a_mano := false
+	if C.get("gradini"): n = int(C.gradini); a_mano = true
+	var cima: String = C.get("cima", "ringhiera" if C.get("id") == "gobbo-scala" else "")
 	if n == 0: n = clampi(roundi(absf(dh) / ALZATA), 2, 400)
 	var corsa := maxf(0.5, L - piano)
-	return {f = f, P = P, cum = cum, L = L, ha = ha, hb = hb, n = n, piani = piani, corsa = corsa, w = f.pw * 2 / PXM, piatta = absf(dh) < 0.3, a_mano = a_mano,
+	return {f = f, P = P, cum = cum, L = L, ha = ha, hb = hb, n = n, piani = piani, corsa = corsa, w = f.pw * 2 / PXM, piatta = absf(dh) < 0.3, a_mano = a_mano, cima = cima, sempre = C.has("cima"), id = C.get("id", ""),
 		cx = (P[0].x + P[-1].x) / 2, cy = (P[0].y + P[-1].y) / 2}
 
 ## G0.13: le scale di OSM finiscono sulla mezzeria della strada. Si tengono solo i tratti fuori dalla strada carrabile

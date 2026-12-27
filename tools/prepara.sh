@@ -4,10 +4,11 @@
 set -e
 cd "$(dirname "$0")/.."
 GODOT=${GODOT:-C:/Godot/Godot.exe}
-# 0.13.5: quote delle strade, piazze e muraglioni (data/terrazze.bin e .json, su git). Si rifanno solo se cambiano i dati della mappa,
-# le regole o lo script (2 minuti); il segno è in data/terrazze.md5, su git: su un altro PC non si rifà niente.
+# 0.13.5: quote delle strade, piazze e muraglioni (data/terrazze.bin e .json, su git).
+# 0.13.6: NON si rifanno più da sole: le modifiche fatte con l'editor stanno sopra a questo file, e rifarlo sposterebbe i posti già
+# sistemati. Solo a mano e sapendolo: TERRAZZE=1 sh tools/prepara.sh
 TERR=$(cat data/data.json data/correzioni.json data/oggetti.json data/derivati.json data/quote.bin data/terrazze-regole.json tools/terrazze.py | tr -d '\r' | md5sum | cut -d' ' -f1)
-if [ "$TERR" != "$(cat data/terrazze.md5 2>/dev/null)" ] || [ ! -s data/terrazze.bin ]; then
+if [ -n "$TERRAZZE" ] || [ ! -s data/terrazze.bin ]; then
   echo "prepara: rifaccio le terrazze"; mkdir -p tools/shots; rm -f tools/shots/terreno.json
   timeout 120 "$GODOT" --path . --resolution 960x432 -- --shot=C:/Progetti/furo-godot/tools/shots/terreno.png --citta3d=1 --esporta-terreno=C:/Progetti/furo-godot/tools/shots/terreno.json --wait=99999 2>&1 | grep -E "SCRIPT ERROR|ESPORTA" | head -5 || true
   [ -s tools/shots/terreno.json ] || { echo "prepara: il gioco non ha esportato il terreno"; exit 1; }

@@ -2106,6 +2106,7 @@ func _griglie_strade() -> void:
 		var w0: float = PEDW.get(f.cls, 0.0)
 		if not w0: continue
 		f.pw = maxf(w0, f.w / 2 if f.cls == "pedestrian" else 0.0)
+		if f.cls == "steps" and D.get("RWX", {}).has(str(f.rdi)): f.pw = f.w / 2  # 0.13.6: scala con la larghezza scelta nell'editor
 		for fx in PEDFIX:
 			if Vector2(f.p[0] - fx[0] * PXM, f.p[1] - fx[1] * PXM).length() < 15: f.pw = fx[2]
 		for z in pezzi(f, f.pw): _metti(pgrid, z, BCS, BGW)

@@ -13,6 +13,7 @@ extends "res://scripts/g/gm_sansebastiano.gd"
 var BOZZE := "user://prova-editor-correzioni.json" if Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--shot=")) else "user://editor-correzioni.json"  # le prove (DebugShot) non toccano le bozze vere
 var ed_on := false       # editor aperto: il tempo del gioco è fermo, la camera la muove l'editor
 var ed_giro := 0.0       # rotazione della camera dell'editor (radianti)
+var ed_terra := false    # 0.13.6: l'editor sta per cambiare il terreno: i thread dei blocchi non partono
 var ed: Node             # scripts/Editor.gd (lo crea l'HUD)
 var BLOCCHI := {}        # "i,j" (celle da 2 m) -> "tutti" | "auto" | "pedoni" | "libero"
 var BLOCCHI_BB := Rect2()
@@ -25,9 +26,13 @@ func correzioni_bozze() -> Array:
 	var j = JSON.parse_string(FileAccess.get_file_as_string(BOZZE))
 	return j.get("correzioni", []) if j is Dictionary else []
 func salva_bozze(l: Array) -> bool:
-	var f := FileAccess.open(BOZZE, FileAccess.WRITE)
-	if not f: return false
-	f.store_string(JSON.stringify({versione = 1, correzioni = l}, "\t")); return true
+	var f := FileAccess.open(BOZZE + ".tmp", FileAccess.WRITE)  # 0.13.6: prima a parte, poi al posto del vecchio: se il telefono si spegne a metà resta quello di prima
+	if not f or not f.store_string(JSON.stringify({versione = 1, correzioni = l}, "\t")): return false
+	f.close(); return DirAccess.rename_absolute(ProjectSettings.globalize_path(BOZZE + ".tmp"), ProjectSettings.globalize_path(BOZZE)) == OK
+## copia di riserva: le bozze com'erano quando si è aperto l'editor
+var BOZZE_PRIMA := BOZZE.replace(".json", "-prima.json")
+func copia_bozze() -> void:
+	if FileAccess.file_exists(BOZZE): DirAccess.copy_absolute(ProjectSettings.globalize_path(BOZZE), ProjectSettings.globalize_path(BOZZE_PRIMA))
 ## tutte le correzioni (quelle del gioco con le bozze sopra): è il file da mandare (pacchetto) e da copiare nel web
 func correzioni_tutte(bozze_: Array) -> Array:
 	var c = JSON.parse_string(FileAccess.get_file_as_string("res://data/correzioni.json")) if FileAccess.file_exists("res://data/correzioni.json") else null
@@ -168,6 +173,8 @@ func riprendi(r: Dictionary) -> void:
 	var p := free_spot_near(float(r.x), float(r.y)); player.x = p.x; player.y = p.y; player.in_car = null
 	cam_x = p.x; cam_y = p.y; cur_district = district_at(p.x, p.y)
 	if r.get("editor"): ed_riapri = r
-	ed_prova = r.get("prova", false)
+	ed_prova = r.get("prova", false); ed_cam = r.get("cam"); ed_storia = r.get("storia", [[], []])
+var ed_storia := [[], []]  # Annulla e Rifai, attraverso "Applica" e "Prova qui"
+var ed_cam = null        # camera dell'editor prima di "Prova qui"
 var ed_prova := false  # dopo "Prova qui": in alto c'è il pulsante per tornare all'editor
 var ed_riapri := {}  # l'HUD riapre l'editor con questa camera appena c'è
