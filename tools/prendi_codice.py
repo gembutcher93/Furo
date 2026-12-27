@@ -68,7 +68,7 @@ def main():
     tmp = DATI.with_suffix('.tmp'); tmp.write_text(json.dumps({**vec, 'correzioni': [numeri(c) for c in l]}, ensure_ascii=False, indent=1) + '\n', encoding='utf8', newline='\n'); json.loads(tmp.read_text(encoding='utf8')); tmp.replace(DATI)
     print('Scritto data/correzioni.json')
     if '--senza-prova' in sys.argv: return 0
-    print('Prova automatica (circa 4 minuti)…', flush=True)
+    print('Prova automatica (circa 3 minuti)…', flush=True)
     r = subprocess.run(['sh', 'tools/autoprova.sh'], cwd=QUI).returncode
     print('TUTTO A POSTO' if r == 0 else f'CI SONO PROBLEMI (sopra). Per tornare indietro: copiare {cp} su data/correzioni.json'); return r
 if __name__ == '__main__':

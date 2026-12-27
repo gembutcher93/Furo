@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (27 dicembre 2026, 0.13.5)
+# FURO – resoconto per stare al passo (27 dicembre 2026, 0.13.6)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -187,16 +187,31 @@ Muri più alti, da guardare con Gem (metri, coordinate, via più vicina):
 | 6,7 | 30669, 25440 | via Matteo Madau |
 | 6,7 | 31000, 25551 | via San Leonardo |
 
-Punti dubbi: un albero sollevato di 21 cm (30053, 25529); la scala del Gobbo è messa a occhio dalle foto e si vede anche sulla mappa 2D.
+Punti dubbi: la scala del Gobbo è messa a occhio dalle foto e si vede anche sulla mappa 2D.
+
+## 0.13.6 (editor delle terrazze)
+
+- **Palazzi stabili**: l'aspetto viene da un numero legato alla posizione. Tornate le facciate della 0.13.4; cambiare il terreno non le tocca più.
+- **Difetti**: terra scura sotto il terreno che si dirada, intonaco senza righe, l'albero di 30053, 25529 a terra (la quota ora usa gli stessi triangoli del terreno disegnato).
+- **Strumento Terrazze**: Modifica muro, Piano, Pendenza, Quota strada, Muro nuovo, Togli muro, Varco, Scala; quota, dislivello e pendenza in alto; colori per altezza; avvisi che non bloccano; Prova qui e ritorno nello stesso punto. Sul PC una modifica si vede in 0,1–0,3 s. **Sul telefono non è misurato.**
+- **Codice**: "Pacchetto" copia lo stato completo e "Condividi file" lo manda; "Import" controlla e chiede conferma. `tools/prendi_codice.py` lo mette nel gioco. Prova andata e ritorno (editor → codice → gioco pulito → script): quote, tagli e muri identici.
+- **Guida** passo passo in `docs/editor.md`, con foto e tre esempi; pulsante **?** nell'editor.
+- **Prova automatica**: fase nuova Modifiche; `sh tools/autoprova.sh` la fa intera a fette.
+
+Scelte fatte senza chiedere a Gem:
+- le modifiche stanno in `data/correzioni.json`, insieme alle altre, non in `terrazze-regole.json`: un file solo da mandare e nessun ricalcolo di tutta la città;
+- `terrazze.py` non riparte più da solo (serve `TERRAZZE=1`), perché sposterebbe i muri sotto le modifiche;
+- lo zip della G0.12 non si fa più (l'Import e lo script leggono ancora i formati vecchi);
+- i gradini 3D di una scala compaiono con Applica o Prova qui, non subito.
 
 ## Dove siamo adesso
 
-- **Versione 0.13.5** (code 19) su `main`. APK release in `build/furo-0.13.5.apk` (solo Mobile, 87 MB).
+- **Versione 0.13.6** (code 20) su `main`. APK release in `build/furo-0.13.6.apk` (solo Mobile, 87 MB).
 - **Prove automatiche OK**: guida contro il web nei due orientamenti, avvio con Continua e Nuova partita, camera dopo porte e viaggi, pulsanti che non si sovrappongono, 10 minuti di gioco senza cali.
-- **Da provare sul telefono**: i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
+- **Da provare sul telefono**: editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
 - **Problema noto**: una volta, su molte prove, un Godot chiuso da DebugShot a metà caricamento è rimasto fermo (CPU a zero). Non si è più ripetuto in 9 prove fatte apposta: causa non trovata.
 - **Problema noto**: all'uscita dopo certe prove compare un errore "Attempted to free invalid ID". C'era già nella G0.12 e non dà fastidio in gioco.
 
-## Prossimo: 0.13.6 (editor delle terrazze), poi G0.14
+## Prossimo: G0.14
 
 Cellulare con l'app Missioni, risse e carabinieri (in ogni posto affollato, locali veri e inventati, in strada e agli eventi; i testi non danno la colpa al locale), missioni 1.2–1.5. Dopo: la web app. Vedi `docs/TODO.md`.

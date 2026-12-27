@@ -627,6 +627,28 @@ func _ed_terr() -> void:
 		var s1: Array = fs.call(); var div: Array = s0.filter(func(q) -> bool: return not q in s1)
 		print("EDTERR mappa rifatta: terreno %s, scale %s %s, prova %s" % ["OK" if G.impronta_terreno() == qui else "DIVERSO", "OK" if s0 == s1 else "DIVERSE", [s0.size(), s1.size(), div.slice(0, 3)], G.ed_prova])
 		ed = get_tree().root.get_node("Main/HUD/Hud").ed; ed.apri(G.ed_cam); print("EDTERR ritorno: storia %d, bozze %d" % [ed.storia.size(), ed.bozze.size()])
+	var trasc := func(da: Vector2, a: Vector2) -> void:
+		var s0: Vector2 = ed.a_schermo(da); var s1: Vector2 = ed.a_schermo(a); ed.tocco(s0, true, false, false, 0)
+		for i in 8: ed.tocco(s0.lerp(s1, (i + 1) / 8.0), false, false, true, 0); await get_tree().process_frame
+		ed.tocco(s1, false, true, false, 0)
+	if va.call("guida1"):  # foto di docs/editor.md: Pendenza, tastiera, Muro nuovo
+		await vai.call(base.x, base.y, .8); ed.scegli_modo("pendenza"); for q in [[-9, -6], [9, -6], [9, 6], [-9, 6]]: tocca.call(base.x + q[0], base.y + q[1])
+		await vai.call(base.x, base.y, .8); ed.fine_tratto(); await foto.call("pendenza")
+		te.num = {nome = "Quota A", v = "368.70", metti = func(t: String) -> void: print("EDTERR scritto ", t)}; for i in 6: await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("C:/Progetti/furo-godot/tools/shots/terr-tastiera.png"); ed.campo.text = "367,50"; te.num_ok(); ed.annulla(); await fermo.call()
+		ed.scegli_modo("muro"); ed.sel = {}; for q in [[-10, 3], [0, 4], [10, 3]]: tocca.call(base.x + q[0], base.y + q[1])
+		ed.fine_tratto(); await foto.call("muro")
+	if va.call("guida2"):  # esempio 3: l'inizio di una terrazza spostato, poi una scala
+		ed.scegli_modo(""); tocca.call(bm.x, bm.y); await fermo.call(); var P0: Array = ed.sel.punti.duplicate(true); var a := Vector2(P0[0][0], P0[0][1]); var b := Vector2(P0[1][0], P0[1][1])
+		await vai.call(a.x, a.y, 1.0); await foto.call("esempio3a"); var u: Vector2 = (a - b).normalized(); await trasc.call(a, a + u * 5); await foto.call("esempio3b")
+		var n: Array = ed.sel.get("punti", [[0, 0]]); print("EDTERR inizio spostato di %.1f m" % a.distance_to(Vector2(n[0][0], n[0][1])))
+		var c := Vector2(bm.x, bm.y); var k := 0; for i in P0.size(): if Vector2(P0[i][0], P0[i][1]).distance_to(c) < Vector2(P0[k][0], P0[k][1]).distance_to(c): k = i
+		var d := (Vector2(P0[mini(k + 1, P0.size() - 1)][0], P0[mini(k + 1, P0.size() - 1)][1]) - Vector2(P0[maxi(k - 1, 0)][0], P0[maxi(k - 1, 0)][1])).normalized().orthogonal()
+		await vai.call(c.x, c.y, 1.2); ed.scegli_modo("scala"); ed.sel = {}; tocca.call(c.x - d.x * 4, c.y - d.y * 4); tocca.call(c.x + d.x * 4, c.y + d.y * 4); await foto.call("esempio3c")
+		var qui: String = G.impronta_terreno(); var g2 = G.get_script().new(); g2.CORR = JSON.parse_string(JSON.stringify(ed.elementi())); g2.carica_quote(); print("EDTERR gioco finito = editor: ", "OK" if g2.impronta_terreno() == qui else "DIVERSI"); g2.free()
+	if va.call("guida3"):  # esempio 2: una piazza in piano col muro solo sul lato basso
+		await vai.call(base.x, base.y, .7); ed.scegli_modo("piano"); for q in [[-12, -8], [12, -8], [12, 8], [-12, 8]]: tocca.call(base.x + q[0], base.y + q[1])
+		await foto.call("esempio2a"); ed.fine_tratto(); await fermo.call(); ed.fai(); ed.sel.bordo = "basso"; ed._ridisegna(); await foto.call("esempio2b")
 	if va.call("aiuto"):
 		for m in te.MODI + [["", ""]]: ed.scegli_modo(m[0]) if m[1] else ed.scegli_strumento("palazzi"); te.aiuto(); for i in 4: await get_tree().process_frame; if i == 3: get_viewport().get_texture().get_image().save_png("C:/Progetti/furo-godot/tools/shots/aiuto-%s.png" % (m[0] if m[1] else "palazzi"))
 		ed.dialogo = {}; ed.scegli_strumento("terrazze")

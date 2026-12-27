@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prova automatica intera divisa in finestre piccole che girano insieme (4 alla volta, circa 4 minuti): sh tools/autoprova.sh [parti…]
+# Prova automatica intera divisa in finestre piccole che girano insieme (4 alla volta, circa 3 minuti): sh tools/autoprova.sh [parti…]
 # Alla fine stampa solo i problemi. Codice 0 = tutto a posto.
 cd "$(dirname "$0")/.."; mkdir -p tools/shots; rm -f tools/shots/ap-*.txt
 [ $# = 0 ] && set -- Palazzi Ospedale Salto Quote Muri Strade Punti Modifiche Porte:1/4 Porte:2/4 Porte:3/4 Porte:4/4

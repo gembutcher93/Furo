@@ -638,16 +638,9 @@ func esporta() -> void:
 	if OS.get_name() == "Android": B.append(["Condividi file", condividi.bind(nome), true])
 	dialogo = {titolo = "Codice copiato negli appunti", righe = ["%d modifiche in tutto, %.1f KB. È lo stato completo." % [int(t.get_slice("|", 3)), t.length() / 1024.0], "Incollalo nella chat con Claude" + (", o mandalo come file." if B.size() > 1 else "."), "Sta anche nel file " + nome.get_file()], bot = B}
 	print("Editor: codice di %d caratteri in %s" % [t.length(), ProjectSettings.globalize_path(nome)])
-## condivisione di Android senza plugin né permessi: il file passa dal FileProvider che Godot ha già dentro
 func condividi(nome: String) -> void:
-	dialogo = {}; var ok := false
-	if Engine.has_singleton("AndroidRuntime"):
-		var act = Engine.get_singleton("AndroidRuntime").getActivity(); var F = JavaClassWrapper.wrap("java.io.File"); var P = JavaClassWrapper.wrap("androidx.core.content.FileProvider"); var S = JavaClassWrapper.wrap("androidx.core.app.ShareCompat$IntentBuilder")
-		if act and F and P and S:
-			var uri = P.getUriForFile(act, act.getPackageName() + ".fileprovider", F.File(ProjectSettings.globalize_path(nome)))
-			var b = S.IntentBuilder(act) if uri else null
-			if b: b.setType("text/plain"); b.setStream(uri); b.setChooserTitle("Manda le modifiche di FURO"); b.startChooser(); ok = JavaClassWrapper.get_exception() == null
-	print("Editor: condivisione del file ", "aperta" if ok else "non riuscita: %s" % JavaClassWrapper.get_exception())
+	dialogo = {}; var ok = load("res://scripts/Condividi.gd").file(nome)  # se dentro qualcosa va storto torna null
+	print("Editor: condivisione del file ", "aperta" if ok else "non riuscita")
 	if not ok: avviso("Qui la condivisione non va: usa il codice negli appunti")
 func importa() -> void:
 	var R := leggi_codice(DisplayServer.clipboard_get()); var B: Array = [["Annulla", func() -> void: dialogo = {}]]
