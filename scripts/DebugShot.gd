@@ -627,4 +627,16 @@ func _ed_terr() -> void:
 		var s1: Array = fs.call(); var div: Array = s0.filter(func(q) -> bool: return not q in s1)
 		print("EDTERR mappa rifatta: terreno %s, scale %s %s, prova %s" % ["OK" if G.impronta_terreno() == qui else "DIVERSO", "OK" if s0 == s1 else "DIVERSE", [s0.size(), s1.size(), div.slice(0, 3)], G.ed_prova])
 		ed = get_tree().root.get_node("Main/HUD/Hud").ed; ed.apri(G.ed_cam); print("EDTERR ritorno: storia %d, bozze %d" % [ed.storia.size(), ed.bozze.size()])
+	if va.call("aiuto"):
+		for m in te.MODI + [["", ""]]: ed.scegli_modo(m[0]) if m[1] else ed.scegli_strumento("palazzi"); te.aiuto(); for i in 4: await get_tree().process_frame; if i == 3: get_viewport().get_texture().get_image().save_png("C:/Progetti/furo-godot/tools/shots/aiuto-%s.png" % (m[0] if m[1] else "palazzi"))
+		ed.dialogo = {}; ed.scegli_strumento("terrazze")
+	if va.call("codice"):  # modifica, esporta, importa in un gioco pulito: uguali; i codici rotti si riconoscono
+		ed.scegli_modo("togli"); tocca.call(bm.x, bm.y); await fermo.call(); ed.scegli_modo("piano"); ed.sel = {}; for q in [[-9, 39], [9, 39], [9, 51], [-9, 51]]: tocca.call(base.x + q[0], base.y + q[1])
+		ed.fine_tratto(); ed.elimina(ed.gioco[2]); await fermo.call(); var qui: String = G.impronta_terreno(); var n: int = ed.elementi().size(); ed.esporta(); for i in 5: await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("C:/Progetti/furo-godot/tools/shots/terr-pacchetto.png"); ed.dialogo = {}; var cod: String = ed.codice()
+		var rotti := [cod.left(cod.length() - 40), cod.replace(cod.substr(200, 3), "AbC"), cod.substr(60), "ciao", ""].map(func(c: String) -> String: return ed.leggi_codice(c).get("errore", "NON SE NE ACCORGE")); print("EDTERR codici rotti: ", rotti)
+		ed.bozze = []; ed.storia.clear(); ed._ridisegna(); await fermo.call(); var pulito: bool = G.impronta_terreno() != qui
+		var R: Dictionary = ed.leggi_codice("Ecco il codice:\n" + cod.insert(300, "\n").insert(500, " \r\n") + "\n ciao"); ed.metti_codice(R); await fermo.call()
+		print("EDTERR esporta e importa: %s, %d caratteri, bozze %d, codice uguale %s" % ["OK" if pulito and G.impronta_terreno() == qui and ed.elementi().filter(func(c) -> bool: return not c.get("annullata")).size() == n else "DIVERSO", cod.length(), ed.bozze.size(), ed.codice() == cod])
+		print("EDTERR impronta ", qui)
 	print("EDTERR fine: %d bozze, storia %d" % [ed.bozze.size(), ed.storia.size()]); ed.salva(); get_tree().quit()

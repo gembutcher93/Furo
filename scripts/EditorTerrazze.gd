@@ -9,6 +9,24 @@ const CIME := ["ringhiera", "muretto", "niente"]
 const BORDI := {muro = "muro tutto attorno", basso = "muro solo sul lato basso", scarpata = "scarpata, niente muro"}
 const DICE := {"" = "Tocca un muro (linee rosse) o una modifica già fatta", piano = "Tocca gli angoli dell'area, poi ✓ Fine", pendenza = "Tocca gli angoli dell'area, poi ✓ Fine", strada = "Tocca il punto della strada da alzare o abbassare",
 	muro = "Tocca i punti del muro, poi ✓ Fine", togli = "Tocca il muro da togliere", varco = "Tocca il muro dove vuoi passare", scala = "Tocca una scala, o due punti per farne una nuova"}
+## istruzioni brevi del pulsante ? (le stesse di docs/editor.md): "strumento" oppure "terrazze:modo"
+const AIUTO := {
+	"terrazze:" = ["Tocca un muro (linea rossa): diventa giallo.", "Trascina i punti bianchi per spostarlo; il primo e l'ultimo dicono dove comincia e dove finisce. Il + verde aggiunge un punto.", "Nel pannello: Sopra e Sotto (tutto il muro, o solo il punto che hai toccato), Aspetto, In cima.", "Tocca una modifica già fatta per cambiarla. \"Com'era prima\" rimette il muro originale."],
+	"terrazze:piano" = ["Tocca gli angoli dell'area, uno dopo l'altro, poi ✓ Fine: l'area diventa piana.", "Quota: − e +, tocca il numero per scriverlo, o \"prendi da un punto\" e tocca dove copiarla.", "Bordo: muro tutto attorno, solo sul lato basso, o scarpata. Raccordo: in quanti metri il terreno attorno si adatta."],
+	"terrazze:pendenza" = ["Come Piano, ma l'area scende da A a B.", "Le due maniglie azzurre sono A e B: spostale per girare la pendenza, poi cambia Quota A e Quota B."],
+	"terrazze:strada" = ["Tocca un punto della strada, poi cambia la Quota.", "La strada attorno si raccorda da sola: \"Distanza del raccordo\" dice in quanti metri."],
+	"terrazze:muro" = ["Tocca i punti del muro, poi ✓ Fine. I trattini gialli guardano il lato alto: se è sbagliato, \"Gira il lato alto\".", "Sopra e Sotto sono i due livelli. \"Sopra in piano\" mette la cima tutta alla stessa quota.", "\"Estremi che scendono in\": in quanti metri il muro cala a terra ai due capi."],
+	"terrazze:togli" = ["Tocca il muro: sparisce.", "Al suo posto scegli Scarpata (ripida e corta) o Rampa (dolce e lunga). \"Rimetti il muro\" lo fa tornare."],
+	"terrazze:varco" = ["Tocca il muro dove vuoi passare: si apre un passaggio con la rampa.", "Trascina il punto azzurro per spostarlo; Larghezza per allargarlo. \"Chiudi il varco\" lo toglie."],
+	"terrazze:scala" = ["Tocca una scala che c'è già (anche della mappa) per cambiarla, o due punti per farne una nuova.", "Trascina i capi; nel pannello Quota A e B, Gradini, Larghezza, In cima. \"Togli la scala\" la toglie.", "Le scale entrano del tutto nel gioco con Applica o Prova qui."],
+	oggetti = ["▦ Catalogo: scegli una cosa, poi tocca dove metterla.", "Tocca un oggetto per spostarlo, girarlo (maniglia azzurra) o toglierlo."], palazzi = ["Tocca un palazzo per cambiare forma, piani, tetto, intonaco e persiane.", "\"Disegna nuovo\": tocca gli angoli, poi ✓ Fine. \"Portico\": due punti."],
+	strade = ["Tocca una strada per spostarla o allargarla. \"Strada nuova\": tocca i punti, poi ✓ Fine.", "Strisce e Stalli: due punti."], verde = ["Siepe, Aiuola, Prato: tocca i punti, poi ✓ Fine. Albero e Cespuglio: tocca dove metterli."],
+	terreno = ["Passa il dito: Alza, Abbassa, Spiana, Liscia. Raggio e Forza si cambiano in basso.", "Lavora sopra le terrazze e non rompe i muri. Si vede dopo Applica."], scale = ["Tocca due punti: nasce una scala che segue il terreno.", "Per scegliere le quote, o cambiare una scala che c'è già, usa Terrazze → Scala."],
+	blocchi = ["Passa il dito dove nessuno deve passare; \"Libera\" apre, \"Gomma\" cancella."], porte = ["Tocca il muro dove va la porta, poi scegli l'attività."]}
+const TITOLI := {oggetti = "Oggetti", palazzi = "Palazzi", strade = "Strade", verde = "Verde", terreno = "Terreno", scale = "Scale", blocchi = "Blocchi", porte = "Porte"}
+func aiuto() -> void:
+	var k: String = "terrazze:" + ed.modo if attivo() else ed.strumento; var t: String = TITOLI.get(ed.strumento, ""); if attivo(): for m in MODI: if m[0] == ed.modo: t = m[1]
+	ed.dialogo = {titolo = t, righe = AIUTO[k] + ["Un dito sposta la vista, due dita zoom e rotazione. ↶ annulla, ▶ Prova qui per camminarci."], bot = [["Ho capito", func() -> void: ed.dialogo = {}, true]]}
 var ed
 var prendi := ""          # prossimo tocco: la quota di quel punto va in questo campo della scelta
 var letto := {}           # ultimo punto toccato: {m, q, prima}

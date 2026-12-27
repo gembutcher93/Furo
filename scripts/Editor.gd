@@ -597,34 +597,85 @@ func _corr_unica_vista(id: String) -> Dictionary:
 	return {}
 
 # ------------------------------------------------------------------ pacchetto e scambio
-## il file da mandare: tutte le correzioni (gioco + bozze) negli appunti e in user://furo-correzioni-AAAA-MM-GG.zip
+## 0.13.6: il codice da mandare a Claude, tutto in un testo: FURO-ED1|versione|data|quante|controllo|dati|FINE. I dati sono lo stato
+## completo (correzioni del gioco e bozze insieme), quindi SOSTITUISCE quello che c'è. Lo mette nel gioco tools/prendi_codice.py
+func codice() -> String:
+	var l: Array = JSON.parse_string(JSON.stringify(G.correzioni_tutte(bozze).filter(func(c) -> bool: return not c.get("annullata", false))))
+	var d := Marshalls.raw_to_base64(JSON.stringify({versione = 2, correzioni = l}).to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
+	return "FURO-ED1|%s|%s|%d|%s|%s|FINE" % [Furo.VERSIONE, oggi(), l.size(), d.md5_text().left(12), d]
+## {errore} oppure {l = correzioni, completo, nota}; accetta anche il JSON dell'editor vecchio
+func leggi_codice(t: String) -> Dictionary:
+	var a := t.find("FURO-ED")
+	if a >= 0:
+		var q := t.substr(a).split("|")
+		if q[0] != "FURO-ED1": return {errore = "È di una versione più nuova del gioco"}
+		if q.size() < 7 or not q[6].strip_edges().begins_with("FINE"): return {errore = "Il codice è arrivato a metà: manca la fine"}
+		var d := q[5]; for k in [" ", "\n", "\r", "\t"]: d = d.replace(k, "")
+		if d.md5_text().left(12) != q[4].strip_edges(): return {errore = "Il codice è rotto: il controllo non torna"}
+		var j = JSON.parse_string(Marshalls.base64_to_raw(d).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8())
+		if not j is Dictionary or not j.get("correzioni") is Array or j.correzioni.size() != int(q[3]): return {errore = "Il codice è rotto: dentro non ci sono %s modifiche" % q[3]}
+		return {l = j.correzioni, completo = true, nota = "Fatto con la %s, il %s: %s modifiche." % [q[1], q[2], q[3]]}
+	if t.find("{") < 0: return {errore = "Negli appunti non c'è un codice dell'editor"}
+	var j = JSON.parse_string(t); var l = j.get("correzioni") if j is Dictionary else j
+	if not l is Array or l.is_empty() or not l.all(func(c) -> bool: return c is Dictionary and c.has("id")): return {errore = "Negli appunti non c'è un codice dell'editor"}
+	return {l = l, completo = false, nota = "Formato vecchio, %d correzioni: si aggiungono a quelle di adesso." % l.size()}
+func metti_codice(R: Dictionary) -> void:
+	fai(); sel = {}; var ids := {}
+	if R.completo:
+		bozze = []; var g := {}; for c in gioco: g[c.id] = JSON.stringify(c)
+		for c in R.l: ids[c.id] = 1; if g.get(c.id) != JSON.stringify(c): bozze.append(c)
+		for c in gioco: if not ids.has(c.id): bozze.append({id = c.id, tipo = c.tipo, annullata = true, quando = oggi()})
+	else:
+		for c in R.l: ids[c.id] = 1
+		bozze = bozze.filter(func(b) -> bool: return not ids.has(b.id)) + R.l
+	salva(); _ridisegna(); avviso("Fatto: %d modifiche%s" % [bozze.size(), "" if te.solo_terreno() else ". Premi Applica per vedere anche palazzi e strade"])
+const FILE_CODICE := "user://furo-modifiche-%s.txt"
 func esporta() -> void:
-	salva()
-	var tutte: Array = G.correzioni_tutte(bozze)
-	var testo := JSON.stringify({versione = 1, correzioni = tutte}, "\t")
-	if not G._prova: DisplayServer.clipboard_set(testo)  # nelle prove non tocca gli appunti di Gem
-	var nome := "user://%sfuro-correzioni-%s.zip" % ["prova-" if G._prova else "", oggi()]
-	var z := ZIPPacker.new()
-	if z.open(nome) == OK:
-		z.start_file("correzioni.json"); z.write_file(testo.to_utf8_buffer()); z.close_file()
-		var l := "Pacchetto dell'editor di FURO (Godot %s), %s\n%d correzioni in tutto, %d dall'editor:\n" % [Furo.VERSIONE, oggi(), tutte.size(), bozze.size()]
-		for b in bozze: l += "- %s %s%s\n" % [b.get("tipo"), b.get("id"), (": " + str(b.commento)) if b.get("commento") else ""]
-		z.start_file("leggimi.txt"); z.write_file(l.to_utf8_buffer()); z.close_file(); z.close()
-	avviso("Copiato negli appunti · %s" % ProjectSettings.globalize_path(nome).get_file())
-	print("Editor: pacchetto in ", ProjectSettings.globalize_path(nome))
+	salva(); var t := codice(); var nome := (FILE_CODICE % oggi()) if not G._prova else "user://prova-furo-modifiche.txt"
+	var f := FileAccess.open(nome, FileAccess.WRITE); if f: f.store_string(t); f.close()
+	if not G._prova: DisplayServer.clipboard_set(t)  # nelle prove non tocca gli appunti di Gem
+	var B: Array = [["Chiudi", func() -> void: dialogo = {}]]
+	if OS.get_name() == "Android": B.append(["Condividi file", condividi.bind(nome), true])
+	dialogo = {titolo = "Codice copiato negli appunti", righe = ["%d modifiche in tutto, %.1f KB. È lo stato completo." % [int(t.get_slice("|", 3)), t.length() / 1024.0], "Incollalo nella chat con Claude" + (", o mandalo come file." if B.size() > 1 else "."), "Sta anche nel file " + nome.get_file()], bot = B}
+	print("Editor: codice di %d caratteri in %s" % [t.length(), ProjectSettings.globalize_path(nome)])
+## condivisione di Android senza plugin né permessi: il file passa dal FileProvider che Godot ha già dentro
+func condividi(nome: String) -> void:
+	dialogo = {}; var ok := false
+	if Engine.has_singleton("AndroidRuntime"):
+		var act = Engine.get_singleton("AndroidRuntime").getActivity(); var F = JavaClassWrapper.wrap("java.io.File"); var P = JavaClassWrapper.wrap("androidx.core.content.FileProvider"); var S = JavaClassWrapper.wrap("androidx.core.app.ShareCompat$IntentBuilder")
+		if act and F and P and S:
+			var uri = P.getUriForFile(act, act.getPackageName() + ".fileprovider", F.File(ProjectSettings.globalize_path(nome)))
+			var b = S.IntentBuilder(act) if uri else null
+			if b: b.setType("text/plain"); b.setStream(uri); b.setChooserTitle("Manda le modifiche di FURO"); b.startChooser(); ok = JavaClassWrapper.get_exception() == null
+	print("Editor: condivisione del file ", "aperta" if ok else "non riuscita: %s" % JavaClassWrapper.get_exception())
+	if not ok: avviso("Qui la condivisione non va: usa il codice negli appunti")
 func importa() -> void:
-	var j = JSON.parse_string(DisplayServer.clipboard_get())
-	var l: Array = j.get("correzioni", []) if j is Dictionary else (j if j is Array else [])
-	if l.is_empty(): avviso("Negli appunti non ci sono correzioni"); return
-	fai(); var n := 0
-	for c in l:
-		if not c is Dictionary or not c.has("id"): continue
-		var fatto := false
-		for i in bozze.size():
-			if bozze[i].get("id") == c.id: bozze[i] = c; fatto = true
-		if not fatto: bozze.append(c)
-		n += 1
-	avviso("Importate %d correzioni" % n); _ridisegna()
+	var R := leggi_codice(DisplayServer.clipboard_get()); var B: Array = [["Annulla", func() -> void: dialogo = {}]]
+	if FileAccess.file_exists(G.BOZZE_PRIMA): B.append(["Seduta di prima", func() -> void: dialogo = {titolo = "Tornare alla seduta di prima?", righe = ["Le modifiche tornano com'erano quando hai aperto l'editor l'ultima volta.", "Se ti sbagli: Annulla (↶)."], bot = [["No", func() -> void: dialogo = {}], ["Sì, torna indietro", _seduta_prima, true]]}])
+	if R.has("errore"): dialogo = {titolo = "Import: niente da leggere", righe = [R.errore + ".", "Copia il codice intero (da FURO-ED1 fino a FINE) e riprova. Le tue modifiche non sono state toccate."], bot = B}; return
+	B.append(["Sostituisci" if R.completo else "Aggiungi", func() -> void: dialogo = {}; metti_codice(R), true])
+	dialogo = {titolo = "Mettere queste modifiche?", righe = [R.nota, "Prende il posto di tutte le modifiche di adesso (%d)." % elementi().size() if R.completo else "Quelle con lo stesso nome si sostituiscono.", "Se ti sbagli: Annulla (↶)."], bot = B}
+func _seduta_prima() -> void:
+	dialogo = {}; var j = JSON.parse_string(FileAccess.get_file_as_string(G.BOZZE_PRIMA))
+	if j is Dictionary and j.get("correzioni") is Array: fai(); sel = {}; bozze = j.correzioni; salva(); _ridisegna()
+	else: avviso("La copia non si legge")
+## finestra con testo e pulsanti sopra a tutto: {titolo, righe, bot = [[testo, funzione, principale?]]}
+var dialogo := {}
+func _dialogo(W: float, H: float) -> void:
+	var w := minf(W - 24, 430.0); var x: Ctx = hud.x; var R: Array = []; x.font("600 13px Rubik")
+	for r: String in dialogo.righe:  # a capo a parole
+		var l := ""
+		for p in r.split(" "):
+			if l != "" and hud.tw(l + " " + p, "600 13px Rubik") > w - 32: R.append(l); l = p
+			else: l = p if l == "" else l + " " + p
+		R.append(l); R.append("")
+	var h := 54.0 + R.size() * 14 + 48; hud.hit(Rect2(0, 0, W, H), func(_p) -> void: pass); hud.rr(Rect2(0, 0, W, H), 0, "rgba(0,0,0,.45)")
+	var b := Rect2((W - w) / 2, maxf(6, (H - h) / 2), w, h); hud.rr(b, 14, "rgba(14,17,22,.98)", "#f2b632", 2); hud.t(dialogo.titolo, b.position.x + 16, b.position.y + 24, "800 16px Rubik", "#f2b632", 0, 1)
+	for k in R.size(): hud.t(R[k], b.position.x + 16, b.position.y + 52 + k * 14, "600 13px Rubik", "#f6f1e4", 0, 1)
+	var B: Array = dialogo.bot; var bw := (w - 24 - 8 * (B.size() - 1)) / B.size()
+	for k in B.size():
+		var q := Rect2(b.position.x + 12 + k * (bw + 8), b.end.y - 48, bw, 38); var on: bool = B[k].size() > 2; hud.rr(q, 10, "#7be38f" if on else "rgba(255,255,255,.14)"); hud.t(B[k][0], q.get_center().x, q.get_center().y, "800 13px Rubik", "#111" if on else "#f6f1e4", 1, 1)
+		var fn: Callable = B[k][1]; hud.hit(q, func(_p) -> void: fn.call())
 
 # ------------------------------------------------------------------ disegno: maniglie e pannelli (HUD)
 func _ridisegna() -> void: te.cambia(); _ridisegna_solo()
@@ -678,6 +729,7 @@ func disegna() -> void:
 		var r := Rect2(cur.x, cur.y, ww, 36); hud.rr(r, 10, "#f2b632" if on else "rgba(16,19,24,.84)", "rgba(255,255,255,.18)")
 		hud.t(lab, r.get_center().x, r.get_center().y, "700 13px Rubik", "#111" if on else "#f6f1e4", 1, 1); hud.hit(r, func(_p) -> void: fn.call()); cur.x += ww + 5
 	tb.call("✕ Chiudi", chiudi)
+	tb.call("?", te.aiuto, false, 36)
 	tb.call("↶", annulla, false, 36); tb.call("↷", rifai, false, 36)
 	tb.call("Salva", salva, sporco)
 	tb.call("Applica", applica.bind(false))
@@ -686,7 +738,7 @@ func disegna() -> void:
 	tb.call("Griglia", func() -> void: griglia = not griglia; _ridisegna(), griglia)
 	if strumento in ["terrazze", "terreno", "scale"]: tb.call("Altezze", func() -> void: te.altezze = not te.altezze; te._alt.clear(); _ridisegna_solo(), te.altezze)
 	if te.avvisi.size(): tb.call("⚠ %d" % te.avvisi.size(), te.vai_avviso, true)
-	tb.call("⬇ Pacchetto", esporta); tb.call("⬆", importa, false, 36)
+	tb.call("⬇ Pacchetto", esporta); tb.call("⬆ Import", importa)
 	# camera, colonna a sinistra
 	y0 = cur.y; _sotto_barra = y0 + 42 - ins.y; var cy: float = y0 + 46; var cx: float = ins.x + 6
 	for b in [["⌂", dall_alto, "dall'alto"], ["⤢", func() -> void: inclina(15.0 if G.c3d and G.c3d.incl < 45 else -60.0), "inclina"], ["◎", al_giocatore, "giocatore"],
@@ -749,6 +801,7 @@ func disegna() -> void:
 		if te.prendi != "": s = "Tocca il punto da cui prendere la quota"
 		if s != "": var w: float = minf(hud.tw(s, "700 12px Rubik") + 20, W - 20); var r := Rect2((W - w) / 2, ins.y + _sotto_barra + 2, w, 26); hud.rr(r, 9, "rgba(16,19,24,.8)"); hud.t(s, r.get_center().x, r.get_center().y, "700 %dpx Rubik" % (12 if w < W - 21 else 10), "#f6f1e4", 1, 1)
 	if te.num: te.finestra_num(W, ins)
+	if dialogo: _dialogo(W, H)
 	if not _campo_voluto: _campo(false)
 	hud.hit(Rect2(0, 0, 0, 0), func(_p) -> void: pass)
 func _nome_posa(p: String) -> String: return p.substr(6).get_slice("/", 1).replace("_", " ") if p.begins_with("pezzo:") else p

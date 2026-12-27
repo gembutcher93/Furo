@@ -51,7 +51,7 @@ func ritocca(ops: Array) -> Rect2:
 	while cambiato:
 		cambiato = false
 		while i0 < zone.size():  # muri di partenza che passano di qui
-			for m in TMU0.size(): if not muri.has(m) and zone[i0].intersects(TMU0_BB[m]): muri[m] = 1
+			for m in TMU0.size(): if not muri.has(m) and zone[i0].grow(TPM * 2).intersects(TMU0_BB[m]): muri[m] = 1
 			i0 += 1
 		for n in tutte.size():
 			if preso.has(n): continue

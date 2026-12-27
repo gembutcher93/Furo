@@ -6,7 +6,7 @@ extends Node
 
 const SEGNO := "user://prova-automatica.json"  # da dove riprendere
 const FILE := "user://prova-automatica.txt"
-const FASI := ["Palazzi", "Ospedale", "Salto", "Quote", "Muri", "Strade", "Punti", "Porte"]
+const FASI := ["Palazzi", "Ospedale", "Salto", "Quote", "Muri", "Strade", "Modifiche", "Punti", "Porte"]
 const SECONDI := {Salto = 25.0, Quote = 20.0, Muri = 20.0, Punti = 20.0, Porte = 130.0}  # sul telefono; le altre fasi durano poco
 const TOLL := .20  # m: quanto può galleggiare o sprofondare un oggetto
 
@@ -234,6 +234,53 @@ func _altezza(g: Dictionary, o: Vector3) -> float:
 			var v := Vector2(o.x - T[t].x, o.z - T[t].z); var wa := v.cross(b) / k; var wb := a.cross(v) / k
 			if wa > -.001 and wb > -.001 and wa + wb < 1.001: return T[t].y + wa * (T[t + 1].y - T[t].y) + wb * (T[t + 2].y - T[t].y)
 	return NAN
+
+# ------------------------------------------------------------------ 0.13.6: modifiche al terreno fatte con l'editor
+## 1. quelle del gioco: il piano è alla sua quota, il muro c'è, quello tolto no, la scala va da una quota all'altra; 2. modifiche finte (una per
+## tipo): provate allo stesso modo, uguali se si rifanno da capo, e togliendole torna tutto com'era
+func _modifiche() -> void:
+	var prima: Array = G.RITO.map(func(r) -> Dictionary: return r.c); _controlla_modifiche(prima)
+	while not G.c3d.libera_terreno(): G.ed_terra = true; await get_tree().process_frame
+	G.ed_terra = true; var com_era: String = G.impronta_terreno(); var m := {}; var c := Vector2.ZERO
+	for M in G.TMU:  # un muro alto senza modifiche attorno
+		var k: int = (M.p.size() / 10) * 5; var p := Vector2(M.p[k], M.p[k + 1])
+		if M.op == "" and M.p[k + 3] - M.p[k + 2] > 2 and M.u[-1] > 15 and not G.RITO.any(func(r) -> bool: return r.z.grow(60).has_point(p)): m = M; c = p; break
+	if m.is_empty(): _fatto.append("Modifiche: %d del gioco" % prima.size()); G.ed_terra = false; return
+	var W: Array = []; for k in range(0, m.p.size(), 5): W.append([snappedf(m.p[k], .01), snappedf(m.p[k + 1], .01), snappedf(m.p[k + 2], .01), snappedf(m.p[k + 3], .01)])
+	var u := Vector2(-(W[-1][1] - W[0][1]), W[-1][0] - W[0][0]).normalized(); var a := c + u * 45; var q: float = snappedf(G._qm(a), .1) + .8
+	var finte: Array = [{id = "finta-piano", tipo = "t_piano", poligono = [[a.x - 8, a.y - 6], [a.x + 8, a.y - 6], [a.x + 8, a.y + 6], [a.x - 8, a.y + 6]], quota = q, bordo = "muro", aspetto = 1, cima = "ringhiera", raccordo = 4.0},
+		{id = "finta-togli", tipo = "t_togli", punti = W, come = "scarpata"}, {id = "finta-varco", tipo = "t_varco", pos = [c.x, c.y], punti = W, larghezza = 4.0, alto = 2.5, come = "rampa"},
+		{id = "finta-muro", tipo = "t_muro", punti = W.map(func(v) -> Array: return [v[0], v[1], v[2], v[3] + (.5 if v[3] - v[2] > .5 else 0.0)]), togli = W, aspetto = 3, cima = "muretto", raccordo = 8.0},
+		{id = "finta-scala", tipo = "strada", classe = "steps", punti = [[c.x - u.x * 4, c.y - u.y * 4], [c.x + u.x * 4, c.y + u.y * 4]], larghezza = 3.0, gradini = 16, quote = [snappedf(G._qm(c - u * 4), .01), snappedf(G._qm(c + u * 4), .01)]}]
+	for f in finte:
+		f.ord = 9e9; G.ritocca(G.ritocchi_di(prima + [f])); var i1: String = G.impronta_terreno(); _controlla_modifiche([f])
+		G.ritocca([]); G.ritocca(G.ritocchi_di(prima + [f])); if G.impronta_terreno() != i1: _problema(f.id, c.x * 10, c.y * 10, "rifatta da capo viene diversa")
+		await get_tree().process_frame
+	G.ritocca(G.ritocchi_di(prima)); G.ed_terra = false
+	if G.impronta_terreno() != com_era: _problema("Modifiche finte", c.x * 10, c.y * 10, "togliendole il terreno non torna com'era")
+	_fatto.append("Modifiche: %d del gioco, %d finte" % [prima.size(), finte.size()])
+func _controlla_modifiche(L: Array) -> void:
+	for n in L.size():
+		var c: Dictionary = L[n]; var dopo := L.slice(n + 1).map(func(d) -> Rect2: return G._zona_op(d))  # dove ha lavorato anche una modifica fatta dopo non si guarda
+		var libero := func(p: Vector2) -> bool: return not dopo.any(func(z: Rect2) -> bool: return z.has_point(p))
+		var male := func(p: Vector2, cosa: String) -> void: _problema("Modifica %s %s" % [c.tipo, c.id], p.x * 10, p.y * 10, cosa)
+		match c.tipo:
+			"t_piano":
+				if c.get("quota2") != null: continue
+				for G2 in Geometry2D.offset_polygon(PackedVector2Array(c.poligono.map(func(v) -> Vector2: return Vector2(v[0], v[1]))), -2.0):
+					for p: Vector2 in G2: if libero.call(p) and absf(G._qm(p) - float(c.quota)) > .05: male.call(p, "il piano è a %.2f m invece di %.2f" % [G._qm(p), c.quota]); break
+			"t_muro", "t_togli":
+				var P: Array = c.punti; var k := 0; for i in P.size(): if P[i][3] - P[i][2] > P[k][3] - P[k][2]: k = i
+				var p := Vector2(P[k][0], P[k][1]); if P[k][3] - P[k][2] < 1 or not libero.call(p): continue
+				var h := 0.0; for M in G.TMU: for i in range(0, M.p.size(), 5): if Vector2(M.p[i], M.p[i + 1]).distance_to(p) < .9: h = maxf(h, M.p[i + 3] - M.p[i + 2])
+				if c.tipo == "t_togli" and h > .3: male.call(p, "il muro tolto c'è ancora")
+				elif c.tipo == "t_muro" and not c.get("sfuma") and absf(h - (P[k][3] - P[k][2])) > .35: male.call(p, "il muro è alto %.2f m invece di %.2f" % [h, P[k][3] - P[k][2]])
+			"t_varco": var p := Vector2(c.pos[0], c.pos[1]); if libero.call(p) and not G._muro_a(p.x * 10, p.y * 10, 5).is_empty(): male.call(p, "nel varco c'è ancora il muro")
+			"strada":
+				for i in range(1, 4):
+					var L2: Dictionary = G._linea(c.punti); var s: float = L2.s[-1] * i / 4; var p := Vector2.ZERO
+					for j in L2.p.size() - 1: if s <= L2.s[j + 1]: p = L2.p[j].lerp(L2.p[j + 1], (s - L2.s[j]) / (L2.s[j + 1] - L2.s[j])); break
+					if libero.call(p) and absf(G._qm(p) - lerpf(c.quote[0], c.quote[1], i / 4.0)) > .25: male.call(p, "la scala è a %.2f m invece di %.2f" % [G._qm(p), lerpf(c.quote[0], c.quote[1], i / 4.0)])
 
 # ------------------------------------------------------------------ 0.13.5: muraglioni e strade
 ## in fondo a ogni muraglione si torna su a piedi (e in cima non si resta chiusi); 40 salti giù da altezze diverse
