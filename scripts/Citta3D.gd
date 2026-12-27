@@ -362,12 +362,16 @@ func _ready() -> void:
 	var mv := ShaderMaterial.new(); mv.shader = load("res://shaders/c3d_vignetta.gdshader"); vignetta.material_override = mv
 	vignetta.extra_cull_margin = 16384.0; vignetta.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cam.add_child(vignetta); vignetta.position = Vector3(0, 0, -1)
+	sotto = MeshInstance3D.new(); var qs := QuadMesh.new(); qs.size = Vector2(2, 2); sotto.mesh = qs  # 0.13.6: terra scura sotto il terreno che si dirada
+	var ms := ShaderMaterial.new(); ms.shader = load("res://shaders/c3d_sotto.gdshader"); sotto.material_override = ms
+	sotto.extra_cull_margin = 16384.0; sotto.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cam.add_child(sotto); sotto.position = Vector3(0, 0, -1)
 	_crea_oggetti()
 	_crea_manichino()
 
 func _exit_tree() -> void:
 	P3D.aspetta_lavori()
 	for k in compiti: WorkerThreadPool.wait_for_task_completion(compiti[k])
+	if _terra_id >= 0: WorkerThreadPool.wait_for_group_task_completion(_terra_id); _terra_id = -1
 	compiti.clear()
 	for d in fatti: if is_instance_valid(d.get("n")): (d.n as Node).free()  # blocchi mai messi in scena: liberati dopo il motore grafico lo facevano cadere in uscita
 	fatti.clear()
@@ -836,7 +840,7 @@ func _camera() -> void:
 		rect_vista = Rect2((a + O) * G.PXM, (b - a) * G.PXM)
 		G.vista3d = rect_vista.grow(rect_vista.size.x * 0.03)
 	else: _vista_interno(a, b, vs, corto)
-	M.suolo.set_shader_parameter("vista_on", 1.0 if in_int else 0.0)
+	M.suolo.set_shader_parameter("vista_on", 1.0 if in_int else 0.0); sotto.visible = not in_int
 	if not M.has("mappa") and G.m3d and G.m3d.tex_mappa:
 		M.mappa = true
 		for mz in [M.suolo, M.suolo_b]: mz.set_shader_parameter("mappa", G.m3d.tex_mappa); mz.set_shader_parameter("mappa_rect", Vector4(-O.x, -O.y, G.WX / G.PXM, G.WY / G.PXM))

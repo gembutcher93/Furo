@@ -35,11 +35,14 @@ void fragment() {
 			c *= 1.0 - 0.22 * w * (1.0 - smoothstep(0.0, 0.012, min(v, 1.0 - v)));      // casseforme
 			c *= 1.0 - 0.18 * smoothstep(0.1, 0.4, texture(t_intonaco, vec2(m.x / 1.3, 0.2)).r - 0.42);  // colature
 		} else {
-			c = vec3(0.77, 0.70, 0.58) * (1.0 + gr * 0.22 + ma * 0.4);
-			float via = smoothstep(0.10, 0.16, texture(t_intonaco, m / 7.0 + 0.11).r - 0.5 + 0.35 * gr);  // intonaco caduto: sotto c'è la pietra
+			// 0.13.6: macchie e scrostature a scale diverse, spostate da un rumore largo: niente righe verticali che si ripetono
+			vec2 sp = vec2(texture(t_intonaco, m / 19.0).r, texture(t_intonaco, m / 23.0 + 0.4).r) * 1.7;
+			float m1 = texture(t_intonaco, m.yx / 8.3 + sp).r - 0.5, m2 = texture(t_intonaco, m / 5.1 + sp.yx + 0.6).r - 0.5;
+			c = vec3(0.77, 0.70, 0.58) * (1.0 + gr * 0.22 + m1 * 0.55);
+			c = mix(c, vec3(0.60, 0.565, 0.49), 0.55 * smoothstep(0.02, 0.16, m2 + 0.4 * m1));  // chiazze d'umido
+			float via = smoothstep(0.10, 0.15, m2 * 0.7 + m1 * 0.6 + 0.3 * gr);  // intonaco caduto: sotto c'è la pietra
 			vec4 s = texture(t_sassi, m / 2.4);
 			c = mix(c, mix(vec3(0.56, 0.49, 0.40) * (0.6 + 0.8 * s.r), vec3(0.62, 0.57, 0.48), s.a), via);
-			c *= 1.0 - 0.16 * smoothstep(0.05, 0.35, texture(t_intonaco, vec2(m.x / 1.7, 0.6)).r - 0.4);
 		}
 	}
 	ALBEDO = lin(c);
