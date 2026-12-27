@@ -1201,17 +1201,17 @@ func _terreno(x0: float, y0: float) -> Array:
 func _forma(f) -> Dictionary:
 	var dist := (Vector2(f.cx, f.cy) / G.PXM - O).length()
 	var area: float = f.area / (G.PXM * G.PXM)
-	var h := G.h2(f.id, 3)
+	var h := G.h2(f.asp, 3)
 	var r := {piani = 2, tetto = "coppi", moderno = false}
 	if f.k == 1: r.piani = 5 + int(h * 2); r.tetto = "falde" if f.rect else "coppi"; return r
 	if f == G.ROOF_B: r.piani = 4; r.tetto = "eliporto"; r.moderno = true; return r  # padiglione dell'ospedale col tetto piatto (0.25)
 	if dist < STORICO:
 		r.piani = 2 + int(h * 3) + (1 if area > 500 else 0)
-	elif area > 260 and G.h2(f.id, 9) < 0.65:
+	elif area > 260 and G.h2(f.asp, 9) < 0.65:
 		r.piani = 4 + int(h * 3); r.moderno = true; r.tetto = "terrazza"
 	elif area < 90: r.piani = 1 + int(h * 2)
 	else: r.piani = 2 + int(h * 2)
-	if not r.moderno and f.rect and f.hw / G.PXM < 9.0: r.tetto = "falde" if G.h2(f.id, 4) < 0.55 else "padiglione"
+	if not r.moderno and f.rect and f.hw / G.PXM < 9.0: r.tetto = "falde" if G.h2(f.asp, 4) < 0.55 else "padiglione"
 	var c: Dictionary = G.D.get("BH", {}).get(str(f.bi), {})  # G0.12: piani e tetto scelti con l'editor
 	if c.get("piani") != null: r.piani = clampi(int(c.piani), 1, 12)
 	if c.get("tetto") in ["coppi", "falde", "padiglione", "terrazza"]:
@@ -1250,9 +1250,9 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 	var base := gmin - 0.6
 	var piani: int = fo.piani
 	var top := gmax + piani * PIANO + 0.05
-	var seme := G.h2(f.id, 11)
+	var seme := G.h2(f.asp, 11)
 	var lista: Array = INTONACI_MODERNI if fo.moderno else INTONACI
-	var col := Color(lista[int(G.h2(f.id, 7) * lista.size()) % lista.size()])
+	var col := Color(lista[int(G.h2(f.asp, 7) * lista.size()) % lista.size()])
 	if f.k == 1: col = Color("#efe6d2")
 	if not fo.moderno and f.k != 1: col.a = 1.0  # case vecchie: la facciata sceglie l'intonaco casa per casa (lo shader)
 	else: col.a = 0.5
@@ -1303,8 +1303,8 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 		"terrazza":
 			for pz in pezzi: _piano(pz, top, Color("#bdb6a8"), piatti)
 			# serbatoi e cassoni sul tetto
-			for q in 1 + int(G.h2(f.id, 13) * 2):
-				var c := Vector2(f.cx, f.cy) / G.PXM - O + Vector2(G.h2(f.id, 20 + q) - .5, G.h2(f.id, 30 + q) - .5) * minf(f.hw / G.PXM, 6.0)
+			for q in 1 + int(G.h2(f.asp, 13) * 2):
+				var c := Vector2(f.cx, f.cy) / G.PXM - O + Vector2(G.h2(f.asp, 20 + q) - .5, G.h2(f.asp, 30 + q) - .5) * minf(f.hw / G.PXM, 6.0)
 				piatti.scatola(Vector3(c.x, top, c.y), 0.7, 0.6, 1.1, f.ang, Color("#9a978f"))
 		"eliporto":
 			for pz in pezzi: _piano(pz, top, Color("#9c9d99"), piatti)

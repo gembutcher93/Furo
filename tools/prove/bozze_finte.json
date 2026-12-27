@@ -1,0 +1,1 @@
+{"versione":1,"correzioni":[{"id":"finta-strada","tipo":"strada","nuova":1,"classe":"steps","carrabile":false,"punti":[[30400,25300],[30405,25300]],"larghezza":2.5},{"id":"finto-palazzo","tipo":"edificio","nuovo":1,"poligono":[[30440,25300],[30450,25300],[30450,25310],[30440,25310]],"piani":2}]}

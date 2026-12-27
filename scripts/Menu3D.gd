@@ -275,8 +275,8 @@ func _edifici() -> Array:
 		for v: Vector2 in f.pv: pts.append(v / G.PXM - Vector2(CX, CY))
 		if pts.size() < 3: continue
 		var base := _h(cxm, cym) - 1.0
-		var piani := 2 + int(G.h2(f.id, 3) * 3)
-		var hh := (14.0 + 6 * G.h2(f.id, 5)) if f.k == 1 else piani * 3.1
+		var piani := 2 + int(G.h2(f.asp, 3) * 3)
+		var hh := (14.0 + 6 * G.h2(f.asp, 5)) if f.k == 1 else piani * 3.1
 		if f == catt: hh = 24.0; _campanile(f, base, V, N, C)  # G0.13: la Cattedrale si deve notare
 		var top := base + 1.0 + hh
 		var tetto := Color(G.ROOFS[f.ri]) if f.ri < G.ROOFS.size() else Color("#c79a72")

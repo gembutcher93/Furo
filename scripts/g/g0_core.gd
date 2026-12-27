@@ -22,6 +22,7 @@ var BGH := 0
 class F:
 	var marc := -1.0  # G0.12: marciapiede per lato in px scelto con l'editor (-1 = come la web app: 11 px sulle strade di città)
 	var id := 0
+	var asp := 0  # 0.13.6: numero suo e stabile di un palazzo, per l'aspetto (id è un contatore: cambia se si aggiunge una strada)
 	var L := 0
 	var t := 0
 	var o := 0.0
@@ -2121,6 +2122,16 @@ func _griglie_strade() -> void:
 				f.obb_done = true  # segnato: una volta sola
 				for z in pezzi(f, 40): _metti(river_grid, z, CS, 0)
 
+## 0.13.6: colori, piani, tetti e finestre dipendono da f.asp. Per i palazzi che c'erano nella 0.13.4 è il numero che avevano lì
+## (ASP0 + posto nei dati, saltando i 4 tolti allora), per quelli aggiunti dopo viene dalla posizione. Non cambia più niente se si
+## aggiungono o tolgono strade, scale, muri o altri palazzi (prova automatica: fase Palazzi)
+const ASP0 := 16704
+const ASP_NUOVI := 17045
+const ASP_TOLTI := [1549, 7216, 7446, 8250]
+const ASP_TETTOIE := [447, 1274, 1547, 1548, 1578, 8809, 16249, 16308, 16368, 16383, 16644, 16682, 16727, 16771, 16782, 16788, 16850, 16851, 16852, 16853, 17025]
+func _aspetto(f: F) -> int:
+	if f.bi < ASP_NUOVI: return ASP0 + f.bi - ASP_TOLTI.bsearch(f.bi)
+	return 100000 + int(h2(roundi(f.cx / 10), roundi(f.cy / 10)) * 1000000)
 func carica() -> void:
 	var t0 := Time.get_ticks_msec()
 	Pronti.inizia(correzioni_bozze()); var pr = Pronti.leggi("mappa"); var nuovo: bool = pr == null
@@ -2176,7 +2187,8 @@ func carica() -> void:
 		if go[bi + 1] - go[bi] < 7: continue
 		if RF.has(str(bi)): add_tettoia(_dec_g("B", bi, 1), RF[str(bi)] == 1); continue
 		var f := F.new(); f.L = 4; f.k = gz[go[bi]]; f.bi = bi; _geo(f, "B", bi, 1, true)
-		f.ri = ROOFS.size() if f.k == 1 else int(h2(BLDS.size(), 7) * ROOFS.size())
+		f.asp = _aspetto(f)
+		f.ri = ROOFS.size() if f.k == 1 else int(h2(f.asp - ASP0 - ASP_TETTOIE.bsearch(bi) if bi < ASP_NUOVI else f.asp, 7) * ROOFS.size())
 		add_f(f); BLDS.append(f)
 	for f in BLDS: bg_add(f)
 	WorkerThreadPool.wait_for_task_completion(comp)

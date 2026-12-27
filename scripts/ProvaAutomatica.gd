@@ -6,7 +6,7 @@ extends Node
 
 const SEGNO := "user://prova-automatica.json"  # da dove riprendere
 const FILE := "user://prova-automatica.txt"
-const FASI := ["Ospedale", "Salto", "Quote", "Muri", "Strade", "Punti", "Porte"]
+const FASI := ["Palazzi", "Ospedale", "Salto", "Quote", "Muri", "Strade", "Punti", "Porte"]
 const SECONDI := {Salto = 25.0, Quote = 20.0, Muri = 20.0, Punti = 20.0, Porte = 130.0}  # sul telefono; le altre fasi durano poco
 const TOLL := .20  # m: quanto può galleggiare o sprofondare un oggetto
 
@@ -134,6 +134,21 @@ func _ospedale() -> void:
 		G.cur_o = null; G.player.in_car = null
 		if not _arriva(p + u * 40, func(q: Vector2) -> bool: return q.distance_to(p - u * 40) < 12, 2500): _problema("Paletti dell'uscita", p.x, p.y, "a piedi non si passa")
 	_fatto.append("Ospedale: 2 sbarre, pedonale, %d uscite coi paletti" % G.OW_GATES.size())
+
+## 0.13.6: con una strada e un palazzo in più gli altri palazzi restano identici (altezza, tetto, colori: tutto viene da f.asp e f.ri)
+func _aspetti() -> int: return hash(G.BLDS.filter(func(f) -> bool: return f.bi < G.ASP_NUOVI).map(func(f) -> Array: return [f.bi, f.asp, f.ri, G.c3d._forma(f)]))
+func _palazzi() -> void:
+	var prima := _aspetti(); var fid0: int = G.fid; var n: int = G.BLDS.size(); var visti := {}
+	G.fid += 1  # la strada finta: un numero in meno per tutti quelli dopo
+	for f in G.BLDS:
+		if f.bi < G.ASP_NUOVI: f.id += 1
+		var a: int = G._aspetto(f)
+		if a != f.asp: _problema("Palazzo %d" % f.bi, f.cx, f.cy, "cambia aspetto"); break
+		visti[a] = 1
+	if _aspetti() != prima: _problema("Palazzi", 0, 0, "una strada in più cambia le facciate")
+	for f in G.BLDS: if f.bi < G.ASP_NUOVI: f.id -= 1
+	G.fid = fid0
+	_fatto.append("Palazzi: %d, aspetto stabile (impronta %d)" % [n, prima])
 
 # ------------------------------------------------------------------ 2. salti
 var _dal_vivo := 0

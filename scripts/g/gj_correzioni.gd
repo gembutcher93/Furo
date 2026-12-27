@@ -73,7 +73,7 @@ func _corr_porta(c: Dictionary):
 func _corr_attivita(c: Dictionary):
 	if c.get("nuova"):
 		var n: Dictionary = c.nuova
-		var np := {i = 9600 + POIS.size(), c = n.cat if n.get("cat") != null else 2, n = n.get("nome", "Attività"), t = n.get("tipo", ""), x = _cM(c.pos[0]), y = _cM(c.pos[1]), corr = c.get("id")}
+		var np := {i = 9600 + absi(hash(str(c.get("id")))) % 1000000, c = n.cat if n.get("cat") != null else 2, n = n.get("nome", "Attività"), t = n.get("tipo", ""), x = _cM(c.pos[0]), y = _cM(c.pos[1]), corr = c.get("id")}
 		if c.get("porta"): np.door = {x = _cM(c.porta[0]), y = _cM(c.porta[1]), a = atan2(c.porta[1] - c.pos[1], c.porta[0] - c.pos[0])}
 		POIS.append(np); return null
 	var p = corr_poi(c.get("poi"))
