@@ -1,7 +1,7 @@
 extends Node
 ## Costanti del progetto e font (Rubik e Bungee come nella web app).
 
-const VERSIONE := "0.13.6"
+const VERSIONE := "0.13.7"
 const GIOCO := "FURO"
 const CAPITOLO := "Othieri"
 ## Il rig a pezzi del Manichino (G0) resta nel progetto ma spento: si riaccende quando ci sono i disegni di Gem.

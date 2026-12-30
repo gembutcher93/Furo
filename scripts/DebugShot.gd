@@ -649,6 +649,47 @@ func _ed_terr() -> void:
 	if va.call("guida3"):  # esempio 2: una piazza in piano col muro solo sul lato basso
 		await vai.call(base.x, base.y, .7); ed.scegli_modo("piano"); for q in [[-12, -8], [12, -8], [12, 8], [-12, 8]]: tocca.call(base.x + q[0], base.y + q[1])
 		await foto.call("esempio2a"); ed.fine_tratto(); await fermo.call(); ed.fai(); ed.sel.bordo = "basso"; ed._ridisegna(); await foto.call("esempio2b")
+	if va.call("camera"):  # 0.13.7: giro, inclinazione, gesti, precisione, ritorno da Prova qui
+		var dim := Vector2(hud.W, hud.H); var scatto := func(n: String) -> void: await get_tree().process_frame; get_viewport().get_texture().get_image().save_png("C:/Progetti/furo-godot/tools/shots/cam-%s.png" % n)
+		var attendi := func(n: int) -> void: for i in n: await get_tree().process_frame
+		await vai.call(base.x, base.y, .8, 45.0); var g0: Dictionary = {incl = G.c3d.incl, giro = G.ed_giro}
+		var peg := 0.0; var fuori := 0; var nas := 0; var n := 0; var storta := 0.0; var incl_e := 0.0
+		for i in 5:
+			print("EDTERR incl ", i, " ", Time.get_ticks_msec(), " fps ", Engine.get_frames_per_second())
+			for g in 12:
+				G.ed_giro = g * TAU / 12; G.c3d.incl = i * 18.75; await attendi.call(3 if g else 25)
+				storta = maxf(storta, absf(G.c3d.cam.global_basis.x.y)); incl_e = maxf(incl_e, i * 18.75 - rad_to_deg(G.c3d._ed_i))
+				for q in [[0, 0], [2, 0], [0, 2], [-2, 0], [0, -2]]:
+					var m := Vector2(G.cam_x, G.cam_y) / 10 + Vector2(q[0], q[1]); var e: float = ed.da_schermo(ed.a_schermo(m)).distance_to(m); n += 1
+					var p: Vector3 = G.c3d._pp(m.x * 10, m.y * 10, .05); var c: Vector3 = G.c3d.cam.global_position; var cop := false
+					for k in range(1, 60): var r: Vector3 = p.lerp(c, k / 60.0 * minf(1, 30 / p.distance_to(c))); cop = cop or r.y < G.c3d._terra_a(r) - .02
+					if cop or (e > .1 and ed.da_schermo(ed.a_schermo(m)).distance_to(Vector2(c.x, c.z) + G.c3d.O) < m.distance_to(Vector2(c.x, c.z) + G.c3d.O)): nas += 1  # davanti c'è altro terreno: si tocca quello
+					else: peg = maxf(peg, e); fuori += int(e > .1); if e > .1: print("EDTERR fuori: ", [i, g, q, m, ed.da_schermo(ed.a_schermo(m)), p, c, G.scala_su(m.x * 10, m.y * 10)])
+				if g in [1, 7] and i in [2, 4]: await scatto.call("%d-%d" % [i, g])
+		print("EDTERR precisione: %s, %d punti, %d nascosti dal terreno, peggiore %.3f m, oltre 10 cm %d · orizzonte storto %.4f · inclinazione tolta dalla collina %.1f°" % ["OK" if fuori == 0 and storta < .001 else "NO", n, nas, peg, fuori, storta, incl_e])
+		var due := func(a0: Vector2, b0: Vector2, a1: Vector2, b1: Vector2) -> Array:
+			var s := [G.cam_z, G.ed_giro, G.c3d.incl]; ed.tocco(a0, true, false, false, 0); ed.tocco(b0, true, false, false, 1)
+			for k in 20: ed.tocco(a0.lerp(a1, (k + 1) / 20.0), false, false, true, 0); ed.tocco(b0.lerp(b1, (k + 1) / 20.0), false, false, true, 1)
+			ed.tocco(a1, false, true, false, 0); ed.tocco(b1, false, true, false, 1); return [G.cam_z / s[0], rad_to_deg(wrapf(G.ed_giro - s[1], -PI, PI)), G.c3d.incl - s[2]]
+		G.ed_giro = 0.0; G.c3d.incl = 30.0; var c := dim / 2; var u := Vector2(60, 0)
+		print("EDTERR gesti [zoom, giro, inclina]: apro storto di 5° %s · giro 40° %s · su insieme %s · giù insieme %s" % [due.call(c - u, c + u, c - u.rotated(.087) * 2, c + u.rotated(.087) * 2), due.call(c - u, c + u, c - u.rotated(.7), c + u.rotated(.7)), due.call(c - u, c + u, c - u - Vector2(0, 100), c + u - Vector2(5, 96)), due.call(c - u, c + u, c - u + Vector2(0, 60), c + u + Vector2(2, 64))])
+		var pe := 0.0
+		for g in 8:  # un dito: quello che sta al centro segue il dito
+			G.ed_giro = g * PI / 4; G.c3d.incl = 40.0; await attendi.call(12); var m := Vector2(G.cam_x, G.cam_y) / 10; var y0: float = G.quota(m.x * 10, m.y * 10)
+			ed.tocco(Vector2(70, 300), true, false, false, 0); for k in 4: ed.tocco(Vector2(70 + 5 * (k + 1), 300 + 3 * (k + 1)), false, false, true, 0)
+			ed.tocco(Vector2(90, 312), false, true, false, 0); G.c3d._camera(); pe = maxf(pe, G.c3d.a_schermo_q(m.x, m.y, y0, dim).distance_to(c + Vector2(20, 12)))
+		print("EDTERR un dito: la mappa segue il dito, errore massimo %.1f px" % pe)
+		await vai.call(bm.x, bm.y, 1.0, 45.0); var salti := 0.0; var y1: float = G.c3d.cam.position.y  # sopra il muraglione, 20 m in un secondo
+		for k in 120: G.cam_x = (bm.x - 10 + k / 6.0) * 10; await get_tree().process_frame; salti = maxf(salti, absf(G.c3d.cam.position.y - y1)); y1 = G.c3d.cam.position.y
+		print("EDTERR sopra il muraglione: la camera sale al massimo %.2f m in un fotogramma" % salti)
+		ed._p_des(); ed.tocco(c, false, true, false, 0); await attendi.call(60); var g1 := rad_to_deg(G.ed_giro); ed._p_des(); await attendi.call(60); ed.tocco(c, false, true, false, 0); var g2_ := rad_to_deg(G.ed_giro); await attendi.call(30)
+		print("EDTERR pulsante giro: %.1f° poi tenuto %.1f°, fermo %s" % [g1, g2_, absf(rad_to_deg(G.ed_giro) - g2_) < .1])
+		G.c3d.incl = 60.0; await attendi.call(20); var s0: Dictionary = ed.camera_stato(); var cb: Transform3D = G.c3d.cam.global_transform
+		ed.applica(true); await attendi.call(60); ed.apri(G.ed_cam); await attendi.call(60); var s1: Dictionary = ed.camera_stato()
+		print("EDTERR Prova qui e ritorno: %s, camera a %.2f m e %.2f° da prima" % ["OK" if s0 == s1 else "DIVERSO", cb.origin.distance_to(G.c3d.cam.global_position), rad_to_deg(cb.basis.get_rotation_quaternion().angle_to(G.c3d.cam.global_basis.get_rotation_quaternion()))])
+		ed.chiudi(); await attendi.call(120); cb = G.c3d.cam.global_transform; ed.apri(); G.ed_giro = 1.0; G.c3d.incl = 70.0; G.cam_x += 500; await attendi.call(40); ed.chiudi(); await attendi.call(3)
+		print("EDTERR uscita: camera di gioco a %.2f m e %.2f° da prima, sole %.2f, foschia %s" % [cb.origin.distance_to(G.c3d.cam.global_position), rad_to_deg(cb.basis.get_rotation_quaternion().angle_to(G.c3d.cam.global_basis.get_rotation_quaternion())), G.c3d.sole.light_energy, G.c3d.env.fog_enabled])
+		ed.apri()
 	if va.call("aiuto"):
 		for m in te.MODI + [["", ""]]: ed.scegli_modo(m[0]) if m[1] else ed.scegli_strumento("palazzi"); te.aiuto(); for i in 4: await get_tree().process_frame; if i == 3: get_viewport().get_texture().get_image().save_png("C:/Progetti/furo-godot/tools/shots/aiuto-%s.png" % (m[0] if m[1] else "palazzi"))
 		ed.dialogo = {}; ed.scegli_strumento("terrazze")

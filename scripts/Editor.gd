@@ -83,9 +83,11 @@ func apri(cam = null) -> void:
 		if c.get("id") == "ed-terreno": _ed0 = {celle = c.get("celle", {}).duplicate(), celle3d = c.get("celle3d", {}).duplicate()}
 	cam0 = {z = G.cam_z, incl = G.c3d.incl if G.c3d else 14.0}
 	G.ed_on = true; G.ed_giro = 0.0
+	if G.c3d and G.c3d.attiva and not G.c3d._era_ed: G.c3d._editor_entra_esce()  # si ricorda la camera di gioco
 	if cam is Dictionary:
 		G.cam_x = cam.x; G.cam_y = cam.y; G.cam_z = cam.z; G.ed_giro = cam.giro
 		if G.c3d: G.c3d.incl = cam.incl
+	_va.clear(); _tieni = {}; dita.clear(); _azione = ""
 	strato = Strato.new(); strato.ed = self; strato.z_index = 4000; strato.z_as_relative = false; G.mondo.add_child(strato)
 	recenti = G.ls_get("furo_editor_recenti", []) if G.ls_get("furo_editor_recenti", []) is Array else []
 	te.cambia(); scegli_strumento(strumento)
@@ -97,7 +99,7 @@ func chiudi() -> void:
 	_campo(false)
 	G.ed_terra = false; te.num = null; te.prendi = ""
 	if not te.solo_terreno(): G.banner("Editor", "Le modifiche entrano nel mondo con Applica o al prossimo avvio", 3000)
-func camera_stato() -> Dictionary: return {x = G.cam_x, y = G.cam_y, z = G.cam_z, giro = G.ed_giro, incl = G.c3d.incl if G.c3d else 14.0}
+func camera_stato() -> Dictionary: _arriva(); return {x = G.cam_x, y = G.cam_y, z = G.cam_z, giro = G.ed_giro, incl = G.c3d.incl if G.c3d else 14.0}
 ## rifà la mappa con le bozze e riapre l'editor qui (Applica) o rimette il giocatore dove guarda la camera (Prova qui)
 func applica(prova: bool) -> void:
 	salva(); G.ed_cam = camera_stato(); G.ed_storia = [storia, avanti]  # Annulla e Rifai restano anche dopo
@@ -175,24 +177,70 @@ func da_schermo(s: Vector2) -> Vector2:
 func metri_px() -> float:  # quanti pixel dello schermo fa un metro al centro
 	return a_schermo(Vector2(G.cam_x, G.cam_y) / G.PXM).distance_to(a_schermo(Vector2(G.cam_x, G.cam_y) / G.PXM + Vector2(1, 0)))
 func pan(d: Vector2) -> void:  # trascinare lo schermo di d (px dello schermo)
+	_va.erase("pos")
+	if G.vista3d.has_area() and G.c3d:  # 0.13.7: sul piano del perno (non sul terreno): sopra un muraglione non salta
+		d /= Vector2(1.0, maxf(cos(deg_to_rad(G.c3d.incl)), .35)) * minf(hud.W, hud.H) / (minf(G.W, G.H) / G.cam_z); d = d.rotated(G.ed_giro)
+		G.cam_x -= d.x; G.cam_y -= d.y; return
 	var c := Vector2(hud.W, hud.H) / 2
 	var w := da_schermo(c - d) - da_schermo(c)
 	G.cam_x += w.x * G.PXM; G.cam_y += w.y * G.PXM
 func zoom(f: float) -> void: G.cam_z = clampf(G.cam_z * f, G.base_z * .15, G.base_z * 6)
-func gira(a: float) -> void: G.ed_giro = wrapf(G.ed_giro + a, -PI, PI)
+func gira(a: float) -> void: _va.erase("giro"); G.ed_giro = wrapf(G.ed_giro + a, -PI, PI)
+const INCL_MAX := 75.0
 func inclina(d: float) -> void:
-	if G.c3d: G.c3d.incl = clampf(G.c3d.incl + d, 0.0, 60.0)
-func dall_alto() -> void:
-	G.ed_giro = 0.0
-	if G.c3d: G.c3d.incl = 0.0
-func al_giocatore() -> void:
-	G.cam_x = G.player.x; G.cam_y = G.player.y; G.cam_z = cam0.get("z", G.cam_z); G.ed_giro = 0.0
-	if G.c3d: G.c3d.incl = cam0.get("incl", 14.0)
+	_va.erase("incl")
+	if G.c3d: G.c3d.incl = clampf(G.c3d.incl + d, 0.0, INCL_MAX)
+## 0.13.7: movimenti morbidi dei pulsanti: dove devono arrivare giro (rad), incl (gradi), pos (px). Un gesto li interrompe
+var _va := {}
+func gira_di(passo: int) -> void: _va.giro = snappedf(_va.get("giro", G.ed_giro) + passo * PI / 4, PI / 4)
+func inclina_di(d: float) -> void: if G.c3d: _va.incl = clampf(snappedf(_va.get("incl", G.c3d.incl) + d, 15.0), 0.0, INCL_MAX)
+func dall_alto() -> void: _va.incl = 0.0
+func nord() -> void: _va.giro = 0.0
+func guarda(m: Vector2) -> void: _va.pos = m * G.PXM  # il perno (centro dello schermo) va su questo punto
+func gira_attorno() -> void: if sel: guarda(perno_di(sel))
+func al_giocatore() -> void: guarda(Vector2(G.player.x, G.player.y) / G.PXM)
+func _morbida(dt: float) -> void:
+	var k := 1.0 - exp(-10.0 * dt)
+	if _va.has("giro"):
+		var e := wrapf(_va.giro - G.ed_giro, -PI, PI); G.ed_giro = wrapf(G.ed_giro + e * k, -PI, PI)
+		if absf(e) < .003: G.ed_giro = wrapf(_va.giro, -PI, PI); _va.erase("giro")
+	if _va.has("incl") and G.c3d:
+		G.c3d.incl += (_va.incl - G.c3d.incl) * k
+		if absf(_va.incl - G.c3d.incl) < .1: G.c3d.incl = _va.incl; _va.erase("incl")
+	if _va.has("pos"):
+		var p := Vector2(G.cam_x, G.cam_y).lerp(_va.pos, k); G.cam_x = p.x; G.cam_y = p.y
+		if p.distance_to(_va.pos) < .5: _va.erase("pos")
+func _arriva() -> void:  # subito in fondo ai movimenti in corso
+	if _va.has("giro"): G.ed_giro = wrapf(_va.giro, -PI, PI)
+	if _va.has("incl") and G.c3d: G.c3d.incl = _va.incl
+	if _va.has("pos"): G.cam_x = _va.pos.x; G.cam_y = _va.pos.y
+	_va.clear()
+## pulsante tenuto premuto: dopo 0,35 s il movimento diventa continuo finché si alza il dito
+var _tieni := {}
+func premi(passo: Callable, continuo: Callable) -> void: passo.call(); _tieni = {t = 0.0, fn = continuo}
+## punto attorno a cui girare: il punto scelto, il centro di un'area, la metà di una linea (che sta sulla linea)
+func perno_di(c: Dictionary) -> Vector2:
+	var P := _punti(c)
+	if c.get("tipo") == "t_strada" or P.is_empty(): return _centro(c)
+	if sel_v >= 0 and sel_v < P.size(): return _v(P[sel_v])
+	if _chiusa(c) or P.size() < 2: return _centro(c)
+	var tot := 0.0
+	for i in range(1, P.size()): tot += _v(P[i - 1]).distance_to(_v(P[i]))
+	tot /= 2
+	for i in range(1, P.size()):
+		var l := _v(P[i - 1]).distance_to(_v(P[i]))
+		if tot <= l: return _v(P[i - 1]).lerp(_v(P[i]), tot / maxf(l, .001))
+		tot -= l
+	return _v(P[-1])
 
 # ------------------------------------------------------------------ ogni fotogramma: tasti, pennello, salvataggio automatico
 func _process(dt: float) -> void:
 	if not G.ed_on: return
 	t_msg = maxf(0.0, t_msg - dt)
+	if _tieni:
+		_tieni.t += dt
+		if _tieni.t > .35: _tieni.fn.call(dt)
+	_morbida(dt)
 	if sporco:
 		t_salva += dt
 		if t_salva > AUTOSALVA: salva()
@@ -243,33 +291,54 @@ func tocco(pos: Vector2, premuto: bool, rilascio: bool, trascina: bool, idx: int
 	if premuto:
 		dita[idx] = pos
 		if dita.size() == 2:
-			var v: Array = dita.values(); _gesto = {d = (v[0] as Vector2).distance_to(v[1]), a = ((v[1] as Vector2) - (v[0] as Vector2)).angle(), m = ((v[0] as Vector2) + (v[1] as Vector2)) / 2}
+			if _azione == "pennello": annulla(); avanti.clear()  # il primo dito non voleva dipingere
+			elif _azione in ["sposta", "maniglia"] and _fatto: _lasciata()
+			var v: Array = dita.values(); _gesto = {v0 = v[0], v1 = v[1], d = 0.0, a = 0.0, tipo = "", y = 0.0}
 			_azione = "gesto"; return
-		_mosso = 0.0; _fatto = false; _presa = da_schermo(pos); _azione = _scegli_azione(pos)
+		if dita.size() > 2: return
+		_mosso = 0.0; _fatto = false; _presa = da_schermo(pos); _scarto = Vector2.ZERO; _azione = _scegli_azione(pos)
 	elif trascina and dita.has(idx):
 		var old: Vector2 = dita[idx]; dita[idx] = pos; _mosso += old.distance_to(pos)
-		if dita.size() >= 2 and _gesto:
-			var v: Array = dita.values(); var d := (v[0] as Vector2).distance_to(v[1]); var a: float = ((v[1] as Vector2) - v[0]).angle(); var m: Vector2 = ((v[0] as Vector2) + v[1]) / 2
-			if _gesto.d > 10: zoom(d / _gesto.d)
-			gira(-wrapf(a - _gesto.a, -PI, PI)); pan(m - _gesto.m); _gesto = {d = d, a = a, m = m}; return
+		if dita.size() >= 2 and _gesto: _due_dita(); return
 		match _azione:
 			"pan": pan(pos - old)
 			"maniglia", "sposta" when _mosso < 10: pass  # un tocco un po' mosso non sposta niente
-			"maniglia": _inizia(); _trascina_maniglia(da_schermo(pos))
+			"maniglia": _inizia(); _trascina_maniglia(da_schermo(pos + _scarto))  # il punto resta alla stessa distanza dal dito
 			"sposta":
 				_inizia()
 				var w := _aggancia(da_schermo(pos)); var d := w - _presa
 				if d.length() > 0.001: _trasla(sel, d); _presa = w; _ridisegna()
-	elif rilascio and dita.has(idx):
+	elif rilascio and not dita.has(idx): _tieni = {}
+	elif rilascio:
 		dita.erase(idx)
 		if _azione == "gesto":
 			if dita.is_empty(): _azione = ""
 			return
 		if _mosso < 10 and _azione in ["pan", "sposta", "maniglia", ""]: tap(pos)
 		elif _azione in ["sposta", "maniglia"]:
-			if te.e_mia(sel) or te.e_scala(sel): te.mollata(sel, _punti0, _maniglia if _azione == "maniglia" else -1)
-			_azione = ""; _ridisegna()
+			_lasciata()
 		_azione = ""
+func _lasciata() -> void:
+	if te.e_mia(sel) or te.e_scala(sel): te.mollata(sel, _punti0, _maniglia if _azione == "maniglia" else -1)
+	_ridisegna()
+var _scarto := Vector2.ZERO  # dalla posizione del dito alla maniglia presa (px dello schermo)
+## 0.13.7: due dita. Il primo movimento decide e vale finché si alzano: insieme in verticale = inclina; se no zoom, e il giro solo oltre 8°
+const GIRO_MIN := deg_to_rad(8.0)
+func _due_dita() -> void:
+	var v: Array = dita.values(); var a: Vector2 = v[0]; var b: Vector2 = v[1]; var g: Dictionary = _gesto
+	var d0: float = maxf(1.0, (g.v0 as Vector2).distance_to(g.v1)); var d := maxf(1.0, a.distance_to(b))
+	var da := wrapf((b - a).angle() - ((g.v1 as Vector2) - g.v0).angle(), -PI, PI)
+	var ma: Vector2 = a - g.v0; var mb: Vector2 = b - g.v1
+	if g.tipo == "":
+		if maxf(ma.length(), mb.length()) < 12: return
+		var insieme := ma.y * mb.y > 0 and minf(absf(ma.y), absf(mb.y)) > 5 and absf(ma.y + mb.y) > absf(ma.x + mb.x) * 1.2 and absf(d - d0) < absf(ma.y + mb.y) * .5
+		if not insieme and absf(d - d0) < 10 and absf(da) < GIRO_MIN and maxf(ma.length(), mb.length()) < 24: return  # ancora non si capisce
+		g.tipo = "inclina" if insieme else "zoom"; g.d = d; g.y = (a.y + b.y) / 2; g.gira = false
+		return
+	if g.tipo == "inclina": var y := (a.y + b.y) / 2; inclina((g.y - y) * .28); g.y = y; return
+	zoom(d / g.d); g.d = d
+	if not g.gira and absf(da) > GIRO_MIN: g.gira = true; g.a = da
+	if g.gira: gira(-wrapf(da - g.a, -PI, PI)); g.a = da
 func _inizia() -> void:
 	if not _fatto: _fatto = true; fai(); _punti0 = _punti(sel).duplicate(true)
 func rotella(pos: Vector2, d: float) -> void:
@@ -280,7 +349,10 @@ func trascina_destro(d: Vector2) -> void: pan(d)
 func _scegli_azione(pos: Vector2) -> String:
 	if sel:
 		var h := _maniglia_a(pos)
-		if h != -99: _maniglia = h; return "maniglia"
+		if h != -99:
+			_maniglia = h
+			for q in _maniglie(sel): if q[0] == h: _scarto = a_schermo(q[1]) - pos
+			return "maniglia"
 	if (strumento == "terreno" and modo != "rampa") or strumento == "blocchi": fai(); return "pennello"
 	if sel and _dentro(sel, _presa) and posa == "" and tratto.is_empty() and not sel.get("tipo") in ["t_varco", "t_strada", "t_togli"] and not sel.get("togli"): return "sposta"
 	return "pan"
@@ -713,6 +785,12 @@ func disegna() -> void:
 			x.fill_style = "#7be38f" if h[0] >= 1000 else ("#5fb7c9" if h[0] < 0 else ("#ff4a3d" if h[0] == sel_v else "#fff"))
 			x.circle(s.x, s.y, r)
 			if h[0] >= 1000: hud.t("+", s.x, s.y, "900 12px Rubik", "#111", 1, 1)
+	if G.vista3d.has_area():  # mirino: il centro dello schermo, attorno a cui gira la visuale
+		var c := Vector2(W, H) / 2
+		for q in [["rgba(0,0,0,.6)", 4.0], ["#fff", 1.6]]:
+			x.stroke_style = q[0]; x.line_width = q[1]; x.begin_path()
+			for u in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]: x.move_to(c.x + u.x * 5, c.y + u.y * 5); x.line_to(c.x + u.x * 13, c.y + u.y * 13)
+			x.stroke()
 	# barra in alto
 	var y0: float = ins.y + 6
 	var cur := {x = ins.x + 6, y = y0}  # le lambda copiano le variabili semplici: il cursore sta in un dizionario
@@ -734,8 +812,8 @@ func disegna() -> void:
 	tb.call("⬇ Pacchetto", esporta); tb.call("⬆ Import", importa)
 	# camera, colonna a sinistra
 	y0 = cur.y; _sotto_barra = y0 + 42 - ins.y; var cy: float = y0 + 46; var cx: float = ins.x + 6
-	for b in [["⌂", dall_alto, "dall'alto"], ["⤢", func() -> void: inclina(15.0 if G.c3d and G.c3d.incl < 45 else -60.0), "inclina"], ["◎", al_giocatore, "giocatore"],
-			["⟲", func() -> void: gira(-PI / 8), ""], ["⟳", func() -> void: gira(PI / 8), ""], ["+", func() -> void: zoom(1.25), ""], ["−", func() -> void: zoom(1 / 1.25), ""]]:
+	for b in [["⌂", dall_alto], ["N", nord], ["▲", _p_su], ["▼", _p_giu], ["⟲", _p_sin], ["⟳", _p_des], ["+", _p_piu], ["−", _p_meno], ["⌖", gira_attorno], ["◎", al_giocatore]]:
+		if b[0] == "⌖" and sel.is_empty(): continue
 		var r := Rect2(cx, cy, 40, 40); hud.rr(r, 10, "rgba(16,19,24,.84)", "rgba(255,255,255,.18)"); hud.t(b[0], r.get_center().x, r.get_center().y, "800 18px Rubik", "#f6f1e4", 1, 1)
 		var fn: Callable = b[1]; hud.hit(r, func(_p) -> void: fn.call()); cy += 45
 		if cy > H - 160: cy = y0 + 46; cx += 45  # non ci stanno: seconda colonna
@@ -797,6 +875,12 @@ func disegna() -> void:
 	if dialogo: _dialogo(W, H)
 	if not _campo_voluto: _campo(false)
 	hud.hit(Rect2(0, 0, 0, 0), func(_p) -> void: pass)
+func _p_su() -> void: premi(inclina_di.bind(15.0), func(dt: float) -> void: inclina(45 * dt))
+func _p_giu() -> void: premi(inclina_di.bind(-15.0), func(dt: float) -> void: inclina(-45 * dt))
+func _p_sin() -> void: premi(gira_di.bind(-1), func(dt: float) -> void: gira(-1.3 * dt))
+func _p_des() -> void: premi(gira_di.bind(1), func(dt: float) -> void: gira(1.3 * dt))
+func _p_piu() -> void: premi(zoom.bind(1.25), func(dt: float) -> void: zoom(exp(1.4 * dt)))
+func _p_meno() -> void: premi(zoom.bind(1 / 1.25), func(dt: float) -> void: zoom(exp(-1.4 * dt)))
 func _nome_posa(p: String) -> String: return p.substr(6).get_slice("/", 1).replace("_", " ") if p.begins_with("pezzo:") else p
 
 ## pannello a destra (orizzontale) o in basso (verticale)

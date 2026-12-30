@@ -131,7 +131,7 @@ func _c_salti(z: Rect2) -> void:
 	if dove != Vector2.ZERO: _avvisa("Pendenza troppo ripida senza muro: %.0f%%" % (peggio / G.TPM * 100), dove * G.PXM)
 func vai_avviso() -> void:
 	if avvisi.is_empty(): return
-	_avv_i = (_avv_i + 1) % avvisi.size(); var a: Dictionary = avvisi[_avv_i]; G.cam_x = a.m.x * G.PXM; G.cam_y = a.m.y * G.PXM; ed.avviso("⚠ " + a.t)
+	_avv_i = (_avv_i + 1) % avvisi.size(); var a: Dictionary = avvisi[_avv_i]; ed.guarda(a.m); ed.avviso("⚠ " + a.t)
 
 # ------------------------------------------------------------------ tocchi
 func tap(m: Vector2) -> void:

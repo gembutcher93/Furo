@@ -33,7 +33,7 @@ func _qualita() -> void:
 	_scala(Q.scala)
 	vp.msaa_3d = Viewport.MSAA_2X if Q.aa == 2 else Viewport.MSAA_DISABLED
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if Q.aa == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
-	sole.shadow_enabled = Q.ombre
+	sole.shadow_enabled = Q.ombre and not G.ed_on
 	RenderingServer.directional_shadow_atlas_set_size(Q.atlante, true)
 	for k in blocchi.keys():  # 0.13.2: tra bassa e le altre cambiano gli alberi: i blocchi si rifanno
 		if (blocchi[k].get("q", q) == 0) != (q == 0): (blocchi[k].n as Node).queue_free(); blocchi.erase(k)
@@ -162,6 +162,7 @@ func cambia_vista(i := -1) -> void:
 	vista_i = (vista_i + 1) % VISTE.size() if i < 0 else clampi(i, 0, VISTE.size() - 1)
 	G.ls_set("furo_vista3d", vista_i)
 func incl_voluta() -> float:
+	if G.ed_on: return incl  # 0.13.7: nell'editor l'inclinazione la decide solo chi lo usa
 	var v: float = VISTE[vista_i][1]
 	return minf(v, 30.0) if in_int else v  # negli interni i muri coprirebbero il personaggio
 func azzera_camera() -> void: _ty = NAN
@@ -185,6 +186,7 @@ func _rotta(dt: float) -> float:
 	return G.player.a if v > 5.0 and v < 2000.0 else NAN
 func _gira(dt: float, salto: bool) -> void:
 	if G.big_open: return
+	if G.ed_on: giro = -G.ed_giro; _insegue = false; return  # 0.13.7: attorno alla verticale del punto guardato
 	var on := spalle()
 	var h := _rotta(dt)
 	if not on:  # torna al nord in alto, senza zona morta (negli interni di colpo)
@@ -521,7 +523,7 @@ func _lavora(dt: float) -> void:
 		return
 	_qualita(); _risoluzione(dt)
 	_stanza()
-	if sera != (G.citta3d == 2) and not in_int: _luce()
+	if sera != (G.citta3d == 2 and not G.ed_on) and not in_int: _luce()
 	for z in G.Z_SOLO_2D: (G.slot[z] as Node2D).visible = false  # mondo_visibile() li riaccende uscendo dagli interni
 	_camera()
 	if not in_int and not G.prove.has("suolo"): suolo.aggiorna(_centro_suolo)
@@ -616,18 +618,19 @@ func coperto(p: Vector3, cp := Vector3.INF) -> bool:
 
 ## luce del giorno (calda, da nord-ovest, ombre lunghe) o del tramonto (bassa e arancione, come la foto di Gem)
 func _luce() -> void:
-	sera = G.citta3d == 2
-	var elev := deg_to_rad(19.0 if sera else 38.0)
+	sera = G.citta3d == 2 and not G.ed_on  # 0.13.7: nell'editor è sempre mezzogiorno
+	var elev := deg_to_rad(19.0 if sera else (62.0 if G.ed_on else 38.0))
 	var az := deg_to_rad(-135.0 if not sera else -112.0)  # da nord-ovest (in alto a sinistra); al tramonto più da ovest
 	var dir := Vector3(-cos(az), 0, -sin(az)) * cos(elev) + Vector3(0, -sin(elev), 0)  # verso dove va la luce
 	sole.basis = Basis.looking_at(dir, Vector3.UP if absf(dir.y) < .99 else Vector3.FORWARD)
-	sole.light_color = Color("#ffb877") if sera else Color("#fff1d6")
+	sole.light_color = Color("#ffb877") if sera else Color("#fff8ec" if G.ed_on else "#fff1d6")
 	sole.light_energy = 2.3 if sera else 1.45
 	env.ambient_light_color = Color("#a39ab8") if sera else Color("#c9c3b8")
 	env.ambient_light_energy = 0.8 if sera else 0.78
 	env.background_color = Color("#e0a07a") if sera else Color("#c8d2d6")  # 0.13.3: come la foschia
 	env.fog_light_color = Color("#e0a07a") if sera else Color("#c8d2d6")
 	for k in ["facciata", "tetto", "colore", "lucido"]: (M[k] as ShaderMaterial).set_shader_parameter("sera", 1.0 if sera else 0.0)
+	vignetta.visible = not G.ed_on
 	(vignetta.material_override as ShaderMaterial).set_shader_parameter("forza", 0.6 if sera else 0.42)
 
 # ------------------------------------------------------------------ coordinate
@@ -732,7 +735,7 @@ func _ciuffi_agg(xpx: float, ypx: float) -> void:
 var _fx_tinta := 999.0; var _fx_lut: ImageTexture3D; var _fx_att: CameraAttributesPractical
 func _effetti() -> void:
 	var fx: Dictionary = G.fx
-	if not fx.on:
+	if not fx.on or G.ed_on:
 		if env.adjustment_enabled: env.adjustment_enabled = false; cam.attributes = null; _fx_tinta = 999.0
 		return
 	var k: float = fx.forza
@@ -763,14 +766,35 @@ func _effetti() -> void:
 		cam.attributes = _fx_att
 	elif cam.attributes: cam.attributes = null
 
+## 0.13.7: camera dell'editor. Il perno T è il centro dello schermo, mai il personaggio. Se con quell'inclinazione la camera finirebbe dentro
+## una collina si alza quanto basta, senza toccare `incl` (che resta quella scelta)
+var _cam_gioco := {}   # la camera di gioco com'era all'apertura dell'editor
+var _era_ed := false
+var _ed_i := 0.0
+func _editor_entra_esce() -> void:
+	_era_ed = G.ed_on
+	if G.ed_on: _cam_gioco = {giro = giro, incl = incl, avanti = _avanti, alza = alza, ty = _ty, corto = _corto, pos = Vector2(G.player.x, G.player.y)}; _ed_i = deg_to_rad(incl)
+	elif _cam_gioco and not is_nan(_ty) and _cam_gioco.pos.distance_to(Vector2(G.cam_x, G.cam_y)) < 5.0:  # chiuso senza spostarsi: torna com'era
+		giro = _cam_gioco.giro; incl = _cam_gioco.incl; _avanti = _cam_gioco.avanti; alza = _cam_gioco.alza; _ty = _cam_gioco.ty; _corto = _cam_gioco.corto; _ult = Vector2(G.cam_x, G.cam_y)
+	else: _ty = NAN
+	_luce(); sole.shadow_enabled = Q.ombre and not G.ed_on
+func _terra_a(p: Vector3) -> float: return _alt((p.x + O.x) * G.PXM, (p.z + O.y) * G.PXM)
+func _incl_libera(T: Vector3, gb: Basis, d: float, i: float) -> float:
+	while i > 0.0:
+		var p := T + gb * (Vector3(0, cos(i), sin(i)) * d)
+		if p.y > _terra_a(p) + 2.0: return i
+		i -= deg_to_rad(2.0)
+	return 0.0
+
 const R_BLOCCHI := 280.0  # m attorno al bersaglio coperti dai blocchi 3D
 func _camera() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	var vert := vs.y > vs.x
 	cam.keep_aspect = Camera3D.KEEP_WIDTH if vert else Camera3D.KEEP_HEIGHT
 	cam.fov = fov
+	if G.ed_on != _era_ed: _editor_entra_esce()
 	# stessa scala del 2D sul bersaglio: il lato corto dello schermo copre gli stessi metri
-	var corto_v := minf(G.W, G.H) / (G.cam_z * G.camera_scala()) / G.PXM
+	var corto_v := minf(G.W, G.H) / (G.cam_z * (1.0 if G.ed_on else G.camera_scala())) / G.PXM
 	var Tv := _pp(G.cam_x, G.cam_y)
 	# G0.13: quota e zoom morbidi (zona morta di 0,4 m, poi 1 - exp(-k dt): uguale a 30 e a 60 fps); di colpo dopo un salto
 	var dt := get_process_delta_time()
@@ -785,8 +809,9 @@ func _camera() -> void:
 		if not incl_fisso: incl = incl_voluta()
 	else:
 		var e := Tv.y - _ty
-		if absf(e) > 0.4: _ty += (e - signf(e) * 0.4) * (1.0 - exp(-3.0 * dt))
-		_corto += (corto_v - _corto) * (1.0 - exp(-5.0 * dt))
+		if G.ed_on: _ty += e * (1.0 - exp(-4.0 * dt))  # 0.13.7: sopra un muraglione la vista sale piano, senza scatti
+		elif absf(e) > 0.4: _ty += (e - signf(e) * 0.4) * (1.0 - exp(-3.0 * dt))
+		_corto += (corto_v - _corto) * (1.0 - exp(-(16.0 if G.ed_on else 5.0) * dt))
 		if not incl_fisso: incl += (incl_voluta() - incl) * (1.0 - exp(-9.0 * dt))
 	_ult = pos; _ult_int = in_int
 	var corto := _corto
@@ -797,11 +822,15 @@ func _camera() -> void:
 	var fw := gb * Vector3(0, 0, -1) * (_avanti * 0.13 * corto * (vs.y / vs.x if vert else 1.0))
 	_alzata(dt, T, fw, d, gb, salto)
 	var i := deg_to_rad(maxf(incl - alza, 0.0))
+	if G.ed_on:
+		fw = Vector3.ZERO; _avanti = 0.0; alza = 0.0; i = deg_to_rad(incl)
+		_ed_i = i if salto else _ed_i + (_incl_libera(T, gb, d, i) - _ed_i) * (1.0 - exp(-14.0 * dt)); i = _ed_i
 	cam.near = maxf(0.5, d * 0.08)
 	T += fw / maxf(cos(i), 0.3)
 	cam.position = T + gb * (Vector3(0, cos(i), sin(i)) * d)
+	if G.ed_on: cam.position.y = maxf(cam.position.y, _terra_a(cam.position) + 1.0)
 	cam.look_at(T, gb * Vector3(0, 0, -1))
-	var r := G.camera_rot()
+	var r: float = 0.0 if G.ed_on else G.camera_rot()
 	if r != 0.0: cam.rotate_object_local(Vector3(0, 0, 1), -r)
 	env.fog_depth_begin = d * 1.15; env.fog_depth_end = d * 3.2
 	sole.directional_shadow_max_distance = d * maxf(Q.ombra_d, .5)
@@ -814,6 +843,8 @@ func _camera() -> void:
 		cam.far = fine * 1.03
 	env.fog_depth_curve = 1.8 if i > deg_to_rad(20.0) else 1.0
 	env.fog_density = 1.0 if i > deg_to_rad(20.0) else (0.55 if sera else 0.35)
+	env.fog_enabled = not G.ed_on
+	if G.ed_on: cam.far = maxf(d * 4.0, d + 900.0)  # 0.13.7: niente foschia, si vede fino ai bordi
 	# riquadro del suolo: dove i raggi degli angoli dello schermo toccano il piano del bersaglio, più un margine.
 	# G0.13: col disegno 2D si copre al massimo R metri intorno al bersaglio (vicino resta nitido); oltre, la mappa piccola sotto
 	# la nebbia. I blocchi 3D invece arrivano fin dove si vede (rect_blocchi)
@@ -2615,15 +2646,19 @@ func a_schermo(xpx: float, ypx: float, su: float, dim: Vector2) -> Vector2:
 func da_schermo(s: Vector2, dim: Vector2) -> Vector2:
 	var vs := get_viewport().get_visible_rect().size; var q := s * vs / dim
 	var o := cam.project_ray_origin(q); var n := cam.project_ray_normal(q)
-	var alt := func(v: Vector3) -> float: return _alt((v.x + O.x) * G.PXM, (v.z + O.y) * G.PXM)
-	var ny := minf(n.y, -0.02); var y: float = _alt(G.cam_x, G.cam_y) + 25; var p := o + n * ((y - o.y) / ny); var prima := p
-	for i in 140:  # 0.13.6: si scende lungo il raggio finché tocca terra: con i muri il punto è quello che si vede
-		if p.y <= alt.call(p): break
-		prima = p; p += n * (-.5 / ny)
-	for i in 6:
-		var m := (prima + p) / 2
-		if m.y <= alt.call(m): p = m
-		else: prima = m
+	var alt := func(v: Vector3) -> float: var a := (v.x + O.x) * G.PXM; var b := (v.z + O.y) * G.PXM; var h := _alt(a, b); return h + G.scala_su(a, b) if v.y < h + 8.0 else h
+	var y: float = _alt(G.cam_x, G.cam_y) + 25; var p := o; var fine := o.distance_to(_pp(G.cam_x, G.cam_y)) + 300.0
+	if n.y < -0.02 and o.y > y: p = o + n * ((y - o.y) / n.y)
+	var prima := p; var passo := minf(.5 / maxf(-n.y, .001), 1.0 / maxf(Vector2(n.x, n.z).length(), .001)); var giu := false
+	for i in 500:  # 0.13.6: si scende lungo il raggio finché tocca terra: con i muri il punto è quello che si vede
+		if p.y <= alt.call(p): giu = true; break
+		prima = p; p += n * passo * (1.0 if i < 200 else 4.0)  # 0.13.7: anche con la vista bassa, a passi di un metro (oltre 200 m, di quattro)
+		if p.distance_to(o) > fine: break
+	if giu:
+		for i in 10:
+			var m := (prima + p) / 2
+			if m.y <= alt.call(m): p = m
+			else: prima = m
 	return Vector2((p.x + O.x) * G.PXM, (p.z + O.y) * G.PXM)
 ## 0.13.6: come a_schermo, ma con la quota vera (m sul mare) invece del terreno in quel punto; (-9999, ·) = dietro la camera
 func a_schermo_q(x: float, y: float, q: float, dim: Vector2) -> Vector2:
