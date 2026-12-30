@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (27 dicembre 2026, 0.13.6)
+# FURO – resoconto per stare al passo (30 dicembre 2026, 0.13.7)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -204,11 +204,20 @@ Scelte fatte senza chiedere a Gem:
 - lo zip della G0.12 non si fa più (l'Import e lo script leggono ancora i formati vecchi);
 - i gradini 3D di una scala compaiono con Applica o Prova qui, non subito.
 
+## 0.13.7 (un editor che si riesce a usare)
+
+- **Visuale**: gira, inclina e avvicina sempre attorno al mirino al centro; orizzonte dritto a ogni giro; l'inclinazione resta; due dita fanno un gesto per volta; all'uscita torna la camera del gioco.
+- **Vedere**: palazzi pieni, trasparenti o solo base; alberi nascosti; linee dei muri visibili anche dietro ai palazzi; luce di mezzogiorno.
+- **Pulsanti** da almeno 44 punti: una fila in alto con ⋯, visuale tutta insieme e spostabile di lato, 👁 che nasconde; la mappa si sposta se il pannello copre la cosa scelta.
+- **Mappa grande**: dipinta su un'immagine (sul PC da 52 a 3 ms di HUD). Pallini e segni col bordo non sono più neri.
+- **Prova prestazioni**: chiude le schermate, ignora i tocchi tranne Ferma, segna se la logica è ferma.
+- **Terreno**: piastre da 50 m e maglia larga oltre 60 m; in vista da 23–53 a 3–18 mila triangoli, forme vicine identiche.
+
 ## Dove siamo adesso
 
-- **Versione 0.13.6** (code 20) su `main`. APK release in `build/furo-0.13.6.apk` (solo Mobile, 87 MB).
+- **Versione 0.13.7** (code 22) su `main`. APK release in `build/furo-0.13.7.apk` (solo Mobile, 87 MB).
 - **Prove automatiche OK**: guida contro il web nei due orientamenti, avvio con Continua e Nuova partita, camera dopo porte e viaggi, pulsanti che non si sovrappongono, 10 minuti di gioco senza cali.
-- **Da provare sul telefono**: editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
+- **Da provare sul telefono**: gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
 - **Problema noto**: una volta, su molte prove, un Godot chiuso da DebugShot a metà caricamento è rimasto fermo (CPU a zero). Non si è più ripetuto in 9 prove fatte apposta: causa non trovata.
 - **Problema noto**: all'uscita dopo certe prove compare un errore "Attempted to free invalid ID". C'era già nella G0.12 e non dà fastidio in gioco.
 

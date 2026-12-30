@@ -107,11 +107,13 @@ func camera_stato() -> Dictionary: _arriva(); return {x = G.cam_x, y = G.cam_y, 
 ## rifà la mappa con le bozze e riapre l'editor qui (Applica) o rimette il giocatore dove guarda la camera (Prova qui)
 func applica(prova: bool) -> void:
 	salva(); G.ed_cam = camera_stato(); G.ed_storia = [storia, avanti]  # Annulla e Rifai restano anche dopo
+	var qui := Vector2(G.cam_x, G.cam_y)  # 0.13.7: con una cosa scelta in vista si prova lì, sennò sotto il mirino
+	if sel and Rect2(0, 0, hud.W, hud.H).has_point(a_schermo(perno_di(sel))): qui = perno_di(sel) * G.PXM
 	if prova and te.solo_terreno() and not te._serve:  # 0.13.6: il terreno è già com'è nel gioco, non serve rifare la mappa
-		var p := G.free_spot_near(G.cam_x, G.cam_y); chiudi(); G.player.x = p.x; G.player.y = p.y; G.player.in_car = null; G.cam_x = p.x; G.cam_y = p.y; G.ed_prova = true
+		var p := G.free_spot_near(qui.x, qui.y); chiudi(); G.player.x = p.x; G.player.y = p.y; G.player.in_car = null; G.cam_x = p.x; G.cam_y = p.y; G.ed_prova = true
 		if G.c3d: G.c3d.azzera_camera()
 		return
-	var r := {x = G.cam_x, y = G.cam_y, editor = not prova, prova = prova, cam = camera_stato(), storia = G.ed_storia}
+	var r := {x = qui.x, y = qui.y, editor = not prova, prova = prova, cam = camera_stato(), storia = G.ed_storia}
 	if not prova: r.x = G.player.x; r.y = G.player.y
 	G.ed_on = false; G.ed_giro = 0.0
 	hud.get_tree().root.get_node("Main").ricarica.call_deferred(r)
@@ -801,13 +803,14 @@ func disegna() -> void:
 	if sel:
 		var hh := _maniglie(sel); var ss := hh.map(func(h) -> Vector2: return a_schermo(h[1]))
 		for k in hh.size():
-			var h: Array = hh[k]; var s: Vector2 = ss[k]; var stretto: bool = ss.any(func(o: Vector2) -> bool: return o != s and o.distance_to(s) < 26)
-			var r := (7.0 if h[0] >= 1000 else 9.0) * (1.35 if hud.touch and strumento == "terrazze" and not stretto else 1.0)
+			var h: Array = hh[k]; var s: Vector2 = ss[k]; var vic := 99.0; for o: Vector2 in ss: if o != s: vic = minf(vic, o.distance_to(s))
+			var r := (7.0 if h[0] >= 1000 else 9.0) * (1.35 if hud.touch and strumento == "terrazze" and vic >= 26 else 1.0)
+			r = minf(r, clampf(vic * .38, 3.5, 13.0))  # punti fitti: cerchi piccoli, così si vede la linea gialla (si toccano uguale)
 			x.global_alpha = .5 if _coperta(k, h[1]) else 1.0  # dietro a qualcosa: più tenue, mai invisibile
 			x.fill_style = "#000"; x.circle(s.x, s.y, r + 2)
 			x.fill_style = "#7be38f" if h[0] >= 1000 else ("#5fb7c9" if h[0] < 0 else ("#ff4a3d" if h[0] == sel_v else "#fff"))
 			x.circle(s.x, s.y, r)
-			if h[0] >= 1000: hud.t("+", s.x, s.y, "900 12px Rubik", "#111", 1, 1)
+			if h[0] >= 1000 and r > 5.5: hud.t("+", s.x, s.y, "900 12px Rubik", "#111", 1, 1)
 		x.global_alpha = 1.0
 	if G.vista3d.has_area():  # mirino: il centro dello schermo, attorno a cui gira la visuale
 		var c := Vector2(W, H) / 2
@@ -910,7 +913,13 @@ func _pannello(W: float, H: float, ins: Vector4, fondo: float, alto := 300.0) ->
 ## 0.13.7: quello che si modifica non resta sotto il pannello o sotto i pulsanti: se ci finisce, la mappa si sposta da sola
 func _scopri(m: Vector2, r: Rect2, W: float, H: float) -> void:
 	var su: float = _sotto_barra + 34; var lib := Rect2(150, su, r.position.x - 174, H - su - 60) if W > H else Rect2(24 if lato == "d" else 106, su, W - 130, r.position.y - su - 24)
-	if not lib.has_point(a_schermo(m)): guarda(m)
+	var P: Array = [m] if sel_v >= 0 else _punti(sel).map(func(p) -> Vector2: return _v(p)); if P.is_empty(): P = [m]
+	var bb := Rect2(a_schermo(P[0]), Vector2.ZERO); for p in P: bb = bb.expand(a_schermo(p))
+	if lib.encloses(bb.grow(12)) or (lib.has_point(a_schermo(m)) and (bb.size.x > lib.size.x - 24 or bb.size.y > lib.size.y - 24)): return
+	var q := da_schermo(bb.get_center()) if bb.size.x < lib.size.x and bb.size.y < lib.size.y else m  # tutto l'oggetto in mezzo allo spazio libero; se non ci sta, il suo centro
+	var c := da_schermo(lib.get_center())
+	if q.is_finite() and c.is_finite(): guarda(Vector2(G.cam_x, G.cam_y) / G.PXM + (q - c).limit_length(minf(lib.size.x, lib.size.y) / maxf(metri_px(), .01)))  # molto inclinata lo spazio libero è lontanissimo
+	else: guarda(m)
 func _catalogo(W: float, H: float, ins: Vector4, fondo: float) -> void:
 	var r := _pannello(W, H, ins, fondo, 330); if W > H: r = Rect2(W - ins.z - minf(360.0, W * .42) - 6, r.position.y, minf(360.0, W * .42), r.size.y)
 	hud.rr(r, 12, "rgba(12,14,18,.94)", "rgba(255,255,255,.18)")

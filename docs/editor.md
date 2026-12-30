@@ -1,22 +1,41 @@
-# Editor della mappa (0.13.6)
+# Editor della mappa (0.13.7)
 
-> **Prima volta?** Leggi "In due minuti" e poi segui l'esempio 1. Ogni strumento ha il pulsante **?** in alto, con le istruzioni brevi.
+> **Prima volta?** Leggi "In due minuti" e poi segui l'esempio 1. Le istruzioni brevi di ogni strumento sono in **⋯ → ? Aiuto**.
 > Niente di quello che fai rovina il gioco: **↶** torna indietro di 60 passi e, finché non mandi il codice a Claude, le modifiche valgono solo sul tuo telefono.
 
 ## In due minuti
 
 1. Accendi la città 3D (Impostazioni → Grafica) e comincia una partita. Vai a piedi nel posto da sistemare.
 2. **Pausa → Editor della mappa**. Il gioco si ferma e vedi dall'alto dove sei.
-3. Un dito sposta la vista. Due dita: zoom e rotazione.
-4. In basso scegli lo strumento (per muri, piazze e altezze: **Terrazze**). Sopra compare la fila di quello che sa fare.
+3. Un dito sposta la vista. Due dita: zoom, giro e inclinazione (o i pulsanti a destra).
+4. In basso a sinistra il pulsante giallo sceglie lo strumento (per muri, piazze e altezze: **Terrazze**). Accanto c'è quello che sa fare.
 5. Tocca la mappa e cambia i numeri nel pannello. Si vede subito.
 6. **▶ Prova qui**: cammini in quel punto. **✎ Editor** in alto ti riporta dov'eri, con Annulla ancora buono.
-7. Quando sei contento: **⬇ Pacchetto → Condividi file** (o incolla il codice nella chat) e mandalo a Claude.
+7. Quando sei contento: **⋯ → ⬇ Pacchetto → Condividi file** (o incolla il codice nella chat) e mandalo a Claude.
+
+## L'esempio da cui partire: l'angolo dell'ospedale
+
+Il posto è a x 30430, y 25722: sotto l'ospedale, dove via San Michele ha un muretto basso in mezzo alle curve.
+
+1. Vai lì a piedi, poi **Pausa → Editor della mappa**. Si apre dall'alto, col nord in su. Il mirino al centro è il punto attorno a cui gira tutto.
+   ![Dall'alto](prova137/angolo-1-alto.jpg)
+2. **Gira e inclina**: due dita che ruotano, poi due dita insieme verso l'alto. Oppure i pulsanti **gira** e **inclina** (tenendoli premuti continuano). Il mirino resta sullo stesso punto.
+   ![Girato e inclinato, coi palazzi pieni](prova137/angolo-2-girato.jpg)
+3. **Palazzi trasparenti**: il pulsante con la casa passa da *pieni* a *traspar.* a *solo base*. Con Terrazze parti già da trasparenti. Le linee rosse sono i muri.
+   ![Palazzi trasparenti](prova137/angolo-3-trasparenti.jpg)
+4. **Modifica muro**, poi tocca il muretto. Diventa giallo, si apre il pannello e la mappa si sposta da sola per farlo vedere tutto.
+   ![Muro scelto](prova137/angolo-4-muro.jpg)
+5. **Altezza**: nel pannello, **Sopra** con +0.1 o +1 (o tocca il numero e scrivilo). **Fine**: trascina l'ultimo punto bianco dove il muro deve finire.
+   ![Muro cambiato](prova137/angolo-5-cambiato.jpg)
+6. **▶ Prova qui**: ti ritrovi accanto al muro. **✎ Editor** ti riporta alla stessa vista. Se non ti piace, **↶**.
+   ![Prova qui](prova137/angolo-6-prova.jpg)
 
 ## Terrazze: muri, piazze, quote e scale
 
+(Le foto qui sotto sono della 0.13.6: i pulsanti ora stanno in altri posti, ma i pannelli dicono le stesse cose.)
+
 Le altezze sono in metri sul mare, quelle vere. In alto una riga dice la **quota** del punto toccato e, dal tocco prima, il **dislivello** e la **pendenza**.
-**Altezze** (in alto) colora la mappa per altezza: `docs/prova136/altezze.jpg`. I muri sono le **linee rosse**.
+**Altezze** (in **⋯**) colora la mappa per altezza: `docs/prova136/altezze.jpg`. I muri sono le **linee rosse**.
 
 ![Altezze](prova136/altezze.jpg)
 
@@ -122,42 +141,61 @@ Foto di tutte le schermate: `docs/prova12/editor/`.
 - Mentre l'editor è aperto il gioco è fermo: auto, pedoni e tempo non vanno avanti.
 - **✕ Chiudi** (o Esc): esci. Quello che hai fatto resta salvato come bozza. Le terrazze si vedono subito; palazzi, strade e il resto quando premi **Applica**.
 
-### La barra in alto
+### La fila in alto
 
 | Pulsante | Cosa fa |
 |---|---|
 | ✕ Chiudi | torna al gioco |
-| ? | istruzioni brevi dello strumento scelto |
 | ↶ / ↷ | annulla / rifai (fino a 60 passi, anche dopo Applica e Prova qui) |
-| Salva | salva le bozze (diventa giallo quando c'è qualcosa da salvare). Si salva anche da solo ogni 2 minuti e quando chiudi |
-| Applica | salva e rifà la mappa con le modifiche (circa 10 s), poi torni al gioco dov'eri, con l'editor riaperto |
-| ▶ Prova qui | come Applica, ma mette il giocatore dove guarda la camera. In alto compaiono **✎ Editor** per tornare nell'editor dov'eri e **🚗 Auto** per provarci in macchina. Se hai cambiato solo terrazze è immediato |
-| Collisioni | colora la mappa: **rosso** nessuno passa, **blu** solo a piedi, **giallo** auto, **verde** tutti |
-| Griglia | griglia da 1 m; gli oggetti e i punti si agganciano alla griglia |
-| Altezze | colora la mappa per altezza |
-| ⚠ n | avvisi: tocca per andare sul punto |
-| ⬇ Pacchetto | il codice da mandare a Claude, con **Condividi file** (vedi il punto 4) |
-| ⬆ Import | legge il codice che hai negli appunti; da qui si torna anche alla **Seduta di prima** |
+| Salva | salva le bozze (giallo quando c'è qualcosa da salvare). Si salva anche da solo ogni 2 minuti e quando chiudi |
+| ▶ Prova qui | mette il giocatore accanto alla cosa scelta, o sotto il mirino se non hai scelto niente. In alto compaiono **✎ Editor** per tornare dov'eri e **🚗 Auto**. Se hai cambiato solo terrazze è immediato |
+| ⋯ | il resto, qui sotto |
 
-In verticale la barra va su due righe.
+Dentro **⋯**: **Applica** (salva e rifà la mappa, circa 10 s, con l'editor riaperto), **Altezze** (la mappa a colori), **Griglia** (da 1 m, i punti si agganciano), **Collisioni** (**rosso** nessuno passa, **blu** solo a piedi, **giallo** auto, **verde** tutti), **⬇ Pacchetto** (il codice da mandare a Claude, punto 4), **⬆ Import** (legge un codice dagli appunti; da qui anche la **Seduta di prima**), **Vai da te** (la vista torna sul personaggio), **? Aiuto**. In fondo c'è la versione.
 
-### La camera
+![Menu](prova137/menu.jpg)
 
-Colonna a sinistra: **⌂** vista dall'alto, **⤢** inclina (alterna dritta e inclinata), **◎** torna sul giocatore, **⟲ ⟳** gira, **+ −** zoom.
+Quando ci sono avvisi compare anche **⚠ n**: tocca per andare sul punto.
+
+### La visuale
+
+Il **mirino** al centro dello schermo è il perno: giri, inclini e avvicini sempre attorno a quello. La vista resta dritta e inclinata come l'hai lasciata.
 
 | | Telefono | PC |
 |---|---|---|
-| spostare la vista | un dito sulla mappa (dove non c'è niente da prendere) | WASD o frecce, trascinare col tasto destro o centrale |
-| zoom | due dita (pizzico) | rotella (zooma verso il mouse), + e − |
+| spostare | un dito sulla mappa (dove non c'è niente da prendere) | WASD o frecce, trascinare col tasto destro o centrale |
+| avvicinare | due dita che si allargano o si stringono | rotella, + e − |
 | girare | due dita che ruotano | Q / E |
-| inclinare | pulsante ⤢ | R / F |
-| dall'alto | ⌂ | T |
+| inclinare | due dita insieme in su o in giù | R / F |
+| dall'alto | pulsante **dall'alto** | T |
+
+I pulsanti, tutti insieme su un lato (tenuti premuti continuano):
+
+| Pulsante | Cosa fa |
+|---|---|
+| gira ⟲ ⟳ | 45° per volta |
+| inclina ▲ ▼ | 15° per volta, da dritta dall'alto a 75° |
+| dall'alto | guarda dritto in giù |
+| nord su | rimette il nord in alto |
+| vicino + / lontano − | zoom |
+| palazzi | **pieni**, **trasparenti**, **solo base** (la pianta a terra). Ogni strumento ricorda la sua scelta |
+| alberi sì / no | nasconde alberi e arredi |
+| nascondi 👁 | toglie tutti i pulsanti tranne lo strumento; toccalo di nuovo per rimetterli |
+| sposta ⇄ | porta i pulsanti sull'altro lato, per chi usa la sinistra |
+| attorno ⌖ / lascia ✕ | solo con qualcosa di scelto: mette il perno su quella cosa / la lascia |
+
+Nell'editor c'è sempre luce di mezzogiorno, senza ombre e senza foschia. Le linee dei muri si vedono anche dietro ai palazzi, più chiare.
+
+![Solo base](prova137/solo-base.jpg) ![In orizzontale](prova137/orizzontale.jpg)
 
 Foto: `collisioni.png` (con la legenda), `collisioni-2d.png` (lo stesso con la città 3D spenta).
 
 ## 2. Gli altri strumenti
 
-La barra in basso sceglie lo strumento (sul PC i tasti **1–8**, Terrazze è il **9**). Sopra c'è la fila dei modi dello strumento.
+Il pulsante giallo in basso a sinistra apre la scelta dello strumento (sul PC i tasti **1–8**, Terrazze è il **9**); accanto ci sono i suoi modi. L'editor si riapre con l'ultimo strumento usato.
+
+![Strumenti](prova137/strumenti.jpg)
+
 Toccando una cosa la **scegli**: compaiono le maniglie e il pannello delle proprietà (a destra in orizzontale, in basso in verticale).
 
 Maniglie: **bianche** = vertici (trascina per spostare; quello scelto diventa rosso e si toglie con "Togli il vertice" o Canc); **verdi con +** = a metà lato, trascinale per aggiungere un vertice; **azzurra** = rotazione. Trascinando dentro la cosa scelta la sposti tutta.
@@ -236,7 +274,7 @@ Il pannello ha sempre X e Y (con − e + di mezzo metro, o di 1 m con la griglia
 
 ## 4. Mandare le modifiche a Claude
 
-1. **⬇ Pacchetto**. Il codice è già negli appunti.
+1. **⋯ → ⬇ Pacchetto**. Il codice è già negli appunti.
 2. **Condividi file** e scegli dove mandarlo (Telegram, Drive, mail…), oppure incolla il codice nella chat con Claude.
 3. Scrivi solo "ecco le modifiche dell'editor". Claude sa cosa fare, anche in una chat nuova.
 

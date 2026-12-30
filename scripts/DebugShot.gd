@@ -688,6 +688,26 @@ func _ed_terr() -> void:
 				if pt == 12: ed.tocco(s, true, false, false, 0); ed.tocco(s, false, true, false, 0)
 		print("EDTERR palazzi toccati sul tetto: %d giusti su %d" % [pg, pt])
 		await sc.call("palazzo"); ed.sel = {}; ed.scegli_strumento("oggetti"); ed.catalogo = true; await sc.call("catalogo"); ed.catalogo = false; ed.scegli_strumento("terrazze")
+	if va.call("angolo"):  # 0.13.7: foto dell'esempio "L'angolo dell'ospedale" di docs/editor.md (--at=30430,25722, in verticale)
+		var hm := {}; var hd := INF
+		for M in G.TMU:  # il muro basso più vicino
+			for k in range(5, M.p.size() - 5, 5):
+				var hh: float = M.p[k + 3] - M.p[k + 2]; var d := base.distance_to(Vector2(M.p[k], M.p[k + 1]))
+				if hh > .4 and hh < 1.8 and M.u[-1] > 10 and d < hd: hd = d; hm = {x = M.p[k], y = M.p[k + 1], h = hh, l = M.u[-1]}
+		print("EDTERR muro basso: ", hm)
+		await vai.call(hm.x, hm.y, .8, 0.0); ed._palazzi(0); await foto.call("angolo1")
+		G.ed_giro = -.8; G.c3d.incl = 45.0; await foto.call("angolo2"); ed._palazzi(1); await foto.call("angolo3")
+		ed.scegli_modo(""); await vai.call(hm.x, hm.y, 1.2, 45.0); tocca.call(hm.x, hm.y); for i in 40: await get_tree().process_frame
+		await foto.call("angolo4"); var hq: float = te._livello(ed.sel, 3)
+		ed.fai()
+		te._metti_campo(ed.sel, "sopra", hq + .5); ed._ridisegna(); await fermo.call()
+		var pu: Array = ed.sel.punti; te._visto = ""; for i in 40: await get_tree().process_frame
+		var ca := Vector2(hm.x, hm.y); var e0 := Vector2(pu[0][0], pu[0][1]); var e1 := Vector2(pu[-1][0], pu[-1][1]); var ver := e1.distance_to(ca) > e0.distance_to(ca)
+		var fi := e1 if ver else e0; var pr := Vector2(pu[-2][0], pu[-2][1]) if ver else Vector2(pu[1][0], pu[1][1]); await foto.call("angolo5"); await trasc.call(fi, fi.lerp(pr, minf(.8, 3.0 / fi.distance_to(pr)))); await foto.call("angolo6")
+		print("EDTERR muro cambiato: sopra %.2f → %.2f, fine spostata" % [hq, te._livello(ed.sel, 3)])
+		ed.applica(true); for i in 120: await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("C:/Progetti/furo-godot/tools/shots/terr-angolo7.png"); G.ed_prova = false; ed.apri(G.ed_cam); await fermo.call()
+		while ed.storia.size(): ed.annulla(); await fermo.call()
 	if va.call("camera"):  # 0.13.7: giro, inclinazione, gesti, precisione, ritorno da Prova qui
 		var dim := Vector2(hud.W, hud.H); var scatto := func(n: String) -> void: await get_tree().process_frame; get_viewport().get_texture().get_image().save_png("C:/Progetti/furo-godot/tools/shots/cam-%s.png" % n)
 		var attendi := func(n: int) -> void: for i in n: await get_tree().process_frame

@@ -196,7 +196,7 @@ func _quote() -> void:
 		posti += 1
 		for k in C.blocchi.keys():
 			if visti.has(k) or not C.blocchi.has(k): continue
-			visti[k] = 1; var B: Node3D = C.blocchi[k].n; var terra := _griglia(B)
+			visti[k] = 1; var B: Node3D = C.blocchi[k].n; var terra := _griglia(C.blocchi[k])
 			if terra.is_empty(): continue
 			for mi in B.get_children():
 				if not mi is MultiMeshInstance3D or mi.multimesh == null: continue
@@ -213,11 +213,10 @@ func _quote() -> void:
 			await get_tree().process_frame
 	_fatto.append("Quote: %d punti in %d blocchi, da %d posti" % [n, visti.size(), posti])
 ## triangoli del terreno del blocco per cella da 5 m (0.13.5: la mesh è più fitta vicino ai muri)
-func _griglia(B: Node3D) -> Dictionary:
+func _griglia(B: Dictionary) -> Dictionary:  # la maglia piena, quella che si vede entro 60 m (0.13.7)
 	var out := {}
-	for mi in B.get_children():
-		if not (mi is MeshInstance3D and mi.has_meta("terra")): continue
-		var a: Array = mi.mesh.surface_get_arrays(0); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for q: Array in B.terra:
+		var a: Array = q[2].surface_get_arrays(0); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		for t in range(0, I.size(), 3):
 			var m := (V[I[t]] + V[I[t + 1]] + V[I[t + 2]]) / 3.0; var c := Vector2i(floori(m.x / 5.0), floori(m.z / 5.0))
 			if not out.has(c): out[c] = PackedVector3Array()
