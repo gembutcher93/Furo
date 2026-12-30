@@ -168,13 +168,14 @@ func _segs(r_dev: float, sweep: float) -> int:
 func arc(x: float, y: float, r: float, a0: float, a1: float, ccw := false) -> void:
 	var sw := _sweep(a0, a1, ccw)
 	var n := _segs(r * _scale(), sw)
-	var last := n if absf(sw) < TAU - 0.0001 else n - 1  # cerchio pieno: niente punto doppio in fondo
-	_cur_closed = last < n and _cur.size() < 2  # 0.13.3: il cerchio pieno è chiuso (nel contorno restava una tacca a destra)
+	var last := n if absf(sw) < TAU - 0.001 else n - 1  # cerchio pieno (anche PI2 = 6,283 della web app): niente punto doppio in fondo
+	var chiuso := last < n and _cur.size() < 2  # 0.13.3: il cerchio pieno è chiuso (nel contorno restava una tacca a destra)
 	for i in last + 1:
 		var a := a0 + sw * i / n
 		var p := t * Vector2(x + cos(a) * r, y + sin(a) * r)
 		if i == 0 and not _has_cur: _flush_sub(); _has_cur = true
 		_cur.append(p)
+	_cur_closed = chiuso  # 0.13.7: dopo _flush_sub, che lo azzera (il bordo oltre 1,5 px riempiva tutto il cerchio)
 
 static func _sweep(a0: float, a1: float, ccw: bool) -> float:
 	if not ccw:

@@ -149,86 +149,143 @@ func big_missione() -> void:
 		return
 	var m: Dictionary = MISS[0]; bv.cx = m.x; bv.cy = m.y; bv.s = bW / 3000; big_clamp(); big_info = m.t + "\n" + m.d
 func big_dove() -> void: bv.cx = player.x; bv.cy = player.y; bv.s = maxf(bv.s, bW / 30000); big_clamp()
+## 0.13.7: strade, palazzi, nomi e punti stanno su un'immagine più larga dello schermo (BIG_M per lato). Si ridipinge quando lo zoom si
+## ferma o si esce dal bordo, a pezzi da 3 ms su una seconda immagine; intanto quella che c'è si sposta e si scala
+const BIG_M := 0.15
+var _bg: Array = []        # {t: Tela, cx, cy, s}: quella che si vede, poi quella in cantiere
+var _bg_k := 0             # cosa c'era quando è stata dipinta (categorie nascoste, segni)
+var _bg_l: Array = []      # lavori che mancano
+var _bg_z := [0.0, 0.0]    # ultimo zoom visto e da quando è fermo
+var BM := Vector2.ZERO     # margine oltre lo schermo per chi dipinge l'immagine
+func big_fuori(x: float, y: float, m: float) -> bool: return x < -BM.x - m or y < -BM.y - m or x > bW + BM.x + m or y > bH + BM.y + m
+func big_libera() -> void:
+	for q in _bg: q.t.queue_free()
+	_bg.clear(); _bg_l.clear()
+func _big_segni() -> Array:  # chi ha qualcosa da dire (si aggiunge con le missioni secondarie)
+	var lst: Array = []
+	if sq_open():
+		for n in NPCS: if not sq_fatte.has(n.id): lst.append({x = n.x * PXM, y = n.y * PXM})
+		lst.append_array(osp_marks())
+	return lst
 func draw_big(c: Ctx) -> void:
 	if bv_reset: bv_reset = false; bv.cx = player.x; bv.cy = player.y; bv.s = bW / 30000; big_clamp()
 	var s: float = bv.s; var ox: float = bW / 2 - s * bv.cx; var oy: float = bH / 2 - s * bv.cy
+	var ora := Time.get_ticks_msec() / 1000.0
+	if s != _bg_z[0]: _bg_z = [s, ora]
+	var k := hash([p_hide.keys(), bW, bH, c.oversample, loaded])
+	var va: Dictionary = _bg[0] if _bg.size() and _bg[0].s > 0 else {}
+	if _bg_l.is_empty():
+		var rifai: bool = va.is_empty() or k != _bg_k or (va.s != s and (ora - _bg_z[1] > .15 or s / va.s > 1.8 or va.s / s > 1.2))
+		if not rifai:  # vicino al bordo dell'immagine: se ne prepara un'altra prima di uscirne
+			var m: Vector2 = Vector2(bW, bH) * BIG_M * .6; rifai = va.s == s and (absf(bv.cx - va.cx) * s > m.x or absf(bv.cy - va.cy) * s > m.y)
+		if rifai: _bg_k = k; _big_comincia(c.oversample)
+	_big_avanza()
 	c.fill_style = "#8f8c55"; c.fill_rect(0, 0, bW, bH)
-	c.save(); c.transform(s, 0, 0, s, ox, oy)
-	if map_img(): c.draw_image(map_img(), 0, 0, map_tela.get_width() / MS, map_tela.get_height() / MS)
-	var vx0_: float = bv.cx - bW / 2 / s; var vx1_: float = bv.cx + bW / 2 / s; var vy0_: float = bv.cy - bH / 2 / s; var vy1_: float = bv.cy + bH / 2 / s
-	if vx1_ - vx0_ < 45000:
-		stamp += 1; var RO: Array = []; var BL: Array = []
-		for cy in range(floori(vy0_ / CS), floori(vy1_ / CS) + 1):
-			for cx in range(floori(vx0_ / CS), floori(vx1_ / CS) + 1):
-				for f: F in cell(gi(cx, cy)):
-					if f.stamp == stamp or (f.L != 2 and f.L != 4): continue
-					f.stamp = stamp; var b := f.bb
-					if b[2] < vx0_ or b[0] > vx1_ or b[3] < vy0_ or b[1] > vy1_: continue
-					if f.L == 2: RO.append(f)
-					else: BL.append(f)
-		RO.sort_custom(func(a: F, b: F) -> bool: return a.pr < b.pr)
-		c.cap("round"); c.join("round")
-		for f: F in RO:
-			if f.pr == 0: continue
-			if f.pv.is_empty(): f.pv = to_v2(f.p)
-			c.stroke_style = "#f4e2a6" if f.pr >= 5 else ("#c3a574" if f.pr == 1 else "#ece8dc"); c.line_width = maxf(f.w, 2.2 / s); c.stroke_path(f.pv, false)
-		c.fill_style = "#a05a42"
-		for f: F in BL: c.fill_path(f.pv)
-	c.restore()
+	va = _bg[0] if _bg.size() and _bg[0].s > 0 else {}
+	if map_img() and (va.is_empty() or va.s != s or absf(bv.cx - va.cx) * s > bW * BIG_M or absf(bv.cy - va.cy) * s > bH * BIG_M):  # fuori dall'immagine: la mappa piccola
+		c.save(); c.transform(s, 0, 0, s, ox, oy); c.draw_image(map_img(), 0, 0, map_tela.get_width() / MS, map_tela.get_height() / MS); c.restore()
+	if va:
+		var q: float = s / va.s; var w := bW * (1 + 2 * BIG_M) * q; var h := bH * (1 + 2 * BIG_M) * q
+		c.draw_image(va.t.get_texture(), roundf((bW / 2 + (va.cx - bv.cx) * s - w / 2) * c.oversample) / c.oversample, roundf((bH / 2 + (va.cy - bv.cy) * s - h / 2) * c.oversample) / c.oversample, w, h)
+	c.text_align = 1; c.text_baseline = 1; c.join("round")
+	for m in MISS:
+		var x: float = m.x * s + ox; var y: float = m.y * s + oy; var r := 11 + 2 * sin(time * 4)
+		c.fill_style = "rgba(255,74,61,.25)"; c.circle(x, y, r + 10)
+		c.fill_style = "#ff4a3d"; c.stroke_style = "#fff"; c.line_width = 2; c.begin_path()
+		for i in 10:
+			var a := -PI / 2 + i * PI / 5; var rr := r * 0.45 if i % 2 else r; c.line_to(x + cos(a) * rr, y + sin(a) * rr)
+		c.close_path(); c.fill(); c.stroke()
+	for n in _big_segni():
+		var x: float = n.x * s + ox; var y: float = n.y * s + oy
+		c.fill_style = "#f2b632"; c.stroke_style = "#111"; c.line_width = 2; c.begin_path(); c.arc(x, y, 8, 0, PI2); c.fill(); c.stroke()
+		c.fill_style = "#111"; c.font("900 11px Rubik"); c.text_align = 1; c.text_baseline = 1; c.fill_text("!", x, y + .5)
+	dots(c, -ox / s, -oy / s, s)
+func _big_comincia(ov: float) -> void:
+	var px := Vector2i((Vector2(bW, bH) * (1 + 2 * BIG_M) * ov).ceil())
+	while _bg.size() < 2: var t := Tela.nuova(self, px.x, px.y, false); t.render_target_update_mode = SubViewport.UPDATE_DISABLED; _bg.append({t = t, cx = 0.0, cy = 0.0, s = 0.0})
+	var N: Dictionary = _bg[1]; var tl: Tela = N.t
+	if tl.size != px: tl.size = px
+	N.cx = bv.cx; N.cy = bv.cy; N.s = bv.s; RenderingServer.canvas_item_clear(tl._item); var c: Ctx = tl.ctx; c.reset(); c.scale(ov, ov); c.translate(bW * BIG_M, bH * BIG_M)
+	_big_lavori(c)
+func _big_avanza() -> void:
+	if _bg_l.is_empty(): return
+	var t0 := Time.get_ticks_usec(); BM = Vector2(bW, bH) * BIG_M
+	while _bg_l.size() and Time.get_ticks_usec() - t0 < 3000: (_bg_l.pop_front() as Callable).call()
+	BM = Vector2.ZERO
+	if _bg_l.is_empty(): _bg[1].t.ctx.flush(); _bg[1].t.render_target_update_mode = SubViewport.UPDATE_ONCE; _bg.reverse()
+## i lavori dell'immagine, ognuno breve: fondo, strade, palazzi, nomi e punti
+func _big_lavori(c: Ctx) -> void:
+	var cx: float = bv.cx; var cy: float = bv.cy; var s: float = bv.s; var ox: float = bW / 2 - s * cx; var oy: float = bH / 2 - s * cy; var M := Vector2(bW, bH) * BIG_M; var G2 := {RO = [], BL = []}
+	_bg_l.append(func() -> void:
+		c.fill_style = "#8f8c55"; c.fill_rect(-M.x, -M.y, bW + 2 * M.x, bH + 2 * M.y)
+		if map_img(): c.save(); c.transform(s, 0, 0, s, ox, oy); c.draw_image(map_img(), 0, 0, map_tela.get_width() / MS, map_tela.get_height() / MS); c.restore())
+	if bW / s < 45000: _bg_l.append(_big_raccogli.bind(c, G2, Rect2(cx - (bW / 2 + M.x) / s, cy - (bH / 2 + M.y) / s, (bW + 2 * M.x) / s, (bH + 2 * M.y) / s), s, ox, oy))
+	else: _bg_l.append(_big_scritte.bind(c, s, ox, oy))
+func _big_raccogli(c: Ctx, G2: Dictionary, v: Rect2, s: float, ox: float, oy: float) -> void:
+	var vx0_ := v.position.x; var vy0_ := v.position.y; var vx1_ := v.end.x; var vy1_ := v.end.y
+	stamp += 1; var RO: Array = G2.RO; var BL: Array = G2.BL
+	for cy in range(floori(vy0_ / CS), floori(vy1_ / CS) + 1):
+		for cx in range(floori(vx0_ / CS), floori(vx1_ / CS) + 1):
+			for f: F in cell(gi(cx, cy)):
+				if f.stamp == stamp or (f.L != 2 and f.L != 4): continue
+				f.stamp = stamp; var b := f.bb
+				if b[2] < vx0_ or b[0] > vx1_ or b[3] < vy0_ or b[1] > vy1_: continue
+				if f.L == 2: RO.append(f)
+				else: BL.append(f)
+	RO.sort_custom(func(a: F, b: F) -> bool: return a.pr < b.pr)
+	var fette: Array = []
+	for d in range(0, RO.size(), 40): fette.append(_big_strade.bind(c, RO.slice(d, d + 40), s, ox, oy))
+	for d in range(0, BL.size(), 80): fette.append(_big_palazzi.bind(c, BL.slice(d, d + 80), s, ox, oy))
+	fette.append(_big_scritte.bind(c, s, ox, oy)); _bg_l = fette + _bg_l
+func _big_strade(c: Ctx, L: Array, s: float, ox: float, oy: float) -> void:
+	c.save(); c.transform(s, 0, 0, s, ox, oy); c.cap("round"); c.join("round")
+	for f: F in L:
+		if f.pr == 0: continue
+		if f.pv.is_empty(): f.pv = to_v2(f.p)
+		c.stroke_style = "#f4e2a6" if f.pr >= 5 else ("#c3a574" if f.pr == 1 else "#ece8dc"); c.line_width = maxf(f.w, 2.2 / s); c.stroke_path(f.pv, false)
+	c.restore(); c.flush()
+func _big_palazzi(c: Ctx, L: Array, s: float, ox: float, oy: float) -> void:
+	c.save(); c.transform(s, 0, 0, s, ox, oy); c.fill_style = "#a05a42"
+	for f: F in L: c.fill_path(f.pv)
+	c.restore(); c.flush()
+func _big_scritte(c: Ctx, s: float, ox: float, oy: float) -> void:
 	var X := func(x: float) -> float: return x * s + ox
 	var Y := func(y: float) -> float: return y * s + oy
 	c.text_align = 1; c.text_baseline = 1; c.join("round")
 	c.font("%dpx Bungee, Impact, sans-serif" % clampi(roundi(s * 2600), 13, 34))
 	for d in DIST:
 		var x: float = X.call(d.x); var y: float = Y.call(d.y) - (60.0 if s > bW / 20000 else 0.0)
-		if x < -200 or x > bW + 200 or y < -50 or y > bH + 50: continue
+		if big_fuori(x, y, 200): continue
 		c.line_width = 6; c.stroke_style = "rgba(0,0,0,.75)"; c.stroke_text(d.t, x, y); c.fill_style = "#ffe9a8"; c.fill_text(d.t, x, y)
 	if s > bW / 60000:
 		var big_ := s > bW / 8000; var boxes: Array = []; c.font("600 12px Rubik, sans-serif")
 		for p in POIS:
 			if p_hide.has(p.c): continue
 			var x: float = X.call(p.x); var y: float = Y.call(p.y)
-			if x < -20 or x > bW + 20 or y < -20 or y > bH + 20: continue
+			if big_fuori(x, y, 20): continue
 			c.fill_style = PCOL[p.c]; c.stroke_style = "#111"; c.line_width = 1.5; c.begin_path(); c.arc(x, y, 6 if big_ else 4, 0, PI2); c.fill(); c.stroke()
 		if big_:
 			for p in POIS:
 				if p_hide.has(p.c): continue
 				var x: float = X.call(p.x); var y: float = Y.call(p.y) - 14
-				if x < -80 or x > bW + 80 or y < -20 or y > bH + 20: continue
+				if big_fuori(x, y, 80): continue
 				var w := c.measure_text(p.n) / 2 + 3; var bx := [x - w, y - 8, x + w, y + 8]; var hit := false
 				for q in boxes:
 					if bx[0] < q[2] and bx[2] > q[0] and bx[1] < q[3] and bx[3] > q[1]: hit = true; break
 				if hit: continue
 				boxes.append(bx); c.line_width = 4; c.stroke_style = "rgba(0,0,0,.75)"; c.stroke_text(p.n, x, y); c.fill_style = "#fff"; c.fill_text(p.n, x, y)
-	for m in MISS:
-		var x: float = X.call(m.x); var y: float = Y.call(m.y); var r := 11 + 2 * sin(time * 4)
-		c.fill_style = "rgba(255,74,61,.25)"; c.circle(x, y, r + 10)
-		c.fill_style = "#ff4a3d"; c.stroke_style = "#fff"; c.line_width = 2; c.begin_path()
-		for k in 10:
-			var a := -PI / 2 + k * PI / 5; var rr := r * 0.45 if k % 2 else r; c.line_to(x + cos(a) * rr, y + sin(a) * rr)
-		c.close_path(); c.fill(); c.stroke()
 	demo_big(c, X, Y, s)
-	dots(c, -ox / s, -oy / s, s)
 func demo_big(c: Ctx, X: Callable, Y: Callable, s: float) -> void:
 	if s > bW / 30000:
 		for st in STOPS:
 			var x: float = X.call(st.x); var y: float = Y.call(st.y)
-			if x < -10 or y < -10 or x > bW + 10 or y > bH + 10: continue
+			if big_fuori(x, y, 10): continue
 			c.fill_style = "#1d4fa8"; c.stroke_style = "#fff"; c.line_width = 1.5; c.fill_rect(x - 4, y - 4, 8, 8); c.stroke_rect(x - 4, y - 4, 8, 8)
 	for st in STAZ:
 		var x: float = X.call(st.x); var y: float = Y.call(st.y)
-		if x < -12 or y < -12 or x > bW + 12 or y > bH + 12: continue
+		if big_fuori(x, y, 12): continue
 		c.fill_style = "#2a2d33"; c.stroke_style = "#fff"; c.line_width = 1.5; c.begin_path(); c.arc(x, y, 8, 0, PI2); c.fill(); c.stroke()
 		c.font("10px Rubik"); c.text_align = 1; c.text_baseline = 1; c.fill_style = "#fff"; c.fill_text("🚆", x, y + .5)
-	if sq_open():
-		var lst: Array = []
-		for n in NPCS:
-			if not sq_fatte.has(n.id): lst.append({x = n.x * PXM, y = n.y * PXM})
-		lst.append_array(osp_marks())
-		for n in lst:
-			var x: float = X.call(n.x); var y: float = Y.call(n.y)
-			c.fill_style = "#f2b632"; c.stroke_style = "#111"; c.line_width = 2; c.begin_path(); c.arc(x, y, 8, 0, PI2); c.fill(); c.stroke()
-			c.fill_style = "#111"; c.font("900 11px Rubik"); c.text_align = 1; c.text_baseline = 1; c.fill_text("!", x, y + .5)
 
 # ------------------------------------------------------------------ agganci per l'HUD (ospedale, ritratti, intro, menu)
 func esci_al_menu() -> void:

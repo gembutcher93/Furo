@@ -59,6 +59,13 @@ func _process(dt: float) -> void:
 			if _ft == _gioca_da + 180 and G.c3d and G.citta3d > 0:  # 0.13.3: il terreno del blocco del giocatore alla sua quota
 				var sc: float = G.c3d.scarto_suolo()
 				print("SUOLO: scarto %.2f m (%s) · %s · MSAA %d" % [sc, "OK" if sc < 2.0 else "SBAGLIATO", "Continua" if G.load_save() and not _args.has("nuova") else "Nuova partita", get_viewport().msaa_3d])
+	if _in_prova and _args.has("prova-ferma"):  # 0.13.7: --prova-ferma=N: al fotogramma N un tocco qualsiasi (non fa niente), poi Ferma
+		var hp = get_tree().root.get_node("Main/HUD/Hud"); var pf = hp.prova_prestazioni(); var kf: Transform2D = get_viewport().get_final_transform() * hp.get_global_transform_with_canvas()
+		var toc := func(q: Vector2) -> void: var te := InputEventScreenTouch.new(); te.position = kf * q; te.pressed = true; Input.parse_input_event(te)
+		var nf := int(_args["prova-ferma"])
+		if _frame == nf: toc.call(Vector2(hp.W - 60, 60))
+		if _frame == nf + 20: print("FERMA dopo un tocco sulla minimappa: prova attiva ", pf.attiva, ", mappa aperta ", G.big_open); toc.call(pf.r_ferma().get_center())
+		if _frame == nf + 40: print("FERMA dopo il pulsante: prova attiva ", pf.attiva, ", rapporto ", pf.rapporto.contains("Prova fermata"), ", vista ", G.c3d.vista_i)
 	if _in_prova and str(_args.prova) in ["breve", "casi"] and not get_tree().root.get_node("Main/HUD/Hud").prova_prestazioni().attiva: _in_prova = false; get_tree().quit(); return
 	if not G.loaded or G.tele == null or G.dyn.is_empty(): return
 	if not G._map_pronta and not _args.has("boot"): return  # come sul telefono: la mappa piccola si dipinge dietro intro e menu

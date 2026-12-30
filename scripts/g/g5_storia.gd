@@ -417,6 +417,7 @@ func toggle_big() -> void:
 	if not started or INT: return
 	big_open = not big_open
 	big_info = ""
+	if not big_open: call("big_libera")
 	if big_open: bv = {cx = player.x, cy = player.y, s = 0.0}; bv_reset = true
 var bv := {cx = 0.0, cy = 0.0, s = 0.02}
 var bv_reset := false

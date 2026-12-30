@@ -336,7 +336,8 @@ func _debug_tasti(p: Vector2) -> void:
 	var pv := prova_prestazioni(); var pa := prova_automatica()
 	if pa.attiva: t("Prova automatica: %s · un tocco la ferma" % pa.fase, p.x, p.y - 14, "700 12px Rubik", "#7be38f", 0, 1); return
 	if pv.attiva:
-		t("Prova prestazioni: tappa %d di %d · %s" % [pv.i + 1, pv.TAPPE.size(), pv.TAPPE[mini(pv.i, pv.TAPPE.size() - 1)].n], p.x, p.y - 14, "700 12px Rubik", "#7be38f", 0, 1); return
+		t("Prova prestazioni: tappa %d di %d · %s" % [pv.i + 1, pv.TAPPE.size(), pv.TAPPE[mini(pv.i, pv.TAPPE.size() - 1)].n], p.x, p.y - 14, "700 12px Rubik", "#7be38f", 0, 1)
+		var fe: Rect2 = pv.r_ferma(); rr(fe, 23, "#e8463c", "rgba(255,255,255,.6)", 2); t("Ferma la prova", fe.get_center().x, fe.get_center().y, "700 15px Rubik", "#fff", 1, 1); return
 	var ult: Node = pa if pa.rapporto != "" and _ultima == pa else pv  # il rapporto dell'ultima prova fatta
 	if ult.rapporto != "" and ult.mostra: _rapporto(ult)
 	var L0 := [["Prova automatica (3 min)", func(_q) -> void: _ultima = pa; pa.avvia()], ["Prova prestazioni (%d s)" % pv.durata(), func(_q) -> void: _ultima = pv; pv.avvia()]]

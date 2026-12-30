@@ -95,7 +95,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## tasto Indietro di Android (quit_on_go_back è spento): chiude la tastiera, poi la mappa grande, poi apre la pausa; non esce mai
 func _notification(what: int) -> void:
-	if what != NOTIFICATION_WM_GO_BACK_REQUEST or not G.loaded: return
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST or not G.loaded or G.prove.has("prova"): return
 	var hud = $HUD/Hud
 	if hud.scrive(): hud.nome_edit.release_focus()
 	elif hud.impost_open: hud.impost_open = false

@@ -67,7 +67,7 @@ func visibile(nome: String) -> bool:
 	return G.btn_visibile(nome)
 
 func _input(e: InputEvent) -> void:
-	if not touch: return
+	if not touch or G.prove.has("prova"): return  # 0.13.7: durante la Prova prestazioni i tocchi non contano
 	if get_node("../Hud").scrive():  # mentre si scrive il gioco non reagisce
 		if joy_id >= 0: joy_id = -1; G.joy_x = 0; G.joy_y = 0; G.joy_mag = 0; queue_redraw()
 		return

@@ -469,7 +469,7 @@ func demo_big(c: Ctx, X: Callable, Y: Callable, s: float) -> void:
 	if MOSTRA_SPACCIATORI and s >= bW / 30000:
 		for d in DEALERS:
 			var x: float = X.call(d.x); var y: float = Y.call(d.y)
-			if x > -10 and y > -10 and x < bW + 10 and y < bH + 10: dealer_icon(c, x, y, 6)
+			if not big_fuori(x, y, 10): dealer_icon(c, x, y, 6)
 	if s < bW / 40000: return
 	c.save(); c.font("400 15px Bungee, Impact, sans-serif"); c.text_align = 1; c.text_baseline = 1; c.join("round")
 	# il 46: fascia chiara lungo la statale e il nome ripetuto lungo la strada
@@ -484,11 +484,11 @@ func demo_big(c: Ctx, X: Callable, Y: Callable, s: float) -> void:
 		var an := atan2(float(Y.call(b.y)) - float(Y.call(a.y)), float(X.call(b.x)) - float(X.call(a.x)))
 		if an > PI / 2: an -= PI
 		if an < -PI / 2: an += PI
-		if x < -80 or y < -30 or x > bW + 80 or y > bH + 30: continue
+		if big_fuori(x, y, 80): continue
 		c.save(); c.translate(x, y); c.rotate(an); c.line_width = 5; c.stroke_style = "rgba(0,0,0,.75)"; c.stroke_text("Il 46", 0, 0); c.fill_style = "#ffe9a8"; c.fill_text("Il 46", 0, 0); c.restore()
 	for l in BIGLBL:
 		var x: float = X.call(l.x); var y: float = Y.call(l.y)
-		if x < -80 or y < -30 or x > bW + 80 or y > bH + 30: continue
+		if big_fuori(x, y, 80): continue
 		c.save(); c.translate(x, y); c.rotate(l.a); c.line_width = 5; c.stroke_style = "rgba(0,0,0,.75)"; c.stroke_text(l.t, 0, 0)
 		c.fill_style = "#ff8fe0" if l.t.begins_with("Hangar") else "#ffe9a8"; c.fill_text(l.t, 0, 0); c.restore()
 	c.restore()

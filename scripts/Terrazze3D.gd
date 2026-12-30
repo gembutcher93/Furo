@@ -7,20 +7,21 @@ const VERSO_ALTO := .16
 const VERSO_BASSO := .14
 const COPERTINA := [Color("#8f8c84"), Color("#87857d"), Color("#a09d95"), Color("#8b867b")]
 
-## un quarto di blocco (125 m, 25 x 25 quadrati da 5 m). Un quadrato vicino a uno più fitto prende i suoi vertici sul lato comune:
+## una piastra (50 m, 10 x 10 quadrati da 5 m; 0.13.7, prima quarti di blocco da 125 m). tol > 0 = maglia larga per quando è lontana: un quadrato
+## senza muri usa il livello più grosso che sbaglia meno di tol (cm); il bordo della piastra resta quello della maglia piena. Un quadrato vicino a uno più fitto prende i suoi vertici sul lato comune:
 ## niente fessure. org = Vector3(O.x, q0, O.y)
-static func terreno(G: Node, org: Vector3, x0: float, y0: float) -> Array:
+static func terreno(G: Node, org: Vector3, x0: float, y0: float, tol := 0) -> Array:
 	var n: int = G.TN; var j0 := roundi((y0 - G.TY0) / G.TP); var i0 := roundi((x0 - G.TX0) / G.TP)
-	var rit: bool = not G.TERR3D.is_empty() and G.TERR3D_BB.intersects(Rect2(x0, y0, 1250, 1250))
+	var rit: bool = not G.TERR3D.is_empty() and G.TERR3D_BB.intersects(Rect2(x0, y0, 500, 500))
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var I := PackedInt32Array()
-	var ind := PackedInt32Array(); ind.resize(101 * 101); ind.fill(-1)
+	var ind := PackedInt32Array(); ind.resize(41 * 41); ind.fill(-1)
 	var TQ: PackedByteArray = G.TQ; var base: float = G.TBASE - org.y; var px: float = G.TX0 / G.PXM - org.x; var pz: float = G.TY0 / G.PXM - org.z
 	var passo: float = G.TP / G.PXM; var rig := n * 2
 	var liv := func(qj: int, qi: int) -> int:
 		if qj < 0 or qi < 0 or qj >= G.TNQ or qi >= G.TNQ: return 0
 		return 2 if rit and G.TERR3D_BB.intersects(Rect2(G.TX0 + qi * 50, G.TY0 + qj * 50, 50, 50)) else G.TLIV[qj * G.TNQ + qi]
 	var ve := func(j: int, i: int) -> int:
-		var k := (j - j0) * 101 + i - i0; var r := ind[k]
+		var k := (j - j0) * 41 + i - i0; var r := ind[k]
 		if r >= 0: return r
 		var o := j * rig + i * 2; var h := TQ.decode_u16(o); var sx := 0.0; var sy := 0.0; var nx := 0; var ny := 0
 		for q: Array in [[i > 0, -2, -1, 0], [i < n - 1, 2, 1, 0], [j > 0, -rig, -1, 1], [j < n - 1, rig, 1, 1]]:
@@ -32,10 +33,19 @@ static func terreno(G: Node, org: Vector3, x0: float, y0: float) -> Array:
 		r = V.size(); ind[k] = r
 		V.append(Vector3(px + i * passo, base + h * .01 + (G._ritocco(G.TX0 + i * G.TP, G.TY0 + j * G.TP) if rit else 0.0), pz + j * passo))
 		N.append(Vector3(-sx * .01 / passo / maxi(nx, 1), 1, -sy * .01 / passo / maxi(ny, 1)).normalized()); return r
-	for qj in range(j0 / 4, j0 / 4 + 25):
-		for qi in range(i0 / 4, i0 / 4 + 25):
-			var L: int = liv.call(qj, qi); var s := 4 >> L
-			var vic := [mini(s, 4 >> int(liv.call(qj - 1, qi))), mini(s, 4 >> int(liv.call(qj, qi + 1))), mini(s, 4 >> int(liv.call(qj + 1, qi))), mini(s, 4 >> int(liv.call(qj, qi - 1)))]
+	var q0 := j0 / 4; var p0 := i0 / 4; var LV := PackedInt32Array(); LV.resize(100); var prima := 0; var dopo := 0
+	for q in 100:
+		var L0: int = liv.call(q0 + q / 10, p0 + q % 10); LV[q] = L0
+		if tol > 0 and L0 > 0 and not rit: LV[q] = _livello_largo(G, (q0 + q / 10) * 4, (p0 + q % 10) * 4, L0, tol)
+		prima += 2 << (2 * L0); dopo += 2 << (2 * LV[q])
+	if tol > 0 and dopo > prima * .85: return []  # non conviene
+	var lato := func(qj: int, qi: int, mio: int) -> int:  # quanto è fitto il lato comune con quel vicino
+		if qj < q0 or qi < p0 or qj >= q0 + 10 or qi >= p0 + 10: return maxi(mio, liv.call(qj, qi))
+		return LV[(qj - q0) * 10 + qi - p0]
+	for qj in range(q0, q0 + 10):
+		for qi in range(p0, p0 + 10):
+			var L := LV[(qj - q0) * 10 + qi - p0]; var s := 4 >> L; var mio: int = L if tol == 0 else liv.call(qj, qi)
+			var vic := [mini(s, 4 >> int(lato.call(qj - 1, qi, mio))), mini(s, 4 >> int(lato.call(qj, qi + 1, mio))), mini(s, 4 >> int(lato.call(qj + 1, qi, mio))), mini(s, 4 >> int(lato.call(qj, qi - 1, mio)))]
 			var ja := qj * 4; var ia := qi * 4
 			for cj in range(ja, ja + 4, s):
 				for ci in range(ia, ia + 4, s):
@@ -59,6 +69,22 @@ static func terreno(G: Node, org: Vector3, x0: float, y0: float) -> Array:
 					for v in giro.size(): I.append(m); I.append(giro[v]); I.append(giro[(v + 1) % giro.size()])
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_INDEX] = I
 	return a
+static func _livello_largo(G: Node, j: int, i: int, L0: int, tol: int) -> int:
+	var n: int = G.TN; var TQ: PackedByteArray = G.TQ; var H := PackedInt32Array(); H.resize(25)
+	for b in 5:
+		for a in 5:
+			if a < 4 and b < 4 and G.TFLAG[(j + b) * n + i + a]: return L0  # accanto a un muro resta fitta
+			H[b * 5 + a] = TQ.decode_u16(((j + b) * n + i + a) * 2)
+	for L in L0:
+		var s := 4 >> L; var ok := true
+		for b in 5:
+			for a in 5:
+				var b0 := mini(b / s, L) * s; var a0 := mini(a / s, L) * s; var u := float(a - a0) / s; var v := float(b - b0) / s  # livelli 0 e 1: un quadrato o due per lato
+				var A := H[b0 * 5 + a0]; var B := H[b0 * 5 + a0 + s]; var C := H[(b0 + s) * 5 + a0 + s]; var D := H[(b0 + s) * 5 + a0]
+				if absf((A + (B - A) * u + (C - B) * v if u >= v else A + (C - D) * u + (D - A) * v) - H[b * 5 + a]) > tol: ok = false; break
+			if not ok: break
+		if ok: return L
+	return L0
 static func _tagliata(G: Node, j: int, i: int, V: PackedVector3Array, N: PackedVector3Array, I: PackedInt32Array, o: Vector3, passo: float) -> void:
 	var Z: Array = G.zone_cella(j, i); var c: Vector2 = Z[0]; var su: float = o.y - (G.TBASE)
 	var rit: bool = not G.TERR3D.is_empty()  # 0.13.6: il pennello Terreno alza insieme le due parti di un muro

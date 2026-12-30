@@ -113,7 +113,7 @@ func _tipo_mesh(mi: GeometryInstance3D, m: Mesh) -> String:
 	while g and g != self:
 		if g.has_meta("blocco"):
 			var ma = mi.get_meta("m") if mi.has_meta("m") else (m.surface_get_material(0) if m.get_surface_count() else null)
-			return {M.suolo: "suolo", M.facciata: "palazzi", M.tetto: "tetti", M.colore: "muri e piazze", M.lucido: "vetri"}.get(ma, "portici e pezzi")
+			return {M.suolo: "suolo", M.suolo_b: "suolo", M.muro: "muraglioni", M.ferro: "ringhiere", M.scale: "scalinate", M.facciata: "palazzi", M.tetto: "tetti", M.colore: "muri e piazze", M.lucido: "vetri"}.get(ma, "portici e pezzi")
 		if g.get_script() == P3D: return "personaggi"
 		if g == interno3d: return "interno"
 		g = g.get_parent()
@@ -256,10 +256,18 @@ var sera := false
 var blocchi := {}   # chiave -> {n: Node3D, t: ultimo fotogramma in cui serviva, buco: coi puntini}
 var PIENI := {}  # materiale coi puntini -> lo stesso senza (G0.12)
 ## G0.12: i puntini servono solo nei blocchi vicini al giocatore (tra lui e la camera); gli altri usano i materiali pieni
+const NTERRA := 5            # 0.13.7: piastre di terreno per lato di un blocco (50 m)
+const TERRA_PIENA := 60.0   # m dal giocatore: più lontano la maglia larga
+const TERRA_TOL := 35       # cm: quanto può sbagliare la maglia larga, mai accanto ai muri
+func _terra(bx: int, by: int, i: int, tol := 0) -> Array: return _terreno((bx + float(i % NTERRA) / NTERRA) * BLK, (by + float(i / NTERRA) / NTERRA) * BLK, tol)
+func _r_terra(bx: int, by: int, i: int) -> Rect2: return Rect2((bx + float(i % NTERRA) / NTERRA) * BLK, (by + float(i / NTERRA) / NTERRA) * BLK, BLK / NTERRA, BLK / NTERRA)
 func _pieni() -> void:
 	var o = G.player.in_car if G.player.in_car else G.player
 	var P := Vector2(o.x, o.y)
 	for b in blocchi.values():
+		for t: Array in b.terra:  # 0.13.7: [piastra, nodo, maglia piena, maglia larga]
+			var me: Mesh = t[3] if t[3] and not G.ed_on and not (t[0] as Rect2).grow(TERRA_PIENA * G.PXM).has_point(P) else t[2]
+			if t[1].mesh != me: t[1].mesh = me
 		for c in b.celle:  # 0.13.3: per cella (entro 60 m dal giocatore), prima per blocco intero
 			var buco: bool = (ed_pal > 0.0 and ed_pal < 1.0) if G.ed_on else (c[0] as Rect2).grow(60 * G.PXM).has_point(P)
 			if c[1] == buco: continue
@@ -971,7 +979,7 @@ func _raccogli() -> void:
 	if G.ed_on and not ed_arr: _arredi_di(n)
 	portici.append_array(d.nodi_portici)
 	if blocchi.has(k): (blocchi[k].n as Node).queue_free()
-	blocchi[k] = {n = n, t = Engine.get_process_frames(), tri = d.tri, edif = d.edif, tess = d.tess, q = d.q, celle = d.celle}
+	blocchi[k] = {n = n, t = Engine.get_process_frames(), tri = d.tri, edif = d.edif, tess = d.tess, q = d.q, celle = d.celle, terra = d.nodi_terra}
 	_pieni()
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	G.ev("blocco messo in scena %.1f ms" % ms)
@@ -989,16 +997,16 @@ func terra_subito(r: Rect2) -> void:
 	var L: Array = []
 	for k: int in blocchi:
 		var bx := k % 100000; var by := k / 100000; var q: Array = []
-		for i in 4: if Rect2((bx + (i % 2) * .5) * BLK, (by + (i / 2) * .5) * BLK, BLK / 2, BLK / 2).grow(50).intersects(r): q.append(i)
+		for i in NTERRA * NTERRA: if _r_terra(bx, by, i).grow(50).intersects(r): q.append(i)
 		if q.size() or Rect2(bx * BLK, by * BLK, BLK, BLK).grow(600).intersects(r): L.append([k, q])
-	# un compito per quarto di terreno e uno per i muri di ogni blocco: si dividono tra i processori
+	# un compito per piastra di terreno e uno per i muri di ogni blocco: si dividono tra i processori
 	var J: Array = []; _terra_f.clear()
 	for e in L: for i: int in e[1] + [-1]: J.append([e[0], i]); _terra_f.append(null)
 	if J.size(): _terra_t0 = Time.get_ticks_usec(); _terra_id = WorkerThreadPool.add_group_task(_calcola_terra.bind(J), J.size(), -1, true, "terreno dell'editor")
 var _terra_t0 := 0
 func _calcola_terra(n: int, J: Array) -> void:
 	var k: int = J[n][0]; var i: int = J[n][1]; var bx := k % 100000; var by := k / 100000; var d := {k = k, terra = {}, parti = []}
-	if i >= 0: d.terra[i] = _terreno((bx + (i % 2) * .5) * BLK, (by + (i / 2) * .5) * BLK)
+	if i >= 0: d.terra[i] = _terra(bx, by, i)
 	else:
 		var terr := Arr.new(); terr.uv = true; var ferro := Arr.new(); ferro.uv = true; var sca := Arr.new()
 		_scale3d(bx, by, sca, ferro); Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro)
@@ -1013,6 +1021,7 @@ func _raccogli_terra() -> void:
 		for mi in n.get_children():
 			if mi.has_meta("terra") and d.terra.has(mi.get_meta("quarto")):
 				var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d.terra[mi.get_meta("quarto")]); mi.mesh = am
+				for t: Array in B.terra: if t[1] == mi: t[2] = am; t[3] = null  # terreno cambiato: resta la maglia piena
 			elif d.parti and mi.has_meta("m") and mi.get_meta("m") in [M.muro, M.ferro, M.scale]:
 				for c in B.celle: c[2].erase(mi)
 				mi.queue_free()
@@ -1092,9 +1101,12 @@ func _costruisci(d: Dictionary, q: int) -> void:
 	var metti := func(mi: GeometryInstance3D, m: Material, c: int) -> void:
 		n.add_child(mi); mi.set_meta("m", m); mi.material_override = PIENI.get(m, m)
 		if PIENI.has(m): celle[c][2].append(mi)
-	for i in 4:
+	d.nodi_terra = []
+	for i in d.terra.size():
 		var mt := _mesh(n, d.terra[i], M.suolo, false); mt.set_meta("terra", true); mt.set_meta("quarto", i); mt.set_meta("m", M.suolo_b); mt.material_override = M.suolo
-		celle.append([Rect2((bx + (i % 2) * .5) * BLK, (by + (i / 2) * .5) * BLK, BLK / 2, BLK / 2), false, [mt]])
+		var la: Array = d.terra_l[i]; var ml: ArrayMesh = null
+		if la.size(): ml = ArrayMesh.new(); ml.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, la)
+		celle.append([_r_terra(bx, by, i), false, [mt]]); d.nodi_terra.append([_r_terra(bx, by, i), mt, mt.mesh, ml])
 	for L in [[d.muri, M.facciata, true], [d.tetti, M.tetto, true], [d.piatti, M.colore, true], [d.terr, M.muro, true], [d.ferro, M.ferro, false], [d.scale, M.scale, true], [d.vetri, M.lucido, false]]: _metti_celle(n, L, ox, oz, celle)
 	var nt := func(a: Array) -> int: return 0 if a.is_empty() else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	var tri := {suolo = 0, palazzi = nt.call(d.muri) + nt.call(d.piatti), tetti = nt.call(d.tetti), oggetti = 0}
@@ -1240,8 +1252,10 @@ func _calcola_blocco(k: int) -> void:
 	var t_b := Time.get_ticks_usec()
 	var bx := k % 100000; var by := k / 100000
 	var d := {k = k, ogg = {albero = [], cespuglio = [], lampione = [], panchina = [], tavolino = [], cassonetto = [], ombrellone = []}, portici = []}
-	d.terra = []  # 0.13.3: a quarti
-	for i in 4: d.terra.append(_terreno((bx + (i % 2) * 0.5) * BLK, (by + (i / 2) * 0.5) * BLK))
+	d.terra = []; d.terra_l = []  # 0.13.7: a piastre, ognuna con la maglia piena e (se conviene) quella larga
+	for i in NTERRA * NTERRA:
+		d.terra.append(_terra(bx, by, i)); var la := _terra(bx, by, i, TERRA_TOL) if _terrazze(bx * BLK, by * BLK) else []
+		d.terra_l.append(la)
 	d.ms_t = (Time.get_ticks_usec() - t_b) / 1000.0
 	var muri := Arr.new(); muri.uv = true; muri.uv2 = true
 	var tetti := Arr.new(); tetti.uv = true
@@ -1278,9 +1292,10 @@ func _calcola_blocco(k: int) -> void:
 	mutex.lock(); fatti.append(d); mutex.unlock()
 
 ## terreno del blocco: griglia a 5 m sulle quote vere (il colore lo dà il suolo 2D)
-func _terreno(x0: float, y0: float) -> Array:
-	if G.TN and x0 >= G.TX0 and y0 >= G.TY0 and x0 < G.TX0 + (G.TN - 1) * G.TP and y0 < G.TY0 + (G.TN - 1) * G.TP: return Terrazze3D.terreno(G, Vector3(O.x, q0, O.y), x0, y0)
-	var n := 26; var st := BLK / 2 / (n - 1)
+func _terrazze(x0: float, y0: float) -> bool: return G.TN and x0 >= G.TX0 and y0 >= G.TY0 and x0 < G.TX0 + (G.TN - 1) * G.TP and y0 < G.TY0 + (G.TN - 1) * G.TP
+func _terreno(x0: float, y0: float, tol := 0) -> Array:
+	if _terrazze(x0, y0): return Terrazze3D.terreno(G, Vector3(O.x, q0, O.y), x0, y0, tol)
+	var n := 11; var st := BLK / NTERRA / (n - 1)
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var I := PackedInt32Array()
 	V.resize(n * n); N.resize(n * n)
 	for j in n:

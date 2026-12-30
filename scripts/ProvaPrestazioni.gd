@@ -62,8 +62,33 @@ func _tappe(breve: bool) -> Array:
 	for T in GIRO: out.append(T.merged({s = 12.0, a = 3.0}))
 	return out
 
+## 0.13.7: chiude le schermate che coprono o fermano la partita (una volta le tappe si erano misurate con la mappa grande aperta)
+func _chiudi_schermate() -> void:
+	var h := get_parent()
+	if G.ed_on: h.ed.chiudi()
+	if G.big_open: G.toggle_big()
+	if G.pause_open: G.set_pause(false)
+	h.impost_open = false; h.scelta_open = false; h.tl_open = false; G.help_open = false
+	if G.bag_open: G.bag_close()
+	if G.wheel_open: G.wheel_close()
+	if G.codes_open: G.close_codes()
+	if G.bus_open != null: G.close_bus()
+	if G.lift_open: G.close_lift()
+	if G.end_open: G.close_end()
+	if G.cv_paused: G.cv_close()
+## durante la prova i tocchi e i tasti non arrivano al gioco: funziona solo Ferma
+func r_ferma() -> Rect2: var h := get_parent(); return Rect2(h.W / 2 - 75, h.ins.y + 70, 150, 46)
+func _input(e: InputEvent) -> void:
+	if not attiva: return
+	if (e is InputEventScreenTouch or (e is InputEventMouseButton and not get_parent().touch)) and e.pressed and r_ferma().has_point(get_parent().get_global_transform_with_canvas().affine_inverse() * e.position): ferma()
+	get_viewport().set_input_as_handled()
+func ferma() -> void:
+	rapporto += "Prova fermata alla tappa %d di %d (%s)\n" % [i + 1, TAPPE.size(), TAPPE[i].n]; corto += "Prova fermata alla tappa %d di %d\n" % [i + 1, TAPPE.size()]
+	TAPPE.resize(i + 1); _prossima()
+
 func avvia(breve := false) -> void:
 	if attiva or not G.started: return
+	if G.dlg_open or G.call_open: G.banner("Prova prestazioni", "Prima finisci il dialogo o la chiamata", 2500); return
 	TAPPE = _tappe(breve)
 	G.prove.prova = true  # Citta3D: risoluzione 3D ferma a quella della qualità scelta
 	attiva = true; mostra = true; rapporto = ""; corto = ""; i = -1; _vista0 = -1; _peggiori = []; _esiti = []
@@ -99,7 +124,8 @@ func _senza(k: String, via: bool) -> void:
 func _prossima() -> void:
 	if i >= 0: _senza(TAPPE[i].get("senza", ""), false)
 	i += 1; t = 0.0
-	c = {n = 0, dt = 0.0, peg = 0.0, up = 0.0, re = 0.0, hud = 0.0, gpu = 0.0, gpus = 0.0, cpu = 0.0, dc = 0.0, tri = 0.0, dco = 0.0, trio = 0.0, pers = 0.0, tipi = {}, oltre = 0, tardi = 0}
+	c = {n = 0, dt = 0.0, peg = 0.0, up = 0.0, re = 0.0, hud = 0.0, gpu = 0.0, gpus = 0.0, cpu = 0.0, dc = 0.0, tri = 0.0, dco = 0.0, trio = 0.0, pers = 0.0, tipi = {}, oltre = 0, tardi = 0, ferma = 0}
+	_chiudi_schermate()
 	if G.INT: G.exit_interior()
 	if G.player.in_car: G.player.in_car = null
 	if G.c3d and _vista0 >= 0: G.c3d.vista_i = _vista0  # G0.13: ogni tappa con la sua vista, poi quella scelta
@@ -125,7 +151,8 @@ func _prossima() -> void:
 
 func _process(dt: float) -> void:
 	if not attiva: return
-	if not G.started or G.pause_open: return
+	if not G.started: return
+	if not G.puo_aggiornare(): _chiudi_schermate()
 	t += dt
 	var T: Dictionary = TAPPE[i]
 	G.player.hp = 100.0; G.wanted = 0
@@ -135,6 +162,7 @@ func _process(dt: float) -> void:
 	if t > T.a:
 		if c.n == 0: _pp0 = G.pp.duplicate()
 		var ms := dt * 1000.0
+		if not G.puo_aggiornare() and not G.prove.has("logica"): c.ferma += 1
 		c.n += 1; c.dt += ms; c.peg = maxf(c.peg, ms)
 		if ms > 33.4: c.oltre += 1
 		if ms > _schermo * 1.5: c.tardi += 1
@@ -177,6 +205,9 @@ func _scrivi_tappa() -> void:
 	s += "  disegnati: %.0f mila triangoli, %.0f draw call · ombre: %.0f mila, %.0f · %.1f personaggi 3D · risoluzione 3D %.0f%%\n" % [c.tri / n / 1000.0, c.dc / n, c.trio / n / 1000.0, c.dco / n, c.pers / n, c.get("scala", 0.0) / n * 100.0]
 	if not (c.tipi as Dictionary).is_empty():
 		s += "  in vista per tipo (mila triangoli / mesh): %s\n" % ", ".join(c.tipi.keys().map(func(k) -> String: return "%s %.1f / %d" % [k, c.tipi[k][0] / 1000.0, c.tipi[k][1]]))
+	if c.ferma > n * .02:  # numeri da non confrontare
+		s += "  ATTENZIONE: logica ferma nel %.0f%% dei fotogrammi (%s): la tappa non vale\n" % [100.0 * c.ferma / n, "dialogo" if G.dlg_open else ("chiamata" if G.call_open else "gioco in pausa")]
+		corto += "LOGICA FERMA · "
 	rapporto += s
 	corto += "%s: %.0f fps (min %.0f, %.0f%% in ritardo) · CPU %.1f · GPU %.1f · %.0fk tri\n" % [TAPPE[i].n, 1000.0 / maxf(.1, med), 1000.0 / maxf(.1, c.peg), 100.0 * c.tardi / n, cpu, c.gpu / n, (c.tri + c.trio) / n / 1000.0]
 
