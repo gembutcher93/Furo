@@ -261,7 +261,7 @@ func _pieni() -> void:
 	var P := Vector2(o.x, o.y)
 	for b in blocchi.values():
 		for c in b.celle:  # 0.13.3: per cella (entro 60 m dal giocatore), prima per blocco intero
-			var buco: bool = (c[0] as Rect2).grow(60 * G.PXM).has_point(P)
+			var buco: bool = (ed_pal > 0.0 and ed_pal < 1.0) if G.ed_on else (c[0] as Rect2).grow(60 * G.PXM).has_point(P)
 			if c[1] == buco: continue
 			c[1] = buco
 			for mi: GeometryInstance3D in c[2]:
@@ -543,7 +543,9 @@ func _lavora(dt: float) -> void:
 	var o = G.player.in_car if G.player.in_car else G.player
 	_ciuffi_agg(o.x, o.y)
 	var testa := _pp(o.x, o.y, 1.2)
-	if not in_int: _dirada(dt, testa)
+	if G.ed_on: _dir.clear()  # 0.13.7: nell'editor niente si dirada attorno al personaggio
+	elif not in_int: _dirada(dt, testa)
+	var buco := 0.0 if G.ed_on else 1.0
 	var ids := Vector4(-1, -1, -1, -1); var al := Vector4.ONE
 	var j := 0
 	for id in _dir:
@@ -552,11 +554,11 @@ func _lavora(dt: float) -> void:
 	if Engine.get_process_frames() % 10 == 5: _alberi_vicini()
 	for k in ["facciata", "muro", "ferro", "suolo_b", "tetto", "colore", "scale", "lucido", "sud", "albero", "albero_l", "cesp"]:
 		var m: ShaderMaterial = M[k]
-		m.set_shader_parameter("occhio", cam.global_position); m.set_shader_parameter("bersaglio", testa); m.set_shader_parameter("buco_on", 1.0)
+		m.set_shader_parameter("occhio", cam.global_position); m.set_shader_parameter("bersaglio", testa); m.set_shader_parameter("buco_on", buco)
 		m.set_shader_parameter("dir_id", ids); m.set_shader_parameter("dir_a", al)
 	for p in portici:
 		for m: ShaderMaterial in p[2]:
-			m.set_shader_parameter("occhio", cam.global_position); m.set_shader_parameter("bersaglio", testa); m.set_shader_parameter("buco_on", 1.0)
+			m.set_shader_parameter("occhio", cam.global_position); m.set_shader_parameter("bersaglio", testa); m.set_shader_parameter("buco_on", buco)
 			m.set_shader_parameter("dir_id", ids); m.set_shader_parameter("dir_a", al)
 
 ## G0.13: il palazzo che sta tra la camera e il personaggio diventa trasparente (circa 25%; 0.13.1: solo a 8-11 m dalla linea camera-
@@ -598,7 +600,7 @@ func _dirada(dt: float, testa: Vector3) -> void:
 		for id in ks.slice(4): _dir.erase(id)
 
 ## 0.13.1: un palazzo sta tra la camera e il punto p (m del 3D)? Per le scritte dei locali
-func coperto(p: Vector3, cp := Vector3.INF) -> bool:
+func coperto(p: Vector3, cp := Vector3.INF, solo_terra := false) -> bool:
 	if cp == Vector3.INF: cp = cam.global_position
 	var box := Rect2(Vector2(cp.x, cp.z), Vector2.ZERO).expand(Vector2(p.x, p.z)).grow(1.0)
 	var L := cp.distance_to(p); var n := maxi(2, ceili(L / 1.0))
@@ -606,6 +608,7 @@ func coperto(p: Vector3, cp := Vector3.INF) -> bool:
 		for s in range(2, mini(n, 13)):
 			var q := p.lerp(cp, float(s) / n)
 			if _alt((q.x + O.x) * G.PXM, (q.z + O.y) * G.PXM) > q.y: return true
+	if solo_terra: return false
 	for k in blocchi:
 		var bx: int = k % 100000; var by: int = k / 100000
 		if not Rect2(bx * BLK / G.PXM - O.x, by * BLK / G.PXM - O.y, BLK / G.PXM, BLK / G.PXM).grow(150.0).intersects(box): continue
@@ -725,7 +728,7 @@ func _ciuffi_agg(xpx: float, ypx: float) -> void:
 				for i in tr.size(): mm.set_instance_transform(i, tr[i])
 				var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _mat_ciuffi
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 40.0
-				add_child(mi); _ciuffi[k] = mi
+				add_child(mi); _ciuffi[k] = mi; mi.visible = ed_arr or not G.ed_on
 				return
 # ------------------------------------------------------------------ camera e riquadro del suolo
 ## sbronza e fumo in 3D (G0.11): niente lettura dello schermo (hint_screen_texture sopra il 3D, su vari telefoni dava lo schermo
@@ -777,7 +780,18 @@ func _editor_entra_esce() -> void:
 	elif _cam_gioco and not is_nan(_ty) and _cam_gioco.pos.distance_to(Vector2(G.cam_x, G.cam_y)) < 5.0:  # chiuso senza spostarsi: torna com'era
 		giro = _cam_gioco.giro; incl = _cam_gioco.incl; _avanti = _cam_gioco.avanti; alza = _cam_gioco.alza; _ty = _cam_gioco.ty; _corto = _cam_gioco.corto; _ult = Vector2(G.cam_x, G.cam_y)
 	else: _ty = NAN
-	_luce(); sole.shadow_enabled = Q.ombre and not G.ed_on
+	_luce(); sole.shadow_enabled = Q.ombre and not G.ed_on; ed_mostra(ed_pal, ed_arr)
+## 0.13.7: cosa si vede nell'editor. pal: palazzi pieni (1), a puntini (0,3), spariti (0); arr: alberi e arredi
+var ed_pal := 1.0
+var ed_arr := true
+func ed_mostra(pal: float, arr: bool) -> void:
+	ed_pal = pal; ed_arr = arr
+	RenderingServer.global_shader_parameter_set("ed_case", pal if G.ed_on else 1.0)
+	for b in blocchi.values(): _arredi_di(b.n)
+	for k in _ciuffi: _ciuffi[k].visible = arr or not G.ed_on
+	_pieni()
+func _arredi_di(n: Node3D) -> void:
+	for mi in n.get_children(): if mi is MultiMeshInstance3D or mi.has_meta("arredo"): mi.visible = ed_arr or not G.ed_on
 func _terra_a(p: Vector3) -> float: return _alt((p.x + O.x) * G.PXM, (p.z + O.y) * G.PXM)
 func _incl_libera(T: Vector3, gb: Basis, d: float, i: float) -> float:
 	while i > 0.0:
@@ -863,7 +877,7 @@ func _camera() -> void:
 		a = a.min(pc); b = b.max(pc)
 		rq = maxf(rq, minf(Vector2(p.x - T.x, p.z - T.z).length(), R))
 	# le piastrelle si centrano un po' avanti nel verso della camera (nelle viste inclinate si vede più lontano davanti che dietro)
-	var ce := T + gb * Vector3(0, 0, -1) * (28.0 * sin(i))
+	var ce := T + gb * Vector3(0, 0, -1) * ((60.0 if G.ed_on else 28.0) * sin(i))
 	_centro_suolo = (Vector2(ce.x, ce.z) + O) * G.PXM
 	if quadro: a = Vector2(T.x, T.z) - Vector2(rq, rq); b = Vector2(T.x, T.z) + Vector2(rq, rq)
 	rect_blocchi = Rect2((ab + (Vector2.ZERO if in_int else O)) * G.PXM, (bb - ab) * G.PXM)
@@ -953,7 +967,8 @@ func _raccogli() -> void:
 	for pz in d.pezzi:  # G0.12: pezzi del catalogo posati con l'editor
 		var sc = _pezzo_scena(pz[0])
 		if sc == null: continue
-		var ist: Node3D = sc.instantiate(); ist.transform = pz[1]; n.add_child(ist)
+		var ist: Node3D = sc.instantiate(); ist.transform = pz[1]; ist.set_meta("arredo", true); n.add_child(ist)
+	if G.ed_on and not ed_arr: _arredi_di(n)
 	portici.append_array(d.nodi_portici)
 	if blocchi.has(k): (blocchi[k].n as Node).queue_free()
 	blocchi[k] = {n = n, t = Engine.get_process_frames(), tri = d.tri, edif = d.edif, tess = d.tess, q = d.q, celle = d.celle}
@@ -1150,7 +1165,7 @@ func _alberi_vicini() -> void:
 			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = M.albero; mi.set_meta("albero", true)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); _carte.append(mi)
 	if alb_prova != "": alberi_visibili()
-	for mi in _carte: mi.visible = (alb_prova == "" or alb_prova == "vicini") and not in_int
+	for mi in _carte: mi.visible = (alb_prova == "" or alb_prova == "vicini") and not in_int and (ed_arr or not G.ed_on)
 	var c := Vector2(G.cam_x, G.cam_y)
 	if c.distance_to(_carte_c) < 20.0 and blocchi.size() == _carte_n: return
 	_carte_c = c; _carte_n = blocchi.size()
@@ -1558,7 +1573,7 @@ func _portico_mesh(n: Node3D, p: Dictionary) -> Array:
 func _portici() -> void:
 	for i in range(portici.size() - 1, -1, -1):
 		if not is_instance_valid(portici[i][1]): portici.remove_at(i); continue
-		var a: float = 1.0 - 0.86 * portici[i][0].open
+		var a: float = 1.0 if G.ed_on else 1.0 - 0.86 * portici[i][0].open
 		for m: ShaderMaterial in portici[i][2]: m.set_shader_parameter("opaco", a)
 
 ## tettoie (distributori, veranda e gazebo del Caffè Torino, gazebo del Cardinale): pali e copertura; tavolini sotto
@@ -2660,6 +2675,19 @@ func da_schermo(s: Vector2, dim: Vector2) -> Vector2:
 			if m.y <= alt.call(m): p = m
 			else: prima = m
 	return Vector2((p.x + O.x) * G.PXM, (p.z + O.y) * G.PXM)
+## 0.13.7 (editor): il palazzo sotto un punto dello schermo (muri e tetto, non la terra dietro): un punto dentro la sua pianta (px), INF = nessuno
+func palazzo_sotto(s: Vector2, dim: Vector2) -> Vector2:
+	var q := s * get_viewport().get_visible_rect().size / dim; var o := cam.project_ray_origin(q); var n := cam.project_ray_normal(q); var g := da_schermo(s, dim) / G.PXM - O
+	var A := Vector2(o.x, o.z); var L := maxf(A.distance_to(g), .01); var u := (g - A) / L; var hor := maxf(Vector2(n.x, n.z).length(), .0001); var best := L; var out := Vector2.INF
+	for b in blocchi.values():
+		for e in b.get("edif", []):
+			if not (e[3] as Rect2).has_point(g) and not (e[3] as Rect2).intersects(Rect2(A, Vector2.ZERO).expand(g)): continue
+			for seg: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([A, g]), e[1]):
+				var a := A.distance_to(seg[0]); var z := A.distance_to(seg[-1]); if a > z: var t := a; a = z; z = t
+				if o.y + n.y / hor * z > e[2]: continue  # il raggio ci passa sopra
+				if n.y < 0: a = maxf(a, (e[2] - o.y) / n.y * hor)  # entra dal tetto
+				if a < best: best = a; out = A + u * minf(a + .2, (a + z) / 2)
+	return out if out == Vector2.INF else (out + O) * G.PXM
 ## 0.13.6: come a_schermo, ma con la quota vera (m sul mare) invece del terreno in quel punto; (-9999, ·) = dietro la camera
 func a_schermo_q(x: float, y: float, q: float, dim: Vector2) -> Vector2:
 	var p := Vector3(x - O.x, q - q0, y - O.y); return Vector2(-9999, -9999) if cam.is_position_behind(p) else cam.unproject_position(p) * dim / get_viewport().get_visible_rect().size

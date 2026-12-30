@@ -52,3 +52,10 @@ renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_2d=2
 environment/defaults/default_clear_color=Color(0.0784, 0.0941, 0.1137, 1)
+
+[shader_globals]
+
+ed_case={
+"type": "float",
+"value": 1.0
+}

@@ -9,7 +9,7 @@ uniform sampler2D t_intonaco : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D t_sassi : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 wpos;
 varying flat vec2 par;
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; par = UV2; bid = CUSTOM0.r; }
+void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; par = UV2; bid = CUSTOM0.r; if (bid > 0.5 && ed_case < 0.01) VERTEX = vec3(0.0); }
 
 const float HP = 3.1;
 vec3 intonaco(float s) {

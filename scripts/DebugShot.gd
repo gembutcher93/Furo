@@ -649,6 +649,38 @@ func _ed_terr() -> void:
 	if va.call("guida3"):  # esempio 2: una piazza in piano col muro solo sul lato basso
 		await vai.call(base.x, base.y, .7); ed.scegli_modo("piano"); for q in [[-12, -8], [12, -8], [12, 8], [-12, 8]]: tocca.call(base.x + q[0], base.y + q[1])
 		await foto.call("esempio2a"); ed.fine_tratto(); await fermo.call(); ed.fai(); ed.sel.bordo = "basso"; ed._ridisegna(); await foto.call("esempio2b")
+	if va.call("vista"):  # 0.13.7: palazzi, linee, pulsanti e pannelli, nel verso della finestra (v = verticale, o = orizzontale)
+		var sfx := "v" if hud.H > hud.W else "o"
+		var sc := func(n: String) -> void:
+			for i in 12: await get_tree().process_frame
+			await foto.call("%s-%s" % [n, sfx]); var pic: Array = []; for h in hud.hits: if h[0].size.x > 1 and h[0].size.x < 300 and minf(h[0].size.x, h[0].size.y) < 43.5 and h.size() == 2: pic.append([h[0].position.round(), h[0].size.round()])
+			if pic.size(): print("EDTERR %s: caselle piccole %s" % [n, pic.slice(0, 6)])
+		ed.scegli_modo(""); G.ed_giro = -.5; await vai.call(bm.x, bm.y, .8, 45.0); ed._palazzi(0); await sc.call("pieni"); ed._palazzi(1); await sc.call("trasparenti"); ed._palazzi(2); await sc.call("base"); ed.arredi = false; ed._mostra(); G.c3d.incl = 75.0; await sc.call("bassa"); ed.arredi = true; ed._palazzi(1); G.c3d.incl = 45.0
+		tocca.call(bm.x, bm.y); print("EDTERR scelto: ", ed.sel.get("tipo")); await sc.call("muro"); ed.nudo = true; await sc.call("nudo"); ed.nudo = false; ed.menu_ed = true; await sc.call("menu"); ed.menu_ed = false; ed.scegli_st = true; await sc.call("strumenti"); ed.scegli_st = false
+		te.num = {nome = "Sopra", v = "368.70", metti = func(_t: String) -> void: pass}; for i in 8: await get_tree().process_frame
+		await sc.call("numero"); te.num_via(); ed.sel = {}
+		var peg2 := 0; var giusti := 0; var visti := 0  # toccare i muri a ogni giro e inclinazione: il muro preso è quello della linea sotto il dito
+		for g in 8:
+			for inc in [0.0, 30.0, 60.0, 75.0]:
+				G.ed_giro = g * PI / 4; G.c3d.incl = inc; for i in 14: await get_tree().process_frame
+				for M in G.TMU:
+					if M.get("alto", 0) < 1.0: continue
+					var k: int = (M.p.size() / 10) * 5; if Vector2(M.p[k], M.p[k + 1]).distance_to(Vector2(bm.x, bm.y)) > 25: continue
+					te.tocco_px = G.c3d.a_schermo_q(M.p[k], M.p[k + 1], M.p[k + 3], Vector2(hud.W, hud.H)); if not Rect2(0, 0, hud.W, hud.H).has_point(te.tocco_px): te.tocco_px = Vector2.INF; continue
+					var h: Dictionary = te.muro_a(Vector2.ZERO); visti += 1; giusti += int(not h.is_empty() and (is_same(h.M, M) or h.p.distance_to(Vector2(M.p[k], M.p[k + 1])) < 1.5)); te.tocco_px = Vector2.INF
+		print("EDTERR muri toccati: %d giusti su %d" % [giusti, visti])
+		ed.scegli_strumento("palazzi"); G.ed_giro = 0.0; G.c3d.incl = 30.0; for i in 14: await get_tree().process_frame
+		G.c3d.incl = 60.0; for i in 14: await get_tree().process_frame
+		var pg := 0; var pt := 0  # un palazzo pieno si prende toccando il muro o il tetto che si vede
+		for b in G.c3d.blocchi.values():
+			for e in b.edif:
+				var t0 := Geometry2D.triangulate_polygon(e[1]); if t0.is_empty(): continue
+				var p3 := Vector3((e[1][t0[0]].x + e[1][t0[1]].x + e[1][t0[2]].x) / 3, e[2] + .05, (e[1][t0[0]].y + e[1][t0[1]].y + e[1][t0[2]].y) / 3); if G.c3d.cam.is_position_behind(p3) or G.c3d.coperto(p3): continue
+				var s: Vector2 = G.c3d.cam.unproject_position(p3) * Vector2(hud.W, hud.H) / get_viewport().get_visible_rect().size; if not Rect2(0, 0, hud.W, hud.H).has_point(s): continue
+				var pp: Vector2 = G.c3d.palazzo_sotto(s, Vector2(hud.W, hud.H)); pt += 1; pg += int(pp.is_finite() and Geometry2D.is_point_in_polygon(pp / 10 - G.c3d.O, e[1]))
+				if pt == 12: ed.tocco(s, true, false, false, 0); ed.tocco(s, false, true, false, 0)
+		print("EDTERR palazzi toccati sul tetto: %d giusti su %d" % [pg, pt])
+		await sc.call("palazzo"); ed.sel = {}; ed.scegli_strumento("oggetti"); ed.catalogo = true; await sc.call("catalogo"); ed.catalogo = false; ed.scegli_strumento("terrazze")
 	if va.call("camera"):  # 0.13.7: giro, inclinazione, gesti, precisione, ritorno da Prova qui
 		var dim := Vector2(hud.W, hud.H); var scatto := func(n: String) -> void: await get_tree().process_frame; get_viewport().get_texture().get_image().save_png("C:/Progetti/furo-godot/tools/shots/cam-%s.png" % n)
 		var attendi := func(n: int) -> void: for i in n: await get_tree().process_frame

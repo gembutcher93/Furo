@@ -26,7 +26,7 @@ const AIUTO := {
 const TITOLI := {oggetti = "Oggetti", palazzi = "Palazzi", strade = "Strade", verde = "Verde", terreno = "Terreno", scale = "Scale", blocchi = "Blocchi", porte = "Porte"}
 func aiuto() -> void:
 	var k: String = "terrazze:" + ed.modo if attivo() else ed.strumento; var t: String = TITOLI.get(ed.strumento, ""); if attivo(): for m in MODI: if m[0] == ed.modo: t = m[1]
-	ed.dialogo = {titolo = t, righe = AIUTO[k] + ["Un dito sposta la vista, due dita zoom e rotazione. ↶ annulla, ▶ Prova qui per camminarci."], bot = [["Ho capito", func() -> void: ed.dialogo = {}, true]]}
+	ed.dialogo = {titolo = t, righe = AIUTO[k] + ["Un dito sposta la vista; due dita: zoom, giro, e insieme su o giù per inclinare. ↶ annulla, ▶ Prova qui per camminarci."], bot = [["Ho capito", func() -> void: ed.dialogo = {}, true]]}
 var ed
 var prendi := ""          # prossimo tocco: la quota di quel punto va in questo campo della scelta
 var letto := {}           # ultimo punto toccato: {m, q, prima}
@@ -54,7 +54,7 @@ func attivo() -> bool: return ed.strumento == "terrazze"
 func on3d() -> bool: return G.c3d != null and G.c3d.attiva
 
 # ------------------------------------------------------------------ il terreno segue le correzioni
-func cambia() -> void: _serve = true
+func cambia() -> void: _serve = true; _lin_giu = true
 func passo(dt: float) -> void:
 	var trascina: bool = ed._azione in ["maniglia", "sposta"] and ed._mosso > 10
 	if _serve and not trascina:
@@ -69,6 +69,7 @@ func passo(dt: float) -> void:
 		var f: Callable = _coda.pop_front(); f.call()
 		if _coda.is_empty(): ed._ridisegna_solo()
 	if altezze: _altezze_avanza()
+	linee()
 	var c := Vector2(G.cam_x, G.cam_y)
 	if attivo() and c.distance_to(_cam) > 400: _cam = c; ed._ridisegna_solo()
 func _applica() -> void:
@@ -83,7 +84,7 @@ func _applica() -> void:
 	if not r.has_area(): return
 	ms = (Time.get_ticks_usec() - t0) / 1000.0
 	if on3d(): G.c3d.terra_subito(r)
-	_acc = _unisci(_acc, r); _fermo = 0.0; _alt.clear(); _coda.clear(); ed._coll.clear(); ed._ridisegna_solo()
+	_acc = _unisci(_acc, r); _fermo = 0.0; _alt.clear(); _coda.clear(); ed._coll.clear(); _lin_giu = true; ed._ridisegna_solo()
 	if letto: letto.q = G.quota(letto.m.x * G.PXM, letto.m.y * G.PXM)
 func _unisci(a: Rect2, b: Rect2) -> Rect2: return b if not a.has_area() else (a if not b.has_area() else a.merge(b))
 func _riq(P: Array, m: float) -> Rect2:
@@ -165,8 +166,25 @@ func lettura() -> String:
 		if d > .3 and d < 300: s += " · da prima %.1f m, dislivello %+.2f m, pendenza %.0f%%" % [d, h, absf(h) / d * 100]
 	return s
 func _raggio() -> float: return clampf(26.0 / maxf(ed.metri_px(), .1), 1.2, 8.0)
+## 0.13.7: il muro sotto il dito si cerca sullo schermo (cima e piede della linea che si vede): preciso a ogni giro e inclinazione
+var tocco_px := Vector2.INF
+func _muro_schermo(s: Vector2) -> Dictionary:
+	var bd := 28.0; var out := {}; var dim := Vector2(ed.hud.W, ed.hud.H); var c := Vector2(G.cam_x, G.cam_y) / G.PXM; var R := clampf((dim.x + dim.y) / maxf(ed.metri_px(), .1), 90, 420) * 1.5
+	for M: Dictionary in G.TMU:
+		var p: PackedFloat32Array = M.p
+		if M.get("alto", 1.0) < .25 or absf(p[0] - c.x) + absf(p[1] - c.y) > R + M.u[-1]: continue
+		for su in [3, 2]:
+			var a := Vector2(-9999, 0)
+			for k in range(0, p.size(), 5):
+				var b: Vector2 = G.c3d.a_schermo_q(p[k], p[k + 1], p[k + su], dim)
+				if a.x > -9000 and b.x > -9000:
+					var q := Geometry2D.get_closest_point_to_segment(s, a, b); var d := q.distance_to(s) + (3.0 if su == 2 else 0.0)
+					if d < bd: bd = d; var t := a.distance_to(q) / maxf(a.distance_to(b), .001); out = {M = M, p = Vector2(p[k - 5], p[k - 4]).lerp(Vector2(p[k], p[k + 1]), t), alto = lerpf(p[k - 2] - p[k - 3], p[k + 3] - p[k + 2], t)}
+				a = b
+	return out
 ## muro più vicino: {M, p (punto sul muro), alto}
 func muro_a(m: Vector2) -> Dictionary:
+	if tocco_px.is_finite() and on3d(): return _muro_schermo(tocco_px)
 	var bd := _raggio(); var out := {}
 	for M: Dictionary in G.TMU:
 		var p: PackedFloat32Array = M.p
@@ -399,17 +417,20 @@ func righe(c: Dictionary) -> Array:
 		[{t_togli = "Rimetti il muro", t_varco = "Chiudi il varco", strada = "Togli la scala"}.get(c.tipo, "Com'era prima" if c.get("togli") else "Elimina"), func() -> void: ed.elimina(c)]])
 	return R
 func titolo(c: Dictionary) -> String: return {t_piano = "Pendenza" if c.get("quota2") != null else "Piano", t_muro = "Muro", t_togli = "Muro tolto", t_varco = "Varco", t_strada = "Quota strada", strada = "Scala"}.get(c.tipo, "")
-func pannello(W: float, H: float, ins: Vector4, fondo: float) -> void:
-	var c: Dictionary = ed.sel; var R := righe(c); var hud = ed.hud; var x: Ctx = hud.x
-	var tot := 0.0; for q in R: tot += 20 if q.has("testo") else (39 if q.has("bot") else 58)
-	var r: Rect2 = ed._pannello(W, H, ins, fondo, minf(tot + 44, H * (.34 if H > W else .8)))
-	if _visto != str(c.id):  # appena scelto: se sta sotto il pannello la vista si sposta
-		_visto = str(c.id); var s: Vector2 = ed.a_schermo(ed._centro(c) if c.tipo != "t_strada" else ed._v(c.pos)); hud.scroll["ed_terr"] = 0.0
-		if r.grow(30).has_point(s): ed.pan(Vector2(0, r.position.y * .62 + 40 - s.y) if H > W else Vector2(r.position.x * .5 - s.x, 0))
+func pannello(W: float, H: float, ins: Vector4, fondo: float) -> void: pannello_di(titolo(ed.sel), righe(ed.sel), W, H, ins, fondo)
+## 0.13.7: lo usano tutti gli strumenti. Righe: {testo}, {bot = [[scritta, fn, acceso?]…]}, {pm = [scritta, meno, più]}, {lab, k, v, un, passi, quota}
+func pannello_di(tit: String, R: Array, W: float, H: float, ins: Vector4, fondo: float) -> void:
+	var c: Dictionary = ed.sel; var hud = ed.hud; var x: Ctx = hud.x
+	var tot := 0.0; for q in R: tot += 20 if q.has("testo") else (47 if q.has("bot") or q.has("pm") else 66)
+	var r: Rect2 = ed._pannello(W, H, ins, fondo, tot + 52)
+	var chi := str(c.get("id")) + str(ed.sel_v)
+	if _visto != chi:  # appena scelto (lui, o un suo punto): se sta sotto il pannello la vista si sposta
+		if not _visto.begins_with(str(c.get("id"))): hud.scroll["ed_terr"] = 0.0
+		_visto = chi; ed._scopri(ed.perno_di(c), r, W, H)
 	hud.rr(r, 12, "rgba(12,14,18,.94)", "rgba(255,255,255,.18)"); hud.hit(r, func(_p) -> void: pass)
-	hud.t(titolo(c), r.position.x + 10, r.position.y + 18, "800 15px Rubik", "#f2b632", 0, 1)
-	var xr := Rect2(r.end.x - 44, r.position.y, 44, 36); hud.t("✕", xr.get_center().x, xr.get_center().y, "800 18px Rubik", "#f6f1e4", 1, 1); hud.hit(xr, func(_p) -> void: ed.sel = {}; ed.sel_v = -1; prendi = ""; ed._ridisegna_solo())
-	var a := Rect2(r.position.x + 4, r.position.y + 36, r.size.x - 8, r.size.y - 40); var mx := maxf(0, tot - a.size.y)
+	hud.t(tit, r.position.x + 10, r.position.y + 22, "800 15px Rubik", "#f2b632", 0, 1)
+	var xr := Rect2(r.end.x - 44, r.position.y, 44, 44); hud.t("✕", xr.get_center().x, xr.get_center().y, "800 18px Rubik", "#f6f1e4", 1, 1); hud.hit(xr, func(_p) -> void: ed.sel = {}; ed.sel_v = -1; prendi = ""; ed._ridisegna_solo())
+	var a := Rect2(r.position.x + 4, r.position.y + 44, r.size.x - 8, r.size.y - 48); var mx := maxf(0, tot - a.size.y)
 	hud._scroll_max["ed_terr"] = mx; var sc: float = clampf(hud.scroll.get("ed_terr", 0.0), 0, mx); hud.scroll["ed_terr"] = sc
 	hud.hits.append([a, func(_p) -> void: pass, "ed_terr"]); x.save(); x.begin_path(); x.rect(a.position.x, a.position.y, a.size.x, a.size.y); x.clip()
 	var y := a.position.y - sc; var w := a.size.x - 8; var x0 := a.position.x + 4
@@ -426,27 +447,32 @@ func pannello(W: float, H: float, ins: Vector4, fondo: float) -> void:
 			y += 20; continue
 		if q.has("bot"):
 			var bw: float = (w - 6 * (q.bot.size() - 1)) / q.bot.size()
-			for k in q.bot.size(): var b: Array = q.bot[k]; bt.call(Rect2(x0 + k * (bw + 6), y, bw, 36), b[0], b[1], b.size() > 2 and b[2], "rgba(255,74,61,.4)" if b[0] in ["Elimina", "Togli la scala"] else "rgba(255,255,255,.12)")
-			y += 39; continue
+			for k in q.bot.size(): var b: Array = q.bot[k]; bt.call(Rect2(x0 + k * (bw + 6), y, bw, 44), b[0], b[1], b.size() > 2 and b[2], "rgba(255,74,61,.4)" if b[0] in ["Elimina", "Togli la scala"] else "rgba(255,255,255,.12)")
+			y += 47; continue
+		if q.has("pm"):
+			if dentro_y.call(y + 22): hud.t(q.pm[0], x0 + 4, y + 22, "700 13px Rubik", "#f6f1e4", 0, 1)
+			for k in 2: bt.call(Rect2(x0 + w - 98 + k * 50, y, 48, 44), ["−", "+"][k], q.pm[1 + k], false, "rgba(255,255,255,.12)", 18)
+			y += 47; continue
 		var vede: bool = dentro_y.call(y + 9)
 		if vede: hud.t(q.lab, x0 + 4, y + 9, "700 12px Rubik", "#f6f1e4", 0, 1)
-		var k: String = q.k; var v: float = q.v; var np: int = q.passi.size(); var lw := minf(44.0, (w - 74) / np - 4); var cx := x0
-		if q.quota and vede: hud.t("⌖ prendi da un punto", x0 + w - 4, y + 9, "700 11px Rubik", "#f2b632" if prendi == k else "#5fb7c9", 2, 1); var pr := Rect2(x0 + w * .45, y - 2, w * .55, 20); if pr.intersects(a): hud.hit(pr.intersection(a), func(_p) -> void: prendi = "" if prendi == k else k; ed.avviso("Tocca il punto da cui prendere la quota"))
+		var k: String = q.k; var v: float = q.v; var np: int = q.passi.size(); var lw := 44.0; var cx := x0; var fin := w - (48.0 if q.quota else 0.0)
+		if q.quota: bt.call(Rect2(x0 + w - 44, y + 19, 44, 44), "⌖", func() -> void: prendi = "" if prendi == k else k; ed.avviso("Tocca il punto da cui prendere la quota"), prendi == k, "rgba(95,183,201,.28)", 18)
+		if q.quota and vede: hud.t("prendi da un punto", x0 + w - 2, y + 9, "700 10px Rubik", "#5fb7c9", 2, 1)
 		var metti := func(nv: float) -> void: ed.fai(); _metti_campo(c, k, nv)
 		for i in np:
-			if i == np / 2: bt.call(Rect2(cx, y + 19, w - np * (lw + 4), 35), ("%.2f %s" if q.un == "m" and q.quota else ("%.1f %s" if q.un == "m" else "%.0f%s")) % [v, q.un], func() -> void: num = {nome = q.lab, v = "%.2f" % v if q.un == "m" else "%d" % v, metti = func(t: String) -> void: if t.replace(",", ".").is_valid_float(): metti.call(float(t.replace(",", ".")))}, false, "rgba(95,183,201,.28)", 14); cx += w - np * (lw + 4) + 4
-			var d: float = q.passi[i]; bt.call(Rect2(cx, y + 19, lw, 35), ("%+.1f" if absf(d) < 1 else "%+.0f") % d, func() -> void: metti.call(v + d)); cx += lw + 4
-		y += 58
+			if i == np / 2: bt.call(Rect2(cx, y + 19, fin - np * (lw + 4), 44), ("%.2f %s" if q.un == "m" and q.quota else ("%.1f %s" if q.un == "m" else "%.0f%s")) % [v, q.un], func() -> void: num = {nome = q.lab, v = "%.2f" % v if q.un == "m" else "%d" % v, metti = func(t: String) -> void: if t.replace(",", ".").is_valid_float(): metti.call(float(t.replace(",", ".")))}, false, "rgba(95,183,201,.28)", 14); cx += fin - np * (lw + 4) + 4 + 4
+			var d: float = q.passi[i]; bt.call(Rect2(cx, y + 19, lw, 44), ("%+.1f" if absf(d) < 1 else "%+.0f") % d, func() -> void: metti.call(v + d)); cx += lw + 4
+		y += 66
 	x.restore()
 	if mx > 4: hud.rr(Rect2(r.end.x - 5, a.position.y + sc / tot * a.size.y, 3, a.size.y * a.size.y / tot), 2, "rgba(255,255,255,.35)")
 ## numero o nota con la tastiera: in alto, così la tastiera del telefono non lo copre
 func finestra_num(W: float, ins: Vector4) -> void:
-	var hud = ed.hud; var w := minf(330, W - 20); var r := Rect2((W - w) / 2, ins.y + 8, w, 96); var chi = num
+	var hud = ed.hud; var w := minf(330, W - 20); var r := Rect2((W - w) / 2, ins.y + 8, w, 114); var chi = num
 	hud.hit(Rect2(0, 0, W, hud.H), func(_p) -> void: pass); hud.rr(r, 12, "rgba(12,14,18,.98)", "#f2b632", 2); hud.t(num.nome, r.position.x + 12, r.position.y + 16, "800 14px Rubik", "#f2b632", 0, 1)
 	ed._campo_voluto = true; ed._campo(true, Rect2(r.position.x + 10, r.position.y + 30, w - 20, 30), "num" + str(num.nome), num.v)
 	if not num.get("pronto"): num.pronto = true; ed.campo.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT if num.get("testo") else LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL; ed.campo.grab_focus.call_deferred(); ed.campo.select_all.call_deferred()
 	for k in 2:
-		var b := Rect2(r.position.x + 10 + k * (w / 2 - 6), r.position.y + 64, w / 2 - 14, 28); hud.rr(b, 8, "#7be38f" if k else "rgba(255,255,255,.14)"); hud.t(["Annulla", "OK"][k], b.get_center().x, b.get_center().y, "800 14px Rubik", "#111" if k else "#f6f1e4", 1, 1)
+		var b := Rect2(r.position.x + 10 + k * (w / 2 - 6), r.position.y + 64, w / 2 - 14, 44); hud.rr(b, 8, "#7be38f" if k else "rgba(255,255,255,.14)"); hud.t(["Annulla", "OK"][k], b.get_center().x, b.get_center().y, "800 14px Rubik", "#111" if k else "#f6f1e4", 1, 1)
 		hud.hit(b, func(_p) -> void: if k and num == chi: num_ok() else: num_via())
 func num_via() -> void: num = null; ed._campo(false); ed.campo.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
 func num_ok() -> void: var f: Callable = num.metti; var t: String = ed.campo.text; num_via(); f.call(t); ed._ridisegna()
@@ -473,26 +499,81 @@ func disegna(s: Node2D) -> void:
 	for a in avvisi: s.draw_arc(a.m * M, 14 * scala, 0, TAU, 20, Color("#ff2fd0"), 4 * scala); s.draw_line((a.m * M) - Vector2(0, 7) * scala, (a.m * M) + Vector2(0, 3) * scala, Color("#ff2fd0"), 4 * scala); s.draw_circle((a.m * M) + Vector2(0, 8) * scala, 2.4 * scala, Color("#ff2fd0"))
 	if ed.sel.get("_sosp"): forma(s, ed.sel, Color("#ffd34d"), true)
 	if letto: s.draw_circle(letto.m * M, 3.5 * scala, Color("#fff")); s.draw_arc(letto.m * M, 6 * scala, 0, TAU, 16, Color.BLACK, 2)
-## i muri in rosso sopra a tutto (sullo schermo: per terra li coprirebbero i muri stessi e gli alberi); quello scelto in giallo
-func disegna_muri() -> void:
-	var hud = ed.hud; var x: Ctx = hud.x; var dim := Vector2(hud.W, hud.H); var c := Vector2(G.cam_x, G.cam_y) / G.PXM; var R: float = (hud.W + hud.H) / maxf(ed.metri_px(), .1) * .6 + 10; var id: String = ed.sel.get("id", "-")
-	x.line_join = 1
-	for W: Dictionary in G.TMU:
-		if not W.has("alto"):  # una volta per muro: linea semplificata e altezza
-			var P: Array = []; W.alto = 0.0
-			for k in range(0, W.p.size(), 5): P.append([W.p[k], W.p[k + 1], W.p[k + 2], W.p[k + 3]]); W.alto = maxf(W.alto, W.p[k + 3] - W.p[k + 2])
-			W.lin = semplifica(P)
-		if W.alto < .25 or absf(W.p[0] - c.x) + absf(W.p[1] - c.y) > R + W.u[-1]: continue
-		_linea_su(x, W.lin, dim, "#ffd34d" if W.op == id else "#ff2a1c", clampf(2.5 + W.alto * .6, 3, 6))
-	if ed.sel.get("tipo") == "t_muro": _linea_su(x, ed.sel.punti, dim, "#ffd34d", 4)
-func _linea_su(x: Ctx, P: Array, dim: Vector2, col: String, w: float) -> void:
-	x.begin_path(); var prima := false
-	for q in P:
-		var s: Vector2 = G.c3d.a_schermo_q(q[0], q[1], q[3], dim)
-		if s.x < -9000: prima = false; continue
-		if prima: x.line_to(s.x, s.y)
-		else: x.move_to(s.x, s.y); prima = true
-	x.stroke_style = "rgba(0,0,0,.55)"; x.line_width = w + 2.5; x.stroke(); x.stroke_style = col; x.line_width = w; x.stroke()
+## 0.13.7: le linee stanno nel 3D (shaders/c3d_linea), larghe uguali sullo schermo: piene dove si vedono, tenui dove un palazzo o il
+## terreno le coprono, mai invisibili. Due mesh: muri e modifiche (si rifà quando cambiano o ci si sposta), scelta (a ogni cambiamento)
+var _lin: Array = []       # MeshInstance3D [muri, scelta]
+var _lin_c := Vector2.INF
+var _lin_k := ""
+var _lin_sel := ""
+var _lin_giu := true
+func sporca_linee() -> void: _lin_giu = true
+func linee() -> void:
+	if not on3d(): return
+	if _lin.is_empty() or not is_instance_valid(_lin[0]):
+		_lin.clear(); _lin_giu = true; _lin_sel = "-"; var tenue := ShaderMaterial.new(); var piena := ShaderMaterial.new(); piena.shader = load("res://shaders/c3d_linea.gdshader")
+		tenue.shader = Shader.new(); tenue.shader.code = piena.shader.code.replace("blend_mix;", "blend_mix, depth_test_disabled;"); tenue.set_shader_parameter("alfa", .4); tenue.render_priority = 100; piena.render_priority = 101; tenue.next_pass = piena
+		for i in 2: var mi := MeshInstance3D.new(); mi.material_override = _mat_linea(tenue, i); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.extra_cull_margin = 16384.0; G.c3d.add_child(mi); _lin.append(mi)
+	var dim := Vector2(ed.hud.W, ed.hud.H); var vic: float = G.c3d.cam.position.distance_to(G.c3d._pp(G.cam_x, G.cam_y)) * 1.15
+	for mi in _lin: for m: ShaderMaterial in [mi.material_override, mi.material_override.next_pass]: m.set_shader_parameter("dim", dim); m.set_shader_parameter("vicino", vic)
+	_lin[0].visible = attivo() or altezze; _lin[1].visible = not ed.sel.is_empty()
+	var c := Vector2(G.cam_x, G.cam_y) / G.PXM; var R := clampf((dim.x + dim.y) / maxf(ed.metri_px(), .1), 90, 420)
+	if _lin[0].visible and (_lin_giu or c.distance_to(_lin_c) > R * .3):
+		_lin_giu = false; _lin_c = c; var S: Array = []
+		for W: Dictionary in G.TMU:
+			if not W.has("alto"):  # una volta per muro: linea semplificata e altezza
+				var P: Array = []; W.alto = 0.0
+				for k in range(0, W.p.size(), 5): P.append([W.p[k], W.p[k + 1], W.p[k + 2], W.p[k + 3]]); W.alto = maxf(W.alto, W.p[k + 3] - W.p[k + 2])
+				W.lin = semplifica(P)
+			if W.alto < .25 or absf(W.p[0] - c.x) + absf(W.p[1] - c.y) > R * 1.5 + W.u[-1]: continue
+			S.append([W.lin.map(func(q) -> Array: return [q[0], q[1], q[3]]), Color("#ff2a1c"), clampf(2.5 + W.alto * .6, 3, 6)])
+		for o in ed.elementi(): if e_mia(o) and not o.get("annullata") and o.tipo != "t_muro" and c.distance_to(ed._centro(o)) < R * 1.5: S.append_array(_contorni(o, Color("#ff9d3d"), 2.5))
+		_lin[0].mesh = _nastri(S)
+	if _lin[1].visible:
+		var k := JSON.stringify(ed.sel) + str(ms)
+		if k != _lin_sel: _lin_sel = k; _lin[1].mesh = _nastri(_contorni(ed.sel, Color("#ffd34d"), 4.5))
+func _mat_linea(t: ShaderMaterial, i: int) -> ShaderMaterial:  # la scelta sta sopra ai muri rossi
+	var m: ShaderMaterial = t.duplicate(); m.next_pass = t.next_pass.duplicate(); m.render_priority += i * 2; m.next_pass.render_priority += i * 2; return m
+func via_linee() -> void:
+	for mi in _lin: if is_instance_valid(mi): mi.queue_free()
+	_lin.clear()
+## linee [punti [x, y, quota], colore, larghezza] di una correzione; dove la quota non è scritta seguono il terreno a passi di due metri
+func _contorni(c: Dictionary, col: Color, w: float) -> Array:
+	var terra := func(P: Array, chiuso := false) -> Array:
+		var out: Array = []; var n := P.size() if chiuso else P.size() - 1
+		for i in n:
+			var a: Vector2 = ed._v(P[i]); var b: Vector2 = ed._v(P[(i + 1) % P.size()]); var m := clampi(ceili(a.distance_to(b) / 2), 1, 60)
+			for k in m + int(i == n - 1): var q := a.lerp(b, k / float(m)); out.append([q.x, q.y, G.quota(q.x * G.PXM, q.y * G.PXM) + G.scala_su(q.x * G.PXM, q.y * G.PXM)])
+		return out
+	match c.get("tipo"):
+		"t_piano":
+			var L := [[terra.call(c.poligono, true), col, w]]
+			if c.get("quota2") != null: L.append([terra.call([c.da, c.a]), Color("#5fb7c9"), w])
+			return L
+		"t_muro": return [[c.punti.map(func(q) -> Array: return [q[0], q[1], q[3]]), col, w], [c.punti.map(func(q) -> Array: return [q[0], q[1], q[2]]), Color(col, .7), w * .5]]
+		"t_varco": return [[terra.call(range(16).map(func(k: int) -> Array: var v: Vector2 = ed._v(c.pos) + Vector2(float(c.larghezza) / 2, 0).rotated(k * TAU / 16); return [v.x, v.y]), true), col, w]]
+		"t_strada": return c.tratti.map(func(T) -> Array: return [terra.call([T[0], T[1]]), Color(col, .25 + .7 * T[0][2]), w])
+		"oggetto":
+			if c.get("fine"): return [[terra.call([c.pos, c.fine]), col, w]]
+			var m: Vector2 = G.misure_ogg(c); return [[terra.call([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(func(q) -> Array: var v: Vector2 = ed._v(c.pos) + Vector2(q[0] * m.x, q[1] * m.y).rotated(float(c.get("angolo", 0))); return [v.x, v.y]), true), col, w * .7]]
+		"portico": return [[terra.call([c.da, c.a]), col, w]]
+	var P: Array = ed._punti(c)
+	if P.size() < 2: return []
+	if e_scala(c): P = Array(G.striscia(c.punti, float(c.get("larghezza", 2.5)) / 2)).map(func(v) -> Array: return [v.x, v.y]); return [[terra.call(P, true), col, w * .7]]
+	return [[terra.call(P, ed._chiusa(c)), col, w * .8]]
+func _nastri(S: Array) -> ArrayMesh:
+	var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var U2 := PackedVector2Array(); var C := PackedColorArray(); var o := Vector3(G.c3d.O.x, G.c3d.q0 - .12, G.c3d.O.y)
+	for giro in 2:  # prima il bordo scuro, poi il colore
+		for s in S:
+			var col: Color = s[1] if giro else Color(0, 0, 0, .55 * s[1].a); var w: float = s[2] + (0.0 if giro else 2.5)
+			for i in range(1, s[0].size()):
+				var a := Vector3(s[0][i - 1][0], s[0][i - 1][2], s[0][i - 1][1]) - o; var b := Vector3(s[0][i][0], s[0][i][2], s[0][i][1]) - o
+				if a.distance_squared_to(b) < .0001: continue
+				var d := (b - a).normalized()
+				for q in [[a, -1, -1], [a, 1, -1], [b, 1, 1], [a, -1, -1], [b, 1, 1], [b, -1, 1]]: V.append(q[0]); N.append(d); U.append(Vector2(q[1], w)); U2.append(Vector2(q[2] * .5, 0)); C.append(col)
+	var m := ArrayMesh.new()
+	if V.is_empty(): return m
+	var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = V; A[Mesh.ARRAY_NORMAL] = N; A[Mesh.ARRAY_TEX_UV] = U; A[Mesh.ARRAY_TEX_UV2] = U2; A[Mesh.ARRAY_COLOR] = C
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); return m
 func forma(s: Node2D, c: Dictionary, col: Color, scelta := false) -> void:
 	var M: float = G.PXM; var g := maxf(1.0, 9.0 / maxf(ed.metri_px(), .1)); var px := func(P: Array) -> PackedVector2Array: return PackedVector2Array(P.map(func(q) -> Vector2: return Vector2(q[0], q[1]) * M))
 	match c.tipo:

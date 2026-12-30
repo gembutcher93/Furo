@@ -195,7 +195,10 @@ func _disegna() -> void:
 		if G.menu_on(): _menu()  # schermata iniziale, intro e menu mentre la mappa si carica
 		return
 	if G.menu_on(): _menu(); return
-	if G.started and G.ed_on: ed.disegna(); _versione(); return
+	if G.started and G.ed_on:
+		ed.disegna()
+		if dbg_on: _versione()  # 0.13.7: la versione sta nel menu ⋯ dell'editor
+		return
 	if G.started:
 		_schermo()
 		_hud()
