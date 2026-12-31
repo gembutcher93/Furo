@@ -4,10 +4,11 @@ extends "res://scripts/g/gq_terrazze.gd"
 ## terrazze.bin non si ricalcola più: si parte sempre da quello e si rifanno, in ordine (campo ord), solo le operazioni della zona toccata.
 ## Tipi (metri e quote vere): t_piano {poligono, quota, [quota2, da, a], bordo muro|basso|scarpata, aspetto, cima, raccordo};
 ## t_muro {punti [x, y, sotto, sopra], togli [vecchia linea], aspetto, cima, raccordo, sfuma (m in cui gli estremi scendono a terra)}; t_togli {punti, come scarpata|rampa};
+## t_naturale {poligono} (0.13.8): via i muri dentro, il terreno torna una pendenza liscia tra le quote del bordo;
 ## t_varco {pos, punti, larghezza, alto, come}; t_strada {pos, alza, tratti [[x, y, peso]], largo}; strada a gradini con quote = [qa, qb].
 ## Lato alto di un muro: verso (-dy, dx), come in terrazze.bin. Regola che tiene insieme tutto: c'è un taglio (TG) se e solo se c'è un muro.
 
-const T_TIPI := ["t_piano", "t_muro", "t_togli", "t_varco", "t_strada"]
+const T_TIPI := ["t_piano", "t_muro", "t_togli", "t_varco", "t_strada", "t_naturale"]
 const T_ASPETTI := ["pietra ambra", "pietra grigia", "cemento", "intonaco"]
 const SPOSTA := Vector2(.0137, .0171)  # m: una linea esattamente su una riga della griglia non sta né di qua né di là
 const MURO_MIN := .4           # m: sotto si raccorda, niente muro; a 2 volte il muro è tutto muro
@@ -18,6 +19,7 @@ var TX0M := 0.0; var TY0M := 0.0; var TPM := 1.25
 
 func carica_quote() -> void:
 	super()
+	metti_strati(CORR)
 	if TN == 0: return
 	TX0M = TX0 / PXM; TY0M = TY0 / PXM; TPM = TP / PXM
 	TQ0 = TQ.duplicate(); TLIV0 = TLIV.duplicate(); TG0 = TG.duplicate(); TMU0 = TMU.duplicate(); TMU0_BB.clear(); RITO.clear()
@@ -39,6 +41,7 @@ func ritocca(ops: Array) -> Rect2:
 	if TN == 0: return Rect2()
 	var nuovi: Array = ops.map(func(c) -> Dictionary: return {id = str(c.id), s = JSON.stringify(c), z = _zona_op(c), c = c})
 	var prima := {}; for r in RITO: prima[r.id] = r
+	_maschere(ops)
 	var tocca: Array = []; var ids := {}  # zone cambiate
 	for r in nuovi:
 		ids[r.id] = 1
@@ -104,17 +107,81 @@ func _ritratta() -> void:
 		for j in M.p.size() / 5 - 1: _tratto(M, i, j)
 	_celle.clear(); _zone.clear()
 
+# ------------------------------------------------------------------ 0.13.8: il pennello Terreno a strati
+## ed-terreno: celle3d (i dati di sempre: vengono prima di tutto) e strati3d = [{ord, celle3d}] per quello dipinto dopo un piano. Dentro un
+## t_piano o un t_naturale conta solo il pennello usato dopo; attorno torna piano piano. Eliminando il piano torna anche il pennello di prima
+var STRATI: Array = []   # {ord, c: Vector2i -> m, bb (px)}
+var MASCH: Array = []    # {ord, p (m), f: m di sfumatura attorno, bb (m)}
+static func strati_di(l: Array) -> Array:
+	var S: Array = []
+	for c in l:
+		if not c is Dictionary or c.get("tipo") != "terreno" or c.get("elimina", false) or c.get("annullata", false): continue
+		for q in [{ord = -1.0, celle3d = c.get("celle3d")}] + c.get("strati3d", []):
+			if not q.celle3d is Dictionary or q.celle3d.is_empty(): continue
+			var s := {ord = float(q.ord), c = {}, bb = Rect2()}
+			for k: String in q.celle3d:
+				var v := Vector2i(k.get_slice(",", 0).to_int(), k.get_slice(",", 1).to_int()); s.c[v] = float(q.celle3d[k])
+				var r := Rect2(v.x - 1, v.y - 1, 3, 3); s.bb = r if not s.bb.has_area() else s.bb.merge(r)
+			s.bb = Rect2(s.bb.position * TERR_CELL, s.bb.size * TERR_CELL); S.append(s)
+	return S
+## mette gli strati di queste correzioni; torna il riquadro cambiato (px)
+func metti_strati(l: Array) -> Rect2:
+	var S := strati_di(l); var A := {}; var B := {}; var out := Rect2()
+	for q in [[STRATI, A], [S, B]]: for s in q[0]: for k in s.c: q[1][[s.ord, k]] = q[1].get([s.ord, k], 0.0) + s.c[k]
+	for q in [[A, B], [B, A]]: for k in q[0]: if q[0][k] != q[1].get(k): var r := Rect2(Vector2(k[1] - Vector2i.ONE) * TERR_CELL, Vector2(3, 3) * TERR_CELL); out = r if not out.has_area() else out.merge(r)
+	STRATI = S; TERR3D = {}; TERR3D_BB = Rect2()
+	for s in S: TERR3D[s.ord] = 1; TERR3D_BB = s.bb if not TERR3D_BB.has_area() else TERR3D_BB.merge(s.bb)
+	return out
+func _ritocco(x: float, y: float) -> float: return 0.0 if STRATI.is_empty() or not TERR3D_BB.has_point(Vector2(x, y)) else ritocco_di(STRATI, x, y)
+func ritocco_di(S: Array, x: float, y: float) -> float:
+	var gx := x / TERR_CELL - .5; var gy := y / TERR_CELL - .5; var i := floori(gx); var j := floori(gy); var fx := gx - i; var fy := gy - j; var tot := 0.0
+	for s in S:
+		if not s.bb.has_point(Vector2(x, y)): continue
+		var c: Dictionary = s.c
+		var v: float = (c.get(Vector2i(i, j), 0.0) * (1 - fx) + c.get(Vector2i(i + 1, j), 0.0) * fx) * (1 - fy) + (c.get(Vector2i(i, j + 1), 0.0) * (1 - fx) + c.get(Vector2i(i + 1, j + 1), 0.0) * fx) * fy
+		if v != 0.0: tot += v * _scoperto(Vector2(x, y) / PXM, s.ord)
+	return tot
+func _scoperto(p: Vector2, ord: float) -> float:
+	var k := 1.0
+	for m in MASCH:
+		if m.ord <= ord or not m.bb.has_point(p): continue
+		if Geometry2D.is_point_in_polygon(p, m.p): return 0.0
+		k = minf(k, smoothstep(0, m.f, _dist_p(p, m.p)))
+	return k
+func _copre(c: Dictionary) -> float: return 6.0 if c.tipo == "t_naturale" else maxf(3.0, float(c.get("raccordo", 4)))
+func _maschere(ops: Array) -> void:
+	MASCH = []
+	for c in ops: if c.tipo in ["t_piano", "t_naturale"] and c.poligono.size() > 2: MASCH.append({ord = float(c.get("ord", 0.0)), p = PackedVector2Array(c.poligono.map(func(q) -> Vector2: return Vector2(q[0], q[1]) + SPOSTA)), f = _copre(c), bb = _bb(c.poligono).grow(_copre(c) + .1)})
+
 # ------------------------------------------------------------------ geometria (m)
 static func _bb(P: Array) -> Rect2:
 	var r := Rect2(P[0][0], P[0][1], 0, 0)
 	for q in P: r = r.expand(Vector2(q[0], q[1]))
 	return r
+## i punti di un muro come li scrive l'editor (t_togli, t_muro): pochi e arrotondati al centimetro
+func punti_muro(M: Dictionary) -> Array:
+	var P: Array = []; for k in range(0, M.p.size(), 5): P.append([M.p[k], M.p[k + 1], M.p[k + 2], M.p[k + 3]])
+	return semplifica(P).map(func(q) -> Array: return q.map(func(v: float) -> float: return snappedf(v, .01)))
+## meno punti (Douglas-Peucker): 25 cm di posizione, 20 cm di quota
+static func semplifica(P: Array) -> Array:
+	if P.size() < 3: return P
+	var a: Array = P[0]; var b: Array = P[-1]; var L := 0.0; var S := [0.0]
+	for i in range(1, P.size()): L += Vector2(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]).length(); S.append(L)
+	var peggio := 1.0; var n := -1
+	for i in range(1, P.size() - 1):
+		var t: float = S[i] / maxf(L, .001); var v := Vector2(P[i][0], P[i][1])
+		var e := maxf(v.distance_to(Geometry2D.get_closest_point_to_segment(v, Vector2(a[0], a[1]), Vector2(b[0], b[1]))) / .25, maxf(absf(P[i][2] - lerpf(a[2], b[2], t)), absf(P[i][3] - lerpf(a[3], b[3], t))) / .2)
+		if a[0] == b[0] and a[1] == b[1]: e = v.distance_to(Vector2(a[0], a[1])) / .25
+		if e > peggio: peggio = e; n = i
+	if n < 0: return [a, b]
+	var A := semplifica(P.slice(0, n + 1)); A.pop_back(); return A + semplifica(P.slice(n))
 func alto_max(P: Array) -> float: return P.reduce(func(m: float, q) -> float: return maxf(m, q[3] - q[2]) if q.size() > 3 else m, 0.0)
 ## metà larghezza della scarpata (metà altezza per metro) o della rampa (16%) che prende il posto di un muro alto h
 func largo_togli(h: float, come: String) -> float: return clampf(h / .32, 2.0, 24.0) if come == "rampa" else clampf(h, 1.5, 10.0)
 func _zona_op(c: Dictionary) -> Rect2:
 	match c.tipo:
-		"t_piano": return _bb(c.poligono).grow(float(c.get("raccordo", 4)) + 2)
+		"t_piano": return _bb(c.poligono).grow(_copre(c) + 2)
+		"t_naturale": return _bb(c.poligono).grow(22)
 		"t_muro": return _bb(c.punti + c.get("togli", [])).grow(float(c.get("raccordo", 8)) + 2)
 		"t_togli": return _bb(c.punti).grow(largo_togli(alto_max(c.punti), c.get("come", "scarpata")) + 2)
 		"t_varco": return Rect2(c.pos[0], c.pos[1], 0, 0).grow(_varco_sfuma(c) + float(c.larghezza) / 2 + largo_togli(float(c.alto), c.get("come", "rampa")) + 2)
@@ -164,7 +231,7 @@ func _metti_q(k: int, h: float) -> void: TQ.encode_u16(k * 2, clampi(roundi((h -
 func _leggi_q(k: int) -> float: return TBASE + TQ.decode_u16(k * 2) * .01
 
 ## sposta il terreno attorno a una linea: f(distanza, metri lungo la linea, lato) -> m da sommare. Punti e quote ai due lati dei tagli
-func _deforma(L: Dictionary, R: float, f: Callable, fuori := {}) -> void:
+func _deforma(L: Dictionary, R: float, f: Callable, fuori := {}, lati := .05) -> void:
 	var P: PackedVector2Array = L.p; var r := Rect2(P[0], Vector2.ZERO); for q in P: r = r.expand(q)
 	var g := _gr(r.grow(R)); var w := g.size.x + 1; var h := g.size.y + 1
 	var D := PackedFloat32Array(); D.resize(w * h); D.fill(R * R); var S := PackedFloat32Array(); S.resize(w * h); var La := PackedFloat32Array(); La.resize(w * h)
@@ -181,7 +248,7 @@ func _deforma(L: Dictionary, R: float, f: Callable, fuori := {}) -> void:
 			if D[o] < R * R and not fuori.has(k): _metti_q(k, _leggi_q(k) + f.call(sqrt(D[o]), S[o], La[o]))
 			for e: int in [k * 2, k * 2 + 1]:
 				if not TG.has(e): continue
-				var v: Vector3 = TG[e]; var a := _pm(k); var u := Vector2(0, TPM) if e & 1 else Vector2(TPM, 0); var c: Vector2 = a + u * v.x; var n1 := _vicino_l(L, c - u * .05, R); var n2 := _vicino_l(L, c + u * .05, R)
+				var v: Vector3 = TG[e]; var a := _pm(k); var u := Vector2(0, TPM) if e & 1 else Vector2(TPM, 0); var c: Vector2 = a + u * v.x; var n1 := _vicino_l(L, c - u * lati, R); var n2 := _vicino_l(L, c + u * lati, R)
 				if n1.x < R and not (fuori.has(k)): v.y += f.call(n1.x, n1.y, n1.z)
 				if n2.x < R and not (fuori.has(k + (TN if e & 1 else 1))): v.z += f.call(n2.x, n2.y, n2.z)
 				TG[e] = v
@@ -310,19 +377,21 @@ func _applica_op(c: Dictionary, z: Rect2) -> void:
 	_alza_liv(z)
 	match c.tipo:
 		"t_piano": _op_piano(c, z)
+		"t_naturale": _op_naturale(c, z)
 		"t_muro": _op_muro(c, z)
 		"t_togli": var R := largo_togli(alto_max(c.punti), c.get("come", "scarpata")); for q in _stacca_linea(c.punti, z): _addolcisci(q, R)
 		"t_varco": _op_varco(c, z)
 		"t_strada": _op_strada(c, z)
 		_: _op_scala(c, z)
 	_pareggia(z)
+	if c.tipo == "t_naturale": _capi_a_terra(c)
 ## dove c'era un muro il terreno sale piano: metà salto da una parte e metà dall'altra, fino a R. peso (per punto) < 1: solo in parte
-func _addolcisci(P: Array, R: float, peso := []) -> void:
+func _addolcisci(P: Array, R: float, peso := [], lati := .05) -> void:
 	var F: Array = []; for i in P.size(): F.append([P[i][0], P[i][1], (P[i][3] - P[i][2]) * (peso[i] if peso else 1.0) / 2])
 	F = _fitta(F); var L := _linea(F)
 	if L.p.size() < 2: return
 	var V := _per_punto(L, F, 2)
-	_deforma(L, R, func(d: float, s: float, l: float) -> float: return -l * _val_a(L, V, s) * (1 - d / R))
+	_deforma(L, R, func(d: float, s: float, l: float) -> float: return -l * _val_a(L, V, s) * (1 - d / R), {}, lati)
 ## la colonna q di F per ogni punto rimasto nella linea (quelli doppi saltano)
 func _per_punto(L: Dictionary, F: Array, q: int) -> PackedFloat32Array:
 	var V := PackedFloat32Array(); var i := 0
@@ -383,6 +452,72 @@ func _op_piano(c: Dictionary, z: Rect2) -> void:
 		var A := Vector2(c.da[0], c.da[1]); var d := Vector2(c.a[0], c.a[1]) - A; var q2 := float(c.quota2)
 		if d.length() > .1: f = func(p: Vector2) -> float: return lerpf(q1, q2, clampf((p - A).dot(d) / d.length_squared(), 0, 1))
 	_op_area(PackedVector2Array(c.poligono.map(func(q) -> Vector2: return Vector2(q[0], q[1]))), f, str(c.get("bordo", "muro")), float(c.get("raccordo", 4)), c, z)
+## dove ab attraversa il poligono (0..1), in ordine
+static func _tagli_p(a: Vector2, b: Vector2, P: PackedVector2Array) -> Array:
+	var T: Array = []
+	for i in P.size():
+		var x = Geometry2D.segment_intersects_segment(a, b, P[i], P[(i + 1) % P.size()]); if x != null: T.append(clampf(a.distance_to(x) / maxf(a.distance_to(b), .001), 0, 1))
+	T.sort(); return T
+func _bordo_naturale(c: Dictionary) -> PackedVector2Array:
+	var P := PackedVector2Array(c.poligono.map(func(q) -> Vector2: return Vector2(q[0], q[1]) + SPOSTA)); var G2 := Geometry2D.offset_polygon(P, .4); return G2[0] if G2.size() else P
+func _capi_a_terra(c: Dictionary) -> void:  # l'ultimo punto dei muri tagliati sul bordo sta per terra
+	var P := _bordo_naturale(c)
+	for i in TMU.size():
+		var M: Dictionary = TMU[i]; var p: PackedFloat32Array = M.p; var si := false
+		for k: int in [0, p.size() - 5]:
+			var v := Vector2(p[k], p[k + 1]); if absf(p[k + 3] - p[k + 2]) < .02 or _dist_p(v, P) > .8: continue
+			if not si: p = p.duplicate(); si = true
+			var h := _qm(v); p[k + 2] = h; p[k + 3] = h; p[k + 4] = 0.0
+		if si: TMU[i] = _muro_da(p, M.a, M.muretto, M.o, M.op)
+static func _dist_p(p: Vector2, P: PackedVector2Array) -> float:
+	var d := INF; for i in P.size(): d = minf(d, p.distance_to(Geometry2D.get_closest_point_to_segment(p, P[i], P[(i + 1) % P.size()])))
+	return d
+## 0.13.8: "Togli terrazza". Dentro niente muri, e il terreno è la superficie più liscia che passa per le quote del bordo (equazione di
+## Laplace: niente gradoni, e mai più alta o più bassa del bordo). Fuori, i muri che attraversano il bordo scendono a terra in 2 m (4 quelli alti)
+func _op_naturale(c: Dictionary, z: Rect2) -> void:
+	var P := _bordo_naturale(c)
+	if P.size() < 3: return
+	var code: Array = []
+	for M: Dictionary in TMU:
+		var p: PackedFloat32Array = M.p; var S: Array = []  # metri lungo il muro dove passa il bordo
+		if not z.intersects(Rect2(p[0], p[1], 0, 0).grow(M.u[-1])): continue
+		for k in p.size() / 5 - 1:
+			var a := Vector2(p[k * 5], p[k * 5 + 1]); var b := Vector2(p[k * 5 + 5], p[k * 5 + 6])
+			for t in _tagli_p(a, b, P): S.append(lerpf(M.u[k], M.u[k + 1], t))
+		var W: Array = []; for k in range(0, p.size(), 5): W.append(Array(p.slice(k, k + 5)))
+		for k in [0, W.size() - 1]:  # un muro che finisce a un passo dal bordo toccava uno di quelli tolti: scende anche lui
+			var v := Vector2(W[k][0], W[k][1]); if _dist_p(v, P) < .8: S.append(M.u[k])
+		if S.is_empty(): continue
+		var F := clampf(alto_max(W) * .6, 2, 4)
+		var ora: Array = []; var u := 0.0; W = _fitta(W, .3)
+		for g: Array in [[0, 1], [-1, -2]]:  # la linea prosegue un po' oltre i capi: il taglio sta proprio sul capo
+			var v: Array = W[g[0]].duplicate(); var o: Vector2 = Vector2(v[0] - W[g[1]][0], v[1] - W[g[1]][1]).normalized() * .4; v[0] += o.x; v[1] += o.y
+			if g[0] == 0: W.push_front(v); u = -.4
+			else: W.append(v)
+		for k in W.size():
+			if k: u += Vector2(W[k][0] - W[k - 1][0], W[k][1] - W[k - 1][1]).length()
+			var d: float = S.reduce(func(m: float, s: float) -> float: return minf(m, absf(u - s)), INF); var f := Geometry2D.is_point_in_polygon(Vector2(W[k][0], W[k][1]), P)
+			if d < (.7 if f else F + .8): ora.append([W[k], 1.0 if f else clampf(1 - (d - .8) / F, 0, 1)])
+			elif ora.size(): code.append(ora); ora = []
+		if ora.size(): code.append(ora)
+	for q in code:
+		var Q: Array = q.map(func(v) -> Array: return v[0])
+		if Q.size() > 1: _addolcisci(Q, clampf(alto_max(Q) / .4, 2, 18), q.map(func(v) -> float: return v[1]), .35)  # il taglio può stare a qualche cm dalla linea del muro
+	_stacca(z, func(a: Vector2, b: Vector2) -> Array: return _tagli_p(a, b, P), func(a: Vector2, b: Vector2) -> bool: return Geometry2D.is_point_in_polygon((a + b) / 2, P))
+	# punti dentro (incogniti) e attorno (fermi): si ripassa finché si muovono meno di 1 mm
+	var K: Array = _dentro_p(P).keys(); var n := K.size(); var dove := {}; var V := PackedFloat32Array(); var N := PackedInt32Array()
+	for i in n: dove[K[i]] = i; V.append(_leggi_q(K[i]))
+	for k: int in K:
+		for e: int in [k * 2, k * 2 + 1, (k - 1) * 2, (k - TN) * 2 + 1]: TG.erase(e)
+		for k2: int in [k - 1, k + 1, k - TN, k + TN]:
+			if not dove.has(k2): dove[k2] = V.size(); V.append(_leggi_q(k2))
+			N.append(dove[k2])
+	var om := 2.0 / (1 + sin(PI / (sqrt(n) + 1)))
+	for giro in 500:
+		var peggio := 0.0
+		for i in n: var d := (V[N[i * 4]] + V[N[i * 4 + 1]] + V[N[i * 4 + 2]] + V[N[i * 4 + 3]]) * .25 - V[i]; V[i] += d * om; peggio = maxf(peggio, absf(d))
+		if peggio < .001: break
+	for i in n: _metti_q(K[i], V[i])
 ## scala con le sue quote: una striscia in salita da un capo all'altro, coi muri ai lati dove serve
 func striscia(P: Array, w: float) -> PackedVector2Array:
 	var L := _linea(P); var su := PackedVector2Array(); var giu := PackedVector2Array(); var n: int = L.p.size()
@@ -407,11 +542,7 @@ func _op_area(P: PackedVector2Array, f: Callable, bordo: String, R: float, c: Di
 		racc.append(g if not muro or absf(g) <= MURO_MIN else signf(g) * maxf(0, 2 * MURO_MIN - absf(g)))  # la parte che si raccorda: il resto è muro
 	# dentro: niente muri né tagli, terreno in piano
 	var G2 := Geometry2D.offset_polygon(P, .4); var Pg: PackedVector2Array = G2[0] if G2.size() else P; var sotto := _dentro_p(P)
-	_stacca(z, func(a: Vector2, b: Vector2) -> Array:
-		var T: Array = []
-		for i in Pg.size():
-			var x = Geometry2D.segment_intersects_segment(a, b, Pg[i], Pg[(i + 1) % Pg.size()]); if x != null: T.append(clampf(a.distance_to(x) / maxf(a.distance_to(b), .001), 0, 1))
-		T.sort(); return T, func(a: Vector2, b: Vector2) -> bool: return Geometry2D.is_point_in_polygon((a + b) / 2, Pg))
+	_stacca(z, func(a: Vector2, b: Vector2) -> Array: return _tagli_p(a, b, Pg), func(a: Vector2, b: Vector2) -> bool: return Geometry2D.is_point_in_polygon((a + b) / 2, Pg))
 	for k: int in sotto:
 		for e: int in [k * 2, k * 2 + 1, (k - 1) * 2, (k - TN) * 2 + 1]: TG.erase(e)
 		_metti_q(k, f.call(_pm(k)))

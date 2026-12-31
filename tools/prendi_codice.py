@@ -8,7 +8,7 @@ lì le correzioni con lo stesso id si sostituiscono e le altre restano."""
 import base64, gzip, hashlib, io, json, os, re, shutil, subprocess, sys, time, zipfile
 from pathlib import Path
 QUI = Path(__file__).resolve().parent.parent; DATI = Path(os.environ.get('FURO_DATI', QUI / 'data/correzioni.json'))  # FURO_DATI: per provarlo su una copia
-TIPI = {'edificio', 'strada', 'area', 'muro', 'oggetto', 'porta', 'portico', 'terreno', 'blocchi', 'attivita', 't_piano', 't_muro', 't_togli', 't_varco', 't_strada'}
+TIPI = {'edificio', 'strada', 'area', 'muro', 'oggetto', 'porta', 'portico', 'terreno', 'blocchi', 'attivita', 't_piano', 't_muro', 't_togli', 't_varco', 't_strada', 't_naturale'}
 
 def leggi(b):
     """-> (correzioni, completo?, testata)"""

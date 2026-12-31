@@ -193,22 +193,7 @@ func muro_a(m: Vector2) -> Dictionary:
 			var a := Vector2(p[k], p[k + 1]); var b := Vector2(p[k + 5], p[k + 6]); var c := Geometry2D.get_closest_point_to_segment(m, a, b); var d := c.distance_to(m)
 			if d < bd: bd = d; var t := a.distance_to(c) / maxf(a.distance_to(b), .001); out = {M = M, p = c, alto = lerpf(p[k + 3] - p[k + 2], p[k + 8] - p[k + 7], t)}
 	return out
-func punti_muro(M: Dictionary) -> Array:
-	var P: Array = []; for k in range(0, M.p.size(), 5): P.append([M.p[k], M.p[k + 1], M.p[k + 2], M.p[k + 3]])
-	return semplifica(P).map(func(q) -> Array: return q.map(q2))
-## meno punti (Douglas-Peucker): 25 cm di posizione, 20 cm di quota
-static func semplifica(P: Array) -> Array:
-	if P.size() < 3: return P
-	var a: Array = P[0]; var b: Array = P[-1]; var L := 0.0; var S := [0.0]
-	for i in range(1, P.size()): L += Vector2(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]).length(); S.append(L)
-	var peggio := 1.0; var n := -1
-	for i in range(1, P.size() - 1):
-		var t: float = S[i] / maxf(L, .001); var v := Vector2(P[i][0], P[i][1])
-		var e := maxf(v.distance_to(Geometry2D.get_closest_point_to_segment(v, Vector2(a[0], a[1]), Vector2(b[0], b[1]))) / .25, maxf(absf(P[i][2] - lerpf(a[2], b[2], t)), absf(P[i][3] - lerpf(a[3], b[3], t))) / .2)
-		if a[0] == b[0] and a[1] == b[1]: e = v.distance_to(Vector2(a[0], a[1])) / .25
-		if e > peggio: peggio = e; n = i
-	if n < 0: return [a, b]
-	var A := semplifica(P.slice(0, n + 1)); A.pop_back(); return A + semplifica(P.slice(n))
+func punti_muro(M: Dictionary) -> Array: return G.punti_muro(M)
 func _cima(M: Dictionary) -> String:
 	if M.muretto: return "muretto"
 	for k in range(4, M.p.size(), 5): if M.p[k] > 0: return "ringhiera"
@@ -523,7 +508,7 @@ func linee() -> void:
 			if not W.has("alto"):  # una volta per muro: linea semplificata e altezza
 				var P: Array = []; W.alto = 0.0
 				for k in range(0, W.p.size(), 5): P.append([W.p[k], W.p[k + 1], W.p[k + 2], W.p[k + 3]]); W.alto = maxf(W.alto, W.p[k + 3] - W.p[k + 2])
-				W.lin = semplifica(P)
+				W.lin = G.semplifica(P)
 			if W.alto < .25 or absf(W.p[0] - c.x) + absf(W.p[1] - c.y) > R * 1.5 + W.u[-1]: continue
 			S.append([W.lin.map(func(q) -> Array: return [q[0], q[1], q[3]]), Color("#ff2a1c"), clampf(2.5 + W.alto * .6, 3, 6)])
 		for o in ed.elementi(): if e_mia(o) and not o.get("annullata") and o.tipo != "t_muro" and c.distance_to(ed._centro(o)) < R * 1.5: S.append_array(_contorni(o, Color("#ff9d3d"), 2.5))
