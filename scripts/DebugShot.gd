@@ -761,4 +761,31 @@ func _ed_terr() -> void:
 		var R: Dictionary = ed.leggi_codice("Ecco il codice:\n" + cod.insert(300, "\n").insert(500, " \r\n") + "\n ciao"); ed.metti_codice(R); await fermo.call()
 		print("EDTERR esporta e importa: %s, %d caratteri, bozze %d, codice uguale %s" % ["OK" if pulito and G.impronta_terreno() == qui and ed.elementi().filter(func(c) -> bool: return not c.get("annullata")).size() == n else "DIVERSO", cod.length(), ed.bozze.size(), ed.codice() == cod])
 		print("EDTERR impronta ", qui)
+	# 0.13.8: AT=30305,25262 togli138 · AT=30502,25015 naturale138 · AT=30398,25030 piazza138
+	var canc := InputEventKey.new(); canc.physical_keycode = KEY_DELETE; canc.pressed = true; var imp := func() -> String: await fermo.call(); return G.impronta_terreno()
+	var dopo_id := func(id: String) -> bool: return not G.TMU.any(func(M) -> bool: return M.op == id)
+	if solo.has("togli138"):
+		await vai.call(bm.x, bm.y, 1.0, 45.0); ed.scegli_modo(""); var i0: String = await imp.call(); tocca.call(bm.x, bm.y); var n0: int = G.TMU.size(); await foto.call("138-muro"); var W: Array = ed.sel.togli
+		te.togli_muro(ed.sel); await fermo.call(); print("EDTERR togli dal pannello: %s, muri %d -> %d, cambiato %s" % [ed.sel.tipo, n0, G.TMU.size(), G.impronta_terreno() != i0]); await foto.call("138-muro-tolto")
+		ed.elimina(ed.sel); print("EDTERR rimetti il muro: ", "OK" if await imp.call() == i0 else "DIVERSO")
+		tocca.call(bm.x, bm.y); ed.fai(); te._metti_campo(ed.sel, "sopra", te._livello(ed.sel, 3) + 1); ed._ridisegna(); var i1: String = await imp.call(); var id: String = ed.sel.id; ed.sel_v = -1; ed.tasto(canc); await fermo.call()
+		var L: Dictionary = G._linea(W); var resti: int = G.TMU.filter(func(M) -> bool: return M.op == id or (M.op == "" and M.u[-1] > 2 and range(0, M.p.size(), 5).all(func(k: int) -> bool: return G._vicino_l(L, Vector2(M.p[k], M.p[k + 1])).x < .3))).size()
+		print("EDTERR Canc su un muro già modificato: %s, resti %d" % [ed.sel.get("tipo"), resti]); ed.elimina(ed.sel); print("EDTERR rimetti quello modificato: ", "OK" if await imp.call() == i1 else "DIVERSO")
+		ed.annulla(); await fermo.call(); ed.annulla(); print("EDTERR annulla due volte: ", "OK" if await imp.call() == i1 else "DIVERSO")
+		ed.sel = te._nuova({tipo = "t_muro", punti = [[bm.x + 30, bm.y, 380, 382], [bm.x + 40, bm.y, 380, 382]], raccordo = 4.0}); ed.fai(); ed.sel_v = 0; ed.togli_vertice(); print("EDTERR togli il punto su due punti: ", ed.dialogo.get("titolo", "NIENTE AVVISO")); await foto.call("138-due-punti"); id = ed.sel.id; ed.dialogo.bot[1][1].call(); await fermo.call(); print("EDTERR muro fatto qui, tolto: ", dopo_id.call(id) and ed.dialogo.is_empty())
+	if solo.has("naturale138"):
+		var i0: String = await imp.call(); await vai.call(base.x, base.y, .8, 45.0); await get_tree().create_timer(6).timeout; await foto.call("138-terrazza-prima"); G.c3d.incl = 0.0; await fermo.call(); ed.scegli_modo("naturale"); ed.sel = {}
+		for q in [[-12, -14], [12, -14], [12, 14], [-12, 14]]: tocca.call(base.x + q[0], base.y + q[1])
+		await foto.call("138-terrazza-punti"); ed.fine_tratto(); G.c3d.incl = 45.0; await fermo.call(); ed._mostra(); await foto.call("138-terrazza-pannello"); var s: Dictionary = ed.sel; ed.sel = {}; await vai.call(base.x, base.y, .8, 45.0); await foto.call("138-terrazza-dopo"); ed.sel = s
+		var i1: String = G.impronta_terreno(); var g2 = G.get_script().new(); g2.CORR = JSON.parse_string(JSON.stringify(ed.elementi())); g2.carica_quote(); print("EDTERR gioco finito = editor: ", "OK" if g2.impronta_terreno() == i1 else "DIVERSI"); g2.free()
+		ed.elimina(ed.sel); print("EDTERR elimina la terrazza tolta: ", "OK" if await imp.call() == i0 and i0 != i1 else "DIVERSO")
+	if solo.has("piazza138"):
+		var i0: String = await imp.call(); var p := Vector2(303980, 250320); var q0: float = G.quota(p.x, p.y); await vai.call(base.x, base.y, .55, 40.0); await foto.call("138-piazza-velo"); ed.scegli_modo("piano"); ed.sel = {}; te.forma_area = true
+		tocca.call(base.x + 8, base.y - 3); await fermo.call(); print("EDTERR forma della piazza: %s con %d punti, quota %.2f" % [ed.sel.get("tipo"), ed.sel.get("poligono", []).size(), ed.sel.get("quota", 0)])
+		ed.fai(); te._metti_campo(ed.sel, "quota", 351.0); ed._ridisegna(); await foto.call("138-piazza-piano"); print("EDTERR quota in cima alla gobba: %.2f -> %.2f" % [q0, G.quota(p.x, p.y)])
+		ed.fai(); te._par = true; ed._ridisegna(); await fermo.call(); print("EDTERR pareggia: quota %.2f, dentro %.2f, avvisi %s" % [ed.sel.quota, G.quota(p.x, p.y), te.avvisi.map(func(a) -> String: return a.t)])
+		ed.scegli_strumento("terreno"); ed.scegli_modo("alza"); ed.pennello.forza = 1.0; ed.fai(); for i in 10: ed._pennello(p / 10, .1)
+		ed._ridisegna(); await fermo.call(); print("EDTERR pennello dopo il piano: %.2f, strati %d" % [G.quota(p.x, p.y), G.STRATI.size()]); await foto.call("138-pennello"); ed.scegli_modo("gomma"); ed.fai(); ed._pennello(p / 10, .1); ed._ridisegna(); await fermo.call(); print("EDTERR gomma: %.2f, pennello %.2f" % [G.quota(p.x, p.y), G._ritocco(p.x, p.y)])
+		while ed.storia.size(): ed.annulla()
+		print("EDTERR annullato tutto: ", "OK" if await imp.call() == i0 and is_equal_approx(G.quota(p.x, p.y), q0) else "DIVERSO")
 	print("EDTERR fine: %d bozze, storia %d" % [ed.bozze.size(), ed.storia.size()]); ed.salva(); get_tree().quit()

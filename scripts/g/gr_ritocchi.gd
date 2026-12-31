@@ -391,7 +391,15 @@ func _addolcisci(P: Array, R: float, peso := [], lati := .05) -> void:
 	F = _fitta(F); var L := _linea(F)
 	if L.p.size() < 2: return
 	var V := _per_punto(L, F, 2)
-	_deforma(L, R, func(d: float, s: float, l: float) -> float: return -l * _val_a(L, V, s) * (1 - d / R), {}, lati)
+	if peso.is_empty(): _deforma(L, R, func(d: float, s: float, l: float) -> float: return -l * _val_a(L, V, s) * (1 - d / R), {}, lati); return
+	# t_naturale: allontanandosi conta la media del salto su mezza distanza per parte, se no un muro che finisce di colpo lascia un gradino di lato
+	var A := PackedFloat32Array([0.0]); for i in range(1, V.size()): A.append(A[-1] + (V[i] + V[i - 1]) / 2 * (L.s[i] - L.s[i - 1]))
+	_deforma(L, R, func(d: float, s: float, l: float) -> float: return -l * (_val_a(L, V, s) if d < .05 else (_area_a(L, V, A, s + d / 2) - _area_a(L, V, A, s - d / 2)) / d) * (1 - d / R), {}, lati)
+func _area_a(L: Dictionary, V: PackedFloat32Array, A: PackedFloat32Array, s: float) -> float:  # somma di V dall'inizio della linea a s
+	var S: PackedFloat32Array = L.s
+	if s <= 0.0: return V[0] * s  # oltre i capi il salto resta quello del capo
+	if s >= S[-1]: return A[-1] + V[-1] * (s - S[-1])
+	var i := clampi(S.bsearch(s) - 1, 0, S.size() - 2); return A[i] + (V[i] + lerpf(V[i], V[i + 1], (s - S[i]) / (S[i + 1] - S[i]))) / 2 * (s - S[i])
 ## la colonna q di F per ogni punto rimasto nella linea (quelli doppi saltano)
 func _per_punto(L: Dictionary, F: Array, q: int) -> PackedFloat32Array:
 	var V := PackedFloat32Array(); var i := 0

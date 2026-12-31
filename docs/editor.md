@@ -1,4 +1,4 @@
-# Editor della mappa (0.13.7)
+# Editor della mappa (0.13.8)
 
 > **Prima volta?** Leggi "In due minuti" e poi segui l'esempio 1. Le istruzioni brevi di ogni strumento sono in **⋯ → ? Aiuto**.
 > Niente di quello che fai rovina il gioco: **↶** torna indietro di 60 passi e, finché non mandi il codice a Claude, le modifiche valgono solo sul tuo telefono.
@@ -30,6 +30,27 @@ Il posto è a x 30430, y 25722: sotto l'ospedale, dove via San Michele ha un mur
 6. **▶ Prova qui**: ti ritrovi accanto al muro. **✎ Editor** ti riporta alla stessa vista. Se non ti piace, **↶**.
    ![Prova qui](prova137/angolo-6-prova.jpg)
 
+## Come tolgo una terrazza (0.13.8)
+
+1. **Terrazze → Togli terrazza**.
+2. Tocca i punti attorno alla zona, un po' fuori dai muri, poi **✓ Fine**.
+3. Dentro spariscono tutti i muri e il terreno diventa una pendenza liscia tra le quote del bordo. I muri che escono dal bordo si fermano lì e scendono a terra in 2–4 metri.
+4. Se compare **⚠** la pendenza è ripida: trascina i punti bianchi e allarga la zona verso il piano. Dove il versante è ripido di suo, ripido resta.
+5. Quello che fai **dopo** (muri, piani, scale, pennello) vale sopra. **Elimina** rimette tutto com'era.
+
+![Prima e dopo](prova138/togli-terrazza.jpg)
+
+## Come alzo una piazza (0.13.8)
+
+1. **Terrazze → Piano**, poi **▱ Usa la forma della piazza**.
+2. Tocca dentro la piazza, il piazzale o il parcheggio: il contorno si prende da solo. I punti bianchi si spostano come sempre.
+3. Nel pannello: **Pareggia al bordo più alto**, oppure scrivi la **Quota**.
+4. **Bordo**: *muro tutto attorno*, *muro solo sul lato basso* o *scarpata*.
+5. Il pennello usato prima, sotto il piano, non conta più: la piazza è piana davvero. Se elimini il piano torna. Il pennello usato dopo vale sopra.
+6. **▶ Prova qui**.
+
+![Piazza San Sebastiano con un piano di prova a 351 m (non è nel gioco)](prova138/piazza-piano.jpg)
+
 ## Terrazze: muri, piazze, quote e scale
 
 (Le foto qui sotto sono della 0.13.6: i pulsanti ora stanno in altri posti, ma i pannelli dicono le stesse cose.)
@@ -54,7 +75,7 @@ Nel pannello: **Sopra**, **Sotto**, **Sopra in piano** (la cima tutta alla stess
 
 ### Piano
 
-Tocca gli angoli uno dopo l'altro, poi **✓ Fine**: l'area diventa piana. **Quota** è l'altezza. **Bordo**: *muro tutto attorno*, *muro solo sul lato basso*, *scarpata, niente muro*. **Raccordo**: quanto lontano arriva l'aggiustamento.
+Tocca gli angoli uno dopo l'altro, poi **✓ Fine** (o **▱ Usa la forma della piazza**): l'area diventa piana, anche dove avevi già passato il pennello. **Quota** è l'altezza. **Bordo**: *muro tutto attorno*, *muro solo sul lato basso*, *scarpata, niente muro*. **Raccordo**: quanto lontano arriva l'aggiustamento.
 
 ![Piano, col telefono in verticale](prova136/piano-verticale.jpg)
 
@@ -77,6 +98,10 @@ Tocca i punti, poi **✓ Fine**. I trattini gialli guardano il lato alto: se è 
 ![Muro nuovo](prova136/muro-nuovo.jpg)
 
 ### Togli muro
+
+Dalla 0.13.8 c'è anche il pulsante rosso **Togli muro** nel pannello di ogni muro (sul PC: Canc). **Com'era prima** è un'altra cosa: rimette il muro originale. Se un muro ha due soli punti, "Togli il punto" ti propone di togliere il muro intero.
+
+![Il pulsante rosso](prova138/togli-muro.jpg)
 
 Tocca il muro: sparisce. Al suo posto **Scarpata** (corta e ripida) o **Rampa** (lunga e dolce). **Rimetti il muro** lo fa tornare.
 
@@ -239,6 +264,8 @@ Il pannello ha sempre X e Y (con − e + di mezzo metro, o di 1 m con la griglia
 ### 5 · Terreno — `terreno.png`
 
 - Pennello (il cerchio bianco): **Alza**, **Abbassa**, **Spiana** (porta tutto all'altezza del punto dove hai iniziato), **Liscia**. **Raggio** e **Forza** con − e +.
+- **Gomma** (0.13.8): riporta a com'era le celle dove passi. Toglie solo il pennello, non muri e piani.
+- Il velo arancione è terreno alzato, quello azzurro abbassato; il numero ("+3,0 m") è il punto più alto della macchia.
 - **Rampa**: due tocchi; il terreno sale o scende dritto dal primo al secondo punto.
 - Lavora sopra le terrazze e non rompe i muri: il muro si alza o si abbassa col terreno.
 - Celle da 2 m. Si vede in 3D dopo **Applica** (anche la camera e le persone seguono il terreno nuovo).

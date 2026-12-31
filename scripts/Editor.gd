@@ -48,7 +48,7 @@ const STRUMENTI := [["oggetti", "🪑", "Oggetti"], ["palazzi", "🏠", "Palazzi
 const MODI := {palazzi = [["", "Scegli"], ["disegna", "Disegna nuovo"], ["portico", "Portico"]],
 	strade = [["", "Scegli"], ["strisce", "Strisce"], ["stalli", "Stalli"], ["nuova", "Strada nuova"]],
 	verde = [["siepe", "Siepe"], ["aiuola", "Aiuola"], ["prato", "Prato"], ["albero", "Albero"], ["cespuglio", "Cespuglio"], ["", "Scegli"]],
-	terreno = [["alza", "Alza"], ["abbassa", "Abbassa"], ["spiana", "Spiana"], ["liscia", "Liscia"], ["rampa", "Rampa"]],
+	terreno = [["alza", "Alza"], ["abbassa", "Abbassa"], ["spiana", "Spiana"], ["liscia", "Liscia"], ["gomma", "Gomma"], ["rampa", "Rampa"]],
 	blocchi = [["tutti", "Blocca"], ["auto", "Ferma auto"], ["pedoni", "Ferma pedoni"], ["libero", "Libera"], ["gomma", "Gomma"]],
 	terrazze = preload("res://scripts/EditorTerrazze.gd").MODI, scale = [["", "Tocca due punti"]], porte = [["", "Tocca un muro"]], oggetti = [["", "Scegli"]]}
 const ARREDI := ["panchina", "lampione", "fontana", "albero", "cespuglio", "cassonetto", "tavolino", "ombrellone", "sbarra", "paletti"]
@@ -80,7 +80,7 @@ func apri(cam = null) -> void:
 	bozze = G.correzioni_bozze().duplicate(true); sel = {}; storia = G.ed_storia[0]; avanti = G.ed_storia[1]; G.ed_storia = [[], []]; tratto.clear(); sporco = false
 	gioco = G.correzioni_tutte([]); _ed0 = {}
 	for c in G.CORR:
-		if c.get("id") == "ed-terreno": _ed0 = {celle = c.get("celle", {}).duplicate(), celle3d = c.get("celle3d", {}).duplicate()}
+		if c.get("id") == "ed-terreno": _ed0 = {celle = c.get("celle", {}).duplicate()}
 	cam0 = {z = G.cam_z, incl = G.c3d.incl if G.c3d else 14.0}
 	G.ed_on = true; G.ed_giro = 0.0
 	if G.c3d and G.c3d.attiva and not G.c3d._era_ed: G.c3d._editor_entra_esce()  # si ricorda la camera di gioco
@@ -270,6 +270,7 @@ func tasto(e: InputEvent) -> void:
 	elif ctrl and k == KEY_D and sel: duplica(sel)
 	elif (k == KEY_DELETE or k == KEY_BACKSPACE) and sel:
 		if sel_v >= 0: togli_vertice()
+		elif sel.get("tipo") == "t_muro": te.togli_muro(sel)
 		else: elimina(sel)
 	elif k == KEY_ENTER or k == KEY_KP_ENTER: fine_tratto()
 	elif k == KEY_ESCAPE:
@@ -426,17 +427,22 @@ func _trascina_maniglia(m: Vector2) -> void:
 	sporco = true; _ridisegna()
 func togli_vertice() -> void:
 	var P := _punti(sel)
-	if sel_v < 0 or P.size() <= (3 if _chiusa(sel) else 2): return
+	if sel_v < 0: return
+	if P.size() <= (3 if _chiusa(sel) else 2):  # 0.13.8: prima non faceva niente e non lo diceva
+		if sel.get("tipo") != "t_muro": avviso("Servono almeno %s punti" % ("tre" if _chiusa(sel) else "due")); return
+		dialogo = {titolo = "Il muro ha solo due punti", righe = ["Senza uno dei due non resta un muro. Vuoi togliere il muro intero?"], bot = [["Lascia così", func() -> void: dialogo = {}], ["Togli muro", func() -> void: dialogo = {}; te.togli_muro(sel), true]]}; return
 	fai(); P.remove_at(sel_v); sel_v = -1; _ridisegna()
 
 # ------------------------------------------------------------------ strumenti
 func scegli_strumento(s: String) -> void:
+	if s != strumento and str(sel.get("tipo", "")).begins_with("t_"): sel = {}; sel_v = -1  # il pannello del piano non copre il pennello
+	te.forma_area = false
 	strumento = s; tratto.clear(); posa = ""; scelta_poi.clear(); catalogo = s == "oggetti" and catalogo; scegli_st = false; _cop.clear()
 	modo = MODI[s][0][0]; G.ls_set("furo_editor_strumento", s); _mostra()
 	if s == "blocchi": blocco_val = modo
 	_campo(false); _ridisegna()
 func scegli_modo(m: String) -> void:
-	modo = m; tratto.clear(); posa = ""
+	modo = m; tratto.clear(); posa = ""; te.forma_area = false
 	if strumento == "blocchi": blocco_val = m
 	if strumento == "verde" and m in ["albero", "cespuglio"]: posa = m
 	_ridisegna()
@@ -590,9 +596,18 @@ func _corr_unica(id: String, tipo: String) -> Dictionary:
 ## quota attuale nella cella (gioco: h_at; città 3D: quota vera), con le bozze al posto di quelle già nel mondo
 func _h(i: int, j: int, c: Dictionary, tre: bool) -> float:
 	var x := (i + .5) * G.TERR_CELL; var y := (j + .5) * G.TERR_CELL; var k := _cella_k(i, j)
-	var base := G.quota(x, y) if tre else G.h_at(x, y)
-	var vecchio: float = _ed0.get("celle3d" if tre else "celle", {}).get(k, 0.0)
-	return base - vecchio + float(c.get("celle3d" if tre else "celle", {}).get(k, 0.0))
+	if tre:
+		var p := Vector2(x, y) / G.PXM; var h: float = G.quota(x, y) - G._ritocco(x, y) + float(c.celle3d.get(k, 0.0)) * G._scoperto(p, -1.0)
+		for s in c.get("strati3d", []): h += float(s.celle3d.get(k, 0.0)) * G._scoperto(p, float(s.ord))
+		return h
+	return G.h_at(x, y) - float(_ed0.get("celle", {}).get(k, 0.0)) + float(c.get("celle", {}).get(k, 0.0))
+## 0.13.8: dove scrive il pennello del 3D. Dopo un piano o una terrazza tolta si apre uno strato nuovo, che vale sopra a loro
+func _strato3(c: Dictionary) -> Dictionary:
+	var u := 0.0; for e in elementi(): if e.get("tipo") in ["t_piano", "t_naturale"] and not e.get("annullata"): u = maxf(u, float(e.get("ord", 0.0)))
+	var S: Array = c.get_or_add("strati3d", []) if u > 0 else c.get("strati3d", [])
+	if S.size() and float(S[-1].ord) > u: return S[-1].celle3d
+	if u == 0.0: return c.celle3d
+	S.append({ord = maxf(te.ora(), u + .01), celle3d = {}}); return S[-1].celle3d
 var _spiana := {}
 func _pennello(m: Vector2, dt: float) -> void:
 	var cs := G.TERR_CELL / G.PXM; var r: float = pennello.r
@@ -606,6 +621,12 @@ func _pennello(m: Vector2, dt: float) -> void:
 				else: c.celle[_cella_k(i, j)] = blocco_val
 		_coll.clear(); sporco = true; _ridisegna(); return
 	var c := _corr_unica("ed-terreno", "terreno")
+	if modo == "gomma":  # riporta a zero le celle toccate: solo quelle del pennello
+		for i in range(i0, i1 + 1): for j in range(j0, j1 + 1):
+			if Vector2((i + .5) * cs, (j + .5) * cs).distance_to(m) > r: continue
+			for q in [c.celle, c.celle3d] + c.get("strati3d", []).map(func(s) -> Dictionary: return s.celle3d): q.erase(_cella_k(i, j))
+		sporco = true; _ridisegna(); return
+	var c3 := _strato3(c)
 	if _spiana.is_empty() or _spiana.get("t", 0) != _azione_n:
 		var ci := floori(m.x / cs); var cj := floori(m.y / cs)
 		_spiana = {t = _azione_n, h = _h(ci, cj, c, false), h3 = _h(ci, cj, c, true)}
@@ -616,7 +637,7 @@ func _pennello(m: Vector2, dt: float) -> void:
 			var f := (1.0 - d / r); f = f * f * (3 - 2 * f)  # morbido sul bordo
 			var k := _cella_k(i, j)
 			for tre in [false, true]:
-				var nome := "celle3d" if tre else "celle"; var cur := _h(i, j, c, tre); var dv := 0.0
+				var q: Dictionary = c3 if tre else c.celle; var cur := _h(i, j, c, tre); var dv := 0.0
 				match modo:
 					"alza": dv = float(pennello.forza) * dt * f
 					"abbassa": dv = -float(pennello.forza) * dt * f
@@ -624,14 +645,14 @@ func _pennello(m: Vector2, dt: float) -> void:
 					"liscia":
 						var med := (_h(i - 1, j, c, tre) + _h(i + 1, j, c, tre) + _h(i, j - 1, c, tre) + _h(i, j + 1, c, tre)) / 4
 						dv = (med - cur) * minf(1.0, 4 * dt * f)
-				var nv := snappedf(float(c[nome].get(k, 0.0)) + dv, 0.01)
-				if absf(nv) < 0.005: c[nome].erase(k)
-				else: c[nome][k] = nv
+				var nv := snappedf(float(q.get(k, 0.0)) + dv, 0.01)
+				if absf(nv) < 0.005: q.erase(k)
+				else: q[k] = nv
 	sporco = true; _ridisegna()
 var _azione_n := 0
 ## rampa da A a B larga w: le celle in mezzo vanno in pendenza dritta tra le due quote (gioco e città 3D)
 func _rampa(A: Vector2, B: Vector2, w: float) -> void:
-	fai(); var c := _corr_unica("ed-terreno", "terreno"); var cs := G.TERR_CELL / G.PXM
+	fai(); var c := _corr_unica("ed-terreno", "terreno"); var c3 := _strato3(c); var cs := G.TERR_CELL / G.PXM
 	var L := A.distance_to(B); var u := (B - A) / L; var n := Vector2(-u.y, u.x)
 	var r := Rect2(A, Vector2.ZERO).expand(B).grow(w)
 	var hA := [_h(floori(A.x / cs), floori(A.y / cs), c, false), _h(floori(A.x / cs), floori(A.y / cs), c, true)]
@@ -642,11 +663,11 @@ func _rampa(A: Vector2, B: Vector2, w: float) -> void:
 			if t < 0 or t > 1 or s > w / 2 + cs: continue
 			var f := clampf((w / 2 + cs - s) / cs, 0, 1)
 			for q in 2:
-				var tre := q == 1; var nome := "celle3d" if tre else "celle"; var k := _cella_k(i, j)
+				var tre := q == 1; var D: Dictionary = c3 if tre else c.celle; var k := _cella_k(i, j)
 				var dv: float = (lerpf(hA[q], hB[q], t) - _h(i, j, c, tre)) * f
-				var nv := snappedf(float(c[nome].get(k, 0.0)) + dv, 0.01)
-				if absf(nv) < 0.005: c[nome].erase(k)
-				else: c[nome][k] = nv
+				var nv := snappedf(float(D.get(k, 0.0)) + dv, 0.01)
+				if absf(nv) < 0.005: D.erase(k)
+				else: D[k] = nv
 	sporco = true; avviso("Rampa da %.1f a %.1f m" % [hA[1], hB[1]]); _ridisegna()
 
 # ------------------------------------------------------------------ mappa delle collisioni (a pezzi: 4 ms a fotogramma)
@@ -799,6 +820,7 @@ func disegna() -> void:
 			if k: x.line_to(s.x, s.y)
 			else: x.move_to(s.x, s.y)
 		x.stroke()
+	if strumento in ["terreno", "terrazze"]: te.velo_agg(); te.velo_scritte()
 	# maniglie
 	if sel:
 		var hh := _maniglie(sel); var ss := hh.map(func(h) -> Vector2: return a_schermo(h[1]))
@@ -842,7 +864,8 @@ func disegna() -> void:
 	if strumento in ["terreno", "blocchi"]:
 		voci.append(["Raggio −", func() -> void: pennello.r = maxf(1.0, pennello.r - 1), false]); voci.append(["Raggio + (%.0f m)" % pennello.r, func() -> void: pennello.r = minf(30.0, pennello.r + 1), false])
 		if strumento == "terreno" and modo != "rampa": voci.append(["Forza −", func() -> void: pennello.forza = maxf(0.1, pennello.forza - 0.2), false]); voci.append(["Forza + (%.1f)" % pennello.forza, func() -> void: pennello.forza = minf(5.0, pennello.forza + 0.2), false])
-	if tratto.size() and modo in ["disegna", "siepe", "aiuola", "prato", "nuova", "piano", "pendenza", "muro"]:
+	if strumento == "terrazze" and modo == "piano" and sel.is_empty(): voci.append(["▱ Usa la forma della piazza", func() -> void: te.forma_area = not te.forma_area; avviso("Tocca la piazza o il parcheggio") if te.forma_area else null, te.forma_area])
+	if tratto.size() and modo in ["disegna", "siepe", "aiuola", "prato", "nuova", "piano", "pendenza", "muro", "naturale"]:
 		voci = [["✓ Fine (%d %s)" % [tratto.size(), "punto" if tratto.size() == 1 else "punti"], fine_tratto, true], ["Togli l'ultimo", func() -> void: tratto.pop_back(), false], ["✕ Lascia perdere", func() -> void: tratto.clear(), false]]
 	var tw_ := 0.0 if nudo else 64.0; var sx: float = ins.x + 4 + tw_; var largo: float = W - ins.z - 4 - sx
 	var col_n := mini(voci.size(), maxi(1, int(largo / (74.0 if W < H else 92.0)))); var file_n := ceili(voci.size() / float(col_n)); var by: float = H - ins.w - 3 - file_n * (L + 2)
@@ -875,14 +898,15 @@ func disegna() -> void:
 		for k in 4:
 			var q: Array = [["rgba(230,38,31,.9)", "Nessuno passa"], ["rgba(51,115,242,.9)", "Solo a piedi"], ["rgba(242,204,38,.9)", "Auto"], ["rgba(51,217,77,.9)", "Tutti"]][k]
 			hud.rr(Rect2(lx + 8, ly + 9 + k * 20, 14, 14), 3, q[0]); hud.t(q[1], lx + 28, ly + 16 + k * 20, "700 12px Rubik", "#f6f1e4", 0, 1)
+	var cx: float = te.pan.position.x / 2 if sel and strumento == "terrazze" and W > H and te.pan.position.x > W / 2 else W / 2  # le scritte in alto non vanno sopra il pannello
 	if t_msg > 0 and messaggio != "":
-		var w: float = hud.tw(messaggio, "700 14px Rubik") + 28; var r := Rect2((W - w) / 2, ins.y + _sotto_barra + 32, w, 34)
+		var w: float = hud.tw(messaggio, "700 14px Rubik") + 28; var r := Rect2(maxf(6, cx - w / 2), ins.y + _sotto_barra + 32, w, 34)
 		hud.rr(r, 10, "rgba(16,19,24,.92)", "#f2b632"); hud.t(messaggio, r.get_center().x, r.get_center().y, "700 14px Rubik", "#f6f1e4", 1, 1)
 	if strumento in ["terrazze", "terreno", "scale"]:
 		var s: String = te.lettura() if strumento == "terrazze" or te.letto else ""
 		if strumento == "terrazze" and not te.on3d(): s = "Accendi la città 3D (Impostazioni → Grafica): in 2D i muri non si vedono"
 		if te.prendi != "": s = "Tocca il punto da cui prendere la quota"
-		if s != "": var w: float = minf(hud.tw(s, "700 12px Rubik") + 20, W - 20); var r := Rect2((W - w) / 2, ins.y + _sotto_barra + 2, w, 26); hud.rr(r, 9, "rgba(16,19,24,.8)"); hud.t(s, r.get_center().x, r.get_center().y, "700 %dpx Rubik" % (12 if w < W - 21 else 10), "#f6f1e4", 1, 1)
+		if s != "": var w: float = minf(hud.tw(s, "700 12px Rubik") + 20, W - 20); var r := Rect2(maxf(6, cx - w / 2), ins.y + _sotto_barra + 2, w, 26); hud.rr(r, 9, "rgba(16,19,24,.8)"); hud.t(s, r.get_center().x, r.get_center().y, "700 %dpx Rubik" % (12 if w < W - 21 else 10), "#f6f1e4", 1, 1)
 	if te.num: te.finestra_num(W, ins)
 	if scegli_st or menu_ed:  # scelta dello strumento, o il resto dei comandi (⋯)
 		var Q: Array = STRUMENTI.map(func(s) -> Array: return [s[1], s[2], func() -> void: scegli_strumento(s[0]), strumento == s[0]]) if scegli_st else [["Applica", "rifà la mappa", applica.bind(false), false], ["Altezze", "a colori", func() -> void: te.altezze = not te.altezze; te._alt.clear(); _ridisegna_solo(), te.altezze],
@@ -1049,6 +1073,9 @@ class Strato extends Node2D:
 				var x0 := snappedf(c.x, M) + i * M; var y0 := snappedf(c.y, M) + i * M
 				draw_line(Vector2(x0, c.y - R), Vector2(x0, c.y + R), g, 1); draw_line(Vector2(c.x - R, y0), Vector2(c.x + R, y0), g, 1)
 		if ed.strumento == "terrazze" or ed.te.altezze: ed.te.disegna(self)
+		if ed.strumento in ["terreno", "terrazze"]:
+			ed.te.velo_agg()
+			for q in ed.te.velo: draw_rect(q[0], Color(1, .5, .2, clampf(absf(q[1]) / 6 + .1, 0, .4)) if q[1] > 0 else Color(.2, .5, 1, clampf(absf(q[1]) / 6 + .1, 0, .4)))
 		for c in ed.elementi():
 			var mia: bool = c in ed.bozze; var scelta: bool = c == ed.sel
 			var col := Color("#ffd34d") if scelta else (Color("#ff9d3d") if mia else Color(1, 1, 1, .55))
@@ -1058,12 +1085,7 @@ class Strato extends Node2D:
 				if ed.strumento == "terrazze" and not c.get("annullata"): ed.te.forma(self, c, col, scelta)
 				continue
 			match c.get("tipo"):
-				"terreno":
-					if ed.strumento != "terreno": continue
-					var cs: float = G.TERR_CELL
-					for k in c.get("celle3d", {}):
-						var ij: PackedStringArray = k.split(","); var v: float = c.celle3d[k]
-						draw_rect(Rect2(float(ij[0]) * cs, float(ij[1]) * cs, cs, cs), Color(1, .5, .2, clampf(v / 3, 0, .5)) if v > 0 else Color(.2, .5, 1, clampf(-v / 3, 0, .5)))
+				"terreno": pass  # il velo del pennello è qui sotto
 				"blocchi":
 					var cs: float = G.TERR_CELL
 					for k in c.get("celle", {}):

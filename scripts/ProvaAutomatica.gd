@@ -248,6 +248,7 @@ func _modifiche() -> void:
 	var W: Array = []; for k in range(0, m.p.size(), 5): W.append([snappedf(m.p[k], .01), snappedf(m.p[k + 1], .01), snappedf(m.p[k + 2], .01), snappedf(m.p[k + 3], .01)])
 	var u := Vector2(-(W[-1][1] - W[0][1]), W[-1][0] - W[0][0]).normalized(); var a := c + u * 45; var q: float = snappedf(G._qm(a), .1) + .8
 	var finte: Array = [{id = "finta-piano", tipo = "t_piano", poligono = [[a.x - 8, a.y - 6], [a.x + 8, a.y - 6], [a.x + 8, a.y + 6], [a.x - 8, a.y + 6]], quota = q, bordo = "muro", aspetto = 1, cima = "ringhiera", raccordo = 4.0},
+		{id = "finta-naturale", tipo = "t_naturale", poligono = [[c.x - 9, c.y - 9], [c.x + 9, c.y - 9], [c.x + 9, c.y + 9], [c.x - 9, c.y + 9]]},
 		{id = "finta-togli", tipo = "t_togli", punti = W, come = "scarpata"}, {id = "finta-varco", tipo = "t_varco", pos = [c.x, c.y], punti = W, larghezza = 4.0, alto = 2.5, come = "rampa"},
 		{id = "finta-muro", tipo = "t_muro", punti = W.map(func(v) -> Array: return [v[0], v[1], v[2], v[3] + (.5 if v[3] - v[2] > .5 else 0.0)]), togli = W, aspetto = 3, cima = "muretto", raccordo = 8.0},
 		{id = "finta-scala", tipo = "strada", classe = "steps", punti = [[c.x - u.x * 4, c.y - u.y * 4], [c.x + u.x * 4, c.y + u.y * 4]], larghezza = 3.0, gradini = 16, quote = [snappedf(G._qm(c - u * 4), .01), snappedf(G._qm(c + u * 4), .01)]}]
@@ -268,6 +269,9 @@ func _controlla_modifiche(L: Array) -> void:
 				if c.get("quota2") != null: continue
 				for G2 in Geometry2D.offset_polygon(PackedVector2Array(c.poligono.map(func(v) -> Vector2: return Vector2(v[0], v[1]))), -2.0):
 					for p: Vector2 in G2: if libero.call(p) and absf(G._qm(p) - float(c.quota)) > .05: male.call(p, "il piano è a %.2f m invece di %.2f" % [G._qm(p), c.quota]); break
+			"t_naturale":
+				var P := PackedVector2Array(c.poligono.map(func(v) -> Vector2: return Vector2(v[0], v[1])))
+				for M in G.TMU: for i in range(0, M.p.size(), 5): var p := Vector2(M.p[i], M.p[i + 1]); if M.p[i + 3] - M.p[i + 2] > .3 and Geometry2D.is_point_in_polygon(p, P) and libero.call(p): male.call(p, "nella terrazza tolta c'è ancora un muro"); break
 			"t_muro", "t_togli":
 				var P: Array = c.punti; var k := 0; for i in P.size(): if P[i][3] - P[i][2] > P[k][3] - P[k][2]: k = i
 				var p := Vector2(P[k][0], P[k][1]); if P[k][3] - P[k][2] < 1 or not libero.call(p): continue

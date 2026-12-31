@@ -4,30 +4,33 @@ extends RefCounted
 ## stesso codice che le applica nel gioco finito: quello che si vede qui è quello che esce nell'APK.
 ## Dopo ogni modifica: subito terreno, muri e scale della zona (Citta3D.terra_subito), poi, da fermi, i blocchi interi e gli avvisi.
 
-const MODI := [["", "Modifica muro"], ["piano", "Piano"], ["pendenza", "Pendenza"], ["strada", "Quota strada"], ["muro", "Muro nuovo"], ["togli", "Togli muro"], ["varco", "Varco"], ["scala", "Scala"]]
+const MODI := [["", "Modifica muro"], ["piano", "Piano"], ["pendenza", "Pendenza"], ["strada", "Quota strada"], ["muro", "Muro nuovo"], ["togli", "Togli muro"], ["naturale", "Togli terrazza"], ["varco", "Varco"], ["scala", "Scala"]]
 const CIME := ["ringhiera", "muretto", "niente"]
 const BORDI := {muro = "muro tutto attorno", basso = "muro solo sul lato basso", scarpata = "scarpata, niente muro"}
 const DICE := {"" = "Tocca un muro (linee rosse) o una modifica già fatta", piano = "Tocca gli angoli dell'area, poi ✓ Fine", pendenza = "Tocca gli angoli dell'area, poi ✓ Fine", strada = "Tocca il punto della strada da alzare o abbassare",
-	muro = "Tocca i punti del muro, poi ✓ Fine", togli = "Tocca il muro da togliere", varco = "Tocca il muro dove vuoi passare", scala = "Tocca una scala, o due punti per farne una nuova"}
+	muro = "Tocca i punti del muro, poi ✓ Fine", togli = "Tocca il muro da togliere", naturale = "Tocca i punti attorno alla zona, poi ✓ Fine", varco = "Tocca il muro dove vuoi passare", scala = "Tocca una scala, o due punti per farne una nuova"}
 ## istruzioni brevi del pulsante ? (le stesse di docs/editor.md): "strumento" oppure "terrazze:modo"
 const AIUTO := {
-	"terrazze:" = ["Tocca un muro (linea rossa): diventa giallo.", "Trascina i punti bianchi per spostarlo; il primo e l'ultimo dicono dove comincia e dove finisce. Il + verde aggiunge un punto.", "Nel pannello: Sopra e Sotto (tutto il muro, o solo il punto che hai toccato), Aspetto, In cima.", "Tocca una modifica già fatta per cambiarla. \"Com'era prima\" rimette il muro originale."],
+	"terrazze:" = ["Tocca un muro (linea rossa): diventa giallo.", "Trascina i punti bianchi per spostarlo; il primo e l'ultimo dicono dove comincia e dove finisce. Il + verde aggiunge un punto.", "Nel pannello: Sopra e Sotto (tutto il muro, o solo il punto che hai toccato), Aspetto, In cima.", "\"Togli muro\" (rosso) lo elimina; \"Com'era prima\" rimette il muro originale."],
 	"terrazze:piano" = ["Tocca gli angoli dell'area, uno dopo l'altro, poi ✓ Fine: l'area diventa piana.", "Quota: − e +, tocca il numero per scriverlo, o \"prendi da un punto\" e tocca dove copiarla.", "Bordo: muro tutto attorno, solo sul lato basso, o scarpata. Raccordo: in quanti metri il terreno attorno si adatta."],
 	"terrazze:pendenza" = ["Come Piano, ma l'area scende da A a B.", "Le due maniglie azzurre sono A e B: spostale per girare la pendenza, poi cambia Quota A e Quota B."],
 	"terrazze:strada" = ["Tocca un punto della strada, poi cambia la Quota.", "La strada attorno si raccorda da sola: \"Distanza del raccordo\" dice in quanti metri."],
 	"terrazze:muro" = ["Tocca i punti del muro, poi ✓ Fine. I trattini gialli guardano il lato alto: se è sbagliato, \"Gira il lato alto\".", "Sopra e Sotto sono i due livelli. \"Sopra in piano\" mette la cima tutta alla stessa quota.", "\"Estremi che scendono in\": in quanti metri il muro cala a terra ai due capi."],
 	"terrazze:togli" = ["Tocca il muro: sparisce.", "Al suo posto scegli Scarpata (ripida e corta) o Rampa (dolce e lunga). \"Rimetti il muro\" lo fa tornare."],
+	"terrazze:naturale" = ["Tocca i punti attorno alla terrazza, un po' fuori dai muri, poi ✓ Fine.", "Dentro spariscono tutti i muri e il terreno diventa una pendenza liscia tra le quote del bordo.", "Trascina i punti bianchi per allargare la zona. Se viene ripida, allargala verso il piano.", "Quello che fai dopo (muri, piani, scale) vale sopra. \"Elimina\" rimette tutto com'era."],
 	"terrazze:varco" = ["Tocca il muro dove vuoi passare: si apre un passaggio con la rampa.", "Trascina il punto azzurro per spostarlo; Larghezza per allargarlo. \"Chiudi il varco\" lo toglie."],
 	"terrazze:scala" = ["Tocca una scala che c'è già (anche della mappa) per cambiarla, o due punti per farne una nuova.", "Trascina i capi; nel pannello Quota A e B, Gradini, Larghezza, In cima. \"Togli la scala\" la toglie.", "Le scale entrano del tutto nel gioco con Applica o Prova qui."],
 	oggetti = ["▦ Catalogo: scegli una cosa, poi tocca dove metterla.", "Tocca un oggetto per spostarlo, girarlo (maniglia azzurra) o toglierlo."], palazzi = ["Tocca un palazzo per cambiare forma, piani, tetto, intonaco e persiane.", "\"Disegna nuovo\": tocca gli angoli, poi ✓ Fine. \"Portico\": due punti."],
 	strade = ["Tocca una strada per spostarla o allargarla. \"Strada nuova\": tocca i punti, poi ✓ Fine.", "Strisce e Stalli: due punti."], verde = ["Siepe, Aiuola, Prato: tocca i punti, poi ✓ Fine. Albero e Cespuglio: tocca dove metterli."],
-	terreno = ["Passa il dito: Alza, Abbassa, Spiana, Liscia. Raggio e Forza si cambiano in basso.", "Lavora sopra le terrazze e non rompe i muri. Si vede dopo Applica."], scale = ["Tocca due punti: nasce una scala che segue il terreno.", "Per scegliere le quote, o cambiare una scala che c'è già, usa Terrazze → Scala."],
+	terreno = ["Passa il dito: Alza, Abbassa, Spiana, Liscia. Raggio e Forza si cambiano in basso.", "Il velo arancione è terreno alzato, quello azzurro abbassato: il numero dice di quanto.", "\"Gomma\" riporta com'era dove passi. Un Piano fatto dopo copre il pennello; il pennello usato dopo vale sopra al Piano."], scale = ["Tocca due punti: nasce una scala che segue il terreno.", "Per scegliere le quote, o cambiare una scala che c'è già, usa Terrazze → Scala."],
 	blocchi = ["Passa il dito dove nessuno deve passare; \"Libera\" apre, \"Gomma\" cancella."], porte = ["Tocca il muro dove va la porta, poi scegli l'attività."]}
 const TITOLI := {oggetti = "Oggetti", palazzi = "Palazzi", strade = "Strade", verde = "Verde", terreno = "Terreno", scale = "Scale", blocchi = "Blocchi", porte = "Porte"}
 func aiuto() -> void:
 	var k: String = "terrazze:" + ed.modo if attivo() else ed.strumento; var t: String = TITOLI.get(ed.strumento, ""); if attivo(): for m in MODI: if m[0] == ed.modo: t = m[1]
 	ed.dialogo = {titolo = t, righe = AIUTO[k] + ["Un dito sposta la vista; due dita: zoom, giro, e insieme su o giù per inclinare. ↶ annulla, ▶ Prova qui per camminarci."], bot = [["Ho capito", func() -> void: ed.dialogo = {}, true]]}
 var ed
+var forma_area := false   # modo Piano: il prossimo tocco prende il contorno di una piazza
+var _par := false         # "Pareggia al bordo più alto": si fa in _applica, a thread fermi
 var prendi := ""          # prossimo tocco: la quota di quel punto va in questo campo della scelta
 var letto := {}           # ultimo punto toccato: {m, q, prima}
 var num = null            # numero (o nota) da scrivere con la tastiera: {nome, v, metti, testo}
@@ -54,9 +57,9 @@ func attivo() -> bool: return ed.strumento == "terrazze"
 func on3d() -> bool: return G.c3d != null and G.c3d.attiva
 
 # ------------------------------------------------------------------ il terreno segue le correzioni
-func cambia() -> void: _serve = true; _lin_giu = true
+func cambia() -> void: _serve = true; _lin_giu = true; _velo_giu = true
 func passo(dt: float) -> void:
-	var trascina: bool = ed._azione in ["maniglia", "sposta"] and ed._mosso > 10
+	var trascina: bool = (ed._azione in ["maniglia", "sposta"] and ed._mosso > 10) or ed._azione == "pennello"
 	if _serve and not trascina:
 		G.ed_terra = true  # i thread dei blocchi leggono il terreno: si aspetta che finiscano, senza farne partire altri
 		if G.c3d == null or G.c3d.libera_terreno(): _applica()
@@ -73,8 +76,11 @@ func passo(dt: float) -> void:
 	var c := Vector2(G.cam_x, G.cam_y)
 	if attivo() and c.distance_to(_cam) > 400: _cam = c; ed._ridisegna_solo()
 func _applica() -> void:
-	_serve = false; var l: Array = ed.elementi(); var t0 := Time.get_ticks_usec()
-	var r: Rect2 = G.ritocca(G.ritocchi_di(l)); var f := {}
+	_serve = false; var l: Array = ed.elementi(); var t0 := Time.get_ticks_usec(); var r: Rect2 = G.metti_strati(l)
+	if _par:  # il bordo si misura sul terreno senza questo piano
+		_par = false
+		if ed.sel.get("tipo") == "t_piano": r = _unisci(r, G.ritocca(G.ritocchi_di(l.filter(func(c) -> bool: return c.id != ed.sel.id)))); ed.sel.quota = bordo_alto(ed.sel.poligono); ed.avviso("Quota %.2f m: il lato più alto attorno" % ed.sel.quota)
+	r = _unisci(r, G.ritocca(G.ritocchi_di(l))); _velo_giu = true; var f := {}
 	for c in l:
 		if e_scala(c): f[c.id] = ["" if c.get("annullata") else JSON.stringify(c), _riq(c.get("punti", []), 5)]
 	if _firme.is_empty(): for c in G.CORR: if e_scala(c): _firme[c.id] = [JSON.stringify(c), _riq(c.get("punti", []), 5)]
@@ -140,7 +146,8 @@ func tap(m: Vector2) -> void:
 	if prendi != "" and ed.sel:
 		var k := prendi; prendi = ""; ed.fai(); _metti_campo(ed.sel, k, letto.q); ed._ridisegna(); return
 	match ed.modo:
-		"piano", "pendenza", "muro":
+		"piano" when forma_area: _forma_qui(m)
+		"piano", "pendenza", "muro", "naturale":
 			if ed.sel and ed.tratto.is_empty(): ed.sel = {}
 			else: ed.tratto.append([q2(m.x), q2(m.y)])
 		"strada": _strada_qui(m)
@@ -213,9 +220,16 @@ func _scegli(m: Vector2) -> Dictionary:
 	return ed.sospesa(cand[0]) if cand else {}
 func dentro(c: Dictionary, m: Vector2) -> bool:
 	match c.tipo:
-		"t_piano": return Geometry2D.is_point_in_polygon(m, PackedVector2Array(c.poligono.map(ed._v)))
+		"t_piano", "t_naturale": return Geometry2D.is_point_in_polygon(m, PackedVector2Array(c.poligono.map(ed._v)))
 		"t_varco", "t_strada": return m.distance_to(ed._v(c.pos)) < maxf(2.5, _raggio())
 	return ed._dist_linea(c.punti, m) < maxf(1.2, _raggio())
+## 0.13.8: il pulsante rosso del pannello e Canc. Un muro della mappa o già modificato: t_togli sulla sua linea, con "Rimetti il muro" torna
+## com'era un momento prima. Un muro fatto qui: si elimina e basta
+func togli_muro(c: Dictionary) -> void:
+	ed.sel_v = -1
+	if not c.get("togli"): ed.elimina(c); ed.avviso("Muro tolto (↶ per rimetterlo)"); return
+	var P: Array = c.punti if ed.del_gioco(c.id) or not c.get("_sosp") else c.togli
+	ed.sel = _nuova({tipo = "t_togli", punti = P.duplicate(true), come = "scarpata"}); ed.fai(); ed._ridisegna(); ed.avviso("Muro tolto")
 func _togli_qui(m: Vector2) -> void:
 	var h := muro_a(m)
 	if h.is_empty():
@@ -240,10 +254,33 @@ func fine() -> void:
 		if su < 0: P.reverse()  # il lato alto dov'è già più alto
 		ed.sel = _nuova({tipo = "t_muro", punti = P.map(func(q) -> Array: var h := q2(G._qm(ed._v(q))); return [q[0], q[1], h, h + 2]), aspetto = 0, cima = "ringhiera", raccordo = 8.0, sfuma = 2.0}); ed.fai(); return
 	if P.size() < 3 or Geometry2D.triangulate_polygon(PackedVector2Array(P.map(ed._v))).is_empty(): ed.avviso("Servono almeno tre punti, con i lati che non si incrociano"); return
+	if ed.modo == "naturale": ed.sel = _nuova({tipo = "t_naturale", poligono = P}); ed.fai(); return
+	_nuovo_piano(P)
+func _nuovo_piano(P: Array) -> void:
 	var H: Array = P.map(func(q) -> float: return q2(G._qm(ed._v(q))))
 	var c := {tipo = "t_piano", poligono = P, quota = snappedf(H.reduce(func(a, b): return a + b) / H.size(), .1), bordo = "muro", aspetto = 0, cima = "ringhiera", raccordo = 4.0}
 	if ed.modo == "pendenza": var a := H.find(H.min()); var b := H.find(H.max()); c.da = P[a].duplicate(); c.a = P[b if b != a else (a + 1) % P.size()].duplicate(); c.quota = H[a]; c.quota2 = H[b]
 	ed.sel = _nuova(c); ed.fai()
+## 0.13.8: il contorno di una piazza, un piazzale o un parcheggio (della mappa o disegnato con l'editor)
+const PIAZZE := [4, 6, 9, 11, 13]  # G.AREA_COL
+func _forma_qui(m: Vector2) -> void:
+	var P: Array = piazza_a(m)
+	if P.size() < 3: ed.avviso("Qui non c'è una piazza: tocca dentro una piazza o un parcheggio"); return
+	forma_area = false; _nuovo_piano(P)
+func piazza_a(m: Vector2) -> Array:
+	var x := m.x * G.PXM; var y := m.y * G.PXM; var best := INF; var out: Array = []
+	for f in G.cell_l(0, G.gi(floori(x / G.CS), floori(y / G.CS))):
+		var a: float = (f.bb[2] - f.bb[0]) * (f.bb[3] - f.bb[1])
+		if f.t in PIAZZE and a < best and G.pip(f.p, x, y): best = a; out = []; for i in range(0, f.p.size(), 2): out.append([q2(f.p[i] / G.PXM), q2(f.p[i + 1] / G.PXM), 0.0, 0.0])
+	if out.size() < 3: return []
+	if out[0] != out[-1]: out.append(out[0].duplicate())
+	out = G.semplifica(out); out.pop_back(); return out.map(func(q) -> Array: return [q[0], q[1]])
+## quota del lato più alto attorno a un'area: media su quattro metri, un metro fuori dal bordo (senza il pennello: lì sotto non conta)
+func bordo_alto(P: Array) -> float:
+	var F: Array = Geometry2D.offset_polygon(PackedVector2Array(P.map(ed._v)), 1.2); if F.is_empty(): return q2(G._qm(ed._v(P[0])))
+	var L: Array = Array(F[0]).map(func(v: Vector2) -> Array: return [v.x, v.y]); L.append(L[0]); L = G._fitta(L, 1.0); L.pop_back(); var H: Array = L.map(func(q) -> float: return G._qm(ed._v(q))); var best := -INF
+	for i in H.size(): best = maxf(best, range(5).reduce(func(t: float, k: int) -> float: return t + H[(i + k) % H.size()], 0.0) / 5)
+	return q2(best)
 func _nuova_scala() -> void:
 	var A: Array = ed.tratto[0]; var B: Array = ed.tratto[1]; ed.tratto.clear()
 	if ed._v(A).distance_to(ed._v(B)) < .8: ed.avviso("I due punti sono troppo vicini"); return
@@ -379,12 +416,14 @@ func righe(c: Dictionary) -> Array:
 	var lar := [-1.0, -.5, .5, 1.0]
 	match c.tipo:
 		"t_piano":
-			if c.get("quota2") == null: n.call("Quota", "quota", float(c.quota))
+			if c.get("quota2") == null: n.call("Quota", "quota", float(c.quota)); b.call([["Pareggia al bordo più alto", fa.call(func() -> void: _par = true)]])
 			else: n.call("Quota A", "quota", float(c.quota)); n.call("Quota B", "quota2", float(c.quota2)); R.append({testo = "Pendenza %.1f%% (A e B: maniglie azzurre)" % (absf(float(c.quota2) - float(c.quota)) / maxf(.1, ed._v(c.da).distance_to(ed._v(c.a))) * 100)})
 			b.call([["Bordo: " + BORDI[c.get("bordo", "muro")], fa.call(func() -> void: c.bordo = ed._ciclo(BORDI.keys(), c.get("bordo", "muro"), 1))]])
 			if c.get("bordo", "muro") != "scarpata": aspetto.call(); cima.call()
 			n.call("Raccordo", "raccordo", float(c.get("raccordo", 4)), "m", [-1.0, 1.0], false)
+		"t_naturale": R.append({testo = "Niente muri: terreno liscio da bordo a bordo."}); R.append({testo = "Trascina i punti bianchi per allargarla."})
 		"t_muro":
+			b.call([["Togli muro", togli_muro.bind(c)]])
 			var p: bool = ed.sel_v >= 0; R.append({testo = "Solo il punto rosso" if p else "Tutto il muro (o tocca un punto)"})
 			n.call("Sopra", "sopra", _livello(c, 3)); n.call("Sotto", "sotto", _livello(c, 2)); R.append({testo = "Alto %.2f m" % (_livello(c, 3) - _livello(c, 2))})
 			b.call([["Sopra in piano", fa.call(func() -> void: var h := _livello(c, 3); for q in c.punti: if c.get("sfuma") or q[3] - q[2] >= .06: q[3] = maxf(h, q[2]))], ["Gira il lato alto", fa.call(func() -> void: c.punti.reverse())]])
@@ -398,17 +437,19 @@ func righe(c: Dictionary) -> Array:
 		"strada":
 			var q := quote_scala(c); n.call("Quota A", "qa", q[0]); n.call("Quota B", "qb", q[1]); n.call("Gradini", "gradini", float(c.get("gradini", 10)), "", [-5.0, -1.0, 1.0, 5.0], false)
 			R.append({testo = "Alzata %.0f cm" % (absf(q[1] - q[0]) / maxf(1, float(c.get("gradini", 10))) * 100)}); n.call("Larghezza", "larghezza", float(c.get("larghezza", 2.5)), "m", lar, false); cima.call()
-	b.call([["Nota" + (" ✓" if c.get("commento") else ""), func() -> void: num = {nome = "Nota (per Claude)", v = str(c.get("commento", "")), testo = true, metti = func(t: String) -> void: ed.fai(); c.commento = t}],
-		[{t_togli = "Rimetti il muro", t_varco = "Chiudi il varco", strada = "Togli la scala"}.get(c.tipo, "Com'era prima" if c.get("togli") else "Elimina"), func() -> void: ed.elimina(c)]])
-	return R
-func titolo(c: Dictionary) -> String: return {t_piano = "Pendenza" if c.get("quota2") != null else "Piano", t_muro = "Muro", t_togli = "Muro tolto", t_varco = "Varco", t_strada = "Quota strada", strada = "Scala"}.get(c.tipo, "")
+	var nota := [["Nota" + (" ✓" if c.get("commento") else ""), func() -> void: num = {nome = "Nota (per Claude)", v = str(c.get("commento", "")), testo = true, metti = func(t: String) -> void: ed.fai(); c.commento = t}],
+		[{t_togli = "Rimetti il muro", t_varco = "Chiudi il varco", strada = "Togli la scala"}.get(c.tipo, "Com'era prima" if c.get("togli") else "Elimina"), func() -> void: ed.elimina(c)]]
+	if c.tipo == "t_muro" and not c.get("togli"): nota.pop_back()  # un muro fatto qui: basta "Togli muro"
+	b.call(nota); return R
+func titolo(c: Dictionary) -> String: return {t_piano = "Pendenza" if c.get("quota2") != null else "Piano", t_muro = "Muro", t_togli = "Muro tolto", t_naturale = "Terrazza tolta", t_varco = "Varco", t_strada = "Quota strada", strada = "Scala"}.get(c.tipo, "")
 func pannello(W: float, H: float, ins: Vector4, fondo: float) -> void: pannello_di(titolo(ed.sel), righe(ed.sel), W, H, ins, fondo)
 ## 0.13.7: lo usano tutti gli strumenti. Righe: {testo}, {bot = [[scritta, fn, acceso?]…]}, {pm = [scritta, meno, più]}, {lab, k, v, un, passi, quota}
+var pan := Rect2()  # dov'è il pannello
 func pannello_di(tit: String, R: Array, W: float, H: float, ins: Vector4, fondo: float) -> void:
 	var c: Dictionary = ed.sel; var hud = ed.hud; var x: Ctx = hud.x
 	var tot := 0.0; for q in R: tot += 20 if q.has("testo") else (47 if q.has("bot") or q.has("pm") else 66)
 	var r: Rect2 = ed._pannello(W, H, ins, fondo, tot + 52)
-	var chi := str(c.get("id")) + str(ed.sel_v)
+	pan = r; var chi := str(c.get("id")) + str(ed.sel_v)
 	if _visto != chi:  # appena scelto (lui, o un suo punto): se sta sotto il pannello la vista si sposta
 		if not _visto.begins_with(str(c.get("id"))): hud.scroll["ed_terr"] = 0.0
 		_visto = chi; ed._scopri(ed.perno_di(c), r, W, H)
@@ -432,7 +473,7 @@ func pannello_di(tit: String, R: Array, W: float, H: float, ins: Vector4, fondo:
 			y += 20; continue
 		if q.has("bot"):
 			var bw: float = (w - 6 * (q.bot.size() - 1)) / q.bot.size()
-			for k in q.bot.size(): var b: Array = q.bot[k]; bt.call(Rect2(x0 + k * (bw + 6), y, bw, 44), b[0], b[1], b.size() > 2 and b[2], "rgba(255,74,61,.4)" if b[0] in ["Elimina", "Togli la scala"] else "rgba(255,255,255,.12)")
+			for k in q.bot.size(): var b: Array = q.bot[k]; bt.call(Rect2(x0 + k * (bw + 6), y, bw, 44), b[0], b[1], b.size() > 2 and b[2], "#c8322a" if b[0] == "Togli muro" else "rgba(255,74,61,.4)" if b[0] in ["Elimina", "Togli la scala"] else "rgba(255,255,255,.12)")
 			y += 47; continue
 		if q.has("pm"):
 			if dentro_y.call(y + 22): hud.t(q.pm[0], x0 + 4, y + 22, "700 13px Rubik", "#f6f1e4", 0, 1)
@@ -461,6 +502,36 @@ func finestra_num(W: float, ins: Vector4) -> void:
 		hud.hit(b, func(_p) -> void: if k and num == chi: num_ok() else: num_via())
 func num_via() -> void: num = null; ed._campo(false); ed.campo.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
 func num_ok() -> void: var f: Callable = num.metti; var t: String = ed.campo.text; num_via(); f.call(t); ed._ridisegna()
+
+# ------------------------------------------------------------------ 0.13.8: le zone alzate o abbassate col pennello (velo e valore)
+var _velo_giu := true
+var velo: Array = []      # [riquadro px, m]
+var velo_t: Array = []    # [posto (m), m]: il punto più alto o più basso di ogni macchia
+func velo_agg() -> void:
+	if not _velo_giu: return
+	_velo_giu = false; velo = []; velo_t = []; var V := {}; var cs: float = G.TERR_CELL
+	for s in G.strati_di(ed.elementi()):
+		for k: Vector2i in s.c: V[k] = V.get(k, 0.0) + s.c[k] * G._scoperto((Vector2(k) + Vector2(.5, .5)) * cs / G.PXM, s.ord)
+	var visti := {}
+	for k: Vector2i in V:
+		if absf(V[k]) < .05: continue
+		velo.append([Rect2(Vector2(k) * cs, Vector2(cs, cs)), V[k]])
+		if visti.has(k): continue
+		var coda: Array = [k]; var top := k; visti[k] = 1
+		while coda.size():
+			var q: Vector2i = coda.pop_back(); if absf(V[q]) > absf(V[top]): top = q
+			for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]: var a := q + d; if not visti.has(a) and absf(V.get(a, 0.0)) >= .05 and V[a] * V[k] > 0: visti[a] = 1; coda.append(a)
+		if absf(V[top]) >= .15: velo_t.append([(Vector2(top) + Vector2(.5, .5)) * cs / G.PXM, V[top]])
+	velo_t.sort_custom(func(a, b) -> bool: return absf(a[1]) > absf(b[1]))
+## le più grandi per prime: dove due scritte si coprono resta quella che conta
+func velo_scritte() -> void:
+	var hud = ed.hud; var W: float = hud.W; var H: float = hud.H; var forte := .15 if ed.metri_px() > 3 else .8; var fatti: Array = []
+	for q in velo_t:
+		if absf(q[1]) < forte or (q[0] * G.PXM).distance_to(Vector2(G.cam_x, G.cam_y)) > 4000: continue
+		var p: Vector2 = ed.a_schermo(q[0]); if not Rect2(20, 60, W - 40, H - 120).has_point(p): continue
+		var t := ("%+.1f m" % q[1]).replace(".", ","); var w: float = hud.tw(t, "800 13px Rubik") + 12; var r := Rect2(p.x - w / 2, p.y - 11, w, 22)
+		if fatti.any(func(f: Rect2) -> bool: return f.intersects(r)): continue
+		fatti.append(r); hud.rr(r, 8, "rgba(16,19,24,.8)"); hud.t(t, p.x, p.y, "800 13px Rubik", "#ffb066" if q[1] > 0 else "#8fc4ff", 1, 1)
 
 # ------------------------------------------------------------------ disegno nel mondo (strato): altezze, muri in rosso, modifiche
 func _altezze_avanza() -> void:
@@ -530,7 +601,7 @@ func _contorni(c: Dictionary, col: Color, w: float) -> Array:
 			for k in m + int(i == n - 1): var q := a.lerp(b, k / float(m)); out.append([q.x, q.y, G.quota(q.x * G.PXM, q.y * G.PXM) + G.scala_su(q.x * G.PXM, q.y * G.PXM)])
 		return out
 	match c.get("tipo"):
-		"t_piano":
+		"t_piano", "t_naturale":
 			var L := [[terra.call(c.poligono, true), col, w]]
 			if c.get("quota2") != null: L.append([terra.call([c.da, c.a]), Color("#5fb7c9"), w])
 			return L
@@ -562,7 +633,7 @@ func _nastri(S: Array) -> ArrayMesh:
 func forma(s: Node2D, c: Dictionary, col: Color, scelta := false) -> void:
 	var M: float = G.PXM; var g := maxf(1.0, 9.0 / maxf(ed.metri_px(), .1)); var px := func(P: Array) -> PackedVector2Array: return PackedVector2Array(P.map(func(q) -> Vector2: return Vector2(q[0], q[1]) * M))
 	match c.tipo:
-		"t_piano":
+		"t_piano", "t_naturale":
 			var P: PackedVector2Array = px.call(c.poligono); if P.size() > 2 and not Geometry2D.triangulate_polygon(P).is_empty(): s.draw_colored_polygon(P, Color(col, .22 if scelta else .1))
 			P.append(P[0]); s.draw_polyline(P, col, 3 * g)
 			if c.get("quota2") != null: s.draw_line(ed._v(c.da) * M, ed._v(c.a) * M, Color("#5fb7c9"), 3 * g)

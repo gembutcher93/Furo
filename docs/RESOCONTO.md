@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (30 dicembre 2026, 0.13.7)
+# FURO – resoconto per stare al passo (31 dicembre 2026, 0.13.8)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -213,11 +213,20 @@ Scelte fatte senza chiedere a Gem:
 - **Prova prestazioni**: chiude le schermate, ignora i tocchi tranne Ferma, segna se la logica è ferma.
 - **Terreno**: piastre da 50 m e maglia larga oltre 60 m; in vista da 23–53 a 3–18 mila triangoli, forme vicine identiche.
 
+## 0.13.8 (ultimi ritocchi all'editor)
+
+- **Nel gioco le 17 modifiche di Gem** del 31 dicembre (10 sui muri). Le bozze sul telefono hanno gli stessi nomi: sostituiscono, non si sommano.
+- **Togli muro**: pulsante rosso nel pannello di ogni muro, e Canc sul PC. Provati tutti i 1068 muri del centro: nessun resto, tolto e rimesso identico. I "64 casi" della 0.13.7 non si sono riprodotti come muri rimasti: la spiegazione più probabile è che fossero i muri *vicini*, che toccano quello tolto in un nodo. Non sono stati accorciati.
+- **Togli terrazza** (`t_naturale`): niente muri dentro, pendenza liscia tra le quote del bordo.
+- **Piano** piano davvero: il pennello usato prima non conta, quello dopo sì. **Gomma**, velo e valore delle zone alzate.
+- **Usa la forma della piazza** e **Pareggia al bordo più alto**.
+- **Limiti**: la regola "nessun salto oltre 40 cm" (tra punti a 1,25 m) vale dentro la zona, se il versante non è già più ripido del 32%. Curva del Gobbo intera arriva a 84 cm, sotto l'ospedale in largo a 65 cm. Appena fuori dal bordo, dove finisce un muro alto, restano scarpate ripide (nelle prove fino a 1,8 m in 1,25 m): si vede l'avviso ⚠.
+
 ## Dove siamo adesso
 
-- **Versione 0.13.7** (code 22) su `main`. APK release in `build/furo-0.13.7.apk` (solo Mobile, 87 MB).
+- **Versione 0.13.8** (code 23) su `main`. APK release in `build/furo-0.13.8.apk` (solo Mobile, 87 MB).
 - **Prove automatiche OK**: guida contro il web nei due orientamenti, avvio con Continua e Nuova partita, camera dopo porte e viaggi, pulsanti che non si sovrappongono, 10 minuti di gioco senza cali.
-- **Da provare sul telefono**: gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
+- **Da provare sul telefono**: Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
 - **Problema noto**: una volta, su molte prove, un Godot chiuso da DebugShot a metà caricamento è rimasto fermo (CPU a zero). Non si è più ripetuto in 9 prove fatte apposta: causa non trovata.
 - **Problema noto**: all'uscita dopo certe prove compare un errore "Attempted to free invalid ID". C'era già nella G0.12 e non dà fastidio in gioco.
 

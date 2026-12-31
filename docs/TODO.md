@@ -13,7 +13,8 @@
 - **0.13.5** (27 dicembre 2026): Ozieri a terrazze (quote delle strade, muraglioni, Curva del Gobbo, ospedale, piazza San Francesco), piastrelle del suolo più leggere, prova automatica di muri e strade. **Da provare sul telefono**: i tre posti a piedi e in auto, "Prova automatica" due volte (ognuna fa metà delle porte), "Prova prestazioni". **Da guardare con Gem**: i muri più alti, lista in `docs/RESOCONTO.md`.
 - **0.13.6** (27 dicembre 2026): editor delle terrazze (muri, piani, pendenze, strade, varchi, scale), codice completo da mandare con "Condividi file", palazzi che non cambiano più aspetto. **Da provare sul telefono**: l'editor col dito (tempi compresi), "Condividi file", Import.
 - **0.13.7** (30 dicembre 2026): editor usabile (camera dritta attorno al mirino, palazzi trasparenti, pulsanti rifatti), mappa grande su un'immagine, Prova prestazioni che chiude le schermate, terreno più leggero. **Da provare sul telefono**: i gesti a due dita, la mappa grande, la Prova prestazioni intera (il rapporto dice i numeri veri).
-- **G0.14** (dopo la 0.13.7, non ancora iniziata): cellulare con l'app Missioni; risse e carabinieri; missioni 1.2–1.5.
+- **0.13.8** (31 dicembre 2026): editor: Togli muro nel pannello, Togli terrazza, Piano che copre il pennello, Gomma, forma della piazza, Pareggia al bordo più alto. **Da provare sul telefono**: tutti e sei col dito. **Piazza San Sebastiano la alza Gem**; i parcheggi sotto arrivano dopo.
+- **G0.14** (dopo la 0.13.8, non ancora iniziata): cellulare con l'app Missioni; risse e carabinieri; missioni 1.2–1.5.
 - **Dopo la G0.14**: la web app.
 - **Risse (G0.14)**: partono in **ogni posto con tanta gente**, sia nei locali veri sia in quelli inventati, così non si favorisce e non si prende di mira nessuno. Anche **in strada** e **agli eventi** (concertino in piazza, mercatini). I testi **non danno mai la colpa al locale**: la rissa nasce tra la gente, il posto è solo dove capita.
 
