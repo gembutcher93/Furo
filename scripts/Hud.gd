@@ -610,7 +610,7 @@ func _hud() -> void:
 	var md := 118.0 if not nuova_disp() else (112.0 if oriz else 96.0)
 	var mr := Rect2(W - ins.z - (10.0 if not nuova_disp() else 12.0) - md, (10.0 if not nuova_disp() else 12.0) + ins.y, md, md)
 	if not inside: _mini_on = true; _mini_r = mr; _mini_tonda = int(tema.get("mappa", 0)) == 1  # si disegna nel fotogramma dopo, sul suo elemento
-	_pezzo("icone", [inside, dlg, G.bag_count(), G.c3d.vista_i if G.c3d and G.c3d.attiva else -1, touch], _icone.bind(inside, dlg, mr))
+	_pezzo("icone", [inside, dlg, G.non_letti(), G.c3d.vista_i if G.c3d and G.c3d.attiva else -1, touch], _icone.bind(inside, dlg, mr))
 	_zona(inside)
 func _dist(m) -> String: return " · " + _fmt_d(Vector2(m.x - G.player.x, m.y - G.player.y).length() / G.PXM) if m and not G.INT else ""
 func _stato(r: Rect2, show_money: bool) -> void:
@@ -684,10 +684,10 @@ func _icone(inside: bool, dlg: bool, mr: Rect2) -> void:
 		else: pannello(r2)
 	if not dlg:
 		var br := Rect2(p_zaino, Vector2(40, 40))
-		icona.call(br); t("🎒", br.get_center().x, br.get_center().y, "19px Rubik", FG, 1, 1)
-		var n: int = G.bag_count()
-		if n > 0: x.fill_style = SUN; x.circle(br.end.x - 5 + 3, br.position.y - 5 + 8, 8); t(str(n), br.end.x - 2, br.position.y + 3, "800 10px Rubik", SU_ACC, 1, 1)
-		hit(br, func(_p) -> void: G.bag_apri())
+		icona.call(br); cel().iconcina(br.get_center(), FG)  # 0.14.0: il cellulare (lo zaino è una sua app)
+		var n: int = G.non_letti()
+		if n > 0: cel().pallino(Vector2(br.end.x - 2, br.position.y + 3), n)
+		hit(br, func(_p) -> void: G.tel_apri())
 	var pr := Rect2(p_pausa, Vector2(40, 40))
 	icona.call(pr); t("II", pr.get_center().x, pr.get_center().y, "800 14px Rubik", FG, 1, 1); hit(pr, func(_p) -> void: G.set_pause(true))
 	for k in 2:
@@ -702,7 +702,7 @@ func _icone(inside: bool, dlg: bool, mr: Rect2) -> void:
 		icona.call(vr); _icona_vista(vr.get_center(), G.c3d.vista_i)
 		hit(vr, func(_p) -> void: G.c3d.cambia_vista(); G.sfx("tick"))
 	if not touch:
-		var hint := "WASD muovi · E sali/entra · F colpisci · Q arma · B zaino · Spazio freno · M mappa" + (" · V vista" if G.c3d and G.c3d.attiva else "")
+		var hint := "WASD muovi · E sali/entra · F colpisci · Q arma · B zaino · T cellulare · Spazio freno · M mappa" + (" · V vista" if G.c3d and G.c3d.attiva else "")
 		var hw2 := tw(hint, "12px Rubik") + 20
 		rr(Rect2(12, H - ins.w - 12 - 26, hw2, 26), 8, PANEL); t(hint, 22, H - ins.w - 12 - 13, "12px Rubik", MUTED, 0, 1)
 func _zona(inside: bool) -> void:
@@ -815,7 +815,8 @@ func _sovrapposti() -> void:
 				var w := tw(b.sub, "700 15px Rubik") + 24
 				rr(Rect2(-w / 2, sz * .55 + 6, w, 28), 8, PANEL); t(b.sub, 0, sz * .55 + 6 + 14, "700 15px Rubik", FG, 1, 1)
 			x.restore(); x.global_alpha = 1
-	if G.call_open: _telefonata()
+	if cel().visibile(): cel().disegna()
+	if G.call_open: cel().chiamata()
 	if G.dlg_open: _dialogo()
 	if G.msg_text != "":
 		var sz := clampi(roundi(W * .13), 40, 96)
@@ -833,6 +834,7 @@ func _sovrapposti() -> void:
 	if scelta_open: _scelta_tema()
 	if cr_open: _crediti()
 	if G.big_open: _mappa_grande()
+	cel().notifica()
 	if G.fade_txt != "":
 		x.fill_style = "#000"; x.fill_rect(0, 0, W, H); t(G.fade_txt, W / 2, H / 2, "700 18px Rubik", "#f1e6d2", 1, 1)
 		blocco(Rect2(0, 0, W, H))
@@ -933,6 +935,7 @@ func _impostazioni() -> void:
 		b.call("Audio: " + ("no" if G.muted else "sì"), func(_p) -> void: G.set_muto(not G.muted)),
 		b.call("Mostra fps: " + ("sì" if fps_on() else "no"), func(_p) -> void: G.sfx("tick"); G.ls_set("furo_mostra_fps", not fps_on())),
 		b.call("Crediti", func(_p) -> void: G.sfx("tick"); cr_open = true; cr_t0 = Time.get_ticks_msec(); cr_auto = true; scroll["crediti"] = 0.0)]
+	righe.append(b.call("Cellulare silenzioso: " + ("sì" if G.silenzioso() else "no"), func(_p) -> void: G.sfx("tick"); G.ls_set("furo_silenzioso", not G.silenzioso())))
 	righe.append({h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("AUDIO", px, py + 12, "800 11px Rubik", SUN, 0, 1)})
 	for c in G.CANALI:  # audio.js: un interruttore e il volume per canale
 		var k: String = c[0]
@@ -1312,16 +1315,11 @@ func _dialogo() -> void:
 		x.fill_style = SUN; x.begin_path(); x.move_to(ax, ay); x.line_to(ax + 11, ay + 6.5); x.line_to(ax, ay + 13); x.close_path(); x.fill()
 	if por: G.draw_portraits(x, r, self)
 	hit(r, func(_p) -> void: G.sfx("tick"); G.next_line())
-func _telefonata() -> void:
-	var w := minf(W * .92, 380.0); var r := Rect2(W / 2 - w / 2, 14 + ins.y, w, 68)
-	rr(r, 18, "rgba(18,20,24,.96)", LINE)
-	var av := r.position + Vector2(12 + 22, 34)
-	x.save(); x.translate(av.x, av.y); x.rotate(deg_to_rad(12) * sin(_t * TAU / .4)); x.fill_style = SUN; x.circle(0, 0, 22); t("GB", 0, 0, "16px Bungee", "#111", 1, 1); x.restore()
-	t(G.call_who, r.position.x + 12 + 44 + 12, r.position.y + 26, "700 16px Rubik", FG, 0, 1)
-	t("sta chiamando…", r.position.x + 12 + 44 + 12, r.position.y + 46, "13px Rubik", MUTED, 0, 1)
-	var bw := tw("Rispondi", "800 15px Rubik") + 32; var br := Rect2(r.end.x - 12 - bw, r.position.y + 34 - 20, bw, 40)
-	rr(br, 20, "#2fbf5b"); t("Rispondi", br.get_center().x, br.get_center().y, "800 15px Rubik", "#fff", 1, 1)
-	hit(br, func(_p) -> void: G.answer_call())
+## 0.14.0: cellulare, notifiche e chiamate (scripts/Cellulare.gd)
+var _cel: RefCounted
+func cel() -> RefCounted:
+	if not _cel: _cel = preload("res://scripts/Cellulare.gd").new(self)
+	return _cel
 
 # ------------------------------------------------------------------ mappa grande
 func _mappa_grande() -> void:

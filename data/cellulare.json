@@ -1,0 +1,59 @@
+{
+  "_leggimi": "Aspetto e testi del cellulare (0.14.0). Gem può cambiare colori e disegni qui: le icone sono PNG quadrati in assets/cellulare/ (160x160, disegno intero con il suo fondo), lo sfondo è un PNG verticale 540x1000. Le icone si rifanno con tools/icone_cellulare.py (attenzione: riscrive i PNG). In 'risponde' {nome} e {obiettivo} si riempiono da soli.",
+  "colori": {
+    "scocca": "#15171b", "bordo": "#8d939c", "bordo_luce": "#d9dde3", "tasti": "#5d626b",
+    "pagina": "#131419", "testata": "#1c1e25", "riga": "#22252d", "linea": "#33363f",
+    "testo": "#f6f1e4", "testo2": "#b9b2a2", "accento": "#f2b632", "su_accento": "#15120a",
+    "verde": "#2f9e57", "rosso": "#d9382c", "bolla_io": "#a8481f", "bolla_loro": "#2c3039"
+  },
+  "sfondo": "res://assets/cellulare/sfondo.png",
+  "app": [
+    {"id": "telefono", "nome": "Telefono", "icona": "res://assets/cellulare/telefono.png"},
+    {"id": "messaggi", "nome": "Messaggi", "icona": "res://assets/cellulare/messaggi.png"},
+    {"id": "missioni", "nome": "Missioni", "icona": "res://assets/cellulare/missioni.png"},
+    {"id": "mappa", "nome": "Mappa", "icona": "res://assets/cellulare/mappa.png"},
+    {"id": "zaino", "nome": "Zaino", "icona": "res://assets/cellulare/zaino.png"},
+    {"id": "soldi", "nome": "Soldi", "icona": "res://assets/cellulare/soldi.png"},
+    {"id": "eventi", "nome": "Eventi", "icona": "res://assets/cellulare/eventi.png"},
+    {"id": "impostazioni", "nome": "Impostazioni", "icona": "res://assets/cellulare/impostazioni.png"}
+  ],
+  "avvisi": {"Hai già un lavoretto": "missioni", "Non bastano i soldi": "soldi", "Busta ritirata": "missioni", "Look nuovo": "soldi", "Messo nello zaino": "zaino"},
+  "rubrica": {
+    "gem": {"risponde": ["Ehi {nome}! Per ora è tutto tranquillo. Se mi serve una mano ti chiamo io.", "{nome}! Sto finendo un tatuaggio, ma dimmi. Tutto a posto? Allora ci vediamo in studio."], "obiettivo": ["Ehi {nome}. Te lo ripeto volentieri: {obiettivo}. Fai con calma.", "Allora, {nome}: {obiettivo}. Se hai dubbi richiamami."]},
+    "luca": {"risponde": ["Ciao {nome}! Sono in studio con un cliente. Passa quando vuoi, che un caffè c'è sempre."]},
+    "vicky": {"risponde": ["Ciao {nome}! Qui tutto bene. Se passi da Oschiri fatti vedere."]},
+    "aldo": {"risponde": ["{nome}! Che piacere. Passa in studio che facciamo due chiacchiere."]},
+    "luciennn": {"risponde": ["{nome}! Sto preparando i dischi per stasera. Ci si vede all'Hangar!"]},
+    "carlo": {"risponde": ["Oh, {nome}! Ti sento poco, qui c'è musica. Passa a trovarmi."]},
+    "rai": {"risponde": ["Ospedale, sbarra. Ah, sei tu, {nome}. Qui tutto regolare."]},
+    "manunta": {"risponde": ["{nome}, sono in corsia. Se non è urgente ci vediamo in ospedale."]},
+    "alessia": {"risponde": ["Ciao {nome}! Sono da Supio, a mangiare una pizza. Passa!"]},
+    "suppio": {"risponde": ["Pizzeria! Ah, {nome}. Il forno è caldo, ti aspetto."]},
+    "marilena": {"risponde": ["Ciao {nome}! Qui al Cantaro si lavora. Vieni a trovarci."]},
+    "bachisia": {"risponde": ["{nome}! Le panadas sono appena uscite dal forno. Quando passi?"]},
+    "gavinu": {"risponde": ["Chi è? Ah, {nome}. Tutto bene, fizu meu. Bona die."]},
+    "bonaria": {"risponde": ["Fizu meu, che bella sorpresa! Sto infornando. Passa a salutarmi."]},
+    "annetta": {"risponde": ["Pronto? Ah, {nome}! Grazie che ti ricordi di me."]},
+    "bachis": {"risponde": ["Eja, {nome}. L'Ape va che è una meraviglia."]},
+    "larentu": {"risponde": ["Pronto, {nome}. Qui in piazza tutto tranquillo."]},
+    "peppina": {"risponde": ["{nome}! Da Tula ti saluto. Vieni a trovarmi quando vuoi."]},
+    "antoni": {"risponde": ["Oh {nome}! Per ora niente manifesti, ti faccio sapere."]},
+    "commissariato": {"risponde": ["Commissariato, buongiorno. Per ritirare qualcosa passi allo sportello, siamo sempre aperti."]}
+  },
+  "messaggi_m1": {
+    "1": "Studio Podere 173, piazzetta Mannu. Ti aspetto lì.",
+    "2": "Stazione di Ozieri-Chilivani, deposito bagagli in fondo a destra. Stai attento.",
+    "5": "Grande! Portami il pacco in studio quando vuoi.",
+    "6": "Grazie ancora, {nome}. In giro c'è gente che cerca una mano: guarda in Missioni."
+  },
+  "principale": [{"da": 1, "a": 5, "t": "Il pacco", "chi": "gem"}],
+  "secondarie": [
+    {"id": "pane", "t": "Su pane de s'ora", "chi": "bonaria"}, {"id": "ape", "t": "S'Ape de tziu Bachis", "chi": "bachis"},
+    {"id": "postale", "t": "Su postale", "chi": "larentu"}, {"id": "manifesti", "t": "Sos manifestos", "chi": "antoni"},
+    {"id": "copuletas", "t": "Sas copuletas", "chi": "rai"}, {"id": "furbu", "t": "Su furbu de sa sbarra", "chi": "rai", "dopo": "copuletas"},
+    {"id": "moscone", "t": "Su moscone", "chi": "manunta"}, {"id": "origas", "t": "Origas longas", "chi": "alessia"},
+    {"id": "imbriagos", "t": "Sos imbriagos", "chi": "alessia", "dopo": "origas"}, {"id": "furgone", "t": "Su furgone furadu", "chi": "vicky"},
+    {"id": "consegnas", "t": "Sas consegnas", "chi": "vicky", "dopo": "furgone"}, {"id": "magasinu", "t": "Su magasinu", "chi": "vicky", "dopo": "consegnas"},
+    {"id": "consolle", "t": "Sa consolle", "chi": "luciennn"}
+  ]
+}

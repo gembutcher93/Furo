@@ -1,4 +1,4 @@
-extends "res://scripts/g/gr_ritocchi.gd"
+extends "res://scripts/g/gs_cellulare.gd"
 ## Ultimo anello della catena dei moduli: è l'autoload G.
 
 ## --fai per fotografare i pannelli (prove in verticale): pausa, mappa, codici, fine, zaino, parole, negozio
@@ -14,6 +14,9 @@ func debug_moduli(a: Dictionary) -> void:
 		"fine": open_end("fine")
 		"zaino": bag_apri()
 		"ruota": wheel_apri()  # G0.13
+		"cellulare": tel_prova(); notif = null; notif_q.clear(); tel_apri(a.get("app", ""), a.get("chi", ""))  # 0.14.0: --app=messaggi --chi=gem
+		"notifica": messaggio("gem", "Passa in studio quando puoi, ti spiego tutto lì.")
+		"chiamata": phone_call("Gem Butcher", func() -> void: print("CHIAMATA risposta"))
 		"sbronzo": NT.alc = .8
 		"secondarie": M1_step = 6
 		"furgone": M1_step = 6; sq_fatte.vicky_visto = 1; talk_vicky(); dlg_open = false; dlg_queue = []
@@ -49,6 +52,12 @@ func debug_moduli(a: Dictionary) -> void:
 			if a.fai == "parole":
 				origas_start(); dlg_open = false; dlg_queue = []
 				ORG.phrases.pop_front(); new_phrase(BT.origas_frasi[0])
+
+func tel_prova() -> void:
+	for c in ["gem", "luca", "vicky", "rai", "bonaria"]: contatto(c)
+	give_money(150, "Il pacco"); give_money(-7, "Pizza intera"); give_money(-15, "Taglio nuovo"); _recente("gem", "ricevuta"); _recente("vicky", "persa")
+	messaggio("gem", "Studio Podere 173, piazzetta Mannu. Ti aspetto lì."); tel_letti("gem")
+	messaggio("gem", "Ho un lavoretto per te, {nome}. Ci stai?", [{t = "Ci sto", id = "si"}, {t = "Adesso no", id = "no"}], "prova"); messaggio("vicky", "Se passi da Oschiri fatti vedere!")
 
 ## prova della griglia delle collisioni (DebugShot --bench)
 func debug_bench() -> void:

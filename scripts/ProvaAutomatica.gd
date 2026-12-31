@@ -6,7 +6,7 @@ extends Node
 
 const SEGNO := "user://prova-automatica.json"  # da dove riprendere
 const FILE := "user://prova-automatica.txt"
-const FASI := ["Palazzi", "Ospedale", "Salto", "Quote", "Muri", "Strade", "Modifiche", "Punti", "Porte"]
+const FASI := ["Palazzi", "Ospedale", "Salto", "Quote", "Muri", "Strade", "Modifiche", "Cellulare", "Punti", "Porte"]
 const SECONDI := {Salto = 25.0, Quote = 20.0, Muri = 20.0, Punti = 20.0, Porte = 130.0}  # sul telefono; le altre fasi durano poco
 const TOLL := .20  # m: quanto può galleggiare o sprofondare un oggetto
 
@@ -47,12 +47,13 @@ func avvia(tutto_ := false, solo := "") -> void:
 	attiva = false; _scrivi((Time.get_ticks_msec() - t0) / 1000.0)
 
 # ------------------------------------------------------------------ prima e dopo
-const DEL_G := ["paused", "muted", "wanted", "wheel_open", "cam_x", "cam_y", "M1_step", "SIDE", "main_obj", "int_return", "cur_district", "joy_x", "joy_y", "joy_mag", "_prova", "dlg_open"]
-const DEL_GIOCATORE := ["x", "y", "a", "hp", "money", "walk", "run", "lv", "br", "in_car", "weapon", "last_hurt", "salto", "z", "pausa"]
+const DEL_G := ["paused", "muted", "wanted", "wheel_open", "cam_x", "cam_y", "M1_step", "SIDE", "main_obj", "int_return", "cur_district", "joy_x", "joy_y", "joy_mag", "_prova", "dlg_open", "tel", "tel_open", "notif", "notif_q", "sospesa", "call_open", "MISS", "started", "sq_fatte"]
+const DEL_GIOCATORE := ["x", "y", "a", "hp", "money", "walk", "run", "lv", "br", "in_car", "weapon", "last_hurt", "salto", "z", "pausa", "look", "name"]
 func _salva() -> void:
 	_salvo = {g = {}, p = {}, ls = G.LS.duplicate(true), inv = G.player.inv.duplicate(true), sb = G.SB.duplicate(), pb = G.PB.duplicate(), vista = get_parent().visible}
 	for k in DEL_G: _salvo.g[k] = G.get(k)
 	for k in DEL_GIOCATORE: _salvo.p[k] = G.player.get(k)
+	G.tel = G.tel.duplicate(true); G.MISS = G.MISS.duplicate(); G.notif = null; G.notif_q = []  # 0.14.0: la prova lavora su copie
 	G._prova = true  # niente si scrive su furo.json
 	G.muted = true; G.prove.logica = true; G.paused = false
 func _rimetti() -> void:
@@ -60,7 +61,7 @@ func _rimetti() -> void:
 	for k in DEL_GIOCATORE: G.player.set(k, _salvo.p[k])
 	G.LS = _salvo.ls; G.player.inv = _salvo.inv; G.SB.merge(_salvo.sb, true); G.PB.merge(_salvo.pb, true)
 	for k in DEL_G: G.set(k, _salvo.g[k])
-	G.prove.erase("logica"); G.c3d.azzera_camera()
+	G.look_changed(G.player.look); G.dlg_queue = []; G.prove.erase("logica"); G.c3d.azzera_camera()
 func _problema(nome: String, x: float, y: float, cosa: String) -> void:
 	_male.append("%s: %s (%.1f, %.1f)" % [nome, cosa, x / G.PXM, y / G.PXM])
 
@@ -390,6 +391,38 @@ func _punti() -> void:
 		if not G.free_circle(p.x, p.y, 7): p = G.debug_libero(p.x, p.y)
 		if p.distance_to(Vector2(q[1], q[2])) > 60: _problema(q[0], q[1], q[2], "nessun posto libero entro 6 m"); return
 		if not _alla_strada(p): _problema(q[0], q[1], q[2], "non ci si arriva a piedi dalla strada"))
+
+# ------------------------------------------------------------------ cellulare e salvataggi (0.14.0)
+func _dice(ok: bool, nome: String, cosa: String) -> void: if not ok: _problema(nome, G.player.x, G.player.y, cosa)
+## scrive il salvataggio e lo rilegge come farebbe il gioco riaperto (passando dal testo JSON)
+func _riapri() -> void: G.write_save(); G.LS = JSON.parse_string(JSON.stringify(G.LS)); G.menu_continua()
+func _cellulare() -> void:
+	var K: String = G.SAVE_KEY; var c := G.STUDIO as Dictionary; var N := "Salvataggio vecchio"
+	var vecchio := {look = {sex = "f", skin = 2, hair = 3, style = 1, shirt = 4, pants = 1, top = "felpa", width = 1}, name = "Vecchia", m1 = 6.0, weapon = 2.0, money = 1234.0, inv = {leppa = 1.0, revolver = 1.0, panino = 3.0}, pos = {x = c.x, y = c.y}, at = 1.0}
+	G.LS[K] = JSON.parse_string(JSON.stringify(vecchio)); G.sq_fatte = {pane = 1}; G.menu_continua()
+	for i in 2:
+		_dice(G.player.name == "Vecchia" and G.player.money == 1234 and G.player.weapon == 2 and G.M1_step == 6, N, "nome, soldi, arma o missione cambiati (giro %d)" % i)
+		_dice(int(G.player.inv.get("panino", 0)) == 3 and G.has_item("revolver") and G.player.look.top == "felpa", N, "zaino o aspetto cambiati (giro %d)" % i)
+		_dice(G.tel.contatti.has("gem") and G.tel.contatti.has("bonaria") and not G.tel.contatti.has("rai"), N, "rubrica sbagliata: %s" % [G.tel.contatti])
+		_riapri()
+	for k in vecchio: _dice(G.LS[K].has(k), N, "manca il campo " + k)
+	G.LS[K].tel = "rotto"; G.menu_continua(); _dice(G.tel.mov is Array and G.player.money == 1234, N, "un campo rovinato non si recupera")
+	N = "Cellulare"; G.started = true; G.tel_carica({tel = {}}); var fatto := [0]
+	for i in 35: G.messaggio("vicky", "Prova %d" % i); G.give_money(1, "Prova")
+	_dice(G.tel.msg.vicky.size() == 30 and G.tel.mov.size() == 20 and G.non_letti() == 30, N, "conti sbagliati: %d messaggi, %d movimenti, %d non letti" % [G.tel.msg.vicky.size(), G.tel.mov.size(), G.non_letti()])
+	G.messaggio("gem", "Vieni?", [{t = "Sì", id = "si"}], "a"); G.messaggio("gem", "Vieni?", [], "a"); _dice(G.tel.msg.gem.size() == 1, N, "lo stesso messaggio arriva due volte")
+	G.tel_rispondi("gem", G.tel.msg.gem[0], {t = "Sì", id = "si"}); _riapri(); _dice(G.tel.msg.gem.size() >= 2 and int(G.tel.msg.gem[1].io) == 1 and G.tel.msg.vicky.size() == 30, N, "messaggi persi salvando")
+	G.phone_call("Gem Butcher", func() -> void: fatto[0] += 1); G.rifiuta_call(); _dice(not G.call_open and G.sospesa != null and G.tel.recenti[0].k == "persa", N, "chiamata rifiutata persa")
+	G.tel_chiama("gem"); _dice(fatto[0] == 1 and G.sospesa == null, N, "richiamando Gem la missione non riparte")
+	G.notif = null; G.notif_q = []; G.notifica("eventi", "a", "b"); G.notifica("eventi", "c", "d"); G.dlg_open = true; G.dopo_render(.1); _dice(G.notif == null, N, "notifica durante un dialogo")
+	G.dlg_open = false; G.dopo_render(.1); _dice(G.notif != null and G.notif_q.size() == 1, N, "le notifiche non vanno una per volta"); G.tocca_notifica(); _dice(G.tel_open and G.tel_app == "eventi" and G.paused, N, "la notifica non apre l'app"); G.tel_indietro(); G.tel_indietro(); _dice(not G.tel_open and not G.paused, N, "non si chiude")
+	# la prima telefonata di Gem: squilla da sola, si risponde, si parla e parte la missione
+	G.tel_carica({tel = {}}); G.go_step(0); var t0 := Time.get_ticks_msec()
+	while not G.call_open and Time.get_ticks_msec() - t0 < 6000: await get_tree().process_frame
+	_dice(G.call_open and G.call_who == "Gem Butcher", N, "la prima telefonata non arriva"); G.answer_call(); _dice(G.dlg_open, N, "rispondendo non si parla")
+	for i in 40: if G.dlg_open: G.next_line()
+	_dice(G.M1_step == 1 and G.MISS.size() == 1, N, "dopo la telefonata la missione non parte"); G.dlg_open = false
+	_fatto.append("Cellulare: salvataggio vecchio, messaggi, chiamate, notifiche, prima telefonata")
 
 # ------------------------------------------------------------------ 5. porte: si raggiunge, si entra, si esce, fuori c'è la città
 func _porte() -> void:

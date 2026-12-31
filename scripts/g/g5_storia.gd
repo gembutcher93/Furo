@@ -25,8 +25,10 @@ func load_save():
 func write_save() -> bool:
 	var pos = int_return if INT else ({x = player.in_car.x, y = player.in_car.y} if player.in_car else {x = player.x, y = player.y})
 	var lk: Dictionary = player.look.duplicate(); lk.erase("_k")
-	ls_set(SAVE_KEY, {look = lk, ricetta = preload("res://scripts/Personaggio3D.gd").da_creatore(lk, SKINS, HAIRCOLS, CLOTHES, PANTS), name = player.name, m1 = M1_step, weapon = player.weapon, money = player.money, inv = player.inv, pos = pos, at = Time.get_unix_time_from_system() * 1000})
+	var sv := {look = lk, ricetta = preload("res://scripts/Personaggio3D.gd").da_creatore(lk, SKINS, HAIRCOLS, CLOTHES, PANTS), name = player.name, m1 = M1_step, weapon = player.weapon, money = player.money, inv = player.inv, pos = pos, at = Time.get_unix_time_from_system() * 1000}
+	salva_extra(sv); ls_set(SAVE_KEY, sv)
 	return true
+func salva_extra(_d: Dictionary) -> void: pass  # 0.14.0: i moduli dopo aggiungono i loro campi
 func impostazioni_salva() -> void: ls_set("resolza_zoom", user_zoom)
 
 const DEFAULT_LOOK := {sex = "m", skin = 1, hair = 1, style = 1, shirt = 0, pants = 0, top = "maglietta", width = 1}

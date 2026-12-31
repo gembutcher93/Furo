@@ -100,6 +100,8 @@ func _notification(what: int) -> void:
 	if hud.scrive(): hud.nome_edit.release_focus()
 	elif hud.impost_open: hud.impost_open = false
 	elif G.big_open: G.toggle_big()
+	elif G.bag_open: G.bag_close()
+	elif G.tel_open: G.tel_indietro()
 	elif G.started and not G.menu_on(): G.set_pause(not G.pause_open)
 
 ## G0.12 (editor): rifà la mappa con le correzioni nuove senza chiudere il gioco (anche sul telefono). G torna come all'avvio
