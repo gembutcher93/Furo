@@ -15,9 +15,13 @@
 - **0.13.7** (30 dicembre 2026): editor usabile (camera dritta attorno al mirino, palazzi trasparenti, pulsanti rifatti), mappa grande su un'immagine, Prova prestazioni che chiude le schermate, terreno più leggero. **Da provare sul telefono**: i gesti a due dita, la mappa grande, la Prova prestazioni intera (il rapporto dice i numeri veri).
 - **0.13.8** (31 dicembre 2026): editor: Togli muro nel pannello, Togli terrazza, Piano che copre il pennello, Gomma, forma della piazza, Pareggia al bordo più alto. **Da provare sul telefono**: tutti e sei col dito. **Piazza San Sebastiano la alza Gem**; i parcheggi sotto arrivano dopo.
 - **Da guardare**: a 30395,6 / 25355,7 (cima di una scaletta tra due muretti) la prova automatica del salto una volta è rimasta incastrata dopo l'arrivo; in tre ripetizioni no (i punti sono a caso).
-- **G0.14** (dopo la 0.13.8, non ancora iniziata): cellulare con l'app Missioni; risse e carabinieri; missioni 1.2–1.5.
+- **0.14.0** (1 gennaio 2027): cellulare, arresto col verbale, carabinieri a piedi, risse. **Da provare sul telefono**: chiamata e messaggi, arresto con le armi e ritiro allo sportello, fuga a piedi, una rissa in piazza e una in un locale, "Prova automatica" (fasi Arresto e Risse) e "Prova prestazioni" (tappa "Rissa con 10 persone").
+- **0.14.1**: missioni 1.2–1.5, avviate dal cellulare.
+- **Piazza San Sebastiano**: parcheggio sotto la piazza dei pullman, che è il piano più alto. Ingresso laterale, in basso, sul lato da cui si esce verso Ozieri, dove c'è la discesina. Ambiente basso, buio e trascurato. Base: il parcheggio sotto piazza Cantareddu. Si fa dopo che Gem ha sistemato la piazza con l'editor.
+- **Battle Royale**: regole prese da Nexus Royale, ma con i premi in euro del gioco. Niente crediti Nexus né collegamenti all'altro universo.
+- **Risse, da vedere con Gem**: le sedie non cadono (solo bicchieri a terra), perché rifare la stanza 3D a ogni sedia costerebbe uno scatto. Per farle cadere servono sedie 3D separate dalla stanza.
 - **Dopo la G0.14**: la web app.
-- **Risse (G0.14)**: partono in **ogni posto con tanta gente**, sia nei locali veri sia in quelli inventati, così non si favorisce e non si prende di mira nessuno. Anche **in strada** e **agli eventi** (concertino in piazza, mercatini). I testi **non danno mai la colpa al locale**: la rissa nasce tra la gente, il posto è solo dove capita.
+- **Risse (fatte nella 0.14.0)**: partono in **ogni posto con tanta gente**, sia nei locali veri sia in quelli inventati, così non si favorisce e non si prende di mira nessuno. Anche **in strada** e **agli eventi** (concertino in piazza, mercatini). I testi **non danno mai la colpa al locale**: la rissa nasce tra la gente, il posto è solo dove capita.
 
 > **Dalla 0.20 la web app è congelata come versione di prova.** Qui sotto resta la lista storica (scritta per la web app): le fasi non ancora fatte passano al gioco in Godot. Alcune cose sono già fatte in Godot (studio con Vicky, armi e resolza, pullman e San Sebastiano, Armeria…): prima di lavorarci controlla `CLAUDE.md` e il codice.
 

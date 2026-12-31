@@ -1558,6 +1558,7 @@ func collisions() -> void:
 			if free_circle(player.x + dx / d * 26, player.y + dy / d * 26, 7): player.x += dx / d * 26; player.y += dy / d * 26
 
 # ------------------------------------------------------------------ game over
+func arresto_auto() -> bool: return true  # 0.14.0 (gt_risse): a piedi ti arrestano i carabinieri scesi dalla macchina
 var msg_text := ""  # "ARRESTATO" / "FATTO FUORI" mentre è a schermo
 func game_over(text: String) -> void:
 	paused = true; msg_text = text
@@ -1565,7 +1566,8 @@ func game_over(text: String) -> void:
 		msg_text = ""
 		if player.in_car: player.in_car = null
 		var m: int = player.money
-		give_money(-roundi(m * (0.15 if text == "ARRESTATO" else 0.1)), "Cauzione" if text == "ARRESTATO" else "Spese mediche")
+		var tolti := clampi(roundi(m * .1), 0, 500) if text == "ARRESTATO" else roundi(m * .1)  # 0.14.0: arresto 10%, massimo 500 €
+		give_money(-tolti, "Arresto" if text == "ARRESTATO" else "Spese mediche")
 		var sp: Dictionary = story_respawn(); player.x = sp.x; player.y = sp.y; player.hp = 100; wanted = 0; bust_t = 0
 		for i in range(cars.size() - 1, -1, -1):
 			if cars[i].ai == "police": cars.remove_at(i)
@@ -1682,7 +1684,7 @@ func update(dt: float) -> void:
 	for c in cars:
 		if c.ai != "police" or lv_clash(c, player): continue
 		var d := Vector2(c.x - player.x, c.y - player.y).length()
-		if not player.in_car and d < 46: near = true
+		if not player.in_car and d < 46 and arresto_auto(): near = true
 		if player.in_car and d < 62 and Vector2(player.in_car.vx, player.in_car.vy).length() < 30: near = true
 	if near and wanted > 0 and not (player.in_car and (player.in_car.heli or player.in_car.plane)):
 		bust_t += dt

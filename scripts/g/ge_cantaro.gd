@@ -174,8 +174,7 @@ func osp_tick(dt: float) -> void:
 # =====================================================================
 var CNT_AIU: Array; var CNT_PRATI: Array; var CNT_ANF: Array; var CNT_PALCO: Array; var CNT_GIOCHI: Array; var CNT_TAV: Dictionary
 var CNT_BLOCK: Array = []; var CNT_HEDGE: Array = []; var CNT_DOTS: Array = []; var CNT_PALCO_P: Array = []
-var CNT_TAVOLI: Array = []; var CNT_OMBR: Array = []; var CNT_QUIETE: Array = []
-const GIOCO_H := {giostrina = .9, panchina = .5, molla = .75}  # m; scivolo e altalena non si scavalcano
+var CNT_TAVOLI: Array = []; var CNT_OMBR: Array = []; const GIOCO_H := {giostrina = .9, panchina = .5, molla = .75}  # m; scivolo e altalena non si scavalcano
 const GIOCO_R := {scivolo = 1.3, altalena = 1.4, giostrina = 1.2, panchina = .7, molla = .5}
 func cnt_parco_nuovo() -> void:
 	CNT_AIU = P("cantaro.aiuole"); CNT_PRATI = P("cantaro.prati"); CNT_ANF = P("cantaro.anfiteatro"); CNT_PALCO = P("cantaro.palco"); CNT_GIOCHI = P("cantaro.giochi"); CNT_TAV = P("cantaro.tavolini")
@@ -208,17 +207,6 @@ func cnt_parco_nuovo() -> void:
 			for k in int(lo.ombrelloni):
 				var t: float = (k + .5) / lo.ombrelloni * L
 				CNT_OMBR.append({lo = lo, x = (A[0] + lx * t) * PXM, y = (A[1] + ly * t) * PXM, r = 2.7 * PXM, c = "#e8e2d0" if lo.chi == "Marilena" else "#b8312f"})
-			CNT_QUIETE.append({x = (A[0] + B[0]) / 2 * PXM, y = (A[1] + B[1]) / 2 * PXM, r = (L / 2 + 8) * PXM})
-func cnt_quiete(x: float, y: float) -> bool:
-	for q in CNT_QUIETE:
-		if Vector2(x - q.x, y - q.y).length() < q.r: return true
-	return false
-## niente risse vicino ai tavolini dei locali veri: chi litiga si calma, le provocazioni da sbronzo lì non partono
-func crowd_tick(dt: float) -> void:
-	if cnt_quiete(player.x, player.y): NT.provT = maxf(NT.provT, 2)
-	super(dt)
-	for p in peds:
-		if p.state == "fight" and cnt_quiete(p.x, p.y): p.state = "walk"; p.t = 0
 ## disegno del parco nuovo, dentro cnt_paint (g è già ritagliato sul parco)
 func cnt_park2(g: Ctx, R: Rnd, blob: Callable) -> void:
 	var M := PXM

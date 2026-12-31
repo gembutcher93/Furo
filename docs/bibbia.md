@@ -861,7 +861,7 @@ Negozio: **Armeria Sa Pedra** (fantasia), zona industriale di Chilivani, apre do
 | Resolza artigianale | 350 € | M2.6 | +40% danno rispetto alla leppa, attacco rapido |
 | Pistola | 900 € | M3.4 | 12 colpi |
 | Doppietta | 1.200 € | M3.4 | 2 colpi, alto danno a corto raggio, utile coi cinghiali |
-| **Revolver di Broccu** | non in vendita | M3.5 | 6 colpi, precisione alta, ricarica lenta (percussione), danno alto. Non viene confiscato all'arresto |
+| **Revolver di Broccu** | non in vendita | M3.5 | 6 colpi, precisione alta, ricarica lenta (percussione), danno alto. All'arresto viene sequestrato: si riprende allo sportello del commissariato con 150 € (cap. 6.4) |
 | Gilet imbottito (protezione) | 300 € | M2.6 | assorbe il 30% dei danni, si consuma |
 
 **Munizioni**: pistola 12 colpi = 40 €; doppietta 10 cartucce = 30 €; revolver di Broccu 6 colpi (palle e capsule) = 35 €, solo da Zio Peppino o nei rifugi.
@@ -877,7 +877,7 @@ Negozio: **Armeria Sa Pedra** (fantasia), zona industriale di Chilivani, apre do
 
 ### 6.4 Sconfitta e arresto
 - **Sconfitta (KO)**: risveglio all'**Ospedale Antonio Segni**. Costo cure = 10% dei soldi in tasca, **minimo 50 €, massimo 1.500 €**. Si perdono le munizioni dell'arma in mano.
-- **Arresto**: risveglio davanti alla **caserma dei carabinieri di Ozieri** (punto da posizionare in mappa). **Cauzione** = 15% dei soldi, **minimo 100 €, massimo 2.500 €**. Si perdono tutte le armi tranne leppa e revolver di Broccu. Se Satta è alleato (scelta B di M4.4), cauzione dimezzata.
+- **Arresto** (deciso da Gem, nel gioco dalla 0.14.0): si riparte davanti al **commissariato**. Si perde il **10% dei soldi, massimo 500 €**; a zero soldi non si paga niente. Sequestrano **tutte le armi tranne la leppa** di Gem Butcher; se l'arma in mano sparisce si passa alla leppa, o ai pugni. Le armi uniche si riprendono allo **sportello** pagando **150 €**; quelle normali si ricomprano. Una schermata di verbale dice tutto, poi arriva un messaggio sul cellulare. Se Satta è alleato (scelta B di M4.4), somma trattenuta dimezzata.
 - Se i soldi non bastano: si va a zero, nessun debito.
 
 ### 6.5 Vestiti

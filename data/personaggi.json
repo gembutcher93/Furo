@@ -18,6 +18,8 @@
       "stampa": "res://assets/personaggi/stampa_gem.png",
       "tatuaggi": "res://assets/personaggi/tatuaggi_gem.png"
     },
+    "carabiniere": {"_chi": "0.14.0: carabinieri a piedi, gente che fa il proprio lavoro", "corpo": "uomo", "pezzi": ["capelli_rasati", "cappello_visiera", "divisa", "pantaloni", "calzini", "scarponcini"], "colori": {"pelle": "#dba883", "capelli": "#2a1c13", "maglia1": "#1b2540", "maglia2": "#141c31", "pantaloni": "#151c30", "cappello": "#141c31", "scarpe": "#121212", "suola": "#121212", "accessori": "#c9cdd3", "metallo": "#cfd3d6", "calzini": "#121212"}},
+    "carabiniera": {"corpo": "donna", "pezzi": ["capelli_chignon", "cappello_visiera", "divisa", "pantaloni", "calzini", "scarponcini"], "colori": {"pelle": "#e0b290", "capelli": "#3b2414", "maglia1": "#1b2540", "maglia2": "#141c31", "pantaloni": "#151c30", "cappello": "#141c31", "scarpe": "#121212", "suola": "#121212", "accessori": "#c9cdd3", "metallo": "#cfd3d6", "calzini": "#121212"}},
     "rai": {"_chi": "guardia della sbarra dell'ospedale (persona vera: solo in positivo)", "corpo": "uomo", "posa": "braccia_conserte",
       "pezzi": ["pizzetto", "occhiali_goccia", "divisa", "pantaloni", "calzini", "scarponcini"],
       "colori": {"pelle": "#e6b48f", "capelli": "#b0562a", "maglia1": "#1c2c4a", "maglia2": "#16233b", "pantaloni": "#18213a", "scarpe": "#141414", "suola": "#141414",

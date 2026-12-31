@@ -1,4 +1,4 @@
-extends "res://scripts/g/gs_cellulare.gd"
+extends "res://scripts/g/gt_risse.gd"
 ## Ultimo anello della catena dei moduli: è l'autoload G.
 
 ## --fai per fotografare i pannelli (prove in verticale): pausa, mappa, codici, fine, zaino, parole, negozio
@@ -16,6 +16,13 @@ func debug_moduli(a: Dictionary) -> void:
 		"ruota": wheel_apri()  # G0.13
 		"cellulare": tel_prova(); notif = null; notif_q.clear(); tel_apri(a.get("app", ""), a.get("chi", ""))  # 0.14.0: --app=messaggi --chi=gem
 		"notifica": messaggio("gem", "Passa in studio quando puoi, ti spiego tutto lì.")
+		"verbale":
+			player.money = 1840; add_item("leppa"); add_item("revolver"); add_item("resolza")
+			player.weapon = 2; game_over("ARRESTATO")
+		"rissa": player.money = maxi(player.money, 100); dopo_timer(4.0 if a.has("poi") else .1, func() -> void:
+			dlg_open = false; dlg_queue = []
+			if rissa_prova(int(a.get("quanti", "10"))) and INT: var q := int_safe_spot(rissa.x, rissa.y + 40); player.x = q.x; player.y = q.y)  # 0.14.0: --quanti=N
+		"carabinieri": crime(2); var pc := free_spot_near(player.x + 70, player.y); var c := make_car(pc.x, pc.y, 0, "police"); cars.append(c)
 		"chiamata": phone_call("Gem Butcher", func() -> void: print("CHIAMATA risposta"))
 		"sbronzo": NT.alc = .8
 		"secondarie": M1_step = 6
@@ -32,6 +39,8 @@ func debug_moduli(a: Dictionary) -> void:
 				var old := {name = p.n, svc = []}; var k := shop_kind(p); var cu: String = p.get("custom", "")
 				if GEN_SKIP.has(k) or cu != "": continue
 				var PL = PIANTE.get(p.n); var I := planned_interior(p, old, PL) if PL else gen_interior(p, old); n += 1
+				INT = I; var cl: Array = I.npcs.filter(_cliente); INT = null  # 0.14.0: dove può partire una rissa
+				if cl.size() >= 2 and I.npcs.size() >= RIS_CALCA: print("CALCA ", p.n, " (", I.kind, "): ", I.npcs.size(), " persone, ", cl.size(), " clienti")
 				var pr: Array = gen_check(I) if PL else I.probs
 				if pr.size(): bad += 1; print("INTERNO ", p.n, " (", I.kind, "): ", pr)
 			print("INTERNI: %d generati, %d con problemi, %d ms" % [n, bad, Time.get_ticks_msec() - t0])

@@ -307,7 +307,8 @@ var fissi: Array = []  # G0.10: personaggi fissi, nemici, clienti… da G.person
 ## aspetto 2D -> ricetta col nome (data/personaggi.json): [variabile di G, chiave dentro (o ""), ricetta]
 const FISSI := [["RAI_LOOK", "", "rai"], ["MAN_LOOK", "", "manunta"], ["ALE_LOOK", "", "alessia"], ["STAFF_LOOK", "luca", "luca"],
 	["STAFF_LOOK", "vicky", "vicky"], ["STAFF_LOOK", "aldo", "aldo"], ["STAFF_LOOK", "gem", "gembutcher"], ["BACHISIA_LOOK", "", "bachisia"],
-	["GAVINU_LOOK", "", "gavinu"], ["LUC_LOOK", "", "luciennn"], ["CARLO_LOOK", "", "carlo"]]
+	["GAVINU_LOOK", "", "gavinu"], ["LUC_LOOK", "", "luciennn"], ["CARLO_LOOK", "", "carlo"],
+	["CC_LOOKS", "m", "carabiniere"], ["CC_LOOKS", "f", "carabiniera"]]  # 0.14.0
 
 func _ready() -> void:
 	process_priority = 10  # dopo Main: la camera segue la posizione di questo fotogramma
@@ -854,6 +855,7 @@ func _camera() -> void:
 	cam.look_at(T, gb * Vector3(0, 0, -1))
 	var r: float = 0.0 if G.ed_on else G.camera_rot()
 	if r != 0.0: cam.rotate_object_local(Vector3(0, 0, 1), -r)
+	var sc: Vector2 = G.scossa_ora(); cam.h_offset = sc.x * d * .012; cam.v_offset = sc.y * d * .012  # 0.14.0: colpi delle risse
 	env.fog_depth_begin = d * 1.15; env.fog_depth_end = d * 3.2
 	sole.directional_shadow_max_distance = d * maxf(Q.ombra_d, .5)
 	cam.far = d * maxf(Q.lontano, 1.5 + 4.0 * sin(i))
@@ -2579,6 +2581,10 @@ func _fissi(dt: float) -> void:
 		var atk: float = o.get("atk", 0.0)
 		if atk > f.atk + .01: p.pugno()
 		f.atk = atk
+		if o.has("ko"):  # 0.14.0: chi fa a botte (risse nei locali, carabinieri)
+			var hu: float = o.get("hurt", 0.0)
+			if hu > f.get("hurt", 0.0) + .01: p.colpito()
+			f.hurt = hu; p.a_terra(o.ko)
 		var steso: bool = o.get("lying", false)
 		p.sdraiato(steso)  # G0.13: sul lettino a pancia in su (prima la posa della caduta, con le braccia sopra la testa)
 		if f.nome != "" and G.dlg_open and G.dlg_who == f.nome: p.posa("parla")  # parla e guarda il giocatore (il 2D lo gira già)
@@ -2596,7 +2602,7 @@ func _fissi(dt: float) -> void:
 		if lont: p.avanza_lontano(dt)
 	for i in range(fissi.size() - 1, -1, -1):
 		if not usati.has(i):
-			var p: Node3D = fissi[i].p; p.visible = false; p.posa(""); _pool.append(p); fissi.remove_at(i)
+			var p: Node3D = fissi[i].p; p.visible = false; p.posa(""); p.a_terra(false); _pool.append(p); fissi.remove_at(i)
 	n_pers += fissi.size()
 
 # ------------------------------------------------------------------ manichino 3D di prova: segue il giocatore e cammina con lui

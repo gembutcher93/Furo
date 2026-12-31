@@ -833,6 +833,7 @@ func _sovrapposti() -> void:
 	if impost_open: _impostazioni()
 	if scelta_open: _scelta_tema()
 	if cr_open: _crediti()
+	if G.verbale: _verbale()
 	if G.big_open: _mappa_grande()
 	cel().notifica()
 	if G.fade_txt != "":
@@ -954,6 +955,8 @@ func _impostazioni() -> void:
 		else: G.ls_set("furo_vista3d", (vi + 1) % 3)))
 	righe.append(b.call("Camera alle spalle: " + ("sì" if G.ls_get("furo_spalle", true) else "no"), func(_p) -> void:  # 0.13.1: viste Media e Inclinata
 		G.sfx("tick"); G.ls_set("furo_spalle", not bool(G.ls_get("furo_spalle", true)))))
+	righe.append(b.call("Scossa della camera: " + ("sì" if G.ls_get("furo_scossa", true) else "no"), func(_p) -> void:  # 0.14.0
+		G.sfx("tick"); G.ls_set("furo_scossa", not bool(G.ls_get("furo_scossa", true)))))
 	var vc := clampi(int(G.ls_get("furo_velcam", 1)), 0, 2)  # 0.13.2
 	righe.append(b.call("Velocità della camera: " + ["lenta", "normale", "veloce"][vc], func(_p) -> void:
 		G.sfx("tick"); G.ls_set("furo_velcam", (vc + 1) % 3)))
@@ -1317,6 +1320,16 @@ func _dialogo() -> void:
 	hit(r, func(_p) -> void: G.sfx("tick"); G.next_line())
 ## 0.14.0: cellulare, notifiche e chiamate (scripts/Cellulare.gd)
 var _cel: RefCounted
+func _verbale() -> void:
+	_velo("rgba(8,8,8,.86)"); var V: Dictionary = G.verbale; var w := minf(W * .92, 400.0); var righe: Array = []
+	var riga := func(a: String, b: String, col) -> Dictionary: return {h = 30.0, draw = func(px: float, py: float, cw: float) -> void: t(a, px, py + 12, "600 15px Rubik", TENUE, 0, 1); t(b, px + cw, py + 12, "800 16px Rubik", col, 2, 1)}
+	var testo := func(s: String, col) -> Dictionary: var L := a_capo(s, "600 15px Rubik", w - 36); return {h = L.size() * 19.0 + 10, draw = func(px: float, py: float, _cw: float) -> void: for i in L.size(): t(L[i], px, py + 10 + i * 19, "600 15px Rubik", col, 0, 1)}
+	righe.append(riga.call("Soldi trattenuti", _euro(V.soldi) + " €", DANGER if V.soldi else FG))
+	righe.append(riga.call("Armi sequestrate", "nessuna" if V.armi.is_empty() else str(V.armi.size()), DANGER if V.armi.size() else FG))
+	for a in V.armi: righe.append(testo.call("· " + a, FG))
+	if V.uniche.size(): righe.append(testo.call("Per riprendere %s: sportello del commissariato, %d € l'una." % [" e ".join(V.uniche), G.RISCATTO] if V.uniche.size() > 1 else "Per riprendere %s: sportello del commissariato, %d €." % [V.uniche[0], G.RISCATTO], SUN))
+	righe.append({h = 56.0, fisso = true, draw = func(px: float, py: float, cw: float) -> void: bottone(Rect2(px, py + 4, cw, 46), "Ho capito", func(_p) -> void: G.verbale_chiudi(), true)})
+	scheda("verbale", w, "Verbale", righe, "Commissariato di Ozieri · ore " + G.ora_txt())
 func cel() -> RefCounted:
 	if not _cel: _cel = preload("res://scripts/Cellulare.gd").new(self)
 	return _cel

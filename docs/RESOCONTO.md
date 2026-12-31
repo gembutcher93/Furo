@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (31 dicembre 2026, 0.13.8)
+# FURO – resoconto per stare al passo (1 gennaio 2027, 0.14.0)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -20,7 +20,7 @@ Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude
   - Le attività reali di Ozieri compaiono solo in modo neutro o positivo.
   - Luca, Vittoria (Vicky) e Aldo solo in positivo, e Aldo mai con un cognome.
   - Trotters e Testarossa non si mettono finché Gem non lo dice.
-- **Risse** (decisione di Gem, si fanno nella G0.14): partono in ogni posto affollato, locali veri e inventati, in strada e agli eventi. I testi non danno mai la colpa al locale.
+- **Risse** (decisione di Gem, fatte nella 0.14.0): partono in ogni posto affollato, locali veri e inventati, in strada e agli eventi. I testi non danno mai la colpa al locale.
 - **Niente ricalco di Google Maps.**
 - **Commit e push.** Commit piccoli, in italiano, e `git pull` prima del push. La web app è in pausa: niente push sul repo di Resolza finché Gem non lo dice.
 - **Verifiche.** Dopo ogni passo si avvia il gioco e si guardano gli screenshot automatici (DebugShot) prima di dire che una cosa funziona.
@@ -32,6 +32,7 @@ Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude
   - Prima i moduli della web app, in ordine: core, disegno, persone, interni, negozi, storia, mappa, ospedale, ritratti, intro.
   - Poi quelli del pareggio con le versioni web 0.23–0.32: notte, Oschiri, aerei, Cantaro, stazione, codici, audio, San Sebastiano…
   - Infine `gn_editor` (G0.12), `go_scale` (G0.13: scale e tasto V) e `gz_fine`.
+  - Dalla 0.14.0: `gs_cellulare` (contatti, messaggi, notifiche, eventi) e `gt_risse` (arresto, carabinieri a piedi, risse), prima di `gz_fine`. La schermata del telefono è in `Cellulare.gd`.
 - **File principali**:
   - `Hud.gd`: tutto l'HUD e i pannelli, disegnati a mano;
   - `Comandi.gd`: joystick e pulsanti touch;

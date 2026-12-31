@@ -830,7 +830,7 @@ func after_respawn(text: String) -> void:
 			var pk: Dictionary = h.x_.park.call(); h.x = pk.x; h.y = pk.y; h.a = pk.get("a", h.a); h.x_.where = "world"; h.alt = 0; h.x_.fly = 0; h.x_.rpm = 0.0; h.vx = 0; h.vy = 0
 	if M1_step >= 3 and M1_step < 5: return
 	if text == "ARRESTATO":
-		var p := free_spot_near(POL_DOOR.x, POL_DOOR.y + 50); player.x = p.x; player.y = p.y; cam_x = p.x; cam_y = p.y; banner("Commissariato", "Rilasciato dopo il verbale. Cauzione pagata", 2600)
+		var p := free_spot_near(POL_DOOR.x, POL_DOOR.y + 50); player.x = p.x; player.y = p.y; cam_x = p.x; cam_y = p.y  # 0.14.0: c'è la schermata del verbale (gt_risse)
 	else:
 		INT = null; enter_interior(PSI, {x = PS_DOOR.x, y = PS_DOOR.y + 30}); var sp := int_safe_spot(104, 192); player.x = sp.x; player.y = sp.y; player.a = PI; cam_x = player.x; cam_y = player.y; RAI.fromPS = 1
 		dopo_timer(.3, func() -> void: banner("Pronto Soccorso", "Ti sei risvegliato qui. Niente di rotto, solo l'orgoglio", 2800))

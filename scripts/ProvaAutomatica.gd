@@ -6,8 +6,8 @@ extends Node
 
 const SEGNO := "user://prova-automatica.json"  # da dove riprendere
 const FILE := "user://prova-automatica.txt"
-const FASI := ["Palazzi", "Ospedale", "Salto", "Quote", "Muri", "Strade", "Modifiche", "Cellulare", "Punti", "Porte"]
-const SECONDI := {Salto = 25.0, Quote = 20.0, Muri = 20.0, Punti = 20.0, Porte = 130.0}  # sul telefono; le altre fasi durano poco
+const FASI := ["Palazzi", "Ospedale", "Salto", "Quote", "Muri", "Strade", "Modifiche", "Cellulare", "Arresto", "Risse", "Punti", "Porte"]
+const SECONDI := {Arresto = 25.0, Risse = 40.0, Salto = 25.0, Quote = 20.0, Muri = 20.0, Punti = 20.0, Porte = 130.0}  # sul telefono; le altre fasi durano poco
 const TOLL := .20  # m: quanto può galleggiare o sprofondare un oggetto
 
 var attiva := false
@@ -47,7 +47,7 @@ func avvia(tutto_ := false, solo := "") -> void:
 	attiva = false; _scrivi((Time.get_ticks_msec() - t0) / 1000.0)
 
 # ------------------------------------------------------------------ prima e dopo
-const DEL_G := ["paused", "muted", "wanted", "wheel_open", "cam_x", "cam_y", "M1_step", "SIDE", "main_obj", "int_return", "cur_district", "joy_x", "joy_y", "joy_mag", "_prova", "dlg_open", "tel", "tel_open", "notif", "notif_q", "sospesa", "call_open", "MISS", "started", "sq_fatte"]
+const DEL_G := ["paused", "muted", "wanted", "wheel_open", "cam_x", "cam_y", "M1_step", "SIDE", "sequestro", "verbale", "_ris_t", "main_obj", "int_return", "cur_district", "joy_x", "joy_y", "joy_mag", "_prova", "dlg_open", "tel", "tel_open", "notif", "notif_q", "sospesa", "call_open", "MISS", "started", "sq_fatte"]
 const DEL_GIOCATORE := ["x", "y", "a", "hp", "money", "walk", "run", "lv", "br", "in_car", "weapon", "last_hurt", "salto", "z", "pausa", "look", "name"]
 func _salva() -> void:
 	_salvo = {g = {}, p = {}, ls = G.LS.duplicate(true), inv = G.player.inv.duplicate(true), sb = G.SB.duplicate(), pb = G.PB.duplicate(), vista = get_parent().visible}
@@ -423,6 +423,98 @@ func _cellulare() -> void:
 	for i in 40: if G.dlg_open: G.next_line()
 	_dice(G.M1_step == 1 and G.MISS.size() == 1, N, "dopo la telefonata la missione non parte"); G.dlg_open = false
 	_fatto.append("Cellulare: salvataggio vecchio, messaggi, chiamate, notifiche, prima telefonata")
+
+# ------------------------------------------------------------------ 0.14.0: arresto, carabinieri a piedi
+func _arresta() -> void:
+	G.game_over("ARRESTATO"); var t0 := Time.get_ticks_msec()
+	while G.verbale.is_empty() and Time.get_ticks_msec() - t0 < 6000: await get_tree().process_frame
+	_dice(G.verbale.size() > 0 and not G.puo_aggiornare(), "Arresto", "il verbale non si apre"); await get_tree().process_frame
+func _arresto() -> void:
+	var N := "Arresto"; var P = G.player; var porta := Vector2(G.POL_DOOR.x, G.POL_DOOR.y); G.tel_carica({tel = {}}); G.M1_step = 6
+	var davanti := func() -> bool: return G.INT == null and Vector2(P.x, P.y).distance_to(porta) < 200 and G.free_circle(P.x, P.y, 7)
+	for c in [[0, 0], [80, 72], [10000, 9500]]:
+		P.inv = {}; P.weapon = 0; P.money = c[0]; await _arresta()
+		_dice(P.money == c[1], N, "con %d € ne restano %d invece di %d" % [c[0], P.money, c[1]]); _dice(davanti.call(), N, "non si riparte davanti al commissariato")
+		_dice(P.weapon == 0 and G.verbale.armi.is_empty(), N, "armi sbagliate a mani vuote"); G.verbale_chiudi(); _dice(G.puo_aggiornare(), N, "chiuso il verbale il gioco resta fermo")
+	P.inv = {leppa = 1, revolver = 1, resolza = 1, panino = 2}; P.weapon = 2; P.money = 1000; await _arresta(); G.verbale_chiudi()
+	_dice(G.has_item("leppa") and P.weapon == 1 and not G.has_item("revolver") and not G.has_item("resolza") and int(P.inv.panino) == 2, N, "il sequestro ha preso le cose sbagliate")
+	_riapri(); P = G.player; _dice(G.sequestro.size() == 2 and not G.has_item("revolver"), N, "il sequestro si perde salvando")
+	_dice(G.tel.msg.has("commissariato"), N, "manca il messaggio del commissariato")
+	G.notif = null; G.notif_q = []; G.enter_interior(G.POLI, {x = porta.x, y = porta.y + 30}); P.x = 58; P.y = 58; P.money = 100
+	var ritira := func() -> void:
+		G.ACT = null; G.osp_act(); if G.ACT and G.ACT.label == "RITIRA": G.ACT.fn.call()
+		for i in 12: if G.dlg_open: G.next_line()
+		G.dlg_open = false
+	ritira.call(); _dice(P.money == 100 and not G.has_item("revolver"), N, "il revolver esce senza i soldi")
+	P.money = 400; ritira.call(); _dice(P.money == 250 and G.has_item("revolver") and G.sequestro.size() == 1, N, "il revolver non si riprende (soldi %d)" % P.money)
+	ritira.call(); _dice(P.money == 100 and G.has_item("resolza") and G.sequestro.is_empty(), N, "la resolza non si riprende"); G.exit_interior()
+	# missione 1 a metà: si torna al passo 2 (andare alla stazione), senza scagnozzi né pacco
+	G.M1_step = 3; G.foes.append(G.make_foe(P.x + 300, P.y)); await _arresta(); G.verbale_chiudi()
+	_dice(G.M1_step == 2 and G.foes.is_empty() and davanti.call(), N, "arresto a metà missione: passo %d, %d scagnozzi" % [G.M1_step, G.foes.size()])
+	# carabinieri a piedi: scendono in due, mai più di quattro, prendono chi sta fermo, ci si divincola una volta, poi tornano in macchina
+	N = "Carabinieri"; G.M1_step = 6; var auto0: Array = G.cars.duplicate(); var p0 := Vector2(P.x, P.y); G.cars.clear(); var M: Array = []
+	for i in 3: var q := G.free_spot_near(p0.x + [90, -90, 0][i], p0.y + [0, 20, 110][i]) as Dictionary; var c = G.make_car(q.x, q.y, 0.0, "police"); c.ai = "police"; G.cars.append(c); M.append(c)
+	G.wanted = 1; var presa := -1.0; var div := -1.0; var mx := 0; var s := 0.0
+	while s < 20 and G.msg_text == "":
+		G.cc_tick(1 / 30.0); G.time += 1 / 30.0; s += 1 / 30.0; mx = maxi(mx, G.cc.size())
+		if div < 0 and G._presa > .5: div = s; G.attack()
+	presa = s; _dice(mx >= 2 and mx <= 4, N, "a piedi in %d" % mx); _dice(div > 0 and G.wanted == 1, N, "non ci si divincola"); _dice(G.msg_text == "ARRESTATO" and presa > div + 1.2, N, "arresto dopo %.1f s, divincolato a %.1f" % [presa, div])
+	var t0 := Time.get_ticks_msec()
+	while G.verbale.is_empty() and G.msg_text != "" and Time.get_ticks_msec() - t0 < 6000: await get_tree().process_frame
+	G.verbale_chiudi(); _vai(p0.x, p0.y); G.cars.clear(); G.cars.append(M[0]); M[0].x_ = {}; G.wanted = 1
+	for i in 60: G.cc_tick(1 / 30.0)
+	mx = G.cc.size(); if mx: G._cc_colpito(G.cc[0], G.WEAPONS[0]); _dice(G.wanted == 2, N, "colpirne uno non dà una stella")
+	G.wanted = 0
+	for i in 1200: G.cc_tick(1 / 30.0)
+	_dice(mx == 2 and G.cc.is_empty() and M[0].x_.fuori == 0, N, "scesi %d, a piedi ne restano %d" % [mx, G.cc.size()])
+	G.cars.clear(); G.cars.append_array(auto0); G.paused = false
+	_fatto.append("Arresto: 0, 80 e 10.000 €, armi, sportello, missione a metà, carabinieri a piedi (presa in %.1f s)" % presa)
+
+# ------------------------------------------------------------------ 0.14.0: venti risse
+func _risse() -> void:
+	var posti: Array = []; var gente0: Array = G.peds.duplicate(); G.M1_step = 6; G.tel_carica({tel = {}})
+	for i in 7: posti.append(["Piazza", null]); posti.append(["Strada", null])
+	for c in ["hangar", "Taras", "Sa Figu Bianca"]:
+		for p in G.POIS:
+			if p.get("n", "") == c or p.get("custom", "") == c:
+				if not p.get("int"): p.int = G.make_shop_interior(p)
+				for i in 2: posti.append([str(p.n), p.int])
+				break
+	var strade: Array = G.POIS.filter(func(p) -> bool: return G.enterable(p) and G.porta_vera(p)); var durata := 0.0; var n := 0; var ko := 0; var via := 0
+	for k in posti.size():
+		if _stop: break
+		var N: String = "Rissa %d, %s" % [k + 1, posti[k][0]]; var I = posti[k][1]; G.peds.clear(); G.wanted = 0; G.player.hp = 100.0; G.player.weapon = 0
+		if I:
+			I.talked = true; G.enter_interior(I, {x = G.POL_DOOR.x, y = G.POL_DOOR.y + 40})
+			var prima := JSON.stringify(I.npcs.map(func(q) -> Array: return [q.x, q.y, q.get("seated", false)]))
+			var cl: Array = I.npcs.filter(G._cliente); var ok := false
+			for q in cl: if G.calca(q.x, q.y) and G.rissa_avvia(q.x, q.y): ok = true; break
+			if not ok: _fatto.append("%s: poca gente per una rissa (%d persone, %d clienti)" % [posti[k][0], I.npcs.size(), cl.size()]); G.exit_interior(); continue
+			posti[k].append(prima)
+		else:
+			var q := G.PXM * Vector2(30342 + randf() * 20, 25262 + randf() * 20); if posti[k][0] == "Strada": var pv = G.porta_vera(pick_(strade)); q = Vector2(pv.x, pv.y)
+			q = G.debug_libero(q.x, q.y); _vai(q.x, q.y)
+			if not G.rissa_prova(6 + randi() % 7): _problema(N, q.x, q.y, "non parte"); continue
+		if k % 3 == 0: G.rissa.tu = true; G.rissa.primo = true  # una su tre contro il giocatore
+		var R: Dictionary = G.rissa; var W: Array = R.P.duplicate(); var s := 0.0; var muro := 0; var mena := W.filter(func(w) -> bool: return w.r == "mena").size()
+		var t1 := Time.get_ticks_msec()
+		while G.rissa and s < 95:
+			G.time += 1 / 30.0; s += 1 / 30.0; G.rissa_tick(1 / 30.0); G.player.hp = 100.0
+			if not I: for p in G.peds: G.update_ped(p, 1 / 30.0)
+			if int(s * 30) % 10 == 0:
+				G.senza_npc = true
+				for w in W: if not w.o.get("fuori") and not (G.int_free(w.o.x, w.o.y, 5) if I else not G.solid_at(w.o.x, w.o.y)): muro += 1
+				G.senza_npc = false
+			if Time.get_ticks_msec() - t1 > 12: await get_tree().process_frame; t1 = Time.get_ticks_msec()
+		durata = maxf(durata, s); n += 1; ko += W.filter(func(w) -> bool: return w.hp <= 0).size(); via += W.size()
+		_dice(s < 90 and G.rissa == null, N, "dopo %.0f s non è finita" % s); _dice(muro == 0, N, "%d volte qualcuno in un muro" % muro); _dice(mena >= 2, N, "combattono in %d" % mena)
+		_dice(R.has("conto") and G.wanted == 1, N, "stelle: %d" % G.wanted)
+		if not I: _dice(not W.any(func(w) -> bool: return w.o.state == "rissa" or w.o.state == "dead"), N, "qualcuno resta in rissa o muore")
+		else:
+			G.exit_interior(); _dice(JSON.stringify(I.npcs.map(func(q) -> Array: return [q.x, q.y, q.get("seated", false)])) == posti[k][2] and not I.npcs.any(func(q) -> bool: return q.has("rissa")), N, "al rientro il locale non è a posto")
+	G.wanted = 0; G.peds.clear(); G.peds.append_array(gente0); G.DROPS.clear()
+	_fatto.append("Risse: %d, la più lunga %.0f s, %d persone, %d finite a terra" % [n, durata, via, ko])
+func pick_(a: Array): return a[randi() % a.size()]
 
 # ------------------------------------------------------------------ 5. porte: si raggiunge, si entra, si esce, fuori c'è la città
 func _porte() -> void:

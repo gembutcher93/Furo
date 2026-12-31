@@ -322,6 +322,7 @@ func use_service(s) -> void:
 func in_car_rect(c: E, x: float, y: float, pad: float) -> bool:
 	var m: Array = MODELS.get(c.model, MODELS.panda); var dx := x - c.x; var dy := y - c.y; var ca := cos(c.a); var sa := sin(c.a)
 	return absf(dx * ca + dy * sa) < m[0] / 2.0 + pad and absf(-dx * sa + dy * ca) < m[1] / 2.0 + pad
+var senza_npc := false  # 0.14.0: nelle risse la gente si muove guardando solo muri e mobili
 func int_free(x: float, y: float, r: float, for_car := false) -> bool:
 	var I: Dictionary = INT
 	if x - r < 0 or x + r > I.w or y - r < 0: return false
@@ -337,8 +338,9 @@ func int_free(x: float, y: float, r: float, for_car := false) -> bool:
 	for w in I.walls:
 		if x + r > w[0] and x - r < w[0] + w[2] and y + r > w[1] and y - r < w[1] + w[3]: return false
 	if not for_car:
+		if senza_npc: return true
 		for n in I.npcs:
-			if not n.get("seated") and Vector2(x - n.x, y - n.y).length() < r + 6: return false
+			if not n.get("seated") and not n.get("rissa") and not n.get("fuori") and Vector2(x - n.x, y - n.y).length() < r + 6: return false
 	return true
 ## punto di comparsa sicuro dentro un interno (0.27): il punto libero più vicino da cui si arriva a piedi all'uscita
 ## (ricerca su una griglia di 6 px partendo dalla porta). Le stanze senza porta cercano solo un punto libero
@@ -397,7 +399,7 @@ func update_interior(dt: float) -> void:
 	if INT == STUDIO_INT: studio_update(dt)
 	else:
 		for n in INT.npcs:
-			if not n.get("seated") and not n.get("route") and Vector2(player.x - n.x, player.y - n.y).length() < 90: n.a = atan2(player.y - n.y, player.x - n.x)
+			if not n.get("seated") and not n.get("route") and not n.get("rissa") and Vector2(player.x - n.x, player.y - n.y).length() < 90: n.a = atan2(player.y - n.y, player.x - n.x)
 	check_stairs()
 	if INT.door.w > 0 and player.y > INT.h + 4: exit_interior(); return
 	if INT.get("garage"):
@@ -513,11 +515,13 @@ func _int_b(x: Ctx, I: Dictionary) -> void:
 			if o.k == "porta": x.fill_style = "#6b4a33"; x.fill_rect(o.x, o.y, 4, 16); x.font("600 5px Rubik, sans-serif"); x.fill_style = "rgba(255,255,255,.7)"; x.text_align = 0; x.text_baseline = 0; x.fill_text(o.l, o.x + 6, o.y + 9)
 func _int_persone(x: Ctx, I: Dictionary) -> void:
 	for n in I.npcs:
+		if n.get("fuori"): continue  # 0.14.0: scappato durante una rissa
 		x.save(); x.translate(n.x, n.y); x.rotate(n.get("a", 0.0))
 		var L: Dictionary = n.look
 		if n.get("act") == "lavoro" and n.look.get("workGloves"):
 			if not n.get("wl"): n.wl = n.look.duplicate(); n.wl.gloves = n.look.workGloves; n.wl.erase("_k")
 			L = n.wl
+		if n.get("rissa"): draw_person(x, L, {walk = n.walk, atk = n.get("atk", 0.0), hurt = n.get("hurt", 0.0), ko = n.get("ko", false), lying = n.get("ko", false) and not vista3d.has_area(), a = n.a}); x.restore(); continue
 		draw_person(x, L, {walk = n.walk if n.get("path") and n.path.size() else 0.0, lying = n.get("lying", false), sit = n.get("seated", false) and not n.get("lying", false) and n != ALDO, a = n.get("a", 0.0)}); x.restore()
 		if n.get("name") and not testo3d(n.name, n.x, n.y, "nome", "#f2b632"):
 			x.font("700 7px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 0; x.line_width = 2; x.stroke_style = "rgba(0,0,0,.8)"; x.stroke_text(n.name, n.x, n.y - 13); x.fill_style = "#f2b632"; x.fill_text(n.name, n.x, n.y - 13)

@@ -1,0 +1,43 @@
+{
+ "_leggimi": "Frasi delle risse e dei carabinieri a piedi (0.14.0). Mai il nome del locale, mai la colpa al locale; i carabinieri fanno il loro lavoro.",
+ "urla": [
+  "Ajò, basta!",
+  "Fermatevi!",
+  "Ma siete matti?",
+  "Oh! Oh! Oh!",
+  "Piano, piano!",
+  "State facendo male!",
+  "Chi ha cominciato?",
+  "Uuuh!"
+ ],
+ "dividi": [
+  "Dividiamoli!",
+  "Dai, finitela!",
+  "Non ne vale la pena!",
+  "Calma, calma!"
+ ],
+ "scappa": [
+  "Andiamo via!",
+  "Sirena!",
+  "Via, via!"
+ ],
+ "alt": [
+  "Alt! Carabinieri!",
+  "Fermo! Carabinieri!",
+  "Si fermi, per favore!"
+ ],
+ "segui": [
+  "Si fermi!",
+  "Non scappi!"
+ ],
+ "torna": [
+  "L'abbiamo perso, torniamo alla macchina."
+ ],
+ "sportello": [
+  "Buongiorno. Ho qui qualcosa di suo: con {prezzo} € di verbale può riprenderselo.",
+  "Le mancano i soldi del verbale. Lo teniamo da parte noi, stia tranquillo."
+ ],
+ "reso": [
+  "Ecco, è tutto suo. Lo tenga in tasca, mi raccomando."
+ ]
+}
