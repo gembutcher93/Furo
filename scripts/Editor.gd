@@ -94,6 +94,7 @@ func apri(cam = null) -> void:
 	if cam is Dictionary: arredi = cam.get("arredi", true); _pal = cam.get("pal", _pal)
 	te.cambia(); scegli_strumento(st if MODI.has(st) else strumento)
 	if cam is Dictionary and cam.has("modo"): scegli_modo(cam.modo)
+	te.apri_strade_vecchie()
 	if da_parte().any(func(c) -> bool: return not c.get("visto")): chiedi_da_parte()
 # ------------------------------------------------------------------ 0.14.3: bozze di terreno messe da parte perché la zona è stata rifatta
 func da_parte() -> Array: return bozze.filter(func(c) -> bool: return c.get("da_parte") or c.get("celle_da_parte"))

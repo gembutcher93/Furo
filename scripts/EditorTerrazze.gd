@@ -85,7 +85,8 @@ func finisci() -> void:
 		if on3d(): G.c3d.rifai_blocchi(_acc)
 		_acc = Rect2()
 func _applica() -> void:
-	_serve = false; var l: Array = ed.elementi(); var t0 := Time.get_ticks_usec(); var r: Rect2 = G.metti_strati(l)
+	_serve = false; for c in ed.bozze: if c.get("tipo") == "t_piano" and not c.get("da_parte"): apri_strade(c)
+	var l: Array = ed.elementi(); var t0 := Time.get_ticks_usec(); var r: Rect2 = G.metti_strati(l)
 	if _par:  # il bordo si misura sul terreno senza questo piano
 		_par = false
 		if ed.sel.get("tipo") == "t_piano": r = _unisci(r, G.ritocca(G.ritocchi_di(l.filter(func(c) -> bool: return c.id != ed.sel.id)))); ed.sel.quota = bordo_alto(ed.sel.poligono); ed.avviso("Quota %.2f m: il lato più alto attorno" % ed.sel.quota)
@@ -112,6 +113,39 @@ func solo_terreno() -> bool:
 	if G.CORR.any(func(c) -> bool: return not e_mia(c) and not ora_.has(c.get("id", ""))): return false
 	return ed.elementi().all(func(c) -> bool: return e_mia(c) or g.get(c.get("id", "")) == JSON.stringify(c))
 
+# ------------------------------------------------------------------ 0.14.3: un piano non chiude le strade
+## dove le strade percorribili attraversano il bordo: [x, y, metà larghezza coi marciapiedi]. Il motore lì fa una rampa al posto del muro.
+## Stanno scritte nella correzione (così il gioco finito fa lo stesso conto); quelle con 4 numeri sono messe a mano e restano
+func apri_strade(c: Dictionary) -> void:
+	var fisse: Array = c.get("aperti", []).filter(func(a) -> bool: return a.size() > 3); var P := PackedVector2Array(c.get("poligono", []).map(_v2)); var out: Array = fisse.duplicate()
+	if c.get("bordo", "muro") != "scarpata" and P.size() > 2:
+		var r: Rect2 = G._bb(c.poligono).grow(1)
+		for f in G.ROADS:
+			if f.pr < 2 or f.cls in ["pedestrian", "steps"] or not r.intersects(Rect2(f.bb[0] / G.PXM, f.bb[1] / G.PXM, (f.bb[2] - f.bb[0]) / G.PXM, (f.bb[3] - f.bb[1]) / G.PXM)): continue
+			for i in range(2, f.p.size(), 2):
+				var a := Vector2(f.p[i - 2], f.p[i - 1]) / G.PXM; var b := Vector2(f.p[i], f.p[i + 1]) / G.PXM
+				if G.ponte_vicino((a.x + b.x) / 2 * G.PXM, (a.y + b.y) / 2 * G.PXM): continue
+				for j in P.size():
+					var x = Geometry2D.segment_intersects_segment(a, b, P[j], P[(j + 1) % P.size()])
+					if x == null: continue
+					var d := (P[(j + 1) % P.size()] - P[j]).normalized(); var sen := maxf(.5, absf(d.cross((b - a).normalized())))  # di sbieco il passaggio è più largo
+					if not fisse.any(func(q) -> bool: return _v2(q).distance_to(x) < 6): out.append([q2(x.x), q2(x.y), q2((f.w / 2 + G._marciapiede(f)) / G.PXM / sen + .3)])
+	if out.size(): c.aperti = out
+	else: c.erase("aperti")
+func apri_strade_vecchie() -> void:  # piani fatti prima della 0.14.3
+	for c in ed.bozze: if c.get("tipo") == "t_piano" and not c.has("aperti") and not c.get("da_parte"): apri_strade(c); if c.has("aperti"): cambia(); ed.sporco = true
+## il muro nuovo taglia una strada: si chiede subito se aprire un varco
+func _chiedi_varco(op: String, f, px: Vector2) -> void:
+	var k := op + "/" + str(f.id)
+	if _chiesti.has(k) or ed.dialogo: return
+	_chiesti[k] = true; var m := px / G.PXM
+	ed.dialogo = {titolo = "Il muro chiude la strada", righe = ["%s: dove c'è il punto rosso non passa più nessuno." % (f.name if f.name != "" else "Una strada")], bot = [["Lascia così", func() -> void: ed.dialogo = {}],
+		["Apri varco", _apri_varco.bind(m, q2((f.w + 2 * G._marciapiede(f)) / G.PXM)), true]]}
+func _apri_varco(m: Vector2, largo: float) -> void:
+	ed.dialogo = {}; _varco_qui(m, 4.0)
+	if ed.sel.get("tipo") == "t_varco": ed.sel.larghezza = largo; cambia()
+var _chiesti := {}
+
 # ------------------------------------------------------------------ avvisi (non bloccano): porte, fermate, strade, salti senza muro
 func _prepara_controlli(r: Rect2) -> void:
 	if not on3d(): return
@@ -126,12 +160,17 @@ func _prepara_controlli(r: Rect2) -> void:
 	for c in G.CORR_OBJ:
 		if c.get("fine") or not c.get("pos") or not r.has_point(_v2(c.pos) * G.PXM): continue
 		var mi: Vector2 = G.misure_ogg(c) * G.PXM; _coda.append(_c_meta.bind(ed._nome_posa(("pezzo:" + str(c.get("pezzo"))) if c.cosa == "pezzo" else str(c.cosa)), c.pos[0] * G.PXM, c.pos[1] * G.PXM, float(c.get("angolo", 0)), mi.x, mi.y))
+	for c in ed.elementi(): if c.get("tipo") == "t_piano" and not c.get("annullata"): for a in c.get("aperti", []): if r.has_point(_v2(a) * G.PXM): _coda.append(_c_aperto.bind(str(c.id), _v2(a)))
 	_coda.append(_c_salti.bind(Rect2(r.position / G.PXM, r.size / G.PXM)))
+func _c_aperto(op: String, m: Vector2) -> void:  # una strada che il piano non ha potuto lasciare aperta: il dislivello è troppo per una rampa
+	var h := muro_a(m, 1.5)
+	if h and h.M.op == op and h.alto > .5: _avvisa("Qui la strada resta bloccata: abbassa il piano o aggiungi una scala", m * G.PXM, true)
 static func _v2(q) -> Vector2: return Vector2(q[0], q[1])
 func _c_meta(nome: String, x: float, y: float, a: float, hl: float, hw: float) -> void:
 	if load("res://scripts/Arredi3D.gd").sotto(G, x, y, a, hl, hw)[2] > 1.0: _avvisa("A metà tra due quote: %s. Spostalo" % nome if nome != "pensilina" else "La pensilina è a metà tra due quote: spostala", Vector2(x, y))
-func _avvisa(t: String, px: Vector2) -> void: avvisi.append({t = t, m = px / G.PXM}); ed.avviso("⚠ " + t)
+func _avvisa(t: String, px: Vector2, rosso := false) -> void: avvisi.append({t = t, m = px / G.PXM, rosso = rosso}); ed.avviso("⚠ " + t)
 func _c_posto(nome: String, p: Vector2) -> void:
+	if load("res://scripts/Arredi3D.gd").sotto(G, p.x, p.y, 0, 7, 7)[2] > 1.0: _avvisa(nome + ": è a cavallo di un bordo", p); return
 	var q := p if G.free_circle(p.x, p.y, 7) else G.debug_libero(p.x, p.y)
 	if q.distance_to(p) > 60 or not _pa._alla_strada(q): _avvisa(nome + ": non ci si arriva più", p)
 func _c_strada(f, r: Rect2) -> void:
@@ -141,7 +180,11 @@ func _c_strada(f, r: Rect2) -> void:
 		while s < l:
 			var q := a + d * s; s += 10
 			if not r.has_point(q) or G.ponte_vicino(q.x, q.y): continue
-			if G.muro_auto(q.x, q.y, d.angle()) and s > 35 and l - s > 25: _avvisa("Un muro chiude " + nome, q); return
+			if G.muro_auto(q.x, q.y, d.angle()) and s > 35 and l - s > 25:
+				var h := muro_a(q / G.PXM, 4.0); var op := _op(str(h.M.op)) if h and h.M.op != "" else {}
+				_avvisa("Qui la strada resta bloccata: abbassa il piano o aggiungi una scala" if op.get("tipo") == "t_piano" else "Un muro chiude " + nome, q, true)
+				if op.get("tipo") == "t_muro": _chiedi_varco(str(op.id), f, q)
+				return
 			var e := q + d * minf(50, l - s + 10); var m := q.distance_to(e)
 			if m > 25 and absf(G.quota(q.x, q.y) - G.quota(e.x, e.y)) / m * G.PXM > .33: _avvisa("Troppo ripida: %s, %.0f%%" % [nome, absf(G.quota(q.x, q.y) - G.quota(e.x, e.y)) / m * G.PXM * 100], q); return
 func _c_salti(z: Rect2) -> void:
@@ -206,9 +249,9 @@ func _muro_schermo(s: Vector2) -> Dictionary:
 				a = b
 	return out
 ## muro più vicino: {M, p (punto sul muro), alto}
-func muro_a(m: Vector2) -> Dictionary:
-	if tocco_px.is_finite() and on3d(): return _muro_schermo(tocco_px)
-	var bd := _raggio(); var out := {}
+func muro_a(m: Vector2, entro := 0.0) -> Dictionary:  # entro = metri (0 = quanto basta per il dito)
+	if entro == 0 and tocco_px.is_finite() and on3d(): return _muro_schermo(tocco_px)
+	var bd := entro if entro else _raggio(); var out := {}
 	for M: Dictionary in G.TMU:
 		var p: PackedFloat32Array = M.p
 		if absf(p[0] - m.x) + absf(p[1] - m.y) > M.u[-1] * 1.5 + 12: continue
@@ -256,9 +299,9 @@ func _togli_qui(m: Vector2) -> void:
 	var o := _op(h.M.op)
 	if o.get("tipo") == "t_muro" and not o.get("togli"): ed.elimina(o); ed.avviso("Muro tolto"); return  # un muro fatto qui: si toglie e basta
 	ed.sel = _nuova({tipo = "t_togli", punti = punti_muro(h.M), come = "scarpata"}); ed.fai()
-func _varco_qui(m: Vector2) -> void:
+func _varco_qui(m: Vector2, entro := 0.0) -> void:
 	for c in ed.elementi(): if c.tipo == "t_varco" and not c.get("annullata") and dentro(c, m): ed.sel = ed.sospesa(c); return
-	var h := muro_a(m)
+	var h := muro_a(m, entro)
 	if h.is_empty(): ed.avviso("Qui non c'è un muro: tocca una linea rossa"); return
 	ed.sel = _nuova({tipo = "t_varco", pos = [q2(h.p.x), q2(h.p.y)], punti = punti_muro(h.M), larghezza = 3.0, alto = q2(h.alto), come = "rampa"}); ed.fai()
 func fine() -> void:
@@ -284,7 +327,7 @@ func _forma_qui(m: Vector2) -> void:
 	if P.size() < 3: ed.avviso("Qui non c'è una piazza: tocca dentro una piazza o un parcheggio"); return
 	forma_area = false; _nuovo_piano(P)
 func piazza_a(m: Vector2) -> Array:
-	var x := m.x * G.PXM; var y := m.y * G.PXM; var best := INF; var out: Array = []
+	var x := m.x * G.PXM; var y := m.y * G.PXM; var best := 4e6; var out: Array = []  # oltre 200 x 200 m non è una piazza: è il terreno di un quartiere
 	for f in G.cell_l(0, G.gi(floori(x / G.CS), floori(y / G.CS))):
 		var a: float = (f.bb[2] - f.bb[0]) * (f.bb[3] - f.bb[1])
 		if f.t in PIAZZE and a < best and G.pip(f.p, x, y): best = a; out = []; for i in range(0, f.p.size(), 2): out.append([q2(f.p[i] / G.PXM), q2(f.p[i + 1] / G.PXM), 0.0, 0.0])
@@ -568,7 +611,9 @@ func disegna(s: Node2D) -> void:
 	var M: float = G.PXM
 	if altezze and _alt.get("tex"): s.draw_texture_rect(_alt.tex, Rect2(_alt.r.position * M, _alt.r.size * M), false)
 	var scala := maxf(1.0, 9.0 / maxf(ed.metri_px(), .1))  # da lontano le linee restano visibili
-	for a in avvisi: s.draw_arc(a.m * M, 14 * scala, 0, TAU, 20, Color("#ff2fd0"), 4 * scala); s.draw_line((a.m * M) - Vector2(0, 7) * scala, (a.m * M) + Vector2(0, 3) * scala, Color("#ff2fd0"), 4 * scala); s.draw_circle((a.m * M) + Vector2(0, 8) * scala, 2.4 * scala, Color("#ff2fd0"))
+	for a in avvisi:
+		var co := Color("#ff2222") if a.get("rosso") else Color("#ff2fd0")
+		s.draw_arc(a.m * M, 14 * scala, 0, TAU, 20, co, 4 * scala); s.draw_line((a.m * M) - Vector2(0, 7) * scala, (a.m * M) + Vector2(0, 3) * scala, co, 4 * scala); s.draw_circle((a.m * M) + Vector2(0, 8) * scala, 2.4 * scala, co)
 	if ed.sel.get("_sosp"): forma(s, ed.sel, Color("#ffd34d"), true)
 	if letto: s.draw_circle(letto.m * M, 3.5 * scala, Color("#fff")); s.draw_arc(letto.m * M, 6 * scala, 0, TAU, 16, Color.BLACK, 2)
 ## 0.13.7: le linee stanno nel 3D (shaders/c3d_linea), larghe uguali sullo schermo: piene dove si vedono, tenui dove un palazzo o il
