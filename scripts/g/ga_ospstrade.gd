@@ -110,16 +110,16 @@ func dopo_core() -> void:
 			return not g.out.call() and not (g.open > .6 and player.in_car and player.in_car.vx * ux + player.in_car.vy * uy < 0))
 		OW_GATES.append(g)
 	var m4 := Mm(MUR_PTS[4][0], MUR_PTS[4][1])
-	DECOR.append({x = m4.x, y = m4.y, r = 700, fisso = true, lo = _strade_lo})
-	DECOR.append({x = m4.x, y = m4.y, r = 700, hi = _strade_hi})
-	DECOR.append({x = PB.x, y = PB.y + 300, r = 520, fisso = true, lo = func(x: Ctx) -> void:
+	DECOR.append({x = m4.x, y = m4.y, r = 700, fisso = true, misto = true, lo = _strade_lo})
+	DECOR.append({x = m4.x, y = m4.y, r = 700, solo2d = true, hi = _strade_hi})
+	DECOR.append({x = PB.x, y = PB.y + 300, r = 520, fisso = true, solo2d = true, lo = func(x: Ctx) -> void:
 		x.save(); x.stroke_style = "rgba(60,60,60,.85)"; x.line_width = 2; x.set_line_dash([3, 3])
 		for s in recinto: x.begin_path(); x.move_to(s.x1, s.y1); x.line_to(s.x2, s.y2); x.stroke()
 		x.set_line_dash([]); x.restore()})
-	DECOR.append({x = PB.x, y = PB.y, r = 120, mobile = true, hi = func(x: Ctx) -> void:
+	DECOR.append({x = PB.x, y = PB.y, r = 120, mobile = true, solo2d = true, hi = func(x: Ctx) -> void:
 		draw_bar_arm(x, PB); var mm := Mm(PB_M[0] - 1.5, PB_M[1] - 1.8); x.fill_style = "rgba(0,0,0,.3)"; x.fill_rect(mm.x - 3, mm.y - 2, 8, 8); x.fill_style = "#2c5aa0"; x.fill_rect(mm.x - 4, mm.y - 4, 8, 8)
 		x.fill_style = "#fff"; x.font("800 5px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("P", mm.x, mm.y); x.fill_style = "#f2b632"; x.font("700 3px Rubik, sans-serif"); x.fill_text(str(P_PARK) + " €", mm.x, mm.y + 5.5)})
-	DECOR.append({x = DISCESA[1].x + 150, y = DISCESA[1].y + 130, r = 520, mobile = true, hi = _paletti})
+	DECOR.append({x = DISCESA[1].x + 150, y = DISCESA[1].y + 130, r = 520, mobile = true, solo2d = true, hi = _paletti})
 
 ## la discesa si apre (solo dove i muri non sono "duri")
 func solid_at(x: float, y: float, car := false) -> bool:
@@ -207,7 +207,7 @@ func _strade_lo(x: Ctx) -> void:
 		while u < L:
 			var px := a.x + ux * u; var py := a.y + uy * u; x.begin_path(); x.move_to(px - uy * 20, py + ux * 20); x.line_to(px + uy * 20, py - ux * 20); x.stroke(); u += 26
 	# muraglione: faccia del muro (verso la strada di sotto) e ombra sulla salitina
-	for i in range(1, MUR.size()):
+	for i in range(1, 0 if senza_ogg else MUR.size()):
 		var a: Dictionary = MUR[i - 1]; var b: Dictionary = MUR[i]; var L := Vector2(b.x - a.x, b.y - a.y).length(); var nx: float = (b.y - a.y) / L; var ny: float = -(b.x - a.x) / L; var h := minf(1, mini(i, MUR.size() - i) / 2.2)
 		var mx: float = (a.x + b.x) / 2; var my: float = (a.y + b.y) / 2
 		var g := Ctx.linear(mx, my, mx + nx * 40 * h, my + ny * 40 * h); g.add_color_stop(0, "rgba(0,0,0,.42)"); g.add_color_stop(1, "rgba(0,0,0,0)")

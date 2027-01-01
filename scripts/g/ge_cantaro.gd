@@ -54,7 +54,7 @@ func dopo_core() -> void:
 		y += 9
 	cnt_parco_nuovo()
 	DECOR.append({x = 30230 * PXM, y = 25330 * PXM, r = 2200, fisso = true, lo = cnt_strada})
-	DECOR.append({x = CNT.cx, y = CNT.cy, r = 1100, fisso = true, lo = cnt_paint})
+	DECOR.append({x = CNT.cx, y = CNT.cy, r = 1100, fisso = true, misto = true, lo = cnt_paint})
 ## parcheggi a spina di pesce: lungo il bordo strada (p0→p1), verso il parco (n), stalli a 45°
 func _stalls(p0: Array, p1: Array, n: Array, from: float, to: float, skip: Array) -> Array:
 	var dx: float = p1[0] - p0[0]; var dy: float = p1[1] - p0[1]; var L := Vector2(dx, dy).length(); var ux := dx / L; var uy := dy / L; var s2 := sqrt(.5)
@@ -100,6 +100,7 @@ func cnt_paint(g: Ctx) -> void:
 	for i in 420: blob.call((PKB[0] + R.n() * (PKB[2] - PKB[0])) * M, (PKB[1] + R.n() * (PKB[3] - PKB[1])) * M, 10 + R.n() * 26, "rgba(40,80,30,.3)" if R.n() < .5 else "rgba(140,170,80,.22)", 7)
 	cnt_park2(g, R, blob)
 	g.restore()
+	if senza_ogg: return
 	# ---- siepe del bordo: ombra, verde scuro, luce in cima ----
 	g.line_cap = 1; g.line_join = 1
 	var sp := func(q: Array) -> void:
@@ -229,25 +230,22 @@ func cnt_park2(g: Ctx, R: Rnd, blob: Callable) -> void:
 	# anfiteatro: gradoni a semicerchio dietro, che salgono verso fuori
 	var c: Array = CNT_ANF[0]; var r0: float = CNT_ANF[2]; var r1: float = CNT_ANF[3]; var n: int = CNT_ANF[4]; var a0 := deg_to_rad(CNT_ANF[1]) + PI / 2; var a1 := a0 + PI; var cx: float = c[0] * M; var cy: float = c[1] * M
 	g.fill_style = "#cbbd9c"; g.begin_path(); g.arc(cx, cy, r0 * M, 0, TAU); g.fill()
-	for k in range(n - 1, -1, -1):
+	for k: int in range(n - 1, -1, -1) if not senza_ogg else []:
 		var ra := (r0 + (r1 - r0) * k / n) * M; var rb := (r0 + (r1 - r0) * (k + 1) / n) * M
 		g.begin_path(); g.arc(cx, cy, rb, a0, a1); g.arc(cx, cy, ra, a1, a0, true); g.close_path()
 		var l := 150 + k * 18; g.fill_style = Color8(l + 20, l + 10, l - 15); g.fill()
 		g.stroke_style = "rgba(40,30,20,.45)"; g.line_width = .25 * M; g.begin_path(); g.arc(cx, cy, ra + .12 * M, a0, a1); g.stroke()
-	g.stroke_style = "#8f8470"; g.line_width = .35 * M; g.begin_path(); g.arc(cx, cy, r1 * M, a0, a1); g.stroke()
-	for da in [PI / 3, 2 * PI / 3]:
+	if not senza_ogg: g.stroke_style = "#8f8470"; g.line_width = .35 * M; g.begin_path(); g.arc(cx, cy, r1 * M, a0, a1); g.stroke()
+	for da: float in [PI / 3, 2 * PI / 3] if not senza_ogg else []:
 		var a: float = a0 + da; g.stroke_style = "rgba(70,55,40,.5)"; g.line_width = .9 * M; g.set_line_dash([.25 * M, .35 * M])
 		g.begin_path(); g.move_to(cx + cos(a) * r0 * M, cy + sin(a) * r0 * M); g.line_to(cx + cos(a) * r1 * M, cy + sin(a) * r1 * M); g.stroke(); g.set_line_dash([])
 	# palco rialzato: ombra, piano in legno, bordo
-	poly.call(CNT_PALCO_P.map(func(q): return [q[0] + .6, q[1] + .9])); g.fill_style = "rgba(0,0,0,.35)"; g.fill()
-	poly.call(CNT_PALCO_P); g.fill_style = "#a88458"; g.fill(); g.stroke_style = "#6d5134"; g.line_width = .3 * M; g.stroke()
-	g.save(); poly.call(CNT_PALCO_P); g.clip(); g.stroke_style = "rgba(80,55,30,.35)"; g.line_width = 1.5; var pc: Array = CNT_PALCO[0]; var u := -12.0
-	while u <= 12: g.begin_path(); g.move_to((pc[0] - 12) * M, (pc[1] + u) * M); g.line_to((pc[0] + 12) * M, (pc[1] + u) * M); g.stroke(); u += .7
-	g.restore()
+	if not senza_ogg: _palco2(g, poly)
 	# parco giochi: tappeto morbido sotto i giochi, poi i giochi
 	for gg in CNT_GIOCHI:
 		var t: String = gg[0]; var X: float = gg[1] * M; var Y: float = gg[2] * M
 		if t != "panchina": g.fill_style = "#c0744f"; g.begin_path(); g.arc(X, Y, (GIOCO_R[t] + 1) * M, 0, TAU); g.fill()
+		if senza_ogg: continue
 		g.save(); g.translate(X, Y); g.rotate(deg_to_rad(gg[3])); g.fill_style = "rgba(0,0,0,.25)"
 		match t:
 			"scivolo":
@@ -275,7 +273,9 @@ func cnt_park2(g: Ctx, R: Rnd, blob: Callable) -> void:
 			var x: float = (bb[0] + R.n() * (bb[2] - bb[0])) * M; var y: float = (bb[1] + R.n() * (bb[3] - bb[1])) * M; var r := 5 + R.n() * 9; var q := R.n()
 			if pip(CNT_BLOCK[i], x, y): blob.call(x, y, r, "#c96b8b" if q < .3 else ("#5f8a3a" if q < .6 else "#456d2c"), 7)
 		g.restore()
+		if senza_ogg: continue
 		poly.call(a); g.stroke_style = "#2f5222"; g.line_width = .9 * M; g.stroke(); g.stroke_style = "rgba(140,190,90,.35)"; g.line_width = .3 * M; g.stroke()
+	if senza_ogg: g.line_cap = 0; g.line_join = 0; return
 	# siepi dei prati
 	g.line_cap = 1
 	for w in CNT_HEDGE:
@@ -289,6 +289,13 @@ func cnt_park2(g: Ctx, R: Rnd, blob: Callable) -> void:
 		g.fill_style = "#6b6b6b" if mar else "#f0ede4"
 		for sg in [-1, 1]: g.fill_rect(sg * .75 * M - .22 * M, -.22 * M, .44 * M, .44 * M)
 		g.fill_style = "#d9d4c4" if mar else "#3d3d3d"; g.fill_rect(-.4 * M, -.4 * M, .8 * M, .8 * M); g.restore()
+func _palco2(g: Ctx, poly: Callable) -> void:
+	var M := PXM
+	poly.call(CNT_PALCO_P.map(func(q): return [q[0] + .6, q[1] + .9])); g.fill_style = "rgba(0,0,0,.35)"; g.fill()
+	poly.call(CNT_PALCO_P); g.fill_style = "#a88458"; g.fill(); g.stroke_style = "#6d5134"; g.line_width = .3 * M; g.stroke()
+	g.save(); poly.call(CNT_PALCO_P); g.clip(); g.stroke_style = "rgba(80,55,30,.35)"; g.line_width = 1.5; var pc: Array = CNT_PALCO[0]; var u := -12.0
+	while u <= 12: g.begin_path(); g.move_to((pc[0] - 12) * M, (pc[1] + u) * M); g.line_to((pc[0] + 12) * M, (pc[1] + u) * M); g.stroke(); u += .7
+	g.restore()
 ## ombrelloni sopra le persone: trasparenti se ci sei sotto
 func osp_draw_top(x: Ctx) -> void:
 	super(x)

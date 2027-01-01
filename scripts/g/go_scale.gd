@@ -6,6 +6,7 @@ extends "res://scripts/g/gn_editor.gd"
 const ALZATA := 0.16           # m: alzata voluta
 const PIANEROTTOLO := 0.7      # m prima e dopo ogni curva (più di 30°)
 var SCALE: Array = []          # profili (Dictionary), uno per scala
+var _pezzi_id := {}            # numero della strada -> pezzi con i gradini veri
 var SCALA_DI := {}             # F -> profilo
 
 const SCALA_MIN := 1.5         # m: un pezzo di scala più corto, dopo il taglio alle strade, non si disegna
@@ -26,7 +27,7 @@ func dopo_core() -> void:
 		else:
 			_taglia_scala(S)
 			_scale_l[f.id] = [S.pezzi, S.get("corti", 0), S.tagli.map(func(r) -> int: return r.id if r else -1)]
-		SCALE.append(S); SCALA_DI[f] = S
+		SCALE.append(S); SCALA_DI[f] = S; _pezzi_id[f.id] = S.pezzi
 		if S.piatta: piatte += 1
 	print("G: %d scale (%d quasi in piano: dislivello sotto 30 cm)" % [SCALE.size(), piatte])
 	if _prova and Array(OS.get_cmdline_user_args()).has("--prova-scale"): _prova_scale(auto)
@@ -134,6 +135,7 @@ func _strada_a(p: Vector2, strade: Array, marc: bool):
 		var m := r.w / 2 + (_marciapiede(r) if marc else 0.0)
 		if _seg_vicino(r.p, p.x, p.y, m * m): return r
 	return null
+func scala_vera(f: F) -> bool: return not _pezzi_id.get(f.id, []).is_empty()
 func scala_dentro(S: Dictionary, s: float) -> bool:
 	for q in S.pezzi:
 		if s >= q[0] and s <= q[1]: return true

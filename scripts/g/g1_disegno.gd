@@ -333,7 +333,9 @@ func lavori_blocco(k: int) -> Dictionary:
 		if f.cut: cuts.append(f)
 	if cuts.size():
 		var x := _item(Z_TAGLI, items)
-		for f: F in cuts: J.append(draw_cut.bind(x, f))
+		for f: F in cuts:
+			if f.cls == "steps": _scala_lavori(J, x, f, Z_TAGLI, items)
+			else: J.append(draw_cut.bind(x, f))
 	var ctxs := _ctx_aperti; _ctx_aperti = []
 	return {items = items, jobs = J, ctxs = ctxs, i = 0, attese = attese}
 ## esegue i lavori fino al limite di tempo (in µs, 0 = tutti); true quando il blocco è finito
@@ -415,7 +417,7 @@ func _draw_roads(RO: Array, items: Array, J: Array) -> void:
 		if not xa.has(f.pr):
 			xa[f.pr] = _item(Z_ASF + f.pr, items); xa[f.pr].cap("round"); xa[f.pr].join("round")
 		var x: Ctx = xa[f.pr]
-		if f.cls == "steps": J.append(draw_steps.bind(x, f)); continue
+		if f.cls == "steps": _scala_lavori(J, x, f, Z_ASF + f.pr, items); continue
 		J.append(func() -> void: x.stroke_style = ROADCOL[f.pr]; x.line_width = f.w; x.stroke_path(f.pv, false))
 	if PENDENZA.vie:
 		var xl: Ctx = null
@@ -429,6 +431,13 @@ func _draw_roads(RO: Array, items: Array, J: Array) -> void:
 			if not xs:
 				xs = _item(Z_STRISCE, items); xs.stroke_style = "rgba(240,232,200,.75)"; xs.line_width = 2.5; xs.set_line_dash([28, 36]); xs.cap("butt")
 			J.append(xs.stroke_path.bind(f.pv, false))
+## 0.14.1: dove la città 3D ha i gradini veri il disegno dei gradini è solo del 2D; sul suolo 3D resta il pavimento liscio
+func scala_vera(_f: F) -> bool: return false
+func _scala_lavori(J: Array, x: Ctx, f: F, z: int, items: Array) -> void:
+	if not scala_vera(f): J.append(draw_steps.bind(x, f)); return
+	var x2 := _item(z, items); RenderingServer.canvas_item_set_visibility_layer(x2.item, Ctx.S_SOLO2D); J.append(draw_steps.bind(x2, f))
+	var x3 := _item(z, items); RenderingServer.canvas_item_set_visibility_layer(x3.item, Ctx.S_SOLO3D)
+	J.append(func() -> void: x3.cap("butt"); x3.stroke_style = "#b3ab9c"; x3.line_width = 2 * f.pw; x3.stroke_path(f.pv, false))
 func draw_steps(x: Ctx, f: F) -> void:
 	var w := 2 * f.pw
 	x.cap("butt"); x.stroke_style = "rgba(0,0,0,.35)"; x.line_width = w + 4; x.stroke_path(f.pv, false)
@@ -572,8 +581,7 @@ func prepara_fissi(x: float, y: float, r: float, budget := 4000) -> bool:
 			P.it_pav = _fisso(Z_PAV, 0, draw_portico_floor.bind(P))
 			if Time.get_ticks_usec() > lim: return false
 	for d in DECOR:
-		if d.get("fisso") and d.has("lo") and not d.has("it") and absf(d.x - x) < r + d.r and absf(d.y - y) < r + d.r:
-			d.it = _fisso(Z_PAV, 1, d.lo, d.get("solo3d", false))
+		if d.get("fisso") and d.has("lo") and absf(d.x - x) < r + d.r and absf(d.y - y) < r + d.r and _decor_fisso(d, suolo_fermo()):
 			if Time.get_ticks_usec() > lim: return false
 	return true
 func prepara_intorno(x: float, y: float, z: float, budget := 3000) -> bool:
@@ -970,7 +978,7 @@ func render() -> void:
 	for d in DECOR:
 		if d.has("lo") and vis_r(d, d.r):
 			if not d.get("fisso"): d.lo.call(xs)
-			elif not d.has("it"): d.it = _fisso(Z_PAV, 1, d.lo, d.get("solo3d", false))
+			else: _decor_fisso(d, false)
 	for p in peds:
 		if p.lv == 0 and vis(p): draw_ped(xs, p)
 	for c in cars:
@@ -1095,6 +1103,7 @@ func _render_3d() -> void:
 var _statici: Array = []  # Ctx degli elementi, da nascondere tornando al 2D
 func statico(x: Ctx, d: Dictionary, z: int, r: Rect2, fn: Callable, chiave: Variant = 0) -> void:
 	if x and not vista3d.has_area(): fn.call(x); return
+	if d.get("solo2d"): return
 	if d.has("_sk") and d._sk == chiave: return
 	var c: Ctx = d.get("_sx")
 	if c == null:
@@ -1102,7 +1111,7 @@ func statico(x: Ctx, d: Dictionary, z: int, r: Rect2, fn: Callable, chiave: Vari
 		c = _item(z, l); _ctx_aperti.erase(c); c.oversample = 2.0; d._sx = c; _statici.append(c)
 	else: RenderingServer.canvas_item_clear(c.item); c.reset()
 	var m := Ctx.misura; Ctx.misura = false
-	d._sk = chiave; fn.call(c); c.flush(); Ctx.misura = m
+	d._sk = chiave; senza_ogg = true; fn.call(c); senza_ogg = false; c.flush(); Ctx.misura = m
 	if suolo3d: suolo3d.sporca(r)
 func statici_visibili(v: bool) -> void:
 	for c: Ctx in _statici: RenderingServer.canvas_item_set_visible(c.item, v)
@@ -1151,11 +1160,11 @@ func prepara_suolo(r: Rect2, fine: int) -> bool:
 			P.it_pav = _fisso(Z_PAV, 0, draw_portico_floor.bind(P)); suolo3d.sporca(_quadro(P.cx, P.cy, P.r))
 			if Time.get_ticks_usec() > fine: return false
 	if _decor_vivi.is_empty():
-		for d in DECOR: if d.has("chiave") or d.get("mobile"): _decor_vivi.append(d)
+		for d in DECOR: if (d.has("chiave") or d.get("mobile")) and not d.get("solo2d"): _decor_vivi.append(d)
 	for d in DECOR:
-		if d.get("mobile") or not r.grow(d.r).has_point(Vector2(d.x, d.y)): continue
-		if d.has("lo") and not d.has("it"):
-			if d.get("fisso"): d.it = _fisso(Z_PAV, 1, d.lo, d.get("solo3d", false))
+		if d.get("mobile") or d.get("solo2d") or not r.grow(d.r).has_point(Vector2(d.x, d.y)): continue
+		if d.has("lo") and not d.has("it3" if d.get("misto") else "it"):
+			if d.get("fisso"): _decor_fisso(d, true)
 			else: d.it = true; statico(null, d.get_or_add("_lo3", {}), Z_SOTTO, r, d.lo)
 			suolo3d.sporca(_quadro(d.x, d.y, d.r))
 			if Time.get_ticks_usec() > fine: return false
@@ -1168,15 +1177,24 @@ func prepara_suolo(r: Rect2, fine: int) -> bool:
 	return true
 
 ## elemento fisso nello strato z (disegnato una volta); ordine: indice di disegno tra i fissi dello stesso strato
-func _fisso(z: int, ordine: int, fn: Callable, solo3d := false) -> RID:
+func _fisso(z: int, ordine: int, fn: Callable, strato := Ctx.S_FERMO) -> RID:
 	var it := Ctx.nuovo_item()
 	RenderingServer.canvas_item_set_parent(it, (slot[z] as Node2D).get_canvas_item())
-	RenderingServer.canvas_item_set_visibility_layer(it, Ctx.S_SOLO3D if solo3d else Ctx.S_FERMO)
+	RenderingServer.canvas_item_set_visibility_layer(it, strato)
 	RenderingServer.canvas_item_set_draw_index(it, ordine + 1)  # l'elemento dinamico dello strato resta sotto (indice 0)
 	var x := Ctx.new(it); fn.call(x); x.flush()
 	_fissi.append(x)  # tiene vive le texture usate (motivi, sfumature)
 	return it
 var _fissi: Array = []
+## 0.14.1: una DECOR fissa può essere `solo2d` (l'oggetto è vero nel 3D: il disegno lo vede solo il 2D), `solo3d`, oppure `misto`: si
+## disegna due volte, intera per il 2D e senza gli oggetti per il suolo 3D (chi la disegna guarda `senza_ogg`). true se ha disegnato
+var senza_ogg := false  # si sta dipingendo il suolo della città 3D: niente oggetti che lì sono veri
+func _decor_fisso(d: Dictionary, tre: bool) -> bool:
+	var k := "it3" if tre and d.get("misto") else "it"
+	if d.has(k) or d.get("solo2d" if tre else "solo3d"): return false
+	senza_ogg = tre and d.get("misto", false)
+	d[k] = _fisso(Z_PAV, 1, d.lo, Ctx.S_SOLO3D if d.get("solo3d") or senza_ogg else (Ctx.S_SOLO2D if d.get("solo2d") or d.get("misto") else Ctx.S_FERMO))
+	senza_ogg = false; return true
 
 var _mondo_vis := true
 func mondo_visibile(v: bool) -> void:

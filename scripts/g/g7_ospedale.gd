@@ -110,8 +110,8 @@ func dopo_core() -> void:
 	var pPS := {i = 9001 + POIS.size(), c = 4, n = "Pronto Soccorso", t = "hospital", custom = "ps", x = PS_DOOR.x, y = PS_DOOR.y + 40, door = PS_DOOR}
 	var pPol := {i = 9002 + POIS.size(), c = 2, n = "Commissariato", t = "police", custom = "polizia", x = POL_DOOR.x, y = POL_DOOR.y - 40, door = POL_DOOR}
 	POIS.append_array([pOsp, pPS, pPol])
-	DECOR.append({x = SB.x, y = SB.y, r = 120, r_hi = 80, chiave = func() -> float: return snappedf(SB.open, .1), hi = func(x: Ctx) -> void: draw_sbarra(x)})
-	DECOR.append({x = PS_CANC[0] * PXM, y = PS_CANC[1] * PXM, r = 80, fisso = true, lo = func(x: Ctx) -> void:
+	DECOR.append({x = SB.x, y = SB.y, r = 120, solo2d = true, r_hi = 80, chiave = func() -> float: return snappedf(SB.open, .1), hi = func(x: Ctx) -> void: draw_sbarra(x)})
+	DECOR.append({x = PS_CANC[0] * PXM, y = PS_CANC[1] * PXM, r = 80, fisso = true, solo2d = true, lo = func(x: Ctx) -> void:
 		x.save(); x.translate(PS_CANC[0] * PXM, PS_CANC[1] * PXM)
 		x.fill_style = "#7d8288"; x.fill_rect(-30, -2, 10, 4); x.fill_rect(20, -2, 10, 4); x.stroke_style = "#5c6166"; x.line_width = 1.2
 		for k in 5: x.begin_path(); x.move_to(-36 + k * 2, -6); x.line_to(-36 + k * 2, 6); x.stroke()
@@ -120,7 +120,7 @@ func dopo_core() -> void:
 			x.begin_path(); x.move_to(q[0], q[1]); x.line_to(q[0] + 6, q[1]); x.stroke(); x.fill_style = "#d8dadd"; x.fill_rect(q[0] - 1, q[1] - 1, 2, 2); x.fill_rect(q[0] + 5, q[1] - 1, 2, 2)
 		x.fill_style = "#fff"; x.fill_rect(22, -16, 20, 10); x.fill_style = "#c0392b"; x.fill_rect(23, -15, 18, 8); x.fill_style = "#fff"; x.font("800 3.2px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1
 		x.fill_text("PRONTO", 32, -12.8); x.fill_text("SOCCORSO", 32, -9.6); x.restore()})
-	DECOR.append({x = GABBIOTTO.x, y = GABBIOTTO.y, r = 60, hi = func(x: Ctx) -> void:
+	DECOR.append({x = GABBIOTTO.x, y = GABBIOTTO.y, r = 60, solo2d = true, hi = func(x: Ctx) -> void:
 		var g := GABBIOTTO; x.save(); x.translate(g.x, g.y); x.rotate(g.a); x.fill_style = "rgba(0,0,0,.28)"; x.fill_rect(-g.hl + 4, -g.hw + 5, 2 * g.hl, 2 * g.hw)
 		x.fill_style = "#e9e6dc"; x.fill_rect(-g.hl, -g.hw, 2 * g.hl, 2 * g.hw); x.fill_style = "#d2cec2"
 		var u: float = -g.hl + 3

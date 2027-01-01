@@ -9,7 +9,7 @@ var SSEB_PENS := {}
 
 func dopo_core() -> void:
 	super()
-	for b in P("sseb.pullman"): SSEB_BUS.append({x = b[0] * PXM, y = b[1] * PXM, a = deg_to_rad(b[2]), hl = 60.0, hw = 12.8})
+	for b in P("sseb.pullman"): SSEB_BUS.append({x = b[0] * PXM, y = b[1] * PXM, a = deg_to_rad(b[2]), hl = 60.0, hw = 12.8, solo2d = true})
 	var s: Array = P("sseb.pensilina"); SSEB_PENS = {x = s[0] * PXM, y = s[1] * PXM, a = deg_to_rad(s[2]), hl = s[3] * PXM / 2, hw = 14.0}
 	for b in SSEB_BUS: add_solid(box_poly(b.x, b.y, b.a, b.hl, b.hw))
 	# i pali della pensilina (sotto si passa)
@@ -30,7 +30,7 @@ func draw_pullman(g: Ctx, b: Dictionary) -> void:
 	for sg in [-1, 1]: g.fill_rect(L - 4, sg * (W + 2) - 1.5, 4, 3)  # specchietti
 	g.fill_style = "#14335f"; g.fill_rect(-L, -W, 4, 2 * W); g.restore()
 ## la pensilina: tetto in vetro fumé con la struttura grigia, panca sotto; quando ci sei sotto diventa trasparente
-var _sseb3 := [{}, {}]
+var _sseb3 := [{solo2d = true}, {solo2d = true}]
 func _sotto_pensilina() -> bool:
 	var s := SSEB_PENS; var u: float = player.x - s.x; var v: float = player.y - s.y
 	return not player.in_car and absf(u * cos(s.a) + v * sin(s.a)) < s.hl + 4 and absf(-u * sin(s.a) + v * cos(s.a)) < s.hw + 4

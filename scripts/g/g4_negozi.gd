@@ -172,7 +172,7 @@ func _piazza_garibaldi() -> void:
 	PANCHINE = BEN
 	for b in BEN:
 		var bx: float = b[0]; var by: float = b[1]; var ba: float = b[2]
-		DECOR.append({x = bx, y = by, r = 14, fisso = true, lo = func(x: Ctx) -> void:
+		DECOR.append({x = bx, y = by, r = 14, fisso = true, solo2d = true, lo = func(x: Ctx) -> void:
 			x.save(); x.translate(bx, by); x.rotate(ba); x.fill_style = "rgba(0,0,0,.28)"; x.fill_rect(-8, -1, 18, 6)
 			x.fill_style = "#3a3a3e"; x.fill_rect(-8, -2.8, 2, 5.6); x.fill_rect(6, -2.8, 2, 5.6); x.fill_style = "#8a6a48"
 			var k := -2.4
@@ -205,13 +205,14 @@ func _piazza_garibaldi() -> void:
 		add_tettoia(box_poly(vcx, vcy, TOR_A, HU, HV), false, "#2e2c31")
 		for q in [[2.4, -5.7, HU, 1.5], [2.4, 5.7, HU, 1.5], [4.6, -3.4, 1.5, 23], [4.6, 3.4, 1.5, 23]]:
 			var p: Array = at2.call(q[0], q[1]); add_solid(box_poly(p[0], p[1], TOR_A, q[2], q[3]))
-		DECOR.append({x = vcx, y = vcy, r = 70, fisso = true, lo = func(x: Ctx) -> void:
+		DECOR.append({x = vcx, y = vcy, r = 70, fisso = true, misto = true, lo = func(x: Ctx) -> void:
 			x.save(); x.translate(vcx, vcy); x.rotate(TOR_A); x.fill_style = "rgba(0,0,0,.28)"; x.fill_rect(-HU + 3, -HV + 4, 2 * HU + 9, 2 * HV)
 			for k in 3: x.fill_style = ["#a99e89", "#bcb29d", "#cfc5b0"][k]; x.fill_rect(HU + 5.4 - k * 2.7, -11, 2.7, 22); x.fill_style = "rgba(0,0,0,.2)"; x.fill_rect(HU + 5.4 - k * 2.7, -11, .7, 22)
 			x.fill_style = "#8f6c48"; x.fill_rect(-HU, -HV, 2 * HU, 2 * HV); x.fill_style = "rgba(0,0,0,.12)"
 			var v := -HV
 			while v < HV: x.fill_rect(-HU, v, 2 * HU, 1); v += 5
 			x.fill_style = "#a3805a"; x.fill_rect(-HU, -9, 2 * HU, 18)
+			if senza_ogg: x.restore(); return
 			x.stroke_style = "rgba(205,232,240,.9)"; x.line_width = 2; x.begin_path(); x.move_to(-HU, -HV); x.line_to(HU, -HV); x.line_to(HU, -11); x.move_to(HU, 11); x.line_to(HU, HV); x.line_to(-HU, HV); x.stroke()
 			for q in TB: tbl.call(x, q[0], q[1])
 			x.restore()})
@@ -221,7 +222,7 @@ func _piazza_garibaldi() -> void:
 		for xx in [-24, 24]:
 			for yy in [-30, 0, 30]: g.tables.append([gcx + xx * c - yy * s, gcy + xx * s + yy * c])
 		var pp2: Array = at2.call(13.8, 0); add_solid(box_poly(pp2[0], pp2[1], TOR_A, 1.5, HV))
-		DECOR.append({x = gcx, y = gcy, r = 70, fisso = true, lo = func(x: Ctx) -> void:
+		DECOR.append({x = gcx, y = gcy, r = 70, fisso = true, solo2d = true, lo = func(x: Ctx) -> void:
 			x.save(); x.translate(gcx, gcy); x.rotate(TOR_A); x.fill_style = "rgba(0,0,0,.08)"; x.fill_rect(-HU, -HV, 2 * HU, 2 * HV)
 			x.fill_style = "rgba(160,205,225,.55)"; x.fill_rect(HU - 2, -HV, 3, 2 * HV); x.stroke_style = "rgba(230,245,250,.9)"; x.line_width = 1; x.stroke_rect(HU - 2, -HV, 3, 2 * HV)
 			x.fill_style = "#5d5a55"
@@ -251,7 +252,8 @@ func _piazza_garibaldi() -> void:
 	if true:
 		var ST: Array = P("garibaldi.statua"); var scx: float = ST[0] * M; var scy: float = ST[1] * M; var sa: float = ST[2]; var c := cos(sa); var s := sin(sa); var R := 36.0; var I := 27.0
 		for q in [[0, -31.5, R, 4.5], [0, 31.5, R, 4.5], [-31.5, 0, 4.5, I], [31.5, 0, 4.5, I]]: add_solid(box_poly(scx + q[0] * c - q[1] * s, scy + q[0] * s + q[1] * c, sa, q[2], q[3]))
-		DECOR.append({x = scx, y = scy, r = 56, fisso = true, lo = func(x: Ctx) -> void:
+		DECOR.append({x = scx, y = scy, r = 56, fisso = true, misto = true, lo = func(x: Ctx) -> void:
+			if senza_ogg: x.save(); x.translate(scx, scy); x.rotate(sa); x.fill_style = "#6f8a4e"; x.fill_rect(-I, -I, 2 * I, 2 * I); x.restore(); return
 			x.save(); x.translate(scx, scy); x.rotate(sa); x.fill_style = "rgba(0,0,0,.28)"; x.fill_rect(-R + 3, -R + 4, 2 * R, 2 * R)
 			x.fill_style = "#a8a296"; x.fill_rect(-R, -R, 2 * R, 2 * R); x.fill_style = "#cbc5b8"; x.fill_rect(-R + 1.5, -R + 1.5, 2 * R - 3, 2 * R - 3); x.fill_style = "#6f8a4e"; x.fill_rect(-I, -I, 2 * I, 2 * I)
 			x.fill_style = "rgba(255,255,255,.15)"
@@ -260,6 +262,7 @@ func _piazza_garibaldi() -> void:
 			x.stroke_style = "rgba(60,50,40,.5)"; x.line_width = 1; x.stroke_rect(-R, -R, 2 * R, 2 * R); x.stroke_rect(-I, -I, 2 * I, 2 * I)
 			x.fill_style = "#8f897c"; x.fill_rect(-10, -10, 20, 20); x.fill_style = "#b4ada0"; x.fill_rect(-8.5, -8.5, 17, 17); x.restore(),
 			hi = func(x: Ctx) -> void:
+			if senza_ogg: return
 			x.save(); x.translate(scx, scy); x.fill_style = "rgba(0,0,0,.3)"; x.begin_path(); x.ellipse(7, 10, 8, 12, sa, 0, PI2); x.fill(); x.rotate(sa + PI / 2); x.scale(1.4, 1.4)
 			var Bc := "#55664a"; var Bl := "#7d9068"; var Bd := "#34402c"; x.fill_style = Bd; x.begin_path(); x.ellipse(-2, 0, 4.5, 7.5, 0, 0, PI2); x.fill()
 			x.fill_style = Bc; x.begin_path(); x.ellipse(0, 0, 3.4, 6.4, 0, 0, PI2); x.fill(); x.stroke_style = Bd; x.line_width = .7; x.stroke()

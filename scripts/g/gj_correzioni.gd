@@ -153,10 +153,12 @@ func _corr_lo(x: Ctx) -> void:
 		var bordo = c.get("bordo")
 		if bordo and bordo != "scarpata" and bordo != "nessuno":
 			x.stroke_style = "rgba(0,0,0,.28)"; x.line_width = 7; _corr_poly(x, c.poligono, 4, 5); x.stroke(); x.stroke_style = "#9a9282"; x.line_width = 5; _corr_poly(x, c.poligono); x.stroke()
+	if senza_ogg: return  # 0.14.1: muri e oggetti dell'editor col 3D sono veri
 	for c in CORR_WALLS: corr_draw_wall(x, c)
 	for c in CORR_OBJ:
 		if c.get("cosa") != "albero" and c.get("cosa") != "lampione": corr_draw_obj(x, c)
 func _corr_hi(x: Ctx) -> void:
+	if senza_ogg: return
 	for c in CORR_OBJ:
 		if c.get("cosa") != "lampione": continue
 		corr_draw_obj(x, c); var X := _cM(c.pos[0]); var Y := _cM(c.pos[1])

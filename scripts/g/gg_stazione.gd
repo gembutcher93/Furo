@@ -33,7 +33,7 @@ func dopo_core() -> void:
 	STAZ_DOOR = {x = V[0] * PXM, y = V[1] * PXM, a = atan2(V[3], V[2])}; STAZ_BIN = {x = (V[0] - V[2] * 15) * PXM, y = (V[1] - V[3] * 15) * PXM}
 	pStaz = {i = 9200 + POIS.size(), c = 4, n = "Stazione", t = "station", custom = "stazione", x = STAZ_DOOR.x - STAZ_N.x * 40, y = STAZ_DOOR.y - STAZ_N.y * 40, door = STAZ_DOOR}; POIS.append(pStaz)
 	# insegna "STAZIONE" sopra la porta, sul muro
-	DECOR.append({x = STAZ_DOOR.x, y = STAZ_DOOR.y, r = 200, hi = func(x: Ctx) -> void:
+	DECOR.append({x = STAZ_DOOR.x, y = STAZ_DOOR.y, r = 200, solo2d = true, hi = func(x: Ctx) -> void:
 		x.save(); x.translate(STAZ_DOOR.x + STAZ_N.x * 13, STAZ_DOOR.y + STAZ_N.y * 13); x.rotate(STAZ_DOOR.a - PI / 2)
 		x.fill_style = "rgba(0,0,0,.35)"; x.fill_rect(-29, -4, 62, 15); x.fill_style = "#1e4f9c"; x.fill_rect(-31, -7, 62, 14); x.stroke_style = "#fff"; x.line_width = 1; x.stroke_rect(-29.5, -5.5, 59, 11)
 		x.fill_style = "#fff"; x.font("800 8.5px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("STAZIONE", 0, .6); x.restore()})
@@ -50,7 +50,7 @@ func dopo_core() -> void:
 				if on_drive_road_at(mx + ux * k * 90, my + uy * k * 90): road = true
 			if not (road or solid_at(mx, my) or solid_at(p1[0] * PXM, p1[1] * PXM) or solid_at(p2[0] * PXM, p2[1] * PXM)): STAZ_FENCE.append([p1, p2]); car_blk(p1, p2, 14)
 			s += 8
-	DECOR.append({x = RAIL[2][0] * PXM, y = RAIL[2][1] * PXM, r = 4200, fisso = true, lo = func(x: Ctx) -> void:
+	DECOR.append({x = RAIL[2][0] * PXM, y = RAIL[2][1] * PXM, r = 4200, fisso = true, solo2d = true, lo = func(x: Ctx) -> void:
 		x.line_cap = 0
 		for f in STAZ_FENCE:
 			var x1: float = f[0][0] * PXM; var y1: float = f[0][1] * PXM; var x2: float = f[1][0] * PXM; var y2: float = f[1][1] * PXM

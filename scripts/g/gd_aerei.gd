@@ -168,6 +168,12 @@ func draw_plane(g: Ctx, x: float, y: float, a: float, s: float, Pl: E, shadow :=
 	g.stroke_style = "#1d1d1d"; g.line_width = 1.6; g.line_cap = 1; var e := sin(X.rot) * 9; g.begin_path(); g.move_to(24, -e); g.line_to(24, e); g.stroke()
 	g.restore()
 var _avio3 := {}
+func _hangarino2(x: Ctx) -> void:
+	x.save(); x.translate(HGRA.x, HGRA.y); x.rotate(HGRA.a); x.fill_style = "rgba(0,0,0,.3)"; x.fill_rect(-HGRA.hl + 14, -HGRA.hw + 14, HGRA.hl * 2, HGRA.hw * 2)
+	x.fill_style = "#9aa1a6"; x.fill_rect(-HGRA.hl, -HGRA.hw, HGRA.hl * 2, HGRA.hw * 2); x.stroke_style = "rgba(0,0,0,.18)"; x.line_width = 2
+	var u: float = -HGRA.hl + 12
+	while u < HGRA.hl: x.begin_path(); x.move_to(u, -HGRA.hw); x.line_to(u, HGRA.hw); x.stroke(); u += 14
+	x.fill_style = "#c4cacf"; x.fill_rect(-HGRA.hl, -4, HGRA.hl * 2, 8); x.fill_style = "#2b2b2b"; x.font("800 22px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("AVIO CHILIVANI", 0, -HGRA.hw / 2); x.restore()
 func _avio_fermo(x: Ctx) -> void:
 	# pista: asfalto, bordi bianchi, mezzeria tratteggiata, numeri di testata
 	x.save(); x.translate(AVIO.cx, AVIO.cy); x.rotate(AVIO.a); var L: float = AVIO.L; var Wd: float = AVIO.Wd
@@ -184,11 +190,7 @@ func _avio_fermo(x: Ctx) -> void:
 		x.font("900 46px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("27" if s > 0 else "09", 0, 0); x.restore()
 	x.restore()
 	# hangarino in lamiera
-	x.save(); x.translate(HGRA.x, HGRA.y); x.rotate(HGRA.a); x.fill_style = "rgba(0,0,0,.3)"; x.fill_rect(-HGRA.hl + 14, -HGRA.hw + 14, HGRA.hl * 2, HGRA.hw * 2)
-	x.fill_style = "#9aa1a6"; x.fill_rect(-HGRA.hl, -HGRA.hw, HGRA.hl * 2, HGRA.hw * 2); x.stroke_style = "rgba(0,0,0,.18)"; x.line_width = 2
-	u = -HGRA.hl + 12
-	while u < HGRA.hl: x.begin_path(); x.move_to(u, -HGRA.hw); x.line_to(u, HGRA.hw); x.stroke(); u += 14
-	x.fill_style = "#c4cacf"; x.fill_rect(-HGRA.hl, -4, HGRA.hl * 2, 8); x.fill_style = "#2b2b2b"; x.font("800 22px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("AVIO CHILIVANI", 0, -HGRA.hw / 2); x.restore()
+	if not senza_ogg: _hangarino2(x)
 	# la H dell'elicottero
 	var hp: Dictionary = HELI2_P; x.fill_style = "#7b7d7a"; x.circle(hp.x, hp.y, 70); x.stroke_style = "#f2f2ee"; x.line_width = 4; x.begin_path(); x.arc(hp.x, hp.y, 62, 0, 6.283); x.stroke()
 func osp_draw(x: Ctx) -> void:
