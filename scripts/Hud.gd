@@ -966,8 +966,8 @@ func _impostazioni() -> void:
 		G.ls_set("furo_qualita3d", (clampi(int(G.ls_get("furo_qualita3d", 1)), 0, 2) + 1) % 3)))
 	righe.append(b.call("Risoluzione 3D automatica: " + ("sì" if G.ls_get("furo_ris3d", true) else "no"), func(_p) -> void:  # 0.13.3
 		G.sfx("tick"); G.ls_set("furo_ris3d", not bool(G.ls_get("furo_ris3d", true)))))
-	righe.append(b.call("Fotogrammi al secondo: %d al massimo" % Engine.max_fps, func(_p) -> void:
-		G.sfx("tick"); G.ls_set("furo_maxfps", {30: 60, 60: 90, 90: 120}.get(Engine.max_fps, 30)); Engine.max_fps = int(G.ls_get("furo_maxfps", 60))))
+	righe.append(b.call("Fotogrammi al secondo: %d al massimo%s" % [int(G.ls_get("furo_maxfps", 60)), " (lo schermo ne fa %d)" % Engine.max_fps if Engine.max_fps < int(G.ls_get("furo_maxfps", 60)) else ""], func(_p) -> void:
+		G.sfx("tick"); G.ls_set("furo_maxfps", {30: 60, 60: 90, 90: 120}.get(int(G.ls_get("furo_maxfps", 60)), 30)); G.limite_fps()))
 	righe.append(b.call("Contorno fumetto: " + ("sì" if G.ls_get("furo_contorno", true) else "no"), func(_p) -> void:
 		var on := not bool(G.ls_get("furo_contorno", true)); G.ls_set("furo_contorno", on)
 		if G.c3d: G.c3d.contorno(on)))

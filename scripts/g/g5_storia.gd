@@ -575,10 +575,11 @@ func wall_spot(x: float, y: float) -> Dictionary:
 	while r <= 160:
 		for k in (16 if r else 1):
 			var a := k * PI / 8; var px: float = s.x + cos(a) * r; var py: float = s.y + sin(a) * r
-			if not free_circle(px, py, 7): continue
-			for j in 8:
+			for j in 8:  # 0.14.2: prima il muro (le celle libere rispondono subito), poi se ci si sta: stesso risultato, molto meno lavoro
 				var b := j * PI / 4
-				if solid_at(px + cos(b) * 11, py + sin(b) * 11): return {x = px, y = py, wa = b, wall = 1}
+				if not _sol(px + cos(b) * 11, py + sin(b) * 11): continue
+				if free_circle(px, py, 7): return {x = px, y = py, wa = b, wall = 1}
+				break
 		r += 8
 	return {x = s.x, y = s.y, wa = 0.0, wall = 0}
 func code_spot(c: Dictionary) -> Dictionary:
@@ -713,9 +714,10 @@ var GUARDS: Array = []
 var POSTERS: Array = []
 var PPOS: Array = []
 const CORVO_LOOK := {sex = "m", skin = 2, hairHex = "#111", hs = "rasato", shirtHex = "#3a3d42", top = "giubbotto", pants = 0, width = 1.12, h = 1.02}
+func muri_manifesti() -> Array: return []  # gv_fluido
 func manifesti_start() -> void:
 	NIGHT.on = 1; POSTERS = []
-	for q in PPOS: var w := wall_spot(q[0] * PXM, q[1] * PXM); w.ok = 0; POSTERS.append(w)
+	for w in muri_manifesti(): w.ok = 0; POSTERS.append(w)
 	GUARDS.clear()
 	for i in 4:
 		var h: Dictionary = POSTERS[(i + 1) % 5]

@@ -27,9 +27,11 @@ const BREVE := [
 	{n = "Auto, Dall'alto", at = [30330, 25260], auto = true},
 	{n = "Auto, Inclinata", at = [30330, 25260], auto = true, vista = 2},
 	{n = "Bar Taras", poi = "Taras", vista = 2}]
+const RIPETE := "Inclinata: normale (ripetuta alla fine)"
 const FILE := "user://prova-prestazioni.txt"
 
 var TAPPE: Array = []
+var parte := ""  # --parte=k/n (DebugShot): solo una tappa ogni n, per fare più finestre insieme
 var solo_casi := false
 var attiva := false
 var _num := RegEx.create_from_string("[0-9]+([.][0-9]+)?( ms)?")
@@ -45,6 +47,7 @@ var _peggiori: Array = []  # [ms, tappa, cosa è successo]
 var _esiti: Array = []     # [nome, cpu, gpu, fps]
 var _rid: Array = []       # viewport misurati: schermo e suolo
 var _hud0 := true
+var _batt0 := ""
 var _cull := 0
 var _schermo := 16.7       # ms tra un fotogramma e l'altro se lo schermo (o il limite scelto) sta al passo
 var _scatti := 0           # fotogrammi oltre 25 ms
@@ -62,6 +65,7 @@ func _tappe(breve: bool) -> Array:
 	for k in CASI + (CASI_PC if solo_casi else []): out.append({n = "Inclinata: " + k[0], at = PIAZZA, vista = 2, senza = k[1], s = 4.0 if solo_casi else 6.0, a = 1.5})
 	if solo_casi: return out
 	for T in GIRO: out.append(T.merged({s = 12.0, a = 3.0}))
+	out.append({n = RIPETE, at = PIAZZA, vista = 2, senza = "", s = 6.0, a = 1.5})  # 0.14.2: la prima di nuovo, a telefono caldo
 	return out
 
 ## 0.13.7: chiude le schermate che coprono o fermano la partita (una volta le tappe si erano misurate con la mappa grande aperta)
@@ -92,12 +96,14 @@ func avvia(breve := false) -> void:
 	if attiva or not G.started: return
 	if G.dlg_open or G.call_open: G.banner("Prova prestazioni", "Prima finisci il dialogo o la chiamata", 2500); return
 	TAPPE = _tappe(breve)
+	if parte != "": var kn := parte.split("/"); var tutte := TAPPE; TAPPE = range(int(kn[0]), tutte.size(), int(kn[1])).map(func(j) -> Dictionary: return tutte[j])
 	G.prove.prova = true  # Citta3D: risoluzione 3D ferma a quella della qualità scelta
 	attiva = true; mostra = true; rapporto = ""; corto = ""; i = -1; _vista0 = -1; _peggiori = []; _esiti = []
 	_rid = [get_viewport().get_viewport_rid()]
 	if G.c3d: G.c3d.misura_suolo(true); _cull = G.c3d.cam.cull_mask
 	_cause = {}; _scatti = 0; _schermo = 1000.0 / minf(maxf(30.0, DisplayServer.screen_get_refresh_rate()), Engine.max_fps if Engine.max_fps > 0 else 999)
 	RenderingServer.viewport_set_measure_render_time(_rid[0], true)
+	_batt0 = batteria()
 	_prossima()
 
 ## spegne (o riaccende) un pezzo del gioco; G.prove lo leggono Main, Hud, Suono e Citta3D
@@ -173,7 +179,8 @@ func _process(dt: float) -> void:
 		if ms > 25.0 and not (Engine.max_fps > 0 and Engine.max_fps <= 40):
 			_scatti += 1
 			var visti := {}
-			for e in (G.eventi_prima if G.eventi_prima.size() else PackedStringArray(["niente di segnato"])): visti[_num.sub(e, "", true).strip_edges()] = 1
+			visti[G.colpevole(ms)] = 1
+			for e in G.eventi_prima: visti["(" + _num.sub(e, "", true).strip_edges() + ")"] = 1
 			for k in visti: _cause[k] = _cause.get(k, 0) + 1
 		if _peggiori.size() < 10 or ms > _peggiori[-1][0]:
 			_peggiori.append([ms, T.n, G.perche(ms)])
@@ -200,7 +207,7 @@ func _scrivi_tappa() -> void:
 	var sez := {}
 	for k in G.pp: sez[k] = (G.pp[k] - _pp0.get(k, 0)) / 1000.0 / n
 	var cpu: float = (c.up + c.re + c.hud + c.cpu) / n + sez.get("c3d", 0.0) + sez.get("audio", 0.0)
-	_esiti.append([TAPPE[i].n, cpu, c.gpu / n, 1000.0 / maxf(.1, med), TAPPE[i].has("senza")])
+	_esiti.append([TAPPE[i].n, cpu, c.gpu / n, 1000.0 / maxf(.1, med), TAPPE[i].has("senza"), (c.tri + c.trio) / n / 1000.0, termico()])
 	var s := "%s\n  fps %.0f medio, %.0f minimo (fotogramma medio %.1f ms, peggiore %.1f ms, %d oltre 33 ms, %.1f%% in ritardo sullo schermo)\n" % [TAPPE[i].n, 1000.0 / maxf(.1, med), 1000.0 / maxf(.1, c.peg), med, c.peg, c.oltre, 100.0 * c.tardi / n]
 	s += "  CPU %.1f ms: logica %.2f, mondo %.2f, HUD %.2f, città 3D %.2f, audio %.2f, motore %.2f · GPU %.1f ms (suolo %.1f)\n" % [cpu, c.up / n, c.re / n, c.hud / n, sez.get("c3d", 0.0), sez.get("audio", 0.0), c.cpu / n, c.gpu / n, c.gpus / n]
 	var ks := sez.keys().filter(func(k) -> bool: return not k in ["c3d", "audio", "hud"] and sez[k] >= 0.05)
@@ -225,6 +232,24 @@ func limite() -> String:
 			if maxf(e[1], e[2]) < 14.0: return "limite: nessuno dei due (CPU %.1f ms, GPU %.1f ms su 16,7)" % [e[1], e[2]]
 			return "limite: %s (CPU %.1f ms, GPU %.1f ms su 16,7)" % ["CPU" if e[1] > e[2] else "GPU", e[1], e[2]]
 	return "limite: non misurato"
+
+## 0.14.2: la stessa tappa all'inizio e alla fine: se CPU e GPU salgono insieme a parità di triangoli, è il telefono che rallenta i processori
+func confronto() -> String:
+	var a = null; var b = null
+	for e in _esiti:
+		if e[0] == "Inclinata: normale": a = e
+		elif e[0] == RIPETE: b = e
+	if a == null or b == null: return ""
+	var p := func(k: int) -> String: return "%+.0f%%" % (100.0 * (b[k] - a[k]) / a[k]) if a[k] > .05 else "-"
+	return "Inclinata: normale, prima e alla fine: fps %.0f e %.0f · CPU %.1f e %.1f ms (%s) · GPU %.1f e %.1f ms (%s) · %.0f e %.0f mila triangoli · temperatura %s e %s\n" % [a[3], b[3], a[1], b[1], p.call(1), a[2], b[2], p.call(2), a[5], b[5], a[6], b[6]]
+## carica della batteria, senza permessi (BatteryManager)
+static func batteria() -> String:
+	if not Engine.has_singleton("AndroidRuntime"): return "non disponibile"
+	var app = Engine.get_singleton("AndroidRuntime").getApplicationContext()
+	var bm = app.getSystemService("batterymanager") if app else null
+	if bm == null: return "non disponibile"
+	var pc = bm.getIntProperty(4); var ca = bm.isCharging()
+	return "%d%%%s" % [int(pc) if pc != null else -1, ", in carica" if ca else ", non in carica"]
 
 ## stato termico di Android 10+ (0 normale … 6 spegnimento); altrove non c'è
 static func termico() -> String:
@@ -254,12 +279,14 @@ func _fine() -> void:
 	testa += "schermo %dx%d a %.0f Hz · città 3D %s · qualità 3D %s · temperatura: %s\n" % [ws.x, ws.y, DisplayServer.screen_get_refresh_rate(), ["spenta", "giorno", "tramonto"][clampi(G.citta3d, 0, 2)],
 		q[clampi(G.c3d.qualita, 0, 2)] if G.c3d and G.c3d.attiva else "-", termico()]
 	testa += "limite scelto %d fps · %s · risoluzione 3D automatica %s (ferma durante la prova)\n" % [Engine.max_fps, swappy(), "accesa" if G.ls_get("furo_ris3d", true) else "spenta"]
+	testa += "batteria: %s all'inizio, %s alla fine\n" % [_batt0, batteria()]
+	var conf := confronto()
 	var peg := "Fotogrammi peggiori:\n"
 	for p in _peggiori: peg += "  %.0f ms · %s · %s\n" % [p[0], p[1], p[2]]
 	var ks := _cause.keys(); ks.sort_custom(func(x, y) -> bool: return _cause[x] > _cause[y])
 	peg += "Oltre 25 ms: %d fotogrammi (%s)\n" % [_scatti, ", ".join(ks.map(func(k) -> String: return "%s %d" % [k, _cause[k]]))]
-	rapporto = testa + "vista %dx%d\n\n" % [vs.x, vs.y] + rapporto + "\n" + peg + limite() + "\n"
-	corto = testa + corto + peg + limite()
+	rapporto = testa + "vista %dx%d\n\n" % [vs.x, vs.y] + rapporto + "\n" + conf + peg + limite() + "\n"
+	corto = testa + corto + conf + peg + limite()
 	var f := FileAccess.open(FILE, FileAccess.WRITE)
 	if f: f.store_string(rapporto)
 	print(rapporto)

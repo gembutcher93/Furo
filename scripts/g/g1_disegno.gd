@@ -34,6 +34,7 @@ func attach_base(m: Node2D) -> void:
 	mondo = m
 	tele = Node.new(); tele.name = "Tele"; m.add_child(tele)
 func attach(m: Node2D) -> void:
+	_filo = OS.get_main_thread_id()
 	if tele == null: attach_base(m)
 	for z in [Z_TERRENO, Z_AREE, Z_TE, Z_ACQUE, Z_FILARI, Z_MARC, Z_CORDOLO] + range(Z_ASF, Z_ASF + 8) + [Z_SALITE, Z_STRISCE, Z_FERR, Z_PAV, Z_SOTTO, Z_PONTI, Z_MEZZO, Z_OMBRE, Z_TETTI, Z_TETTI_DIN, Z_TAGLI, Z_PEDSOPRA, Z_TETTOIE, Z_ANIMALI, Z_CHIOMA, Z_TRONCHI, Z_RILIEVO, Z_GIOCATORE, Z_ETICHETTE]:
 		var n: Node2D

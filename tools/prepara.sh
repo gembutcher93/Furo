@@ -19,6 +19,6 @@ ORA=$(cat data/data.json data/correzioni.json data/oggetti.json data/derivati.js
 [ "$ORA" = "$(cat data/pronti/fatto.txt 2>/dev/null)" ] && exit 0
 rm -f data/pronti/*
 timeout 120 "$GODOT" --path . --resolution 960x432 -- --prepara --log=C:/Progetti/furo-godot/tools/shots/prepara.txt --menu --citta3d=1 --wait=99999 2>&1 | grep -E "SCRIPT ERROR|Pronti:" | head -5 || true
-for f in mappa mappetta menu paese; do [ -s "data/pronti/$f.bin" ] || { echo "prepara: manca $f"; exit 1; }; done
+for f in mappa mappetta menu paese posti; do [ -s "data/pronti/$f.bin" ] || { echo "prepara: manca $f"; exit 1; }; done
 echo "$ORA" > data/pronti/fatto.txt
 ls -l data/pronti | awk '{print $5, $9}'

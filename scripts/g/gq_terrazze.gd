@@ -38,7 +38,7 @@ func _carica_terrazze(d: PackedByteArray) -> void:
 		var k := d.decode_u32(o); TG[k] = Vector3(d.decode_u8(o + 4) / 255.0, TBASE + d.decode_u16(o + 6) * .01, TBASE + d.decode_u16(o + 8) * .01); o += 12
 		var c := k >> 1; TFLAG[c] = 1; c -= 1 if k & 1 else n
 		if c >= 0: TFLAG[c] = 1
-	TMU.clear(); TMB.clear(); _tseg.clear()
+	TMU.clear(); TMB.clear(); _tseg.clear(); _fini[3].clear()
 	m = d.decode_u32(o); o += 4
 	for i in m:
 		var M := {a = d.decode_u8(o), s = d.decode_u8(o + 1) > 0, muretto = false, p = PackedFloat32Array(), u = PackedFloat32Array()}; var q := d.decode_u16(o + 2); o += 4; var u := 0.0
@@ -110,10 +110,11 @@ func _quota_tagliata(j: int, i: int, f: Vector2) -> float:
 # ------------------------------------------------------------------ collisioni (solo con la città 3D accesa)
 func update(dt: float) -> void:
 	var on: bool = c3d != null and c3d.attiva
-	if on != _t3d: _t3d = on; _celle.clear(); _zone.clear()
+	if on != _t3d: _t3d = on; cambia_modo()
 	super(dt)
+func cambia_modo() -> void: _celle.clear(); _zone.clear()
 func _muro_a(x: float, y: float, r: float) -> Array:
-	for s: Array in _tseg.get(floori(y / BCS) * BGW + floori(x / BCS), EMPTY):
+	for s: Array in fine(3, _tseg, x, y):
 		if seg_d2(x, y, s[0], s[1], s[2], s[3]) < r * r: return s
 	return EMPTY
 func _cel_bit(x: float, y: float) -> int:

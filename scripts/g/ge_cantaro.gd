@@ -146,7 +146,7 @@ func _cel_bit(x: float, y: float) -> int:
 func solid_at(x: float, y: float, car := false) -> bool:
 	if cnt_in(x, y):
 		if car:
-			if pip(PARKP, x, y) or pip(VALP, x, y): SOLID_HARD = true; return true
+			if pip(PARKP, x, y) or pip(VALP, x, y): SOLID_HARD = true; SOLID_H = INF; return true
 		else:
 			for w in CNT_WALLS:
 				if seg_d2(x, y, w[0], w[1], w[2], w[3]) < 30: SOLID_HARD = true; SOLID_H = 1.2; return true

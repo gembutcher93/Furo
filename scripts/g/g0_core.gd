@@ -299,10 +299,21 @@ func ev_t(s: String, t0: int, min_ms := 1.0) -> void:
 	if ms >= min_ms: eventi.append("%s %.1f ms" % [s, ms])
 ## ms del fotogramma misurato dal dt di adesso: logica, mondo, HUD, città 3D (Main); perché = eventi + questi numeri + l'attesa (schermo e GPU)
 var tempi_prima := [0.0, 0.0, 0.0, 0.0]
+var sezioni_prima := {}
+## 0.14.2: la sezione che ha pesato di più nel fotogramma misurato dal dt di adesso
+func colpevole(ms: float) -> String:
+	var T := tempi_prima; var att := maxf(0, ms - T[0] - T[1] - T[2] - T[3]); var m: float = maxf(maxf(maxf(T[0], T[1]), maxf(T[2], T[3])), att)
+	if m == att: return "attesa: schermo o GPU"
+	if m == T[2]: return "HUD"
+	if m == T[3]: return "città 3D"
+	var k0 := ""; var v0 := 0.0
+	for k: String in sezioni_prima: if k not in ["c3d", "hud", "audio"] and k.begins_with("r_") == (m == T[1]) and sezioni_prima[k] > v0: k0 = k; v0 = sezioni_prima[k]
+	return ("mondo: " if m == T[1] else "logica: ") + (k0 if k0 != "" else "altro")
 func perche(ms: float) -> String:
 	var T := tempi_prima
 	var s := "logica %.1f, mondo %.1f, HUD %.1f, città 3D %.1f, attesa %.1f ms" % [T[0], T[1], T[2], T[3], maxf(0, ms - T[0] - T[1] - T[2] - T[3])]
-	return (", ".join(eventi_prima) if eventi_prima.size() else "niente di segnato") + " (" + s + ")"
+	var ks := sezioni_prima.keys().filter(func(k) -> bool: return k != "c3d" and k != "hud"); ks.sort_custom(func(a, b) -> bool: return sezioni_prima[a] > sezioni_prima[b])
+	return ", ".join([colpevole(ms)] + Array(eventi_prima)) + " (" + s + ("; " + ", ".join(ks.slice(0, 3).map(func(k) -> String: return "%s %.1f" % [k, sezioni_prima[k]])) if ks.size() else "") + ")"
 func carica_quote() -> void:
 	var d := FileAccess.get_file_as_bytes("res://data/quote.bin").decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	if d.size() < 20 or d.slice(0, 4).get_string_from_ascii() != "FQ01": push_error("quote.bin non valido"); return
@@ -435,8 +446,29 @@ func add_tettoia(p: PackedFloat32Array, fuel: bool, col := "") -> F:
 	var f := F.new(); f.L = 5; f.fuel = fuel; f.col = col; f.p = p; f.pv = to_v2(p); f.bb = bb_of(p); obb_of(f)
 	add_f(f); TETTOIE.append(f); return f
 var bgrid := {}
+## 0.14.2: le stesse liste, ma per riquadri da 10 m: solo chi tocca quel riquadro, nello stesso ordine (i riquadri da 50 m in centro hanno
+## decine di case e centinaia di muri, e si guardavano tutti a ogni prova). Si riempiono quando servono e solo dal thread che comanda
+## (_filo: quello del caricamento, poi il principale); gli altri thread leggono le liste da 50 m. Il risultato è lo stesso.
+const FINE := 100.0
+var _filo := -1
+var _fini: Array[Dictionary] = [{}, {}, {}, {}]  # case e ostacoli, carreggiate, passaggi pedonali, muraglioni
+func fine(n: int, grossa: Dictionary, x: float, y: float) -> Array:
+	if OS.get_thread_caller_id() != _filo: return grossa.get(floori(y / BCS) * BGW + floori(x / BCS), EMPTY)
+	var i := floori(x / FINE); var j := floori(y / FINE); var k := j * 65536 + i; var v = _fini[n].get(k)
+	if v != null: return v
+	var out: Array = []; var x0 := i * FINE - 1; var y0 := j * FINE - 1; var x1 := x0 + FINE + 2; var y1 := y0 + FINE + 2
+	for e in grossa.get(floori(y / BCS) * BGW + floori(x / BCS), EMPTY):
+		if n == 3:
+			if minf(e[0], e[2]) - 12 > x1 or maxf(e[0], e[2]) + 12 < x0 or minf(e[1], e[3]) - 12 > y1 or maxf(e[1], e[3]) + 12 < y0: continue
+		else:
+			var b: PackedFloat32Array = e.bb
+			if b[0] > x1 or b[2] < x0 or b[1] > y1 or b[3] < y0: continue
+		out.append(e)
+	if out.is_empty(): out = EMPTY
+	_fini[n][k] = out; return out
 func bcell(x: float, y: float) -> Array: return bgrid.get(floori(y / BCS) * BGW + floori(x / BCS), EMPTY)
 func bg_add(f: F) -> F:
+	if _fini[0].size(): _fini[0].clear()
 	var b := f.bb
 	for y in range(maxi(0, floori(b[1] / BCS)), mini(BGH - 1, floori(b[3] / BCS)) + 1):
 		for x in range(maxi(0, floori(b[0] / BCS)), mini(BGW - 1, floori(b[2] / BCS)) + 1):
@@ -510,7 +542,7 @@ func solid_at(x: float, y: float, car := false) -> bool:
 		if P_: return true if car else pillar_hit(P_)
 	SOLID_HARD = false
 	var hit := false
-	for f: F in bcell(x, y):
+	for f: F in fine(0, bgrid, x, y):
 		var b := f.bb
 		if x < b[0] or x > b[2] or y < b[1] or y > b[3]: continue
 		if pip_f(f, x, y):
@@ -523,7 +555,7 @@ const PEDW := {steps = 15.0, footway = 12.0, path = 12.0, pedestrian = 12.0, cyc
 var PEDFIX: Array = [[30506, 25430, 23]]  # P('scala.vicolo_studio')
 var pgrid := {}
 func ped_at(x: float, y: float):
-	for z: Pz in pgrid.get(floori(y / BCS) * BGW + floori(x / BCS), EMPTY):
+	for z: Pz in fine(2, pgrid, x, y):
 		var b := z.bb
 		if x < b[0] or x > b[2] or y < b[1] or y > b[3]: continue
 		var p := z.p; var lim := z.f.pw * z.f.pw
@@ -558,7 +590,7 @@ func area_at(x: float, y: float) -> int:
 func water_at(x: float, y: float) -> bool: return area_at(x, y) == 0 and not on_road_at(x, y)
 var drive_grid := {}
 func on_drive_road_at(x: float, y: float) -> bool:
-	for z: Pz in drive_grid.get(floori(y / BCS) * BGW + floori(x / BCS), EMPTY):
+	for z: Pz in fine(1, drive_grid, x, y):
 		var b := z.bb
 		if x < b[0] or x > b[2] or y < b[1] or y > b[3]: continue
 		if _seg_vicino(z.p, x, y, z.lim): return true
@@ -626,7 +658,7 @@ var MURETTI3D: Array = []  # 0.13.4: muretti che ferma chi va a piedi, da vedere
 ## per 1,7 m a destra e a sinistra (2,8 m intorno ai vertici e agli incroci), gli edifici non fermano le auto (muri, ringhiere e portici sì)
 const DRIVE_CORE := 17.0
 func drive_core(x: float, y: float, pr := -1) -> bool:
-	for z: Pz in drive_grid.get(floori(y / BCS) * BGW + floori(x / BCS), EMPTY):
+	for z: Pz in fine(1, drive_grid, x, y):
 		var f := z.f; var b := z.bb
 		if x < b[0] or x > b[2] or y < b[1] or y > b[3] or f.pr < 4 or (pr >= 0 and f.pr != pr): continue
 		var r := f.w / 2 if pr >= 0 else minf(f.w / 2, DRIVE_CORE)
@@ -924,7 +956,8 @@ class Edge:
 	var n := 0
 	var w := 0.0
 	var len := 0.0
-	var lane := -1.0  # corsia del traffico (lane_off, 0.26)
+	var lane := 0.0   # corsia del traffico (gv_fluido.lane_off, 0.26; dalla 0.14.2 calcolata al caricamento), col 2D...
+	var lane3 := 0.0  # ...e col 3D
 var EDGES: Array[Edge] = []
 var ADJ: Array = []  # [[e, dir], ...]
 var egrid := {}
@@ -1172,23 +1205,8 @@ func traffic_target(c: E) -> Array:
 	var o := lane_off(E_)
 	return [q.x - dy * o, q.y + dx * o, dx, dy]
 ## corsia del traffico (0.26): a destra sulle strade larghe; nelle vie strette (case vicine alla corsia) si va al centro
-func lane_off(E_: Edge) -> float:
-	if E_.ow: return 0.0
-	if E_.lane < 0:
-		var o := E_.w * .25; E_.lane = o
-		var k := 1
-		while k < E_.n and E_.lane:
-			var x0 := E_.p[2 * k - 2]; var y0 := E_.p[2 * k - 1]; var x1 := E_.p[2 * k]; var y1 := E_.p[2 * k + 1]
-			var l := Vector2(x1 - x0, y1 - y0).length()
-			if l == 0: l = 1
-			var nx := -(y1 - y0) / l; var ny := (x1 - x0) / l
-			var d := 0.0
-			while d <= l and E_.lane:
-				for sg in [-1, 1]:
-					if solid_at(x0 + (x1 - x0) * d / l + nx * sg * (o + 11), y0 + (y1 - y0) * d / l + ny * sg * (o + 11), true): E_.lane = 0; break
-				d += 12
-			k += 1
-	return E_.lane
+## (il conto è in gv_fluido._corsia)
+func lane_off(E_: Edge) -> float: return E_.lane
 func ai_traffic(c: E) -> Dictionary:
 	var t := traffic_target(c)
 	var g := 0
@@ -1200,15 +1218,11 @@ func ai_traffic(c: E) -> Dictionary:
 	var target: float = CRUISE.get(EDGES[c.e].cls, 90)
 	if absf(d) > 0.45: target = minf(target, 60)
 	var fx := cos(c.a); var fy := sin(c.a)
-	# chi c'è davanti (stesso conto della web app, senza la lambda: costa molto meno)
-	var cx := c.x; var cy := c.y
-	for o in cars:
-		if absf(o.x - cx) < 100 and absf(o.y - cy) < 100 and o != c: target = _davanti(c, o, fx, fy, target)
-	if not player.in_car: target = _davanti(c, player, fx, fy, target)
-	for p in peds:
-		if absf(p.x - cx) < 100 and absf(p.y - cy) < 100 and p.state != "dead": target = _davanti(c, p, fx, fy, target)
+	target = davanti_tutti(c, fx, fy, target)
 	var fs := c.vx * fx + c.vy * fy
 	return {throttle = 0.75 if fs < target else (-0.7 if fs > target + 20 else 0.0), steer = clamp_(d * 2.5, -1, 1), hand = false}
+func davanti_tutti(_c: E, _fx: float, _fy: float, target: float) -> float: return target  # gv_fluido
+func pedoni_vicini(_c: E) -> Array: return peds
 func _davanti(c: E, o: E, fx: float, fy: float, target: float) -> float:
 	var rx := o.x - c.x; var ry := o.y - c.y
 	if absf(rx) > 100 or absf(ry) > 100 or lv_clash(o, c): return target
@@ -1340,7 +1354,7 @@ func update_ped(p: E, dt: float) -> void:
 # ------------------------------------------------------------------ spawn
 func edge_points_near(x: float, y: float, min_d: float, max_d: float, filter: Callable) -> Array:
 	var cx := floori(x / CS); var cy := floori(y / CS); var R := ceili(max_d / CS)
-	var seen := {}; var out: Array = []
+	var seen := {}; var out: Array = []; var mi2 := min_d * min_d; var ma2 := max_d * max_d
 	for yy in range(cy - R, cy + R + 1):
 		for xx in range(cx - R, cx + R + 1):
 			for ei in egrid.get(gi(xx, yy), EMPTY):
@@ -1348,9 +1362,10 @@ func edge_points_near(x: float, y: float, min_d: float, max_d: float, filter: Ca
 				seen[ei] = true
 				var E_ := EDGES[ei]
 				if not filter.call(E_): continue
+				var ep_ := E_.p
 				for k in range(1, E_.n):
-					var d := Vector2(E_.p[2 * k] - x, E_.p[2 * k + 1] - y).length()
-					if d >= min_d and d <= max_d: out.append([ei, k])
+					var dx := ep_[2 * k] - x; var dy := ep_[2 * k + 1] - y; var d2 := dx * dx + dy * dy
+					if d2 >= mi2 and d2 <= ma2: out.append([ei, k])
 	return out
 func spawn_car(ai: String, min_d: float, max_d: float) -> void:
 	var pts := edge_points_near(player.x, player.y, min_d, max_d, func(E_: Edge) -> bool: return E_.drive and E_.cls != "living_street")
@@ -1373,8 +1388,11 @@ func spawn_car(ai: String, min_d: float, max_d: float) -> void:
 			if Vector2(o2.x - c.x, o2.y - c.y).length() < 80: near = true; break
 		if near: continue
 		cars.append(c); return
+var _pp_pts: Array = []; var _pp_dove := Vector3.INF  # 0.14.2: l'elenco vale per tutti i pedoni dello stesso momento (prima tre volte di fila)
 func spawn_ped() -> void:
-	var pts := edge_points_near(player.x, player.y, 450, 1100, func(E_: Edge) -> bool: return E_.ped)
+	var ora := Vector3(player.x, player.y, _passo)
+	if ora != _pp_dove: _pp_dove = ora; _pp_pts = edge_points_near(player.x, player.y, 450, 1100, func(E_: Edge) -> bool: return E_.ped)
+	var pts := _pp_pts
 	var t := 0
 	while t < 8 and pts.size():
 		t += 1
@@ -1537,7 +1555,7 @@ func collisions() -> void:
 	for c in mobili:
 		var s := Vector2(c.vx, c.vy).length()
 		if s < 65: continue
-		for p in peds:
+		for p: E in pedoni_vicini(c):
 			if absf(p.x - c.x) >= 130 or absf(p.y - c.y) >= 130 or p.state == "dead" or lv_clash(p, c): continue
 			var d := Vector2(p.x - c.x, p.y - c.y).length()
 			if d < 22 and p.state != "ko":
@@ -2136,6 +2154,7 @@ func _aspetto(f: F) -> int:
 	if f.bi < ASP_NUOVI: return ASP0 + f.bi - ASP_TOLTI.bsearch(f.bi)
 	return 100000 + int(h2(roundi(f.cx / 10), roundi(f.cy / 10)) * 1000000)
 func carica() -> void:
+	_filo = OS.get_thread_caller_id()
 	var t0 := Time.get_ticks_msec()
 	Pronti.inizia(correzioni_bozze()); var pr = Pronti.leggi("mappa"); var nuovo: bool = pr == null
 	D = JSON.parse_string(FileAccess.get_file_as_string("res://data/data.json")) if nuovo else pr.D
@@ -2273,9 +2292,11 @@ func carica() -> void:
 	dopo_core()
 	print("G: mappa caricata in %d ms (%d edifici, %d strade, %d archi)" % [Time.get_ticks_msec() - t0, BLDS.size(), ROADS.size(), EDGES.size()])
 	carica_moduli()
-	_celle.clear(); _zone.clear()  # i moduli hanno aggiunto ostacoli
+	_celle.clear(); _zone.clear()
+	for d in _fini: d.clear()  # i moduli hanno aggiunto ostacoli
 	for k in 25: manage_spawns()
 	cur_district = district_at(player.x, player.y); cur_street = street_at(player.x, player.y)
+	prepara_posti()
 	_prepara_blocchi()
 	if nuovo: Pronti.scrivi("mappa", {D = D, r = R_DATI, idx = CORR_IDX, err = CORR_ERR, grezzi = GREZZI, geo = _geo_l, spezzate = _spezzate, scale = _scale_l})
 	_geo_l = []; _spezzate = {}; _scale_l = {}
@@ -2283,6 +2304,8 @@ func carica() -> void:
 
 ## agganci per i moduli successivi (in JS erano funzioni globali definite più avanti)
 func dopo_core() -> void: pass
+func prepara_posti() -> void: pass
+func limite_fps() -> void: pass
 ## 0.13.3: prima di "Tocca per iniziare" si vede solo l'anello che gira: i thread lavorano a priorità alta (quelli a priorità bassa
 ## sono il 30%) e il thread principale fa pezzi più lunghi. Dopo il tocco si torna ai pezzi da 3-4 ms
 func fretta() -> bool: return false

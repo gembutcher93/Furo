@@ -66,7 +66,7 @@ func _process(dt: float) -> void:
 		if _frame == nf: toc.call(Vector2(hp.W - 60, 60))
 		if _frame == nf + 20: print("FERMA dopo un tocco sulla minimappa: prova attiva ", pf.attiva, ", mappa aperta ", G.big_open); toc.call(pf.r_ferma().get_center())
 		if _frame == nf + 40: print("FERMA dopo il pulsante: prova attiva ", pf.attiva, ", rapporto ", pf.rapporto.contains("Prova fermata"), ", vista ", G.c3d.vista_i)
-	if _in_prova and str(_args.prova) in ["breve", "casi"] and not get_tree().root.get_node("Main/HUD/Hud").prova_prestazioni().attiva: _in_prova = false; get_tree().quit(); return
+	if _in_prova and (str(_args.prova) in ["breve", "casi"] or _args.has("parte")) and not get_tree().root.get_node("Main/HUD/Hud").prova_prestazioni().attiva: _in_prova = false; get_tree().quit(); return
 	if not G.loaded or G.tele == null or G.dyn.is_empty(): return
 	if not G._map_pronta and not _args.has("boot"): return  # come sul telefono: la mappa piccola si dipinge dietro intro e menu
 	_frame += 1
@@ -237,7 +237,7 @@ func _prepara() -> void:
 	if _args.has("citta3d"): G.citta3d = int(_args.citta3d)  # 1 giorno, 2 tramonto (non si salva)
 	if _args.has("qualita"): G.LS["furo_qualita3d"] = int(_args.qualita)  # 0 bassa, 1 media, 2 alta (G0.11)
 	if _args.has("prova"):  # G0.12: Prova prestazioni (con --wait=4000 o più: dura 60 s) e pannello di debug acceso
-		var hud = get_tree().root.get_node("Main/HUD/Hud"); var bre: bool = str(_args.prova) in ["breve", "casi"]; hud.dbg_on = not bre; hud.prova_prestazioni().solo_casi = str(_args.prova) == "casi"; hud.prova_prestazioni().avvia(str(_args.prova) == "breve"); _in_prova = true
+		var hud = get_tree().root.get_node("Main/HUD/Hud"); var bre: bool = str(_args.prova) in ["breve", "casi"]; hud.dbg_on = not bre; hud.prova_prestazioni().solo_casi = str(_args.prova) == "casi"; hud.prova_prestazioni().parte = str(_args.get("parte", "")); hud.prova_prestazioni().avvia(str(_args.prova) == "breve"); _in_prova = true
 	if _args.has("elenco-ul"): _elenco_ul()
 	if _args.has("vicoli"): _vicoli()
 	if _args.has("porte") or _args.has("porta"): _porte()

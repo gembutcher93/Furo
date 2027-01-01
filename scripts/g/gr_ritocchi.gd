@@ -101,7 +101,7 @@ func _segna_celle(g: Rect2i) -> void:
 		for i in range(maxi(1, g.position.x - 2), mini(TN - 2, g.end.x + 2) + 1):
 			var k := j * TN + i; TFLAG[k] = 1 if TG.has(k * 2) or TG.has(k * 2 + 1) or TG.has((k + 1) * 2 + 1) or TG.has((k + TN) * 2) else 0
 func _ritratta() -> void:
-	TMB = {}; _tseg = {}
+	TMB = {}; _tseg = {}; _fini[3].clear()
 	for i in TMU.size():
 		var M: Dictionary = TMU[i]
 		for j in M.p.size() / 5 - 1: _tratto(M, i, j)

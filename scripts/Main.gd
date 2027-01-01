@@ -39,10 +39,11 @@ func _resize() -> void:
 ## 0.13.4: per dire cosa c'era in un fotogramma lungo
 const SHADER_NUOVI := [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]
 var _c3p := 0.0
+var _pp0 := {}
 var _shp := 0
 var _ogp := 0
 func _process(delta: float) -> void:
-	if Pronti.prepara and Pronti.fatti >= 4: print("Pronti: scritti"); get_tree().quit(); return
+	if Pronti.prepara and Pronti.fatti >= 5: print("Pronti: scritti"); get_tree().quit(); return
 	if _carico >= 0:
 		if WorkerThreadPool.is_task_completed(_carico): _finisci_carico()
 		return
@@ -50,6 +51,9 @@ func _process(delta: float) -> void:
 	G.eventi_prima = G.eventi; G.eventi = PackedStringArray()
 	var c3 := float(G.pp.get("c3d", 0))
 	G.tempi_prima = [G.ultimo_us.x / 1000.0, G.ultimo_us.y / 1000.0, $HUD/Hud.hud_us / 1000.0, (c3 - _c3p) / 1000.0]; _c3p = c3
+	var sz := {}  # 0.14.2: ms di ogni sezione nel fotogramma prima, per dire chi ha causato uno scatto
+	for k in G.pp: var v: float = (G.pp[k] - _pp0.get(k, 0)) / 1000.0; if v >= .3: sz[k] = v
+	_pp0 = G.pp.duplicate(); G.sezioni_prima = sz
 	var sh := 0; for m in SHADER_NUOVI: sh += int(Performance.get_monitor(m))
 	if sh > _shp and _shp: G.eventi_prima.append("%d shader compilati" % (sh - _shp))
 	_shp = sh
@@ -95,6 +99,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## tasto Indietro di Android (quit_on_go_back è spento): chiude la tastiera, poi la mappa grande, poi apre la pausa; non esce mai
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN] and G.loaded: G.limite_fps()  # lo schermo può aver cambiato frequenza
 	if what != NOTIFICATION_WM_GO_BACK_REQUEST or not G.loaded or G.prove.has("prova"): return
 	var hud = $HUD/Hud
 	if hud.scrive(): hud.nome_edit.release_focus()
