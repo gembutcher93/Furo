@@ -48,7 +48,7 @@ func scala_su(x: float, y: float) -> float:
 	return super(x, y)
 
 func dopo_core() -> void:
-	super(); _satta(); _duomo()
+	super(); _satta(); _duomo(); _cantareddu_vera()
 
 # ------------------------------------------------------------------ A. piazza Satta: cortile della fontana, giardinetto, auto, palazzo col tunnel
 class Passaggio:
@@ -177,3 +177,46 @@ func _paint_duomo(x: Ctx) -> void:
 	for d: float in [6.9, 11.0]: x.begin_path(); var a := duo(1, d); var b := duo(18.5, d); x.move_to(a.x, a.y); x.line_to(b.x, b.y); x.stroke()
 	x.restore()
 
+# ------------------------------------------------------------------ C. piazza Cantareddu: cordolo, fasce, aiuole tonde, lampioni, chiesetta, scalinata della terrazza
+const CANT_BORDO := [[414.4, 400.6], [422.4, 405.8], [427.0, 408.6], [431.4, 410.7], [435.3, 412.1], [439.2, 412.7], [443.0, 412.5], [446.6, 411.6], [449.4, 410.3], [451.7, 408.7], [453.6, 406.5], [454.9, 404.1], [456.0, 401.5], [456.5, 399.0], [455.9, 396.0]]
+const CANT_AIUOLE := [[437.9, 406.1, 1.9, 0], [449.6, 399.6, 2.0, 1], [427.6, 404.4, 1.9, 2], [424.6, 392.4, 1.5, 2]]  # x, y, raggio, cosa c'è: 0 un albero che c'era già, 1 un albero, 2 fiori
+const CANT_LAMPIONI := [[421.3, 402.6], [432.8, 408.6], [444.4, 409.4], [452.9, 402.2], [430.5, 391.0]]
+const CANT_FIORIERE := [[424.6, 405.2], [436.2, 410.4], [448.0, 407.9], [420.4, 389.4]]
+const CHIESA_E := Vector2(.5645, .8254)   # lungo il palazzo rosa, verso il suo angolo sulla piazza
+const CHIESA_N := Vector2(-.8254, .5645)  # verso la piazza
+const CHIESA_C := Vector2(439.9, 388.5)   # dove tocca il palazzo; 7 m di facciata, 4,6 di profondità
+const CHIESA_ARCO := [[-4.2, 5.0], [-2.6, 6.0], [-.6, 6.6], [1.5, 6.7], [3.6, 6.3], [5.4, 5.3], [6.6, 3.9], [7.0, 2.2]]  # ringhiera: lungo il palazzo, verso la piazza
+const CANT_TERR := Vector2(391.9, 383.1)  # terrazza dei tavolini: s lungo il bordo della strada, n verso la piazzetta
+func cant_k(s: float, n: float) -> Vector2: return (O4 + CANT_TERR + Vector2(.8164, .5774) * s + Vector2(.5774, -.8164) * n) * PXM
+func chiesa(e: float, n: float) -> Vector2: return (O4 + CHIESA_C + CHIESA_E * e + CHIESA_N * n) * PXM
+func _cantareddu_vera() -> void:
+	if CT.is_empty(): return
+	_q_zone.append(Rect2(q4(390, 378), Vector2(680, 360)))
+	GRADINATE.append({a = cant_k(21.4, .9), b = cant_k(19, .9), hw = 1.9, n = 7, qa = 376.05, qb = 377.1, tipo = "cant"})
+	for q in CANT_AIUOLE:
+		for i in 4: var v := q4(q[0], q[1]); ferma(v, q[2] * .98, q[2] * .41, i * PI / 4, .5)
+	for q in CANT_LAMPIONI: ferma(q4(q[0], q[1]), .2, .2, 0, INF)
+	for q in CANT_FIORIERE: ferma(q4(q[0], q[1]), .45, .45, 0, .75)
+	ferma(chiesa(0, 2.3), 3.5, 2.3, CHIESA_E.angle(), INF); ferma_linea(CHIESA_ARCO.map(func(q) -> Vector2: return chiesa(q[0], q[1])), .15, 1.0)
+	ferma_linea([cant_k(18.9, 2.95), cant_k(21.5, 2.95)], .15, .9)
+	DECOR.append({x = q4(436, 401).x, y = q4(436, 401).y, r = 260.0, fisso = true, solo3d = true, lo = _paint_cant})
+## cubetti grigi e grandi fasce chiare che s'intrecciano: stelle dai lati curvi, come nella piazza vera
+func _paint_cant(x: Ctx) -> void:
+	var P := PackedVector2Array(); var R := Rnd.new(23)
+	for q in CANT_BORDO: P.append(q4(q[0], q[1]))
+	for q in [[453.6, 386.4], [443, 393], [433.6, 379.4], [430, 378.4], [421.6, 384.5], [421.4, 388.5], [419, 398]]: P.append(q4(q[0], q[1]))
+	x.save(); x.begin_path(); x.path(P, true); x.clip(); x.fill_style = "#8f8b86"; x.fill_rect(304140, 253780, 440, 360)
+	for i in 5200:
+		x.fill_style = ["#9a9690", "#86827d", "#a19b92", "#7f7c79"][i % 4]; x.fill_rect(304140 + R.n() * 440, 253780 + R.n() * 360, 3.4, 2.6)
+	x.stroke_style = "#d9d1bf"; x.line_width = 8; x.line_join = 1
+	for S in [[425.5, 399.0, 7.6, .3], [436.5, 399.6, 8.6, .75], [446.8, 402.4, 7.8, .2], [431.5, 387.6, 6.4, .9], [441.5, 410.6, 6.2, .55]]:
+		var c := q4(S[0], S[1])
+		for k in 5:
+			x.begin_path()
+			var a: Vector2 = c + Vector2.from_angle(S[3] + TAU * k / 5) * S[2] * PXM; var b: Vector2 = c + Vector2.from_angle(S[3] + TAU * (k + 1) / 5) * S[2] * PXM
+			for j in 9: var t := j / 8.0; var m: Vector2 = (a + b) / 2 * .45 + c * .55; var v: Vector2 = a.lerp(m, t).lerp(m.lerp(b, t), t); x.line_to(v.x, v.y)
+			x.stroke()
+	x.restore()
+	x.save(); x.stroke_style = "#cfc8b8"; x.line_width = 5; x.begin_path()
+	for q in CANT_BORDO: var v := q4(q[0], q[1]); x.line_to(v.x, v.y)
+	x.stroke(); x.restore()

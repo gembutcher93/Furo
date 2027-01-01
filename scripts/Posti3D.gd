@@ -71,6 +71,7 @@ static func gradinata(C: Node, a: Object, S: Dictionary, col: Color) -> void:
 
 static func blocco(C: Node, d: Dictionary, te: Object, a: Object, det: Object, tetti: Object, fe: Object, ogg: Dictionary, qui: Callable) -> void:
 	if G.TUN.size() and qui.call(G.TUN.a.x, G.TUN.a.y): _satta(C, a, det, fe, ogg)
+	if not G.CT.is_empty() and qui.call(G.chiesa(0, 2).x, G.chiesa(0, 2).y): _cantareddu(C, te, a, det, tetti, fe, ogg)
 	if G.DUOMO.size() and qui.call(G.DUOMO.f.cx, G.DUOMO.f.cy): _duomo(C, d, te, a, det, tetti, fe, ogg)
 
 # ------------------------------------------------------------------ A. piazza Satta
@@ -285,3 +286,57 @@ static func _campanile(C: Node, te: Object, a: Object, det: Object, tetti: Objec
 			else: a.quad(q.call(i, j), q.call(i + 1, j), q.call(i + 1, j + 1), q.call(i, j + 1), n.normalized(), col)
 	C._palla(a, cu + Vector3(0, 2.15, 0), Vector3(.2, .25, .2), BIANCA2, 6, 4); a.scatola(cu + Vector3(0, 2.3, 0), .035, .035, 1.1, an, FERRO); a.scatola(cu + Vector3(0, 2.95, 0), .28, .035, .07, an, FERRO)
 
+# ------------------------------------------------------------------ C. piazza Cantareddu
+static func _cantareddu(C: Node, te: Object, a: Object, det: Object, tetti: Object, fe: Object, ogg: Dictionary) -> void:
+	var o2: Vector2 = C.O * 10.0
+	for i in G.CANT_BORDO.size() - 1: var p: Array = G.CANT_BORDO[i]; var q: Array = G.CANT_BORDO[i + 1]; muretto(C, a, G.q4(p[0], p[1]), G.q4(q[0], q[1]), .15, .1, Color("#cfc8b8"))
+	for q in G.CANT_AIUOLE:  # aiuole tonde di pietra: il bordo segue il terreno
+		var c: Vector2 = G.q4(q[0], q[1]); var r: float = q[2] * 10; var n := 14; var b: Vector3 = C._p3(c.x, c.y); var su := -INF
+		for i in n: su = maxf(su, C._p3(c.x + cos(TAU * i / n) * r, c.y + sin(TAU * i / n) * r).y)
+		su += .42
+		for i in n:
+			var e := Vector2.from_angle(TAU * i / n); var f := Vector2.from_angle(TAU * (i + 1) / n); var g: float = minf(C._p3(c.x + e.x * r, c.y + e.y * r).y, C._p3(c.x + f.x * r, c.y + f.y * r).y) - .3; var k := r / 10
+			var P := func(v: Vector2, rr: float, y: float) -> Vector3: return Vector3(b.x + v.x * rr, y, b.z + v.y * rr)
+			a.quad(P.call(e, k, g), P.call(f, k, g), P.call(f, k, su), P.call(e, k, su), v3((e + f).normalized()), BIANCA2); a.quad(P.call(e, k, su), P.call(f, k, su), P.call(f, k - .32, su), P.call(e, k - .32, su), Vector3.UP, BIANCA)
+			a.tri(Vector3(b.x, su - .05, b.z), P.call(e, k - .3, su - .07), P.call(f, k - .3, su - .07), Vector3.UP, Color("#5d7d35") if q[3] == 2 else Color("#5a4630"))
+		if q[3] == 1: C._un_albero(ogg, c.x, c.y, 2.9, 2)
+		if q[3] == 2:
+			for i in 20: var t0 := i * 2.4; var rr: float = (q[2] - .5) * sqrt(i / 20.0); C._palla(det, Vector3(b.x + cos(t0) * rr, su + .1, b.z + sin(t0) * rr), Vector3(.24, .2, .24), [Color("#d8477c"), Color("#e9a0bd"), Color("#4f7f35"), Color("#c9315f")][i % 4], 5, 3)
+	for q in G.CANT_LAMPIONI:  # palo di ghisa con tre lanterne
+		var v: Vector2 = G.q4(q[0], q[1]); var b: Vector3 = C._p3(v.x, v.y); C._cilindro(a, b - Vector3(0, .2, 0), .2, .75, FERRO, 8); C._cilindro(a, b + Vector3(0, .5, 0), .07, 2.9, FERRO, 6); lanterna(a, b + Vector3(0, 3.45, 0), 1.2)
+		for i in 2: var e := Vector3(cos(.6 + i * PI), 0, sin(.6 + i * PI)); a.scatola(b + Vector3(0, 2.75, 0) + e * .3, .32, .025, .05, .6 + i * PI, FERRO); lanterna(a, b + Vector3(0, 2.8, 0) + e * .6, 1.1)
+	for q in G.CANT_FIORIERE: fioriera(C, a, G.q4(q[0], q[1]), .4, Color("#a9684a"))
+	# terrazza dei tavolini: scalinata, parapetto bianco, ombrelloni rossi
+	for S in G.GRADINATE: if S.tipo == "cant": gradinata(C, a, S, Color("#cdc5b4"))
+	muretto(C, a, G.cant_k(18.9, 2.95), G.cant_k(21.5, 2.95), .15, .9, Color("#eeeae0"), 1.2)
+	for s: float in [12.0, 15.9]: var v: Vector2 = G.cant_k(s, 1.0); ogg.ombrellone.append([C._tr(v.x, v.y, 0.0, 1.0), Color("#c8312c")])
+	_chiesetta(C, te, a, det, tetti, fe, ogg)
+static func _chiesetta(C: Node, te: Object, a: Object, det: Object, tetti: Object, fe: Object, ogg: Dictionary) -> void:
+	var U := v3(G.CHIESA_E); var N := v3(G.CHIESA_N); var an := atan2(U.z, U.x); var qt := INF; var qs := -INF
+	for e in [[-3.5, 4.6], [3.5, 4.6], [0.0, 5.0], [3.5, 0.3], [-3.5, .3]]: var v: Vector2 = G.chiesa(e[0], e[1]); var y: float = C._p3(v.x, v.y).y; qt = minf(qt, y); qs = maxf(qs, y)
+	var P := func(e: float, n: float, y: float) -> Vector3: var v: Vector2 = G.chiesa(e, n) / 10.0; return Vector3(v.x - C.O.x, qs + y, v.y - C.O.y)
+	var giu := qt - qs - .5; var H := 3.9; var T := 5.9; var D := 4.6
+	for s: float in [-1.0, 1.0]:
+		faccia(te, P.call(3.5 * s, 0, giu), P.call(3.5 * s, D, giu), qs + H, qs + H, U * s, AMBRA); blocco_te(te, P.call(3.3 * s, D + .05, giu), .3, .12, H - giu - .3, an, CHIARA2)
+		C._falda(tetti, P.call(3.75 * s, D + .25, H - .05), P.call(3.75 * s, -.1, H - .05), P.call(0, -.1, T + .1), P.call(0, D + .25, T + .1), Color("#b5633f"))
+		var p0: Vector3 = P.call(3.8 * s, D + .2, H - .1); var p1: Vector3 = P.call(0, D + .2, T + .05); var h := Vector3(0, .22, 0); var g := Vector3(0, .25, 0); a.quad(p0 - N * .2 - g, p1 - N * .2 - g, p1 + N * .08, p0 + N * .08, (N - Vector3.UP).normalized(), BIANCA2); a.quad(p0 + N * .08, p1 + N * .08, p1 + N * .08 + h, p0 + N * .08 + h, N, BIANCA2); a.quad(p0 + h - N * .2, p1 + h - N * .2, p1 + h + N * .08, p0 + h + N * .08, Vector3.UP, BIANCA)
+		arco(a, P.call(2.1 * s, D + .03, 1.9), U, N, .2, 1.1, Color("#8a5a46"), 6); ghiera(det, P.call(2.1 * s, D + .02, 3.0), U, N, .2, .34, .05, BIANCA2, 6)
+	te.quad(P.call(-3.5, D, giu), P.call(3.5, D, giu), P.call(3.5, D, H), P.call(-3.5, D, H), N, AMBRA, Vector2(0, giu), Vector2(7, giu), Vector2(7, H), Vector2(0, H)); te.tri(P.call(-3.5, D, H), P.call(3.5, D, H), P.call(0, D, T), N, AMBRA, Vector2(0, H), Vector2(7, H), Vector2(3.5, T))
+	arco(a, P.call(0, D + .04, 3.35), U, N, 1.25, 0, Color("#55706a")); ghiera(a, P.call(0, D + .04, 3.35), U, N, 1.25, 1.5, .09, BIANCA2, 10); a.scatola(P.call(0, D + .05, 3.2), 1.6, .1, .15, an, BIANCA2)
+	arco(a, P.call(.15, D + .03, giu), U, N, .62, 1.35 - giu, Color("#b9a889"), 8); ghiera(a, P.call(.15, D + .04, 1.35), U, N, .62, .85, .05, BIANCA2, 8)  # portale murato
+	# campaniletto a vela, di lato verso l'angolo
+	blocco_te(te, P.call(2.6, 1.6, H - .3), .95, .3, 1.4, an, LASTRA); for e: float in [1.8, 2.6, 3.4]: blocco_te(te, P.call(e, 1.6, H + 1.1), .16, .3, 1.15, an, LASTRA)
+	a.scatola(P.call(2.6, 1.6, H + 2.25), 1.1, .4, .18, an, Color("#c98e70")); a.tri(P.call(1.5, 1.95, H + 2.43), P.call(3.7, 1.95, H + 2.43), P.call(2.6, 1.95, H + 2.9), N, Color("#c98e70"))
+	for s: float in [-1.0, 1.0]: a.quad(P.call(2.6 + 1.15 * s, 2.0, H + 2.4), P.call(2.6, 2.0, H + 2.95), P.call(2.6, 1.2, H + 2.95), P.call(2.6 + 1.15 * s, 1.2, H + 2.4), (Vector3.UP + U * s * .5).normalized(), Color("#b5633f"))
+	for e: float in [2.2, 3.0]: C._cilindro(det, P.call(e, 1.6, H + 1.5), .14, .35, Color("#5b4a2e"), 6)
+	# ringhiera a volute con le sedute tonde, e l'albero folto
+	var A: Array = G.CHIESA_ARCO.map(func(q) -> Vector2: return G.chiesa(q[0], q[1]))
+	for i in A.size() - 1:
+		ringhiera(C, fe, A[i], A[i + 1], .05, .85, .0)
+		var m: Vector2 = (A[i] + A[i + 1]) / 2; var b: Vector3 = C._p3(m.x, m.y); var d := v3((A[i + 1] - A[i]).normalized()); var n := Vector3(-d.z, 0, d.x); var L: float = A[i].distance_to(A[i + 1]) / 20
+		if n.dot(N) < 0 and i < 5: n = -n
+		for r in [L * .9, L * .45]:  # volute: due archi in verticale
+			for j in 8: var t0 := PI * j / 8; var t1 := PI * (j + 1) / 8; var p0: Vector3 = b + d * cos(t0) * r + Vector3(0, .85 + sin(t0) * r * .7, 0); var p1: Vector3 = b + d * cos(t1) * r + Vector3(0, .85 + sin(t1) * r * .7, 0); var z := n * .02; det.quad(p0 - z, p1 - z, p1 + z, p0 + z, (p0 - b - Vector3(0, .85, 0)).normalized(), Color("#3b5a63")); det.quad(p0, p1, p1 + Vector3(0, .04, 0), p0 + Vector3(0, .04, 0), n, Color("#3b5a63"))
+		if i % 2 == 0:
+			var k := b + n * .1; C._cilindro(a, k + Vector3(0, .36, 0), .75, .11, BIANCA, 12); C._cilindro(a, k - Vector3(0, .15, 0), .12, .5, Color("#3b5a63"), 6)
+	var v: Vector2 = G.chiesa(5.1, 2.9); C._un_albero(ogg, v.x, v.y, 2.6, 2)

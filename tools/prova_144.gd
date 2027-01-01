@@ -63,5 +63,20 @@ func _init() -> void:
 func _duomo() -> void:
 	piedi("dal piazzale al portone del Duomo", p(482, 262), g.duo(9, .9), 120); piedi("fianco nord del Duomo (scala 7643)", p(498.5, 244.3), p(513, 240.8), 40)
 	auto("via Grixoni davanti al Duomo", strada(1207).slice(0, 8), [-.8, 0.0, .8])
-func _cant() -> void: pass
+func _cant() -> void:
+	piedi("Cantareddu, da sud al viale", p(436, 414.5), p(417, 372), 160); piedi("Cantareddu, dalla strada a est a quella a ovest", p(459, 398), p(412, 404), 160); piedi("dalla piazza alla terrazza dei tavolini", p(430, 398), g.cant_k(12, -.5), 120)
+	piedi("dalla terrazza alla strada", g.cant_k(10, -.5), p(398, 394), 60); piedi("dalla piazza alla piazzetta del Bar Italia", p(420, 392), p(394, 381.5), 160, 3); piedi("dal Bar Italia all'uovo", p(399.6, 384.6), p(402, 376), 120, 4); piedi("dalla piazza all'uovo per la scalinata larga", p(418, 388), p(404, 380), 120, 3)
+	piedi("fino al chiosco del parcheggio", p(404, 380), Vector2(g.CT_KOUT.x, g.CT_KOUT.y), 160, 4); piedi("via Cantareddu lungo il palazzo rosa", p(419, 388), p(422, 366), 120, 3)
+	auto("giro di Cantareddu", strada(1778), [-.8, 0.0, .8]); auto("rampa del parcheggio", [p(389.5, 340), Vector2(g.ctW(g.CT_RL - 2, 0)[0], g.ctW(g.CT_RL - 2, 0)[1]) * 10])
+	var B := PackedVector2Array(); var peg := [0.0, Vector2.ZERO]; var tot := 0.0; var n := 0
+	for q in g.CANT_BORDO + [[443.5, 394.5], [433, 381], [420, 389]]: B.append(p(q[0], q[1]))
+	for i in range(414, 457):
+		for j in range(380, 413):
+			var v := p(i, j)
+			if not Geometry2D.is_point_in_polygon(v, B): continue
+			var dx: float = g.quota(v.x + 20, v.y) - g.quota(v.x - 20, v.y); var dy: float = g.quota(v.x, v.y + 20) - g.quota(v.x, v.y - 20); var h := sqrt(dx * dx + dy * dy) / 4; tot += h; n += 1
+			if h > peg[0]: peg = [h, v / 10 - Vector2(30000, 25000)]
+	var muri := 0
+	for M in g.TMU: for i in M.p.size() / 5: muri += int(Geometry2D.is_point_in_polygon(Vector2(M.p[i * 5], M.p[i * 5 + 1]) * (10 if M.p[i * 5] < 100000 else 1), B) and absf(M.p[i * 5 + 3] - M.p[i * 5 + 2]) > .15)
+	dillo(muri == 0 and peg[0] < .16, "piazza: pendenza media %.1f%%, massima %.1f%% a %s, %d punti di muro dentro" % [tot / n * 100, peg[0] * 100, peg[1], muri])
 func _cantaro() -> void: pass
