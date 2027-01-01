@@ -94,6 +94,26 @@ func apri(cam = null) -> void:
 	if cam is Dictionary: arredi = cam.get("arredi", true); _pal = cam.get("pal", _pal)
 	te.cambia(); scegli_strumento(st if MODI.has(st) else strumento)
 	if cam is Dictionary and cam.has("modo"): scegli_modo(cam.modo)
+	if da_parte().any(func(c) -> bool: return not c.get("visto")): chiedi_da_parte()
+# ------------------------------------------------------------------ 0.14.3: bozze di terreno messe da parte perché la zona è stata rifatta
+func da_parte() -> Array: return bozze.filter(func(c) -> bool: return c.get("da_parte") or c.get("celle_da_parte"))
+func chiedi_da_parte() -> void:
+	var nomi: Array = G.ZONE_RIFATTE.map(func(z) -> String: return z.nome)
+	dialogo = {titolo = "%s è stata rifatta" % ", ".join(nomi), righe = ["Le tue modifiche al terreno di quella zona sono da parte (%d). Non si sono perse." % da_parte().size(), "Le ritrovi anche dopo, nel menu ⋯."], bot = [
+		["Rimettile", rimetti_da_parte], ["Ok", ok_da_parte, true]]}
+func ok_da_parte() -> void:
+	dialogo = {}
+	for c in da_parte(): c.visto = true
+	salva()
+func rimetti_da_parte() -> void:
+	dialogo = {}; fai(); var t: float = te.ora()
+	for c in da_parte():
+		t += .01; c.erase("visto")
+		if c.get("da_parte"): c.erase("da_parte"); c.ord = t
+		if c.get("celle_da_parte"):
+			if not c.has("strati3d"): c.strati3d = []
+			c.strati3d.append({ord = t, celle3d = c.celle_da_parte}); c.erase("celle_da_parte")
+	salva(); te.cambia(); _ridisegna(); avviso("Rimesse: le tue modifiche stanno sopra alla zona nuova")
 func chiudi() -> void:
 	if sporco: salva()
 	G.ed_on = false; G.ed_giro = 0.0; G.cam_z = cam0.get("z", G.cam_z); G.cam_x = G.player.x; G.cam_y = G.player.y
@@ -159,7 +179,9 @@ func sospesa(c: Dictionary) -> Dictionary:
 ## tutte quelle da mostrare: bozze, più quelle del gioco che le bozze non cambiano
 func elementi() -> Array:
 	var ids := {}; var out: Array = []
-	for b in bozze: ids[b.get("id", "")] = true; out.append(b)
+	for b in bozze:
+		ids[b.get("id", "")] = true
+		if not b.get("da_parte"): out.append(b)
 	for c in gioco:
 		if not ids.has(c.get("id", "")): out.append(c)
 	return out
@@ -916,7 +938,7 @@ func disegna() -> void:
 	if scegli_st or menu_ed:  # scelta dello strumento, o il resto dei comandi (⋯)
 		var Q: Array = STRUMENTI.map(func(s) -> Array: return [s[1], s[2], func() -> void: scegli_strumento(s[0]), strumento == s[0]]) if scegli_st else [["Applica", "rifà la mappa", applica.bind(false), false], ["Altezze", "a colori", func() -> void: te.altezze = not te.altezze; te._alt.clear(); _ridisegna_solo(), te.altezze],
 			["Griglia", "di un metro", func() -> void: griglia = not griglia; _ridisegna(), griglia], ["Collisioni", "chi passa", func() -> void: collisioni = not collisioni; _ridisegna(), collisioni], ["⬇ Pacchetto", "da mandare", esporta, false], ["⬆ Import", "incolla codice", importa, false],
-			["◎ Vai da te", "personaggio", al_giocatore, false], ["? Aiuto", "istruzioni", te.aiuto, false]]
+			["◎ Vai da te", "personaggio", al_giocatore, false], ["? Aiuto", "istruzioni", te.aiuto, false]] + ([["Da parte", "%d modifiche" % da_parte().size(), chiedi_da_parte, true]] if da_parte().size() else [])
 		var cn2 := 3 if scegli_st else 2; var cw := 86.0 if scegli_st else 118.0; var fn2 := ceili(Q.size() / float(cn2)); var d := Vector2(cw * cn2 + 12, fn2 * 54 + (10 if scegli_st else 30))
 		var p := Rect2(Vector2(ins.x + 4, by - d.y - 4), d) if scegli_st else Rect2(Vector2(clampf(330 - d.x, ins.x + 4, W - d.x - 4), ins.y + _sotto_barra), d)
 		hud.hit(Rect2(0, 0, W, H), func(_p) -> void: scegli_st = false; menu_ed = false); hud.rr(p, 14, "rgba(12,14,18,.97)", "#f2b632", 1.5); hud.hit(p, func(_p) -> void: pass)

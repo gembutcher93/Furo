@@ -5,23 +5,28 @@ extends "res://scripts/g/gl_audio.gd"
 ## della fermata a fianco del supermercato (neutra, senza nome). Posizioni in data/oggetti.json.
 
 var SSEB_BUS: Array = []  # {x, y, a, hl, hw} in px; 12 m × 2,55 m
+var SSEB_SCUOLA: Array = []  # 0.14.3: scuolabus gialli nel cortile sotto la piazza
 var SSEB_PENS := {}
 
 func dopo_core() -> void:
 	super()
 	for b in P("sseb.pullman"): SSEB_BUS.append({x = b[0] * PXM, y = b[1] * PXM, a = deg_to_rad(b[2]), hl = 60.0, hw = 12.8, solo2d = true})
-	var s: Array = P("sseb.pensilina"); SSEB_PENS = {x = s[0] * PXM, y = s[1] * PXM, a = deg_to_rad(s[2]), hl = s[3] * PXM / 2, hw = 14.0}
+	var s: Array = P("sseb.pensilina"); SSEB_PENS = {x = s[0] * PXM, y = s[1] * PXM, a = deg_to_rad(s[2]), hl = s[3] * PXM / 2, hw = s[4] * PXM / 2 if s.size() > 4 else 14.0}  # 0.14.3: 20 × 6 m
+	for b in P("sseb.scuolabus"): SSEB_SCUOLA.append({x = b[0] * PXM, y = b[1] * PXM, a = deg_to_rad(b[2]), hl = 33.0, hw = 10.8, solo2d = true, c = "#f0b81c"}); add_solid(box_poly(SSEB_SCUOLA[-1].x, SSEB_SCUOLA[-1].y, SSEB_SCUOLA[-1].a, 33.0, 10.8))
 	for b in SSEB_BUS: add_solid(box_poly(b.x, b.y, b.a, b.hl, b.hw))
 	# i pali della pensilina (sotto si passa)
-	var S := SSEB_PENS
-	for sg in [-1, 1]:
-		add_solid(box_poly(S.x + cos(S.a) * sg * (S.hl - 6) + sin(S.a) * (S.hw - 3), S.y + sin(S.a) * sg * (S.hl - 6) - cos(S.a) * (S.hw - 3), S.a, 2, 2))
+	for p in sseb_pali(): add_solid(box_poly(p.x, p.y, SSEB_PENS.a, 2, 2))
+## pali della pensilina (px): due file, uno ogni 4-5 m
+func sseb_pali() -> Array[Vector2]:
+	var S := SSEB_PENS; var out: Array[Vector2] = []; var n := maxi(1, roundi(S.hl * 2 / 46))
+	for i in n + 1: for sg: float in [-1.0, 1.0]: out.append(Vector2(S.x, S.y) + Vector2(lerpf(-S.hl + 6, S.hl - 6, float(i) / n), sg * (S.hw - 5)).rotated(S.a))
+	return out
 
 ## pullman visto dall'alto: blu, tetto chiaro con le botole e il condizionatore, parabrezza scuro davanti
 func draw_pullman(g: Ctx, b: Dictionary) -> void:
 	g.save(); g.translate(b.x, b.y); g.rotate(b.a); var L: float = b.hl; var W: float = b.hw
 	g.fill_style = "rgba(0,0,0,.3)"; g.fill_rect(-L + 6, -W + 7, 2 * L, 2 * W)
-	g.fill_style = "#1f4f9c"; g.begin_path(); g.round_rect(-L, -W, 2 * L, 2 * W, 5); g.fill(); g.stroke_style = "#0e2b5a"; g.line_width = 1.2; g.stroke()
+	g.fill_style = b.get("c", "#1f4f9c"); g.begin_path(); g.round_rect(-L, -W, 2 * L, 2 * W, 5); g.fill(); g.stroke_style = "#0e2b5a"; g.line_width = 1.2; g.stroke()
 	g.fill_style = "#e4e8ee"; g.begin_path(); g.round_rect(-L + 10, -W + 3, 2 * L - 18, 2 * W - 6, 4); g.fill()
 	g.fill_style = "#c3c9d2"; g.fill_rect(-14, -7, 26, 14); g.fill_style = "#9aa2ad"
 	for u in [-40, 26]: g.fill_rect(u, -5, 10, 10)
@@ -49,7 +54,7 @@ func osp_draw(x: Ctx) -> void:
 	super(x)
 	if not _sseb_vicino(): return
 	statico(x, _sseb3[0], Z_MEZZO, _quadro(SSEB_PENS.x, SSEB_PENS.y, 150), draw_pensilina.bind(false))
-	for b in SSEB_BUS: statico(x, b, Z_MEZZO, _quadro(b.x, b.y, 75), draw_pullman.bind(b))
+	for b in SSEB_BUS + SSEB_SCUOLA: statico(x, b, Z_MEZZO, _quadro(b.x, b.y, 75), draw_pullman.bind(b))
 func osp_draw_top(x: Ctx) -> void:
 	super(x)
 	if _sseb_vicino(): statico(x, _sseb3[1], Z_MEZZO, _quadro(SSEB_PENS.x, SSEB_PENS.y, 150), draw_pensilina.bind(true), _sotto_pensilina())

@@ -101,7 +101,9 @@ static func _tagliata(G: Node, j: int, i: int, V: PackedVector3Array, N: PackedV
 ## muri del blocco k: corpo (UV = metri lungo il muro, quota; colore r = aspetto / 4), copertina, ringhiera di ferro o muretto
 static func muri(G: Node, org: Vector3, k: int, a: Object, fe: Object) -> void:
 	for e: Vector2i in G.TMB.get(k, []):
-		var M: Dictionary = G.TMU[e.x]; var p: PackedFloat32Array = M.p; var i := e.y * 5; var n := p.size() / 5
+		var M: Dictionary = G.TMU[e.x]
+		if M.get("op", "") == "sseb-piano": continue  # 0.14.3: il bordo del solaio lo fa Piazze3D
+		var p: PackedFloat32Array = M.p; var i := e.y * 5; var n := p.size() / 5
 		var P0 := Vector2(p[i], p[i + 1]); var P1 := Vector2(p[i + 5], p[i + 6]); var L := P0.distance_to(P1)
 		if L < .02: continue
 		var d := (P1 - P0) / L; var nn := Vector2(-d.y, d.x)  # verso il lato alto
@@ -131,7 +133,7 @@ static func muri(G: Node, org: Vector3, k: int, a: Object, fe: Object) -> void:
 		for capo in [[e.y == 0, P0, g0, lo0, t0 + c0, -d], [e.y == n - 2, P1, g1, lo1, t1 + c1, d]]:  # testate
 			if capo[0] and capo[4] - capo[3] > .15:
 				a.quad(pt.call(capo[1], capo[2], Bs, capo[3] - SOTTO), pt.call(capo[1], capo[2], A, capo[3] - SOTTO), pt.call(capo[1], capo[2], A, capo[4]), pt.call(capo[1], capo[2], Bs, capo[4]), Vector3(capo[5].x, 0, capo[5].y), asp, Vector2(0, capo[3] - SOTTO), Vector2(.4, capo[3] - SOTTO), Vector2(.4, capo[4]), Vector2(0, capo[4]))
-		if ring and mur == 0: ringhiera(fe, pt.call(P0, g0, 0, hi0 + c0), pt.call(P1, g1, 0, hi1 + c1), u0, u1, 1.0 if M.a == 2 else 0.0)
+		if ring and mur == 0: ringhiera(fe, pt.call(P0, g0, 0, hi0 + c0), pt.call(P1, g1, 0, hi1 + c1), u0, u1, (.12 if str(M.get("op", "")).begins_with("sseb-") else 1.0) if M.a == 2 else 0.0)
 ## un tratto di ringhiera: un rettangolo solo, le sbarre le fa lo shader (UV = metri lungo, altezza); ruggine 0..1
 static func ringhiera(fe: Object, a: Vector3, b: Vector3, u0: float, u1: float, ruggine: float, alta := 1.0) -> void:
 	var su := Vector3(0, alta, 0); var n := (b - a).cross(Vector3.UP).normalized()

@@ -17,7 +17,7 @@ func carica_oggetti() -> void:
 		if r.begins_with("sseb.pullman."):
 			var i := r.get_slice(".", 2).to_int()
 			if i < OGG_DATI["sseb.pullman"].v.size(): OGG_DATI["sseb.pullman"].v[i] = p + [rad_to_deg(a)]
-		elif r == "sseb.pensilina": OGG_DATI[r].v = p + [rad_to_deg(a), OGG_DATI[r].v[3]]
+		elif r == "sseb.pensilina": OGG_DATI[r].v = p + [rad_to_deg(a)] + OGG_DATI[r].v.slice(3)
 		elif OGG_ORIG.has(r): OGG_DATI[r].v = p + [a]
 		elif r.begins_with("treno."): OGG_DATI[r] = {v = p}
 func _corr_oggetto(c: Dictionary):

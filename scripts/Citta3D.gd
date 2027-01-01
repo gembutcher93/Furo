@@ -113,7 +113,7 @@ func _tipo_mesh(mi: GeometryInstance3D, m: Mesh) -> String:
 	while g and g != self:
 		if g.has_meta("blocco"):
 			var ma = mi.get_meta("m") if mi.has_meta("m") else (m.surface_get_material(0) if m.get_surface_count() else null)
-			return {M.suolo: "suolo", M.suolo_b: "suolo", M.muro: "muraglioni", M.ferro: "ringhiere", M.scale: "scalinate", M.facciata: "palazzi", M.tetto: "tetti", M.colore: "muri e piazze", M.lucido: "vetri"}.get(ma, "portici e pezzi")
+			return {M.suolo: "suolo", M.suolo_b: "suolo", M.muro: "muraglioni", M.ferro: "ringhiere", M.scale: "scalinate", M.sotto: "muraglioni", M.facciata: "palazzi", M.tetto: "tetti", M.colore: "muri e piazze", M.lucido: "vetri"}.get(ma, "portici e pezzi")
 		if g.get_script() == P3D: return "personaggi"
 		if g == interno3d: return "interno"
 		g = g.get_parent()
@@ -148,6 +148,7 @@ const STRATO_MONDO := 2  # visibility_layer del mondo 2D mentre il 3D è acceso 
 const INTONACI := ["#e8c77a", "#d9a55b", "#e3a99a", "#efe3c4", "#e9e4d8", "#d99a7c", "#eebf98", "#e6d3a3", "#f0d9b5"]
 const INTONACI_MODERNI := ["#ddd6c8", "#cfc6b5", "#e2dccf", "#d6c9ae"]
 
+var occhio := PackedFloat64Array()
 var incl := 18.0  # gradi dalla verticale (Furo.C3D_INCL; --incl= per le prove)
 ## G0.13: tre viste (Impostazioni → Grafica, pulsante nell'HUD, tasto V); il passaggio dura circa mezzo secondo
 const VISTE := [["Dall'alto", 14.0], ["Media", 30.0], ["Inclinata", 45.0]]
@@ -315,6 +316,7 @@ func _ready() -> void:
 	visible = false
 	incl = Furo.C3D_INCL; fov = Furo.C3D_FOV
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--occhio="): occhio = a.split("=")[1].split_floats(",")
 		if a.begins_with("--incl="): incl = float(a.split("=")[1]); incl_fisso = true
 		if a.begins_with("--fov="): fov = float(a.split("=")[1])
 		if a.begins_with("--celle="): N_CELLE = int(a.split("=")[1])
@@ -347,9 +349,11 @@ func _ready() -> void:
 	for t in ["intonaco", "sassi"]: M.facciata.set_shader_parameter("t_" + t, load("res://assets/facciate/%s.png" % t))
 	M.muro = ShaderMaterial.new(); M.muro.shader = load("res://shaders/c3d_muro.gdshader")
 	for t in ["intonaco", "sassi"]: M.muro.set_shader_parameter("t_" + t, load("res://assets/facciate/%s.png" % t))
+	M.muro.set_shader_parameter("t_murale", load("res://assets/murali/san-sebastiano.png"))  # 0.14.3
 	M.ferro = ShaderMaterial.new(); M.ferro.shader = load("res://shaders/c3d_ringhiera.gdshader")
 	M.tetto = ShaderMaterial.new(); M.tetto.shader = load("res://shaders/c3d_tetto.gdshader")
 	M.colore = ShaderMaterial.new(); M.colore.shader = load("res://shaders/c3d_colore.gdshader")
+	M.sotto = ShaderMaterial.new(); M.sotto.shader = M.colore.shader  # 0.14.3: il buio sotto la piazza di San Sebastiano, da solo per lo stesso motivo
 	M.scale = ShaderMaterial.new(); M.scale.shader = M.colore.shader  # 0.13.6: le scale da sole, così l'editor le rifà senza il resto
 	var ve := StandardMaterial3D.new(); ve.vertex_color_use_as_albedo = true; ve.vertex_color_is_srgb = true; ve.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; ve.cull_mode = BaseMaterial3D.CULL_DISABLED; ve.roughness = .2; M.vetro = ve  # 0.14.1
 	M.lucido = ShaderMaterial.new(); M.lucido.shader = M.colore.shader; M.lucido.set_shader_parameter("lucido", 1.0)
@@ -365,13 +369,13 @@ func _ready() -> void:
 	for k in ["albero", "albero_l", "cesp"]:
 		M[k] = ShaderMaterial.new(); M[k].shader = sp if k == "albero_l" else sa; M[k].set_shader_parameter("foglie", fo)
 		M[k].set_shader_parameter("lontano", {albero = 0.0, albero_l = 1.0, cesp = -1.0}[k])
-	for k in ["facciata", "muro", "tetto", "colore", "scale", "albero", "albero_l", "cesp"]:
+	for k in ["facciata", "muro", "tetto", "colore", "scale", "sotto", "albero", "albero_l", "cesp"]:
 		var sh := Shader.new(); sh.code = (M[k].shader as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define PIENO")
 		var m := ShaderMaterial.new(); m.shader = sh; PIENI[M[k]] = m
 		if k.begins_with("albero") or k == "cesp":
 			for pn in ["foglie", "lontano"]: m.set_shader_parameter(pn, M[k].get_shader_parameter(pn))
 		if k == "facciata" or k == "muro":
-			for pn in ["t_intonaco", "t_sassi"]: m.set_shader_parameter(pn, M[k].get_shader_parameter(pn))
+			for pn in ["t_intonaco", "t_sassi"] + (["t_murale"] if k == "muro" else []): m.set_shader_parameter(pn, M[k].get_shader_parameter(pn))
 	vignetta = MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(1, 1); vignetta.mesh = qm
 	var mv := ShaderMaterial.new(); mv.shader = load("res://shaders/c3d_vignetta.gdshader"); vignetta.material_override = mv
 	vignetta.extra_cull_margin = 16384.0; vignetta.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -865,6 +869,8 @@ func _camera() -> void:
 	cam.position = T + gb * (Vector3(0, cos(i), sin(i)) * d)
 	if G.ed_on: cam.position.y = maxf(cam.position.y, _terra_a(cam.position) + 1.0)
 	cam.look_at(T, gb * Vector3(0, 0, -1))
+	if occhio.size() == 6:  # 0.14.3, solo per le foto: camera in un punto qualunque (--occhio=x,y,quota,x,y,quota in metri e quote vere)
+		cam.position = Vector3(occhio[0] - O.x, occhio[2] - q0, occhio[1] - O.y); cam.look_at(Vector3(occhio[3] - O.x, occhio[5] - q0, occhio[4] - O.y)); cam.near = .2; cam.fov = 62
 	var r: float = 0.0 if G.ed_on else G.camera_rot()
 	if r != 0.0: cam.rotate_object_local(Vector3(0, 0, 1), -r)
 	var sc: Vector2 = G.scossa_ora(); cam.h_offset = sc.x * d * .012; cam.v_offset = sc.y * d * .012  # 0.14.0: colpi delle risse
@@ -898,6 +904,7 @@ func _camera() -> void:
 		var pc := Vector2(clampf(p.x, T.x - R, T.x + R), clampf(p.z, T.z - R, T.z + R))
 		a = a.min(pc); b = b.max(pc)
 		rq = maxf(rq, minf(Vector2(p.x - T.x, p.z - T.z).length(), R))
+	if occhio.size() == 6: var oc := Vector2(cam.position.x, cam.position.z) - Vector2(gb_occhio()) * 90; ab = oc - Vector2(150, 150); bb = oc + Vector2(150, 150)
 	# le piastrelle si centrano un po' avanti nel verso della camera (nelle viste inclinate si vede più lontano davanti che dietro)
 	var ce := T + gb * Vector3(0, 0, -1) * ((60.0 if G.ed_on else 28.0) * sin(i))
 	_centro_suolo = (Vector2(ce.x, ce.z) + O) * G.PXM
@@ -913,6 +920,7 @@ func _camera() -> void:
 	if not M.has("mappa") and G.m3d and G.m3d.tex_mappa:
 		M.mappa = true
 		for mz in [M.suolo, M.suolo_b]: mz.set_shader_parameter("mappa", G.m3d.tex_mappa); mz.set_shader_parameter("mappa_rect", Vector4(-O.x, -O.y, G.WX / G.PXM, G.WY / G.PXM))
+func gb_occhio() -> Vector2: return Vector2(cam.basis.z.x, cam.basis.z.z).normalized() if absf(cam.basis.z.y) < .9 else Vector2.ZERO
 var _centro_suolo := Vector2.ZERO
 func _vista_interno(a: Vector2, b: Vector2, vs: Vector2, corto: float) -> void:
 	# il SubViewport ha una misura fissa (cambia solo con lo schermo o l'inclinazione): il riquadro prende le sue proporzioni
@@ -1023,8 +1031,8 @@ func _calcola_terra(n: int, J: Array) -> void:
 	if i >= 0: d.terra[i] = _terra(bx, by, i)
 	else:
 		var terr := Arr.new(); terr.uv = true; var ferro := Arr.new(); ferro.uv = true; var sca := Arr.new()
-		_scale3d(bx, by, sca, ferro); Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro)
-		d.parti = [[terr.arrays(), M.muro, true], [ferro.arrays(), M.ferro, false], [sca.arrays(), M.scale, true]]
+		_scale3d(bx, by, sca, ferro); Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro); var pia := Arr.new(); Piazze3D.bordo(G, self, k, terr, pia, ferro)
+		d.parti = [[terr.arrays(), M.muro, true], [pia.arrays(), M.sotto, true], [ferro.arrays(), M.ferro, false], [sca.arrays(), M.scale, true]]
 	_terra_f[n] = d
 func _raccogli_terra() -> void:
 	if _terra_id < 0 or not WorkerThreadPool.is_group_task_completed(_terra_id): return
@@ -1036,7 +1044,7 @@ func _raccogli_terra() -> void:
 			if mi.has_meta("terra") and d.terra.has(mi.get_meta("quarto")):
 				var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d.terra[mi.get_meta("quarto")]); mi.mesh = am
 				for t: Array in B.terra: if t[1] == mi: t[2] = am; t[3] = null  # terreno cambiato: resta la maglia piena
-			elif d.parti and mi.has_meta("m") and mi.get_meta("m") in [M.muro, M.ferro, M.scale]:
+			elif d.parti and mi.has_meta("m") and mi.get_meta("m") in [M.muro, M.ferro, M.scale, M.sotto]:
 				for c in B.celle: c[2].erase(mi)
 				mi.queue_free()
 		for L in d.parti: _metti_celle(n, L, bx * BLK / G.PXM - O.x, by * BLK / G.PXM - O.y, B.celle)
@@ -1121,7 +1129,7 @@ func _costruisci(d: Dictionary, q: int) -> void:
 		var la: Array = d.terra_l[i]; var ml: ArrayMesh = null
 		if la.size(): ml = ArrayMesh.new(); ml.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, la)
 		celle.append([_r_terra(bx, by, i), false, [mt]]); d.nodi_terra.append([_r_terra(bx, by, i), mt, mt.mesh, ml])
-	for L in [[d.muri, M.facciata, true], [d.tetti, M.tetto, true], [d.piatti, M.colore, true], [d.terr, M.muro, true], [d.ferro, M.ferro, false], [d.scale, M.scale, true], [d.vetri, M.lucido, false], [d.traspa, M.vetro, false]]: _metti_celle(n, L, ox, oz, celle)
+	for L in [[d.muri, M.facciata, true], [d.tetti, M.tetto, true], [d.piatti, M.colore, true], [d.terr, M.muro, true], [d.ferro, M.ferro, false], [d.scale, M.scale, true], [d.pia, M.sotto, true], [d.vetri, M.lucido, false], [d.traspa, M.vetro, false]]: _metti_celle(n, L, ox, oz, celle)
 	var nt := func(a: Array) -> int: return 0 if a.is_empty() else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	var tri := {suolo = 0, palazzi = nt.call(d.muri) + nt.call(d.piatti), tetti = nt.call(d.tetti), oggetti = 0}
 	for t in d.terra: tri.suolo += (t[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
@@ -1224,6 +1232,7 @@ func _mesh(n: Node3D, a: Array, m: Material, ombra := true) -> MeshInstance3D:
 
 # ------------------------------------------------------------------ nel thread: un blocco
 const Mobili3D := preload("res://scripts/Mobili3D.gd")
+const Piazze3D := preload("res://scripts/Piazze3D.gd")
 const Arredi3D := preload("res://scripts/Arredi3D.gd")
 class Arr:
 	var V := PackedVector3Array()
@@ -1308,7 +1317,8 @@ func _calcola_blocco(k: int) -> void:
 	Arredi3D.blocco(self, bx, by, piatti, traspa, ferro, d.ogg)
 	d.traspa = traspa.arrays()
 	Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro)
-	d.terr = terr.arrays(); d.ferro = ferro.arrays(); d.scale = sca.arrays()
+	var pia := Arr.new(); Piazze3D.blocco(self, k, terr, piatti, pia, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by)
+	d.terr = terr.arrays(); d.ferro = ferro.arrays(); d.pia = pia.arrays(); d.scale = sca.arrays()
 	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays(); d.vetri = vetri.arrays()
 	_costruisci(d, maxi(qualita, 0))
 	d.ms = (Time.get_ticks_usec() - t_b) / 1000.0

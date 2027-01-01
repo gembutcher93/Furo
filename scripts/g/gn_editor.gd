@@ -24,7 +24,34 @@ func correzioni_bozze() -> Array:
 	if _prova and not Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--ed") or a == "--bozze"): return []
 	if not FileAccess.file_exists(BOZZE): return []
 	var j = JSON.parse_string(FileAccess.get_file_as_string(BOZZE))
-	return j.get("correzioni", []) if j is Dictionary else []
+	return _da_parte(j.get("correzioni", [])) if j is Dictionary else []
+## 0.14.3: zone rifatte da noi. Le bozze di terreno fatte prima (ord più vecchio) che ci cadono dentro non si applicano più: restano nel file
+## col segno da_parte, e l'editor chiede se rimetterle. Chi rifà una zona aggiunge una riga, o alza l'ord di quella che c'è
+const ZONE_RIFATTE := [{id = "san-sebastiano", nome = "San Sebastiano", ord = 1798830000.0, p = [[366, 20], [384, 4], [399, -10], [414, -18], [430, -12], [439, 2], [439, 18], [428, 33], [404, 48], [382, 52], [366, 46]], da = [30000, 25000]}]
+func _da_parte(l: Array) -> Array:
+	var gia := {}
+	for z: Dictionary in ZONE_RIFATTE:
+		var P := PackedVector2Array(z.p.map(func(q) -> Vector2: return Vector2(q[0] + z.da[0], q[1] + z.da[1])))
+		for c in l:
+			if not c is Dictionary or c.get("da_parte") or c.get("elimina") or c.get("annullata"): continue
+			if c.get("tipo") == "terreno":
+				for s in [c] + c.get("strati3d", []):
+					if not s.get("celle3d") is Dictionary or (not is_same(s, c) and float(s.get("ord", 0)) >= z.ord): continue
+					for k: String in s.celle3d.keys():
+						if not Geometry2D.is_point_in_polygon(Vector2(k.get_slice(",", 0).to_float() + .5, k.get_slice(",", 1).to_float() + .5) * TERR_CELL / PXM, P): continue
+						if not c.has("celle_da_parte"): c.celle_da_parte = {}
+						c.celle_da_parte[k] = float(c.celle_da_parte.get(k, 0.0)) + float(s.celle3d[k]); s.celle3d.erase(k); c.erase("visto")
+				continue
+			if not str(c.get("tipo", "")).begins_with("t_") or float(c.get("ord", 0)) >= z.ord: continue
+			var Q: Array = (c.get("poligono", []) + c.get("punti", []) + ([c.pos] if c.get("pos") else [])).map(func(q) -> Vector2: return Vector2(q[0], q[1])); var tocca := false
+			for i in Q.size():
+				if Geometry2D.is_point_in_polygon(Q[i], P): tocca = true
+				if i > 0: for j in P.size(): if Geometry2D.segment_intersects_segment(Q[i - 1], Q[i], P[j], P[(j + 1) % P.size()]) != null: tocca = true
+			if c.get("poligono") and Geometry2D.intersect_polygons(PackedVector2Array(Q), P).size(): tocca = true
+			if not tocca: continue
+			if gia.is_empty(): for g in correzioni_tutte([]): gia[g.get("id", "")] = JSON.stringify(g)
+			if gia.get(c.get("id", "")) != JSON.stringify(c): c.da_parte = z.id  # se è già nel gioco così com'è, la zona nuova ci sta sopra
+	return l
 func salva_bozze(l: Array) -> bool:
 	var f := FileAccess.open(BOZZE + ".tmp", FileAccess.WRITE)  # 0.13.6: prima a parte, poi al posto del vecchio: se il telefono si spegne a metà resta quello di prima
 	if not f or not f.store_string(JSON.stringify({versione = 1, correzioni = l}, "\t")): return false

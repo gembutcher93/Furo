@@ -163,6 +163,9 @@ func _process(dt: float) -> void:
 				var o = G.player.in_car if G.player.in_car else G.player
 				print("CAM %.1f,%.1f z=%.3f W=%.0f H=%.0f" % [G.cam_x / G.PXM, G.cam_y / G.PXM, G.cam_z, G.W, G.H])
 				print("LOG t=%.2f x=%.1f y=%.1f a=%.3f v=%.1f giro=%.1f° alza=%.1f°" % [_t, o.x / G.PXM, o.y / G.PXM, o.a, Vector2(o.vx, o.vy).length() / G.PXM, rad_to_deg(G.giro_cam), G.c3d.alza if G.c3d else 0.0])
+	if _args.has("occhi") and _frame > _attesa:  # 0.14.3: più foto in un avvio solo. File con righe "nome x,y,quota,x,y,quota"; il giocatore sta 6 m dietro la camera
+		if _frame == _attesa + 1: _occhi()
+		return
 	if _frame == _attesa + 2:
 		await RenderingServer.frame_post_draw
 		if _args.has("shot"):
@@ -815,3 +818,16 @@ func _ed_terr() -> void:
 		while ed.storia.size(): ed.annulla()
 		print("EDTERR annullato tutto: ", "OK" if await imp.call() == i0 and is_equal_approx(G.quota(p.x, p.y), q0) else "DIVERSO")
 	print("EDTERR fine: %d bozze, storia %d" % [ed.bozze.size(), ed.storia.size()]); ed.salva(); get_tree().quit()
+
+func _occhi() -> void:
+	for r in FileAccess.get_file_as_string(_args.occhi).split("\n", false):
+		var n := r.get_slice(" ", 0); var v := r.get_slice(" ", 1).split_floats(","); var c := Vector2(v[0], v[1]); var d := (Vector2(v[3], v[4]) - c).normalized()
+		if absf(v[2] - v[5]) > 40: d = Vector2(0, 0)
+		G.c3d.occhio = v
+		for i in 400:
+			G.player.x = (c.x - d.x * 6) * 10; G.player.y = (c.y - d.y * 6) * 10; G.player.vx = 0; G.cam_x = G.player.x; G.cam_y = G.player.y
+			await get_tree().process_frame
+			if i > 70 and G.c3d.blocchi_pronti(): break
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(str(_args.shot).get_base_dir() + "/" + n + ".png"); print("OCCHI ", n)
+	get_tree().quit()

@@ -263,7 +263,7 @@ func _assegna(f: F) -> void:
 		4: _bl(k).edifici.append(f)
 		5: _bl(k).te.append(f)
 func _pezzo(f: F, p: PackedFloat32Array, pv := PackedVector2Array(), bb := PackedFloat32Array()) -> F:
-	var q := F.new(); q.id = f.id; q.L = 2; q.cls = f.cls; q.pr = f.pr; q.w = f.w; q.ow = f.ow; q.urb = f.urb; q.pw = f.pw; q.cut = f.cut; q.name = f.name
+	var q := F.new(); q.id = f.id; q.L = 2; q.cls = f.cls; q.pr = f.pr; q.w = f.w; q.ow = f.ow; q.urb = f.urb; q.pw = f.pw; q.cut = f.cut; q.name = f.name; q.marc = f.marc
 	q.p = p; q.pv = pv if pv.size() else to_v2(p); q.bb = bb if bb.size() else bb_of(p)
 	return q
 
@@ -294,6 +294,7 @@ func lavori_blocco(k: int) -> Dictionary:
 	var aree: Array = B.aree.duplicate()
 	aree.sort_custom(func(a: F, b: F) -> bool:
 		if a.o != b.o: return a.o < b.o
+		if (a.pav != "") != (b.pav != ""): return b.pav != ""  # 0.14.3: un pavimento scelto con l'editor sta sopra alla piazza della mappa
 		return (a.bb[2] - a.bb[0]) * (a.bb[3] - a.bb[1]) > (b.bb[2] - b.bb[0]) * (b.bb[3] - b.bb[1]))
 	var attese: Array = []
 	if aree.size():

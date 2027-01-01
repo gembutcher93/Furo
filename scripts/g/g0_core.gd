@@ -1789,7 +1789,7 @@ func carica_oggetti() -> void:
 		if per_id.has(b.get("id", "")): tutte[per_id[b.id]] = b
 		else: tutte.append(b)
 	for x in tutte:
-		if x is Dictionary and not x.get("annullata", false) and not x.get("elimina_bozza", false): CORR.append(x)
+		if x is Dictionary and not x.get("annullata", false) and not x.get("da_parte") and not x.get("elimina_bozza", false): CORR.append(x)
 	for x in CORR:
 		if x.tipo == "ogg" and x.has("ref"): OGG_COR[x.ref] = x
 	for x in CORR:

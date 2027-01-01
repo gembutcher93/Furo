@@ -61,7 +61,8 @@ static func pullman_posa(C: Node, b: Dictionary) -> Array:
 static func pullman(C: Node, a: Object, b: Dictionary) -> void:
 	var L: float = b.hl / 10.0; var W: float = b.hw / 10.0; var P := pullman_posa(C, b); var T: Transform3D = P[0]; var l = a.get_script().new()
 	for q in [[0.0, .45 - BUS_FONDO, L - .1, W - .12, BUS_FONDO, "#1b1b1f"], [0, .95, L, W, .45, "#1f4f9c"], [0, 1.05, L - .05, W + .01, 1.4, "#1b2430"], [0, .6, L, W, 2.45, "#1f4f9c"], [0, .12, L - .3, W - .25, 3.05, "#e4e8ee"], [-1, .25, 1.3, .7, 3.17, "#c3c9d2"]]:
-		l.scatola(Vector3(q[0], q[4], 0), q[2], q[3], q[1], 0, Color(q[5]))
+		if L < 4 and q[0] != 0: continue  # scuolabus: niente condizionatori
+		l.scatola(Vector3(q[0], q[4] - (.35 if L < 4 and q[4] > 2 else 0.0), 0), q[2], q[3], q[1], 0, Color(b.get("c", q[5]) if q[5] == "#1f4f9c" or (L < 4 and q[5] == "#e4e8ee") else q[5]))
 	a.metti(l, T)
 	for c: Vector3 in P[1]:  # ruote tonde sul fianco, col mozzo chiaro
 		var z := T.basis.z
@@ -73,11 +74,10 @@ static func pensilina_tetto(G: Node, S: Dictionary) -> float: return sotto(G, S.
 static func pensilina(C: Node, a: Object, S: Dictionary) -> void:
 	var L: float = S.hl / 10.0; var W: float = S.hw / 10.0; var q: Array = sotto(G, S.x, S.y, S.a, S.hl, S.hw); var lo: float = q[0] - C.q0; var y: float = pensilina_tetto(G, S) - C.q0
 	var u := Vector3(cos(S.a), 0, sin(S.a)); var w := Vector3(-sin(S.a), 0, cos(S.a)); var c: Vector3 = C._p3(S.x, S.y)
-	for sg: float in [-1.0, 1.0]:
-		var p := c + u * sg * (L - .6) - w * (W - .3); p.y = C._alt((p.x + C.O.x) * 10, (p.z + C.O.y) * 10) - .1; a.scatola(p, .07, .07, y - p.y, S.a, Color("#8d949a"))
-	var b := c - w * (W - .15); b.y = lo - .05; a.scatola(b, L - .4, .03, y - .4 - b.y, S.a, Color("#5b6e78"))
-	a.scatola(Vector3(c.x, y, c.z), L, W, .08, S.a, Color("#46606a"))
-	b = c - w * (W - .6); b.y = lo - .05; a.scatola(b, L - 1.0, .22, q[1] - q[0] + .5, S.a, Color("#6e5b45"))
+	for v: Vector2 in G.sseb_pali(): var p: Vector3 = C._p3(v.x, v.y) - Vector3(0, .1, 0); a.scatola(p, .08, .08, y - p.y, S.a, SCURO)
+	a.scatola(Vector3(c.x, y, c.z), L, W, .3, S.a, Color("#4a4744"))  # 0.14.3: tetto piatto e scuro, come quello vero
+	for s in 4:  # panchine in mezzo
+		var b := c + u * lerpf(-L + 2.6, L - 2.6, s / 3.0); b.y = lo - .05; a.scatola(b, 1.3, .25, q[1] - q[0] + .5, S.a, Color("#6e5b45"))
 
 ## la cabina di Rai (e quelle messe dal catalogo dell'editor): base in muratura, vetri su tre lati, porta aperta sul lato +x, banchetto lungo
 ## +y con registro, lampada e ventilatore, sedia. Il tetto ha il suo numero: si dirada quando sei dentro (Citta3D._dirada)
