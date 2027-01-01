@@ -146,6 +146,12 @@ func _process(dt: float) -> void:
 	# --vicino=GEM|LUCA|VICKY|ALDO: al fotogramma 10 il giocatore va accanto a quel personaggio fisso (G0.11, foto)
 	if _args.has("obj") and _frame == 12: G.set_objective(_args.obj)  # G0.13: --obj=testo (riquadro dell'obiettivo)
 	if _args.has("mira") and _frame > 20: G.player.a = deg_to_rad(float(_args.mira)); G.mira = {a = G.player.a, annulla = false}  # 0.15.0: --mira=gradi [--spara=fotogramma]
+	if _args.has("bestie") and _frame == 20:  # 0.15.0: --bestie=fermo|corsa|morto (tutti gli animali in fila, per le foto)
+		G.animals.clear(); var ti := ["cow", "sheep", "boar", "dog", "hare", "partridge"]
+		for i in 6:
+			var b = G.make_animal(ti[i], G.player.x + (i - 2.5) * 42, G.player.y - 45 + (i % 2) * 26); b.a = .5; b.state = "posa"; b.moving = true; if _args.bestie == "morto": b.state = "dead"; b.t = 99.0
+			G.animals.append(b)
+	if _args.get("bestie", "") == "corsa" and _frame > 20: for b in G.animals: b.x += 1.2; if b.type == "partridge": b.z = 1.6
 	if int(_args.get("spara", -1)) == _frame:
 		G.player.atk_cd = 0.0; if G.fuoco(G.player): G.spara(G.player, G.player.a)
 		else: G.attack()

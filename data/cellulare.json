@@ -38,6 +38,7 @@
     "larentu": {"risponde": ["Pronto, {nome}. Qui in piazza tutto tranquillo."]},
     "peppina": {"risponde": ["{nome}! Da Tula ti saluto. Vieni a trovarmi quando vuoi."]},
     "antoni": {"risponde": ["Oh {nome}! Per ora niente manifesti, ti faccio sapere."]},
+    "bobore": {"risponde": ["Eh, {nome}! Ci trovi al bar, la sera o la mattina presto. Una battuta al giorno, che le bestie devono respirare."]},
     "commissariato": {"risponde": ["Commissariato, buongiorno. Per ritirare qualcosa passi allo sportello, siamo sempre aperti."]}
   },
   "messaggi_m1": {

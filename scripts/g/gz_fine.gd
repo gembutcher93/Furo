@@ -1,4 +1,4 @@
-extends "res://scripts/g/gy_armi.gd"
+extends "res://scripts/g/gy2_caccia.gd"
 ## Ultimo anello della catena dei moduli: è l'autoload G.
 
 ## --fai per fotografare i pannelli (prove in verticale): pausa, mappa, codici, fine, zaino, parole, negozio
@@ -18,6 +18,8 @@ func debug_moduli(a: Dictionary) -> void:
 			add_item("colpi", 12); add_item("cartucce", 10)
 			if a.fai == "ruota": wheel_apri()
 			else: player.inv.erase("doppietta"); player.inv.erase("mazza"); use_service({armeria = 1})
+		"caccia": caccia_prova(a.has("subito"), int(a.get("onda", "0")))  # 0.15.0: la battuta (--subito [--onda=0..6]: già alla posta, quell'ondata tra 2 s)
+		"cacciatori": dopo_timer(3.0, func() -> void: if INT: print("CACCIATORI ", gruppo_metti(INT)); player.x = _gruppo.x; player.y = _gruppo.y + 24)  # con --poi=Locale
 		"cellulare": tel_prova(); notif = null; notif_q.clear(); tel_apri(a.get("app", ""), a.get("chi", ""))  # 0.14.0: --app=messaggi --chi=gem
 		"notifica": messaggio("gem", "Passa in studio quando puoi, ti spiego tutto lì.")
 		"verbale":

@@ -295,6 +295,7 @@ var dbg_manichino := false  # G0.9: il manichino della G0.8 solo dal pannello di
 ## personaggi 3D (G0.9): GemButcher al posto del giocatore e i passanti più vicini; gli altri restano disegnati in 2D sul suolo
 const P3D := preload("res://scripts/Personaggio3D.gd")
 var armi: Node3D  # 0.15.0: Armi3D
+var animali: Node3D  # Animali3D
 const PERS_MAX := 12        # passanti 3D visibili al massimo
 const PERS_SCALA := 1.8     # più grandi del vero come le persone del 2D (larghe 1,5 m): leggibili dalla camera alta della G0.8
 const PERS_LONTANO := 28.0  # m dal giocatore: oltre, niente contorno e animazione a 10 Hz
@@ -501,6 +502,7 @@ func _nuovo_suolo() -> void:
 	if suolo: suolo.queue_free()
 	suolo = Suolo3D.new(); suolo.name = "Suolo3D"; add_child(suolo)
 	armi = preload("res://scripts/Armi3D.gd").new(self); armi.name = "Armi3D"; add_child(armi)
+	animali = preload("res://scripts/Animali3D.gd").new(self); animali.name = "Animali3D"; add_child(animali)
 	suolo.prepara(M.suolo, O, 192 if qualita == 0 else 256); suolo.aggiungi_mat(M.suolo_b)
 	if _mat_ciuffi: suolo.aggiungi_mat(_mat_ciuffi)
 	G.suolo3d = suolo
@@ -2643,7 +2645,10 @@ func _fissi(dt: float) -> void:
 		_velocita(f, pos, dt); f.pos = pos
 		var chi = o.get("chi"); _salto(p, chi, chi.salto if chi else null)
 		var atk: float = o.get("atk", 0.0)
-		if atk > f.atk + .01: p.pugno()
+		if o.has("arma"): armi.tieni(p, chi, dt, f)  # 0.15.0: i cacciatori
+		if atk > f.atk + .01:
+			if o.has("arma"): armi.colpo(p, chi)
+			else: p.pugno()
 		f.atk = atk
 		if o.has("ko"):  # 0.14.0: chi fa a botte (risse nei locali, carabinieri)
 			var hu: float = o.get("hurt", 0.0)
@@ -2667,7 +2672,7 @@ func _fissi(dt: float) -> void:
 		if lont: p.avanza_lontano(dt)
 	for i in range(fissi.size() - 1, -1, -1):
 		if not usati.has(i):
-			var p: Node3D = fissi[i].p; p.visible = false; p.posa(""); p.a_terra(false); _pool.append(p); fissi.remove_at(i)
+			var p: Node3D = fissi[i].p; p.visible = false; p.posa(""); p.a_terra(false); p.arma("", null, null); _pool.append(p); fissi.remove_at(i)
 	n_pers += fissi.size()
 
 # ------------------------------------------------------------------ manichino 3D di prova: segue il giocatore e cammina con lui

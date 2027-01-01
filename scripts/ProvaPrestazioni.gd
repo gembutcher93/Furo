@@ -19,6 +19,7 @@ const GIRO := [
 	{n = "Piazza, Inclinata", at = PIAZZA, vista = 2},
 	{n = "In auto, Inclinata", at = [30330, 25260], auto = true, vista = 2},
 	{n = "Rissa con 10 persone", at = PIAZZA, rissa = 10},
+	{n = "Battuta di caccia", caccia = true},  # 0.15.0
 	{n = "Dentro il bar Taras", poi = "Taras"},
 	{n = "Dentro un supermercato", poi = "Mereu"},
 	{n = "Dentro l'ospedale", ospedale = true}]
@@ -136,7 +137,7 @@ func _prossima() -> void:
 	i += 1; t = 0.0
 	c = {n = 0, dt = 0.0, peg = 0.0, up = 0.0, re = 0.0, hud = 0.0, gpu = 0.0, gpus = 0.0, cpu = 0.0, dc = 0.0, tri = 0.0, dco = 0.0, trio = 0.0, pers = 0.0, tipi = {}, oltre = 0, tardi = 0, ferma = 0}
 	_chiudi_schermate()
-	G.rissa_fine(); G.tel_chiudi(); G.verbale = {}
+	G.caccia_annulla(); G.rissa_fine(); G.tel_chiudi(); G.verbale = {}
 	if G.INT: G.exit_interior()
 	if G.player.in_car: G.player.in_car = null
 	if G.c3d and _vista0 >= 0: G.c3d.vista_i = _vista0  # G0.13: ogni tappa con la sua vista, poi quella scelta
@@ -157,6 +158,7 @@ func _prossima() -> void:
 				q.door = G.door_of(q); G.player.x = q.x; G.player.y = q.y; G.enter_door({kind = "poi", p = q}); break
 	elif T.get("ospedale"):
 		G.enter_interior(G.H0, {x = G.OSP_DOOR.x, y = G.OSP_DOOR.y + 30})
+	if T.has("caccia"): G.caccia_prova(true)
 	G.cam_x = G.player.x; G.cam_y = G.player.y
 	if T.has("rissa"): G.rissa_prova(T.rissa)
 	_senza(T.get("senza", ""), true)

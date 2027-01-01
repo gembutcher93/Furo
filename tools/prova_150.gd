@@ -96,3 +96,79 @@ func _arresto() -> void:
 	var d := {}; P.x_.carico = {revolver = 3}; g.salva_extra(d); d.inv = P.inv; d = JSON.parse_string(JSON.stringify(d)); g.tel_carica(d); dillo(g.carico(P) == 3 and int(P.inv.colpi) == 12, "salvato e riaperto: 3 colpi nel tamburo, niente regali")
 	P.money = 1000; P.inv = {}; for i in g.ARMERIA.size(): g.compra_arma(i)
 	dillo(P.money == 1000 - 570 and g.has_item("doppietta") and int(P.inv.cartucce) == 10 and int(P.inv.colpi) == 12, "armeria: comprato tutto per 570 €"); g.compra_arma(0); dillo(P.money == 430, "la stessa arma due volte no"); P.money = 10; g.compra_arma(4); dillo(P.money == 10, "senza soldi no")
+
+# ------------------------------------------------------------------ caccia
+func _bar() -> Dictionary:
+	for p in g.POIS:
+		if g.enterable(p) and g.shop_kind(p) == "bar" and p.get("custom", "") == "": p.door = g.door_of(p); p.int = _crea(p); return p
+	return {}
+## la pianta senza il disegno (senza finestra non c'è dove dipingere)
+func _crea(p: Dictionary) -> Dictionary: var old := {name = p.n, svc = []}; var PL = g.PIANTE.get(p.n); return g.planned_interior(p, old, PL) if PL else g.gen_interior(p, old)
+## gioca la battuta a passi da 1/60: ferma alla posta, punta l'animale più vicino con un po' di ritardo e di errore
+func _gioca(bravo: float, corre := 0) -> Dictionary:
+	var P = g.player; var C: Dictionary = g.caccia; var n := 0; var mira_t := 0.0; var visti := {}; var uno := {min = 1e9, peg = 0.0}; var spostati := 0
+	while C.fase in ["vai", "caccia"] and n < 60 * 320:
+		n += 1; var dt := 1.0 / 60; g.dlg_open = false; var t0 := Time.get_ticks_usec()
+		if C.fase == "vai" or corre == 2:  # si cammina verso la posta (o si corre attorno)
+			var m: Vector2 = C.posta - Vector2(P.x, P.y) if C.fase == "vai" else Vector2.from_angle(n * .02) * 50; m = m.normalized(); g.joy_x = m.x; g.joy_y = m.y; g.joy_mag = 1.0
+		else: g.joy_mag = 0.0
+		g.update(dt); g.time += 0.0; g.osp_tick(dt) if false else null
+		uno.peg = maxf(uno.peg, (Time.get_ticks_usec() - t0) / 1000.0)
+		P.atk_cd = maxf(0, P.atk_cd - 0.0)
+		for a in g.animals: if a.state != "dead":
+			visti[a] = a.type; if a.type != "partridge" and C.fase == "caccia": uno[a] = minf(uno.get(a, 1e9), Vector2(a.x - C.posta.x, a.y - C.posta.y).length())
+			uno.min = minf(uno.min, Vector2(a.x - P.x, a.y - P.y).length())
+		if C.fase != "caccia" or corre: continue
+		var b = null; var bd := 250.0
+		for a in g.animals:
+			var d := Vector2(a.x - P.x, a.y - P.y).length()
+			if a.state != "dead" and d < bd: bd = d; b = a
+		if b == null: mira_t = 0.0; continue
+		mira_t += dt
+		if mira_t > .7 and P.atk_cd <= 0 and P.x_.get("ric", 0.0) <= 0 and g.in_vista(P, [b, "animale", 6.0, .6]):
+			var R: Dictionary = g.spara(P, atan2(b.y - P.y, b.x - P.x) + randfn(0, bravo)); mira_t = .25 if R.size() else .0
+	for k in visti: uno[visti[k]] = uno.get(visti[k], 0) + 1
+	uno.t = n / 60.0; return uno
+func _caccia() -> void:
+	pulisci(); seed(11); var P = g.player; var bar := _bar(); dillo(bar.size() > 0, "c'è un bar dove provare"); P.inv = {leppa = 1, mirto = 2}; P.weapon = 1; P.x_.carico = {}; P.money = 100; P.lv = -1; P.in_car = null
+	g.caccia_st = {giorno = "", n = 0}; P.x = bar.x; P.y = bar.y; g.enter_door({kind = "poi", p = bar}); var I = g.INT; g._gruppo_via(); var n0: int = I.npcs.size(); print("P150      ", I.name, " tipo ", I.get("kind"))
+	dillo(g.gruppo_metti(I) and I.npcs.size() == n0 + 3, "tre cacciatori nel bar"); P.x = g._gruppo.x; P.y = g._gruppo.y; g.osp_act(); dillo(g.ACT != null and g.ACT.label == "PARLA", "si parla con loro")
+	g.caccia_invito(); g.dlg_open = false; g.dlg_queue = []; g._gruppo.invito = true; g.osp_act(); dillo(g.ACT.label == "VADO A CACCIA", "invito, poi si parte")
+	var bar_n := 0; var ok_n := 0
+	for p in g.POIS:
+		if g.enterable(p) and g.shop_kind(p) == "bar" and p.get("custom", "") == "":
+			bar_n += 1; if not p.get("int"): p.int = _crea(p)
+			g._gruppo_via(); ok_n += int(g.gruppo_metti(p.int))
+	g._gruppo_via(); print("P150      bar: %d, con posto per i cacciatori %d" % [bar_n, ok_n]); dillo(ok_n * 10 >= bar_n * 8, "i cacciatori ci stanno quasi ovunque")
+	# la posta
+	var t0 := Time.get_ticks_msec(); var po: Array = g.caccia_posto(); print("P150      posta a %.0f m dal centro, quota %.0f, %d ms" % [(po[0] as Vector2).distance_to(g.ZONA) / 10, g.quota(po[0].x, po[0].y), Time.get_ticks_msec() - t0])
+	# otto battute intere: quattro brave, quattro scarse
+	var paghe: Array = []; var bar_x: float = P.x; var tot := {}
+	for k in 8:
+		seed(100 + k); g.caccia_arriva(); dillo(g.owned(4) and g.carico(P) == 2, "doppietta prestata e carica") if k == 0 else null
+		g.caccia.fase = "vai"; g.caccia.t = 0.0; var U := _gioca(.02 if k < 4 else .09); var C: Dictionary = g.caccia; var paga: int = g.paga_di(C)
+		print("P150      battuta %d: %.0f s, presi %s, compagni %d, a vuoto %d, paga %d €, animali %s, hp %.0f, update peggiore %.1f ms" % [k, U.t, C.presi, C.loro, C.sprechi, paga, [U.get("hare", 0), U.get("partridge", 0), U.get("boar", 0)], P.hp, U.peg])
+		paghe.append(paga); var m0: int = P.money
+		if k == 0: dillo(C.fase == "fine" and U.t > 180 and U.t < 300, "dura %.1f minuti" % (U.t / 60))
+		g.dlg_open = false; g.dlg_queue = []; g.caccia_paga(paga, "")
+		if k == 0: dillo(is_same(g.INT, I) and absf(P.x - bar_x) < 1 and P.money == m0 + paga, "di nuovo al bar, pagato"); dillo(not g.has_item("doppietta") and not P.inv.has("cartucce") and P.weapon == 1 and int(P.inv.mirto) == 2 and g.animals.is_empty(), "le mie cose come prima, doppietta restituita"); dillo(g.tel.msg.has("bobore"), "messaggio sul cellulare"); dillo(g.caccia_st.giorno == g.oggi(), "una al giorno")
+	dillo(paghe.slice(0, 4).max() >= 120, "una buona battuta arriva a 120 € (brave: %s, scarse: %s)" % [paghe.slice(0, 4), paghe.slice(4)])
+	# con la mia doppietta: uso le mie cartucce
+	P.inv.doppietta = 1; P.inv.cartucce = 20; g.metti_carico(P, "doppietta", 1); g.caccia_arriva(); dillo(g.carico(P) == 1 and int(P.inv.cartucce) == 20, "con la mia uso le mie"); P.inv.cartucce = 15; g.caccia_annulla(); dillo(int(P.inv.cartucce) == 15 and g.has_item("doppietta"), "mi restano 15 cartucce"); P.inv.erase("doppietta"); P.inv.erase("cartucce")
+	# di corsa: gli animali girano al largo
+	var med := []
+	for q in [1, 2]:
+		seed(5); g.caccia_annulla(); g.caccia_arriva(); g.caccia.fase = "vai"; var U2 := _gioca(.02, q); var so := 0.0; var nn := 0
+		for z in U2: if z is Object: so += U2[z] / 10; nn += 1
+		med.append(so / maxi(nn, 1))
+	g.caccia_annulla(); dillo(med[1] > med[0] + 8, "correndo passano più al largo: in media %.0f m dalla posta, da fermi %.0f" % [med[1], med[0]])
+	# verso i compagni
+	seed(6); g.caccia_arriva(); var C2: Dictionary = g.caccia; C2.fase = "caccia"; P.x = C2.posta.x; P.y = C2.posta.y
+	for c in g.compagni: c.x = c.x_.posta.x; c.y = c.x_.posta.y
+	var v := Vector2(g.compagni[1].x - P.x, g.compagni[1].y - P.y); g.time += 1; P.atk_cd = 0.0; dillo(g.spara(P, v.angle()).is_empty() and C2.richiami == 1 and g.carico(P) == 2, "verso Mialinu: colpo fermato e richiamo"); g.spara(P, v.angle()); dillo(C2.richiami == 1, "subito dopo non conta due volte")
+	C2.t += 5; g.spara(P, v.angle()); dillo(C2.fase == "fine", "la seconda volta finisce"); g.dlg_open = false; g.dlg_queue = []; var s0: int = P.money; g.caccia_paga(0, ""); dillo(P.money == s0 and is_same(g.INT, I), "senza paga, al bar")
+	# allontanarsi, interruzioni
+	g.caccia_arriva(); g.caccia.fase = "caccia"; P.x = g.caccia.posta.x + 1300; P.y = g.caccia.posta.y; g.osp_tick(.016); dillo(Vector2(P.x, P.y).distance_to(g.caccia.posta) < 60, "troppo lontano: ti riportano"); dillo(g.write_save(), "salvare in battuta non scrive"); g.crime(2); dillo(g.wanted == 0, "niente carabinieri in montagna")
+	s0 = P.money; g.esci_al_menu(); g.hide_menu(); g.started = true; dillo(g.caccia == null and P.money == s0 and not g.has_item("doppietta") and g.cani.is_empty(), "uscita dal menu in mezzo: tutto come prima")
+	g.INT = I; P.x = bar_x; g.caccia_arriva(); g.caccia.fase = "caccia"; g.game_over("IN OSPEDALE"); dillo(g.caccia.fase == "via" and P.hp == 100, "a terra: si torna al bar"); g.caccia_paga(0, ""); dillo(P.money == s0 and is_same(g.INT, I), "e non perdi niente")
+	g.caccia_arriva(); g.tel_carica({m1 = 6, tel = {}, caccia = {giorno = "2020-01-01", n = 3}}); dillo(g.caccia == null and g.caccia_st.n == 3, "caricare un salvataggio in mezzo"); g.exit_interior() if g.INT else null

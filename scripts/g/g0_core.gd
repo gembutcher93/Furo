@@ -837,7 +837,7 @@ func trunk_hit(x: float, y: float, r: float) -> bool:
 # ------------------------------------------------------------------ animali
 var animals: Array[E] = []
 func make_animal(type: String, x: float, y: float) -> E:
-	var A: Array = {boar = [55, 70], sheep = [14, 32], cow = [80, 22]}[type]
+	var A: Array = {boar = [55, 70], sheep = [14, 32], cow = [80, 22], hare = [10, 60], partridge = [8, 20], dog = [999, 80]}[type]
 	var a := E.new(); a.type = type; a.x = x; a.y = y; a.a = randf() * 6.28; a.hp = A[0]; a.max_hp = A[0]; a.sp = A[1]
 	a.state = "wander"; a.t = randf() * 3; a.walk = 0; a.cd = 0; a.hurt = 0; a.seed = randf() * 999
 	a.color = pick(["#f1ede4", "#7a4a2a", "#2a2422"]) if type == "cow" else ""

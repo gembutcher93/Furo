@@ -14,6 +14,7 @@ var spari: Array = []          # per Armi3D e per il 2D: {t, chi, x, y, z, a, k,
 var _sparo_t := -99.0
 var _clic := false
 var armeria_open := false
+var cani: Array[E] = []         # cani da caccia (gy2_caccia)
 
 func fuoco(chi: E) -> bool: return WEAPONS[chi.weapon].has("fuoco")
 func carico(chi: E) -> int: return int((chi.x_.get("carico", {}) as Dictionary).get(WEAPONS[chi.weapon].k, 0))
@@ -311,8 +312,8 @@ func paint_knife(c: Ctx, kind: String) -> void:
 		"colpi": for i in 3: P.call("#d9b26a", [-5.6 + i * 4.2, -1, -3.2 + i * 4.2, -1, -3.2 + i * 4.2, 4, -5.6 + i * 4.2, 4]); P.call("#8b6a52", [-5.6 + i * 4.2, -1, -4.4 + i * 4.2, -4, -3.2 + i * 4.2, -1])
 ## col 2D acceso la linea di mira e il lampo si dipingono qui (il 3D ha Armi3D)
 func draw_animals(x: Ctx) -> void:
+	if c3d and c3d.attiva: return  # 0.15.0: in 3D ci pensano Animali3D e Armi3D
 	super(x)
-	if c3d and c3d.attiva: return
 	if mira and not mira.annulla:
 		var M := mira_punto(); x.stroke_style = "rgba(255,90,60,.75)"; x.line_width = 1.2; x.begin_path(); x.move_to(player.x, player.y); x.line_to(M.x, M.y); x.stroke()
 		x.fill_style = "rgba(255,90,60,.35)"; x.circle(M.x, M.y, maxf(3, M.r))

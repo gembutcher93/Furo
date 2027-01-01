@@ -74,6 +74,7 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ aprire e chiudere
 func apri(cam = null) -> void:
+	if G.caccia != null: G.banner("Editor", "Finisci prima la battuta", 2200); return
 	if G.INT: G.banner("Editor", "Esci prima dall'edificio", 2200); return
 	G.set_pause(false); hud.impost_open = false
 	if cam == null: G.copia_bozze()  # 0.13.6: com'erano all'inizio della seduta
