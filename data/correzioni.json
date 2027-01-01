@@ -5212,6 +5212,122 @@
     ]
    },
    "tipo": "strada"
+  },
+  {
+   "id": "grixoni-scala-nord",
+   "tipo": "strada",
+   "classe": "steps",
+   "nome": "Fontana Grixoni",
+   "punti": [
+    [
+     30631.96,
+     25433.73
+    ],
+    [
+     30631.89,
+     25434.83
+    ],
+    [
+     30635.88,
+     25435.08
+    ]
+   ],
+   "larghezza": 2.2,
+   "quote": [
+    393.7,
+    395.5
+   ],
+   "gradini": 11,
+   "cima": "niente",
+   "ord": 1798830010.0,
+   "quando": "2027-01-01",
+   "commento": "0.14.3: scala della fontana (il modello è in scripts/Piazze3D.gd)"
+  },
+  {
+   "id": "grixoni-scala-sud",
+   "tipo": "strada",
+   "classe": "steps",
+   "nome": "Fontana Grixoni",
+   "punti": [
+    [
+     30630.17,
+     25443.14
+    ],
+    [
+     30631.36,
+     25443.21
+    ],
+    [
+     30631.45,
+     25441.82
+    ],
+    [
+     30634.25,
+     25441.99
+    ]
+   ],
+   "larghezza": 2.2,
+   "quote": [
+    392.65,
+    395.55
+   ],
+   "gradini": 17,
+   "cima": "niente",
+   "ord": 1798830011.0,
+   "quando": "2027-01-01",
+   "commento": "0.14.3: scala della fontana (il modello è in scripts/Piazze3D.gd)"
+  },
+  {
+   "id": "grixoni-muretto",
+   "tipo": "t_togli",
+   "punti": [
+    [
+     30633.119,
+     25434.92,
+     394.2,
+     395.39
+    ],
+    [
+     30633.75,
+     25434.939,
+     394.2,
+     395.39
+    ],
+    [
+     30634.359,
+     25435.0,
+     394.53,
+     395.4
+    ],
+    [
+     30635.641,
+     25436.25,
+     394.85,
+     395.48
+    ],
+    [
+     30636.25,
+     25436.561,
+     394.95,
+     395.57
+    ],
+    [
+     30637.5,
+     25436.881,
+     395.12,
+     395.6
+    ],
+    [
+     30638.119,
+     25436.881,
+     395.4,
+     395.4
+    ]
+   ],
+   "come": "rampa",
+   "ord": 1798830009.0,
+   "quando": "2027-01-01",
+   "commento": "0.14.3: il muretto tagliava la cima della scala nord della fontana"
   }
  ]
 }

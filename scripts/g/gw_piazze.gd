@@ -16,7 +16,35 @@ func dopo_core() -> void:
 	for i in 8: var v := (ROTONDA + Vector2(2.3, 0).rotated(TAU * i / 8)) * PXM; p.append(v.x); p.append(v.y)
 	add_solid(p, .45)  # aiuola: ci si sale, le auto no
 	var f := Vector2(SSEB_PORTA[0], SSEB_PORTA[1]) + SSEB_N * 5.5; SSEB_FUORI = {x = f.x * PXM, y = f.y * PXM, a = SSEB_N.angle()}
-	_sseb_garage()
+	_sseb_garage(); _grixoni()
+
+# ------------------------------------------------------------------ Fontana Grixoni (1882), contro il muro tra piazza Vittorio Emanuele III e piazza Don Pietro Satta
+## Riquadro (px) 4,2 x 10,8 m, x locale = verso la vasca; il modello è in Piazze3D._grixoni, le due scale in data/correzioni.json (grixoni-scala-…).
+## Si vede e si tocca solo con la città 3D: il 2D resta com'era
+var GRIX := {}
+const GRIX_F0 := 1.9  # m dal muro al centro del riquadro
+const GRIX_PALI := [[5.3, -4.4], [5.3, -2.2], [5.3, 0.0], [5.3, 2.2], [5.3, 4.4]]
+const GRIX_PIENI := [[-.2, 2.9, -2.1, 2.1, INF], [2.45, 2.75, -3.9, 3.9, INF], [2.7, 3.95, -3.6, 3.6, .5]]  # corpo, parapetti delle scale, vasca: da, a (m dal muro), lato, altezza
+func _grixoni() -> void:
+	var v: Array = P("fontana.grixoni"); GRIX = {x = v[0] * PXM, y = v[1] * PXM, a = deg_to_rad(v[2]), hl = 21.0, hw = 54.0}
+	_mappa("fontana.grixoni", "Fontana Grixoni", GRIX.x, GRIX.y, GRIX.a, GRIX.hl, GRIX.hw); BIGLBL.append({t = "Fontana Grixoni", x = GRIX.x, y = GRIX.y, a = 0.0})
+func grix_mondo(f: float, l: float) -> Vector2: return Vector2(GRIX.x, GRIX.y) + Vector2(f - GRIX_F0, l).rotated(GRIX.a) * PXM
+func _aud_tick() -> void:  # volume della fontana: si sente da 22 m in giù
+	super()
+	if suono: suono.amb.acqua = 0.0 if muted or paused or not started or INT or not loaded or not _t3d or menu_on() else .5 * pow(clampf(1 - Vector2(player.x - GRIX.x, player.y - GRIX.y).length() / 220.0, 0, 1), 2)
+func _vicini_auto(R: Rect2, solo_muri := false) -> Array[Rect2]:
+	var out := super(R, solo_muri); var q := Rect2(GRIX.x, GRIX.y, 0, 0).grow(86) if GRIX.size() else Rect2()
+	if _t3d and not solo_muri and q.intersects(R): out.append(q)
+	return out
+func grix_vicino(x: float, y: float) -> bool: return _t3d and not GRIX.is_empty() and absf(x - GRIX.x) < 85 and absf(y - GRIX.y) < 85
+func solid_at(x: float, y: float, car := false) -> bool:
+	if super(x, y, car): return true
+	if not grix_vicino(x, y): return false
+	var l := (Vector2(x, y) - Vector2(GRIX.x, GRIX.y)).rotated(-GRIX.a) / PXM; l.x += GRIX_F0
+	for r in GRIX_PIENI: if l.x > r[0] and l.x < r[1] and l.y > r[2] and l.y < r[3]: SOLID_H = r[4]; SOLID_HARD = true; return true
+	for p in GRIX_PALI: if absf(l.x - p[0]) < .2 and absf(l.y - p[1]) < .2: SOLID_H = .9; SOLID_HARD = true; return true
+	return false
+func _cel_bit(x: float, y: float) -> int: return 0 if grix_vicino(x, y) else super(x, y)
 
 func _sseb_garage() -> void:
 	SSEB_G = {name = "Parcheggio San Sebastiano", garage = true, w = 430.0, h = 290.0, floors = [], walls = [], solids = [], chairs = [], npcs = [], svc = [], cars = [], stalls = [],

@@ -45,7 +45,7 @@ func _ready() -> void:
 	_int_lp = _bus("Intro", "Master", 16000)
 	_bus("Launeddas", "Intro", 2200)
 	mus = AudioStreamPlayer.new(); mus.bus = "Musica"; mus.volume_linear = 0; add_child(mus)
-	for n in [["vento", "Master"], ["brusio", "Master"], ["motore", "Master"], ["intro_vento", "Intro"], ["tumbu", "Launeddas"], ["quadra", "Launeddas"], ["quadra2", "Launeddas"]]:
+	for n in [["vento", "Master"], ["brusio", "Master"], ["acqua", "Master"], ["motore", "Master"], ["intro_vento", "Intro"], ["tumbu", "Launeddas"], ["quadra", "Launeddas"], ["quadra2", "Launeddas"]]:
 		var p := AudioStreamPlayer.new(); p.bus = n[1]; p.stream = _file(n[0].trim_suffix("2")); add_child(p); _loop[n[0]] = p
 	for n in ["stacco", "atterra_asfalto", "atterra_pietra", "atterra_erba"]: _effetti[n] = _file(n)
 	_solo_prepara = true
@@ -148,6 +148,7 @@ func _process(dt: float) -> void:
 	# il passa-basso del vento che si sposta = la registrazione più veloce o più lenta (la radice tiene l'energia di prima)
 	var vf: float = A.wind_f / 300.0
 	_continuo("vento", A.wind * sqrt(vf) * s, vf); _continuo("brusio", A.hum * s, 1)
+	_continuo("acqua", A.get("acqua", 0.0) * s, 1)
 	if A.eng > .0003 or A.eng_t > 0:
 		var m: AudioStreamPlayer = _loop.motore; var k: String = A.eng_k
 		if m.get_meta("k", "motore") != k: m.stream = _file(k); m.set_meta("k", k)

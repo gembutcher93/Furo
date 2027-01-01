@@ -3,7 +3,7 @@ extends SceneTree
 ## che prima Suono.gd faceva campione per campione durante il gioco. Si lancia solo se cambiano:
 ##   C:\Godot\Godot.exe --headless --path . --script tools/suoni.gd     e poi     C:\Godot\Godot.exe --headless --path . --import
 ## Ogni file è diviso per il numero in Suono.DIV (così sta in 16 bit), che al volume si rimoltiplica.
-const DIV := {vento = 2.0, brusio = 1.8, motore = 2.0, aereo = 2.0, elicottero = 2.0, intro_vento = 1.0, tumbu = .21, quadra = 1.0, accordo = .36, stacco = 1.0, atterra_asfalto = 1.0, atterra_pietra = 1.0, atterra_erba = 1.0}
+const DIV := {vento = 2.0, brusio = 1.8, motore = 2.0, aereo = 2.0, elicottero = 2.0, intro_vento = 1.0, tumbu = .21, quadra = 1.0, accordo = .36, stacco = 1.0, acqua = 1.0, atterra_asfalto = 1.0, atterra_pietra = 1.0, atterra_erba = 1.0}
 
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute("res://assets/suoni")
@@ -45,6 +45,12 @@ func _init() -> void:
 			var g := minf(1.0, i / 60.0) * pow(.002, float(i) / s.size()); y += (randf() * 2 - 1 - y) * kk
 			s[i] = (y * e[3] * 1.6 + sin(TAU * e[4] * i / A) * e[5]) * g
 		scrivi(e[0], A, s)
+	# 0.14.3: acqua della Fontana Grixoni: fruscio chiaro più goccioloni che cadono a caso
+	scrivi("acqua", A, _rumore(A * 5, A, func(x: float, s: Array) -> float:
+		if s.size() < 5: s.append_array([0.0, 0.0, 0.0])
+		s[0] += (x - s[0]) * .42; s[1] += (s[0] - s[1]) * .07
+		if randf() < 28.0 / A: s[2] = .3 + randf() * .4; s[3] = 500 + randf() * 1100
+		s[2] *= .9983; s[4] = fmod(s[4] + s[3] * (1.0 + .4 * (1 - s[2])) / A, 1.0); return (s[0] - s[1]) * .55 + sin(TAU * s[4]) * s[2] * .35))
 	quit()
 func _motore(R: int, f1: float, f2: float, lp: float) -> PackedFloat32Array:
 	var o := PackedFloat32Array(); o.resize(R); var y := 0.0; var k := 1.0 - exp(-TAU * lp / R)

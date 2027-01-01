@@ -1,6 +1,6 @@
 extends SceneTree
 ## 0.14.3, senza finestra: piazza San Sebastiano si percorre (auto e a piedi) e il traffico della rotonda non si ferma. Mezzo minuto per parte:
-## Godot --headless --path . --script res://tools/prova_143.gd -- percorsi|traffico
+## Godot --headless --path . --script res://tools/prova_143.gd -- percorsi|traffico|fontana
 var g: Node
 var male := 0
 func dillo(n: String, ok: bool, t := "") -> void: print("P143 %s: %s %s" % [n, "OK" if ok else "ERRORE", t]); male += int(not ok)
@@ -50,6 +50,12 @@ func _init() -> void:
 		g.INT = null
 		for q in [[427, 24], [417, 34], [405, 39.8], [431.5, 14]]: var a := Vector2(q[0], q[1]); r = piedi([[408, 27], [a.x, a.y], [a.x + 6, a.y + 6]]); dillo("bordo chiuso a %s" % a, r != "", "")
 		r = piedi([[366, 42], [374, 41], [384, 38], [390, 30]]); dillo("a piedi: dal market", r == "", r)
+	if A.is_empty() or "fontana" in A:
+		var N := [[632.2, 432.6], [632.2, 434.4], [634.7, 435.1], [634.8, 437.5], [636, 438]]; var U := [[628, 443.2], [631.1, 443.2], [632.1, 442.2], [633.5, 441.9], [636, 441.9]]; var G_ := U.duplicate(); G_.reverse()
+		for q in [["nord", N], ["sud", U], ["sud, in giù", G_]]: var r := piedi(q[1]); dillo("fontana: scala " + q[0], r == "", r)
+		for q in [[626, 436.3, 631, 437], [626, 439, 632, 439], [640, 439, 630, 439]]: var r := piedi([[q[0], q[1]], [q[2], q[3]]]); dillo("fontana: la vasca ferma da %s" % q[0], r != "", r)
+		print("P143 quote ", [[632,433],[631.9,435],[634.5,435.8],[631.3,444.4],[631.4,442.4],[634.3,442.7]].map(func(q): return snappedf(g.quota(m(q[0], q[1]).x, m(q[0], q[1]).y), .01)))
+		print("P143 oggetto nell'editor: ", g.ogg_mappa_a(Vector2(30631, 25439)))
 	if A.is_empty() or "traffico" in A:
 		g.player.in_car = null; g.player.x = 303900; g.player.y = 250300; g.cars.clear(); g.peds.clear(); var fermi := {}; var peggio := 0.0; var dove := ""; var sul_posto := 0
 		for i in 3 * 60 * 30:

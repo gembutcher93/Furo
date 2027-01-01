@@ -685,6 +685,10 @@ func _fontane() -> void:
 		getti = []
 		for j in 6: getti.append([Vector2.ZERO, Vector2.from_angle(j / 6.0 * TAU + .3) * .8, .9, j * 1.3])
 		_acque.append(_acqua(Vector2(G.CT_FONT.x, G.CT_FONT.y) * G.PXM, getti, 1.1, 1.0, 3))
+		# 0.14.3: Fontana Grixoni, sei zampilli dai mascheroni alla vasca: [da, a, arco, fase, quota di partenza, quota d'arrivo]
+		getti = []; var gx := Vector2(G.GRIX.x, G.GRIX.y); var y0: float = Piazze3D.grix_base(self).y - _p3(gx.x, gx.y).y
+		for l: float in Piazze3D.MASCHERE: var f := 3.15 if absf(l) < 2 else 3.0; getti.append([(G.grix_mondo(f, l) - gx) / G.PXM, (G.grix_mondo(3.55, l) - gx) / G.PXM, .12, l, y0 + 1.0, y0 + .33])
+		_acque.append(_acqua(gx, getti, .01, 1.0, 2)); _acque[-1].custom_aabb = AABB(Vector3(-6, -4, -6), Vector3(12, 9, 12))
 	for m: MeshInstance3D in _acque: if m.visible: (m.material_override as ShaderMaterial).set_shader_parameter("tempo", fmod(G.time, 1000.0))
 func _acqua(c: Vector2, getti: Array, fondo: float, fisso: float, gocce: int) -> MeshInstance3D:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -702,13 +706,14 @@ func _acqua(c: Vector2, getti: Array, fondo: float, fisso: float, gocce: int) ->
 	piano.call(Vector3(0, .05, 0), fondo, 3.0, 0.0)
 	for g in getti:
 		var a := Vector3(g[0].x, terra.call(g[0].x, g[0].y), g[0].y); var b := Vector3(g[1].x, terra.call(g[1].x, g[1].y), g[1].y); var col := Color(g[2] / 4.0, 0, 0)
+		if g.size() > 4: a.y = g[4]; b.y = g[5]
 		var lato := (b - a).normalized().cross(Vector3.UP)
 		for w: Vector3 in [lato * .08, Vector3(0, .08, 0)]:  # due nastri incrociati
 			for i in 10:
 				var t0 := i / 10.0; var t1 := (i + 1) / 10.0
 				var p0 := a.lerp(b, t0); var p1 := a.lerp(b, t1); var s0 := w * (.6 + .9 * t0); var s1 := w * (.6 + .9 * t1)
 				for q in [[p0 - s0, t0, 0], [p1 - s1, t1, 0], [p1 + s1, t1, 1], [p0 - s0, t0, 0], [p1 + s1, t1, 1], [p0 + s0, t0, 1]]: v.call(q[0], Vector2(q[1], q[2]), 0.0, g[3], col)
-		piano.call(Vector3(b.x, .07, b.z), .55 if fisso == 0.0 else .28, 1.0, g[3])
+		piano.call(Vector3(b.x, .07 if g.size() < 5 else b.y - terra.call(b.x, b.z) + .05, b.z), .55 if fisso == 0.0 else .28, 1.0, g[3])
 		for i in gocce:
 			var cg := Color(g[2] / 4.0, (i + .5) / gocce, a.distance_to(b) / 10.0); var d := (b - a).normalized()
 			for q in [[-1, -1], [1, -1], [0, 1]]: v.call(a + Vector3(q[0] * .035, q[1] * .035, q[0] * .035), Vector2(.5, .5), 2.0, g[3], cg, d)

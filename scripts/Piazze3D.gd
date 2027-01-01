@@ -111,7 +111,57 @@ static func lampione_alto(C: Node, a: Object, x: float, y: float, h: float, brac
 static func blocco(C: Node, k: int, te: Object, a: Object, pia: Object, fe: Object, ogg: Dictionary, d: Callable) -> void:
 	bordo(G, C, k, te, pia, fe)
 	if d.call(30415.0 * 10, 25005.0 * 10): _cortile(C, a, fe, ogg)
+	if d.call(G.GRIX.x, G.GRIX.y): _grixoni(C, a)
 	if d.call(G.ROTONDA.x * 10, G.ROTONDA.y * 10): _rotonda(C, a, ogg)
+## Fontana Grixoni: corpo di marmo con quattro colonne, cornice, balaustra e coronamento con lo stemma; ai lati i parapetti delle due scale; sotto
+## sei mascheroni sulla vasca; davanti paletti e piante. Circa 3 mila triangoli. L'acqua è di Citta3D._fontane
+const MARMO := Color("#e9e4d8")
+const MARMO2 := Color("#d3cbbb")
+const BRONZO := Color("#4b5a4a")
+const MASCHERE := [-3.2, -2.1, -.75, .75, 2.1, 3.2]
+static func grix_base(C: Node) -> Vector3: var p: Vector2 = G.grix_mondo(3.9, 0); return C._p3(p.x, p.y)
+static func _grixoni(C: Node, a: Object) -> void:
+	var an: float = G.GRIX.a; var c := grix_base(C); var F := Vector3(cos(an), 0, sin(an)); var L := Vector3(-sin(an), 0, cos(an)); var t2: Vector2 = G.grix_mondo(-1.4, 0)
+	var H := clampf(C._p3(t2.x, t2.y).y - c.y, 1.6, 4.5); var P := func(f: float, l: float, y: float) -> Vector3: return c + F * (f - 3.9) + L * l + Vector3(0, y, 0)
+	var box := func(f: float, l: float, y: float, hf: float, hl: float, h: float, col: Color) -> void: a.scatola(P.call(f, l, y), hf, hl, h, an, col)
+	var giu := -.6  # sotto terra, per la pendenza
+	box.call(1.35, 0, giu, 1.35, 2.0, H + .35 - giu, MARMO); box.call(1.4, 0, giu, 1.45, 2.1, .95 - giu, MARMO2)
+	box.call(1.4, 0, H + .1, 1.5, 2.2, .12, MARMO2); box.call(1.4, 0, H + .22, 1.6, 2.3, .16, MARMO)  # cornice
+	for l in [-1.75, -.72, .72, 1.75]:  # colonne su plinto, col capitello
+		box.call(2.8, l, .95, .17, .17, .16, MARMO2); C._cilindro(a, P.call(2.8, l, 1.1), .125, H - 1.2, MARMO, 8); box.call(2.8, l, H - .1, .17, .17, .2, MARMO2)
+	for l in [-1.23, 1.23]: box.call(2.71, l, 1.25, .03, .3, H - 1.6, MARMO2)  # specchi
+	box.call(2.71, 0, 1.25, .05, .42, H - 1.5, Color("#c2b9a8")); C._palla(a, P.call(2.82, 0, 1.25 + (H - 1.5) * .55), Vector3(.2, .34, .2), MARMO2, 7, 5)  # nicchia con la testa scolpita
+	var bal := func(f0: float, l0: float, y0: float, f1: float, l1: float, y1: float, n: int) -> void:  # balaustra da un punto all'altro
+		var A: Vector3 = P.call(f0, l0, y0); var B: Vector3 = P.call(f1, l1, y1); var d := B - A; var piano := Vector3(d.x, 0, d.z).normalized(); var w := Vector3(-piano.z, 0, piano.x) * .11
+		for k in [[.0, .1, 1.0], [.68, .82, 1.15]]:
+			var lo := Vector3(0, k[0], 0); var hi := Vector3(0, k[1], 0); var v: Vector3 = w * k[2]
+			for s in [1, -1]: a.quad(A + v * s + lo, B + v * s + lo, B + v * s + hi, A + v * s + hi, w.normalized() * s, MARMO)
+			a.quad(A - v + hi, B - v + hi, B + v + hi, A + v + hi, Vector3.UP, MARMO)
+		for i in n: C._cilindro(a, A.lerp(B, (i + .5) / n) + Vector3(0, .1, 0), .055, .58, MARMO, 5)
+	var hc := H + .38
+	bal.call(2.85, -2.1, hc, 2.85, -.75, hc, 6); bal.call(2.85, .75, hc, 2.85, 2.1, hc, 6); bal.call(.1, -2.1, hc, 2.85, -2.1, hc, 9); bal.call(.1, 2.1, hc, 2.85, 2.1, hc, 9)
+	for l in [-2.1, -.75, .75, 2.1]: box.call(2.85, l, hc, .15, .15, .9, MARMO2); C._palla(a, P.call(2.85, l, hc + 1.02), Vector3(.13, .17, .13), MARMO, 6, 4)
+	# coronamento: arco a scalini, stemma, volute e punta
+	box.call(2.6, 0, hc, .3, .62, .75, MARMO)
+	for q in [[.52, .75, .22], [.42, .97, .2], [.28, 1.17, .18]]: box.call(2.6, 0, hc + q[1], .24, q[0], q[2], MARMO)
+	for s in [-1, 1]: C._palla(a, P.call(2.65, .68 * s, hc + .85), Vector3(.2, .24, .2), MARMO2, 7, 4); C._palla(a, P.call(2.65, .45 * s, hc + 1.2), Vector3(.15, .18, .15), MARMO2, 6, 4)
+	C._palla(a, P.call(2.9, 0, hc + .62), Vector3(.22, .36, .22), MARMO2, 8, 5); C._palla(a, P.call(2.6, 0, hc + 1.5), Vector3(.2, .28, .2), MARMO, 7, 4)
+	# parapetti delle scale: pieni davanti, in piano vicino al corpo e poi giù verso fuori
+	for s: int in [-1, 1]:
+		var terra: Vector2 = G.grix_mondo(1.2, 4.3 * s); var h1 := clampf(C._p3(terra.x, terra.y).y - c.y, 0, H - .3) + .1; var nf := F; var X := [[2.0, H], [2.5, H], [3.8, h1]]
+		for i in 2:
+			var l0: float = X[i][0] * s; var l1: float = X[i + 1][0] * s; var y0: float = X[i][1]; var y1: float = X[i + 1][1]
+			a.quad(P.call(2.72, l0, giu), P.call(2.72, l1, giu), P.call(2.72, l1, y1), P.call(2.72, l0, y0), nf, MARMO); a.quad(P.call(2.48, l0, giu), P.call(2.48, l1, giu), P.call(2.48, l1, y1), P.call(2.48, l0, y0), -nf, MARMO)
+			a.quad(P.call(2.44, l0, y0), P.call(2.44, l1, y1), P.call(2.76, l1, y1), P.call(2.76, l0, y0), Vector3.UP, MARMO2)
+			bal.call(2.6, l0, y0, 2.6, l1, y1, 2 if i == 0 else 8)
+		box.call(2.6, 3.85 * s, giu, .17, .17, h1 + .95 - giu, MARMO2); C._palla(a, P.call(2.6, 3.85 * s, h1 + 1.08), Vector3(.16, .16, .16), MARMO, 6, 4)
+		box.call(2.76, 3.0 * s, .2, .05, .8, .8, MARMO2)
+		for q in [[4.35, 2.9], [4.35, 1.4]]: C._cilindro(a, P.call(q[0], q[1] * s, -.1), .19, .36, Color("#a8613f"), 7); C._palla(a, P.call(q[0], q[1] * s, .52), Vector3(.3, .32, .3), Color("#4f7a35"), 7, 4)
+	# vasca lunga, acqua ferma e mascheroni
+	box.call(3.88, 0, giu, .09, 3.6, .5 - giu, MARMO2); for s in [-1, 1]: box.call(3.35, 3.52 * s, giu, .6, .08, .5 - giu, MARMO2)
+	a.quad(P.call(2.7, -3.5, .36), P.call(2.7, 3.5, .36), P.call(3.84, 3.5, .36), P.call(3.84, -3.5, .36), Vector3.UP, Color("#3d5a5c"))
+	for l in MASCHERE: var f := 2.95 if absf(l) < 2 else 2.8; C._palla(a, P.call(f, l, 1.05), Vector3(.15, .19, .15), BRONZO, 6, 4); box.call(f + .14, l, 1.0, .07, .04, .06, BRONZO)
+	for p in G.GRIX_PALI: var q: Vector2 = G.grix_mondo(p[0], p[1]); a.scatola(C._p3(q.x, q.y) - Vector3(0, .15, 0), .15, .15, .95, an, MARMO2); a.scatola(C._p3(q.x, q.y) + Vector3(0, .8, 0), .18, .18, .1, an, MARMO)
 static func _cortile(C: Node, a: Object, fe: Object, ogg: Dictionary) -> void:
 	for b in G.SSEB_SCUOLA: A3.pullman(C, a, b)
 	# rete dentro il cortile, lungo il marciapiede
