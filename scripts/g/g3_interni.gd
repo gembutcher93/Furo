@@ -271,7 +271,7 @@ func prepara_suolo(r: Rect2, fine: int) -> bool:
 			continue
 		var d = door_of(p)
 		if d and not p.has("door_it"):
-			p.door_it = _fisso(Z_PAV, 2, func(xf: Ctx) -> void: _porta(xf, p, d)); p.door_vis = true; suolo3d.sporca(_quadro(d.x, d.y, 20))
+			p.door_it = _fisso(Z_PAV, 3, func(xf: Ctx) -> void: _porta(xf, p, d)); p.door_vis = true; suolo3d.sporca(_quadro(d.x, d.y, 20))
 			if Time.get_ticks_usec() > fine: return false
 	return true
 func draw_doors(x: Ctx) -> void:
@@ -283,7 +283,7 @@ func draw_doors(x: Ctx) -> void:
 		var d = door_of(p)
 		if not d: continue
 		# G0.12: la porta si disegna una volta sola (elemento fisso): ridisegnarle tutte a ogni fotogramma costava 2–3 ms
-		if not p.has("door_it"): p.door_it = _fisso(Z_PAV, 2, func(xf: Ctx) -> void: _porta(xf, p, d)); p.door_vis = true
+		if not p.has("door_it"): p.door_it = _fisso(Z_PAV, 3, func(xf: Ctx) -> void: _porta(xf, p, d)); p.door_vis = true
 		var v3: bool = citta3d > 0 and p.has("door3d")  # 0.13.2: col 3D la porta è un oggetto vero, a terra non si disegna
 		if p.door_vis == v3: p.door_vis = not v3; RenderingServer.canvas_item_set_visible(p.door_it, not v3)
 		if v3: d = p.door3d

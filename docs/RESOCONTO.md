@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (1 gennaio 2027, 0.14.3)
+# FURO – resoconto per stare al passo (1 gennaio 2027, 0.14.4)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -260,11 +260,21 @@ Scelte fatte senza chiedere a Gem:
 - **Rapporto**: risparmio energetico acceso o spento, confronto con e senza "Prestazioni costanti".
 - **Prova automatica**: 0 problemi in tutte le parti. La prova dei muri ora accetta un ciglio da cui si esce scavalcando la ringhiera.
 
+## 0.14.4 (piazza Satta, Duomo, Cantareddu, Cantaro)
+
+- **Piazza Satta**: cortile tondo della fontana, terrazza col giardinetto, ciottoli, auto parcheggiate, palazzo giallo col passaggio a volta e i gradini fino a via Asilo.
+- **Duomo**: facciata con due ordini, timpano, portoni, scalinata che si sale, balaustre, campanile con la cupoletta. I portoni sono chiusi. Via Grixoni lì davanti è spostata di 2–3 m verso la piazza (anche nel 2D), se no la scalinata non ci stava.
+- **Cantareddu**: via la conca e il muro in mezzo, cubetti con le fasce chiare, aiuole tonde, lampioni, chiesetta, palazzo rosa, terrazza dei tavolini con la scalinata. Tolta una buca di 3 m davanti alla rampa: col 3D in auto non si entrava nel parcheggio, da prima di questa versione.
+- **Cantaro**: una pendenza sola; anfiteatro, palco e giochi in piano, tavolini quasi in piano (3,5%). Siepi e muretti seguono il terreno in tutta la città: nessun punto sotto terra (30 mila controllati).
+- Le bozze di terreno fatte da Gem in queste zone sono "Da parte" nell'editor (⋯).
+- "Prestazioni costanti" non si vede sui telefoni che non hanno quelle funzioni; tolte le quattro tappe dalla prova, aggiunta "Duomo".
+- Foto in `docs/prova144/`.
+
 ## Dove siamo adesso
 
-- **Versione 0.14.3** (code 27) su `main`. APK release in `build/furo-0.14.3.apk` (solo Mobile).
+- **Versione 0.14.4** (code 28) su `main`. APK release in `build/furo-0.14.4.apk` (solo Mobile).
 - **Prove automatiche OK**: guida contro il web nei due orientamenti, avvio con Continua e Nuova partita, camera dopo porte e viaggi, pulsanti che non si sovrappongono, 10 minuti di gioco senza cali.
-- **Da provare sul telefono**: piazza San Sebastiano, Fontana Grixoni e "Prestazioni costanti" della 0.14.3; Prova prestazioni intera (c'è la tappa "Dentro un supermercato", la prima tappa ripetuta alla fine e la batteria), entrare in negozi e bar; cabina di Rai, San Sebastiano, spostare un pullman con l'editor, tappa "San Sebastiano a piedi" della Prova prestazioni; cellulare, arresto e risse della 0.14.0; Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
+- **Da provare sul telefono**: piazza Satta, Duomo, Cantareddu e Cantaro della 0.14.4; Prova prestazioni intera (c'è la tappa "Dentro un supermercato", la prima tappa ripetuta alla fine e la batteria), entrare in negozi e bar; cabina di Rai, San Sebastiano, spostare un pullman con l'editor, tappa "San Sebastiano a piedi" della Prova prestazioni; cellulare, arresto e risse della 0.14.0; Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
 - **Problema noto**: una volta, su molte prove, un Godot chiuso da DebugShot a metà caricamento è rimasto fermo (CPU a zero). Non si è più ripetuto in 9 prove fatte apposta: causa non trovata.
 - **Problema noto**: all'uscita dopo certe prove compare un errore "Attempted to free invalid ID". C'era già nella G0.12 e non dà fastidio in gioco.
 

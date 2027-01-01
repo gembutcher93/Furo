@@ -395,7 +395,7 @@ func _muri() -> void:
 		_vai(p.x, p.y); G.player.hp = 100.0; G.player.a = (-D[1]).angle()
 		var S: Dictionary = G.salto_trova(G.player, -D[1].x, -D[1].y, 1.0)
 		if S.k == 0 or S.q0 - S.q1 < .8: continue  # di là c'è una casa o un albero
-		await _salta(S); fatti += 1; alt[a] += 1; var voluto: float = 100.0 - G.danno_caduta(S.q0 - S.q1)[0]; var w := Vector2(G.player.x, G.player.y)
+		await _salta(S); fatti += 1; alt[a] += 1; var voluto: float = maxf(0.0, 100.0 - G.danno_caduta(S.q0 - S.q1)[0]); var w := Vector2(G.player.x, G.player.y)
 		if absf(G.player.hp - voluto) > .1: _problema("Salto giù di %.1f m" % (S.q0 - S.q1), p.x, p.y, "restano %.0f punti vita invece di %.0f" % [G.player.hp, voluto])
 		if G.ostacolo(w.x, w.y, 7) > 0: _problema("Salto giù", w.x, w.y, "arrivo dentro un ostacolo")
 		elif not _alla_strada(w): _problema("Salto giù", w.x, w.y, "da lì non si torna alla strada")

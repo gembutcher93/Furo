@@ -1222,7 +1222,8 @@ func _decor_fisso(d: Dictionary, tre: bool) -> bool:
 	var k := "it3" if tre and d.get("misto") else "it"
 	if d.has(k) or d.get("solo2d" if tre else "solo3d"): return false
 	senza_ogg = tre and d.get("misto", false)
-	d[k] = _fisso(Z_PAV, 1, d.lo, Ctx.S_SOLO3D if d.get("solo3d") or senza_ogg else (Ctx.S_SOLO2D if d.get("solo2d") or d.get("misto") else Ctx.S_FERMO))
+	d[k] = _fisso(Z_PAV, 2 if d.get("solo3d") else 1, d.lo,  # 0.14.4: a pari indice l'ordine era a caso: quelle del 3D stanno sopra
+		 Ctx.S_SOLO3D if d.get("solo3d") or senza_ogg else (Ctx.S_SOLO2D if d.get("solo2d") or d.get("misto") else Ctx.S_FERMO))
 	senza_ogg = false; return true
 
 var _mondo_vis := true

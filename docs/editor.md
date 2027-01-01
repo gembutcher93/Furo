@@ -1,4 +1,4 @@
-# Editor della mappa (0.14.3)
+# Editor della mappa (0.14.4)
 
 > **Prima volta?** Leggi "In due minuti" e poi segui l'esempio 1. Le istruzioni brevi di ogni strumento sono in **⋯ → ? Aiuto**.
 > Niente di quello che fai rovina il gioco: **↶** torna indietro di 60 passi e, finché non mandi il codice a Claude, le modifiche valgono solo sul tuo telefono.
@@ -184,7 +184,7 @@ Dentro **⋯**: **Applica** (salva e rifà la mappa, circa 10 s, con l'editor ri
 
 ![Menu](prova137/menu.jpg)
 
-**Da parte** (0.14.3), sempre in **⋯**: quando una piazza viene rifatta nel gioco, le tue modifiche al terreno di quella zona (muri, piani, pennello) non valgono più, ma **non si perdono**. All'apertura l'editor te lo dice; da qui le puoi rimettere. Per ora riguarda solo piazza San Sebastiano.
+**Da parte** (0.14.3; dalla 0.14.4 anche piazza Satta, Duomo, Cantareddu e Cantaro), sempre in **⋯**: quando una piazza viene rifatta nel gioco, le tue modifiche al terreno di quella zona (muri, piani, pennello) non valgono più, ma **non si perdono**. All'apertura l'editor te lo dice; da qui le puoi rimettere. Per ora riguarda solo piazza San Sebastiano.
 
 Quando ci sono avvisi compare anche **⚠ n**: tocca per andare sul punto.
 
