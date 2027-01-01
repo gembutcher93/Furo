@@ -186,7 +186,7 @@ func _rotta(dt: float) -> float:
 		return c.a if cos(h - c.a) < 0.0 else h
 	return G.player.a if v > 5.0 and v < 2000.0 else NAN
 func _gira(dt: float, salto: bool) -> void:
-	if G.big_open: return
+	if G.big_open or G.mira: return  # 0.15.0: mentre si mira la camera sta ferma
 	if G.ed_on: giro = -G.ed_giro; _insegue = false; return  # 0.13.7: attorno alla verticale del punto guardato
 	var on := spalle()
 	var h := _rotta(dt)
@@ -294,6 +294,7 @@ var veliv := {}        # E -> Node3D (elicotteri e aerei)
 var dbg_manichino := false  # G0.9: il manichino della G0.8 solo dal pannello di debug
 ## personaggi 3D (G0.9): GemButcher al posto del giocatore e i passanti più vicini; gli altri restano disegnati in 2D sul suolo
 const P3D := preload("res://scripts/Personaggio3D.gd")
+var armi: Node3D  # 0.15.0: Armi3D
 const PERS_MAX := 12        # passanti 3D visibili al massimo
 const PERS_SCALA := 1.8     # più grandi del vero come le persone del 2D (larghe 1,5 m): leggibili dalla camera alta della G0.8
 const PERS_LONTANO := 28.0  # m dal giocatore: oltre, niente contorno e animazione a 10 Hz
@@ -499,6 +500,7 @@ var mondo3d := false
 func _nuovo_suolo() -> void:
 	if suolo: suolo.queue_free()
 	suolo = Suolo3D.new(); suolo.name = "Suolo3D"; add_child(suolo)
+	armi = preload("res://scripts/Armi3D.gd").new(self); armi.name = "Armi3D"; add_child(armi)
 	suolo.prepara(M.suolo, O, 192 if qualita == 0 else 256); suolo.aggiungi_mat(M.suolo_b)
 	if _mat_ciuffi: suolo.aggiungi_mat(_mat_ciuffi)
 	G.suolo3d = suolo
@@ -2528,7 +2530,8 @@ func _anima(p: Node3D, o, dt: float, lont: bool) -> void:
 	var st: Dictionary = _stato.get(o, {x = o.x, y = o.y, atk = 0.0, hurt = 0.0, v = 0.0})
 	_velocita(st, Vector2(o.x, o.y), dt)
 	var S = o.salto; if lont: S = null
-	if o.atk > st.atk + .01: p.pugno()
+	if armi: armi.tieni(p, o, dt, st)
+	if o.atk > st.atk + .01: armi.colpo(p, o)
 	if o.hurt > st.hurt + .01: st.dopo = true
 	if st.get("dopo", false) and S == null: st.dopo = false; p.colpito()  # 0.13.4: prima finisce il salto, poi reagisce
 	_salto(p, o, S)

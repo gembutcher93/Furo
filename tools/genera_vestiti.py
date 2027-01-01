@@ -45,6 +45,7 @@ ANIM = {
     'Yes': 'si', 'Dance_Loop': 'balla', 'PickUp_Table': 'prende', 'Walk_Carry_Loop': 'porta', 'Crouch_Idle_Loop': 'accovacciato',
     'Fixing_Kneeling': 'ripara', 'Consume': 'beve',
     'Jump_Start': 'stacco', 'Jump_Land': 'atterra', 'ClimbUp_1m': 'arrampica',  # 0.13.4
+    'Pistol_Aim_Neutral': 'mira', 'Pistol_Shoot': 'spara', 'Pistol_Reload': 'ricarica', 'Sword_Attack': 'fendente', 'Sword_Regular_A': 'largo', 'Sword_Regular_B': 'pesante',  # 0.15.0
 }
 
 

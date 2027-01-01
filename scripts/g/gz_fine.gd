@@ -1,4 +1,4 @@
-extends "res://scripts/g/gx_quattro.gd"
+extends "res://scripts/g/gy_armi.gd"
 ## Ultimo anello della catena dei moduli: è l'autoload G.
 
 ## --fai per fotografare i pannelli (prove in verticale): pausa, mappa, codici, fine, zaino, parole, negozio
@@ -13,7 +13,11 @@ func debug_moduli(a: Dictionary) -> void:
 		"codici": open_codes()
 		"fine": open_end("fine")
 		"zaino": bag_apri()
-		"ruota": wheel_apri()  # G0.13
+		"ruota", "armeria":  # G0.13; 0.15.0: con tutte le armi
+			player.money = 500; for W in WEAPONS: if W.k != "": add_item(W.k)
+			add_item("colpi", 12); add_item("cartucce", 10)
+			if a.fai == "ruota": wheel_apri()
+			else: player.inv.erase("doppietta"); player.inv.erase("mazza"); use_service({armeria = 1})
 		"cellulare": tel_prova(); notif = null; notif_q.clear(); tel_apri(a.get("app", ""), a.get("chi", ""))  # 0.14.0: --app=messaggi --chi=gem
 		"notifica": messaggio("gem", "Passa in studio quando puoi, ti spiego tutto lì.")
 		"verbale":

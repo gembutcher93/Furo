@@ -11,6 +11,8 @@ const PASSO_M := 1.30      # 0.13.4: metri per ciclo delle due animazioni (misur
 const CORSA_M := 5.6
 const GESTI := ["parla", "braccia_conserte", "telefono", "seduto", "seduto_parla", "guida", "accovacciato", "ripara", "spinge", "balla", "no"]
 const COLPI := ["jab", "diretto", "gancio"]
+const COLPI_ARMA := ["fendente", "largo", "pesante"]  # 0.15.0: coltelli, catena, spranga e mazza
+const DUR_ARMA := [.62, .55, .8]
 const CICLI := ["fermo", "cammina", "corre", "sprint", "seduto", "seduto_parla", "spinge", "guida", "parla", "braccia_conserte", "telefono", "no", "balla", "porta", "accovacciato"]
 static var _scene := {}
 static var _anim: AnimationLibrary
@@ -97,7 +99,7 @@ static func prepara_tutto() -> void:
 func imposta(R: Dictionary) -> void:
 	if R.corpo != corpo:
 		if radice: radice.queue_free()
-		unito = null; _forma = null; _ik = null; _in_salto = false
+		unito = null; _forma = null; _mano = null; _arma = ""; _ik = null; _in_salto = false
 		corpo = R.corpo
 		prepara(corpo)
 		radice = (_leggera[corpo] if UNISCI else _scene[corpo]).instantiate(); add_child(radice)
@@ -368,12 +370,21 @@ func _fai_albero() -> AnimationNodeBlendTree:
 	bt.add_node("lettino_ts", AnimationNodeTimeScale.new()); bt.add_node("lettino_a", _an("rialzati"))
 	bt.connect_node("lettino_ts", 0, "lettino_a"); bt.connect_node("stato", 2, "lettino_ts")
 	# quale gesto lo sceglie un parametro di ognuno (AnimationNodeTransition): l'albero è di tutti e non si cambia
-	for o in [["colpito", "stato", ["colpito", "colpito_testa"]], ["pugno", "colpito", COLPI], ["azione", "pugno", ["tocca", "prende", "si", "beve", "rialzati", "siede", "si_alza", "atterra"]]]:
+	for o in [["colpito", "stato", ["colpito", "colpito_testa"]], ["pugno", "colpito", COLPI + COLPI_ARMA], ["azione", "pugno", ["tocca", "prende", "si", "beve", "rialzati", "siede", "si_alza", "atterra"]]]:
 		var os := AnimationNodeOneShot.new(); os.fadein_time = .08; os.fadeout_time = .2
 		bt.add_node(o[0], os); bt.connect_node(o[0], 0, o[1])
 		var sc := AnimationNodeTransition.new(); for g in o[2]: sc.add_input(g)
 		bt.add_node(o[0] + "_a", sc); bt.connect_node(o[0], 1, o[0] + "_a")
 		for i in o[2].size(): bt.add_node(o[0] + "_" + o[2][i], _an(o[2][i])); bt.connect_node(o[0] + "_a", i, o[0] + "_" + o[2][i])
+	for i in COLPI_ARMA.size():
+		var na: AnimationNodeAnimation = bt.get_node("pugno_" + COLPI_ARMA[i]); na.use_custom_timeline = true; na.stretch_time_scale = true; na.timeline_length = DUR_ARMA[i]
+	# 0.15.0: mira, sparo e ricarica solo dalla vita in su, sopra a tutto il resto (le gambe continuano a camminare)
+	var mi := AnimationNodeBlend2.new(); _busto(mi); bt.add_node("mira", mi); bt.add_node("mira_a", _an("mira"))
+	bt.disconnect_node("azione", 0); bt.connect_node("mira", 0, "pugno"); bt.connect_node("mira", 1, "mira_a")
+	var sp := AnimationNodeOneShot.new(); sp.fadein_time = .03; sp.fadeout_time = .15; _busto(sp); bt.add_node("sparo", sp); bt.connect_node("sparo", 0, "mira")
+	var sq := AnimationNodeTransition.new(); sq.add_input("spara"); sq.add_input("ricarica"); bt.add_node("sparo_a", sq); bt.connect_node("sparo", 1, "sparo_a")
+	for i in 2: bt.add_node("sparo_" + str(i), _an(["spara", "ricarica"][i])); bt.connect_node("sparo_a", i, "sparo_" + str(i))
+	bt.connect_node("azione", 0, "sparo")
 	# 0.13.4: il salto sta sopra a tutto; il tempo dell'animazione lo dà il salto stesso (salta())
 	var sa := AnimationNodeTransition.new(); sa.xfade_time = .06
 	for i in SALTI.size(): sa.add_input(SALTI[i]); bt.add_node("salto_" + SALTI[i], _an(SALTI[i]))
@@ -384,6 +395,34 @@ func _fai_albero() -> AnimationNodeBlendTree:
 	bt.add_node("aria", ar); bt.connect_node("aria", 0, "azione"); bt.connect_node("aria", 1, "salto_t")
 	bt.connect_node("output", 0, "aria")
 	return bt
+
+static func _busto(n: AnimationNode) -> void:
+	n.filter_enabled = true; var a := libreria().get_animation("mira")
+	for i in a.get_track_count():
+		var o := String(a.track_get_path(i)).get_slice(":", 1)
+		if not (o in ["root", "pelvis"] or o.begins_with("thigh") or o.begins_with("calf") or o.begins_with("foot") or o.begins_with("ball")): n.set_filter_path(a.track_get_path(i), true)
+var _mira := 0.0
+var _arma := ""
+var _mano: BoneAttachment3D
+## 0.15.0: quale arma tiene in mano ("" = niente); il modello lo dà Armi3D
+func arma(k: String, modello: Mesh, m: Material) -> void:
+	if k == _arma and (k == "" or is_instance_valid(_mano)): return
+	_arma = k
+	if not radice: return
+	if not is_instance_valid(_mano):
+		_mano = BoneAttachment3D.new(); radice.find_child("Skeleton3D", true, false).add_child(_mano); _mano.bone_name = "hand_r"
+		var mi := MeshInstance3D.new(); mi.name = "arma"; _mano.add_child(mi)
+	var q: MeshInstance3D = _mano.get_node("arma"); q.mesh = modello; q.material_override = m; q.visible = k != ""
+## punta l'arma (on) o la abbassa, piano
+func mira(on: bool, dt: float) -> void:
+	if not at or (not on and _mira == 0.0): return
+	_mira = move_toward(_mira, 1.0 if on else 0.0, dt * 9); at.set("parameters/mira/blend_amount", _mira)
+func sparo(ricarica := false) -> void:
+	if not at: return
+	at.set("parameters/sparo_a/transition_request", "ricarica" if ricarica else "spara"); at.set("parameters/sparo/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+func colpo_arma(n: String) -> void:
+	if not at: return
+	at.set("parameters/pugno_a/transition_request", n); at.set("parameters/pugno/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 static var PIEGA := [0.0, .85, .25]  # radianti: salta, scavalca, arrampica
 const SALTI := ["stacco", "arrampica"]

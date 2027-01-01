@@ -11,6 +11,9 @@ var kx := 0.0
 var ky := 0.0
 var touch := false
 var _btn_dito := {}  # dito -> nome pulsante
+var _dito_atk := -1  # 0.15.0: il dito che mira, da dove è partito e dov'è
+var _da := Vector2.ZERO
+var _verso := Vector2.ZERO
 var ins := Vector4.ZERO  # area sicura: sinistra, alto, destra, basso
 
 ## pulsanti: nome -> [diametro, destra, basso, colore, colore testo, font]
@@ -21,6 +24,7 @@ const BTN := {
 	"act": [74, 112, 132, "#7be38f", "#111", 11],
 	"wpn": [54, 32, 222, "rgba(16,19,24,.74)", "#f6f1e4", 24],
 	"jump": [64, 112, 22, "#8fc9ea", "#111", 11],
+	"ric": [50, 98, 226, "#e9e2d0", "#111", 9],
 	"radio": [44, 24, 128, "#2a2433", "#f6ead0", 20],
 	"radiooff": [44, 76, 128, "#2a2433", "#f6ead0", 18],
 }
@@ -28,7 +32,7 @@ const BTN := {
 ## G0.13: disposizione nuova a ventaglio (diametro, destra, basso), stile e grandezza dal tema dell'HUD
 const BTN_NUOVA := {
 	"car": [66, 26, 112], "hand": [80, 16, 18], "atk": [80, 16, 18], "act": [66, 110, 16],
-	"wpn": [50, 106, 98], "jump": [60, 170, 74], "radio": [44, 108, 100], "radiooff": [44, 158, 96],
+	"wpn": [50, 106, 98], "jump": [60, 170, 74], "ric": [42, 151, 132], "radio": [44, 108, 100], "radiooff": [44, 158, 96],
 }
 var tema := {}
 var SUN := "#f2b632"
@@ -38,6 +42,7 @@ func _misure(nome: String) -> Array:
 	else:  # 0.13.1: la radio spenta sopra l'altra (toccava AZIONE in elicottero); in orizzontale sopra COLPISCI c'è la minimappa:
 		if nome == "radiooff": b = [44, 24, 180]  # l'arma va dov'è la mano (a piedi non c'è)
 		elif nome == "wpn" and size.x > size.y: b = [54, 186, 27] if G.c3d and G.c3d.attiva else [54, 117, 27]  # 0.13.4: accanto a SALTA
+		elif nome == "ric" and size.x > size.y: b = [50, 190, 92]  # 0.15.0: sopra l'arma
 	var k: float = Tema.DIM[int(tema.get("dim", 1))][1]
 	return [b[0] * k, b[1] * k, b[2] * k]  # 0.13.1: anche le distanze crescono coi pulsanti (prima i grandi si toccavano)
 const Tema := preload("res://scripts/Tema.gd")
@@ -77,7 +82,8 @@ func _input(e: InputEvent) -> void:
 			for nome in BTN:
 				if visibile(nome) and pos.distance_to(_centro(nome)) <= _misure(nome)[0] / 2.0:
 					_btn_dito[e.index] = nome
-					G.premi(nome)
+					if nome == "atk" and G.fuoco(G.player): _dito_atk = e.index; _da = pos  # 0.15.0: si spara quando si lascia
+					else: G.premi(nome)
 					queue_redraw()
 					get_viewport().set_input_as_handled()
 					return
@@ -89,9 +95,12 @@ func _input(e: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 		else:
 			if _btn_dito.has(e.index):
+				if e.index == _dito_atk: _dito_atk = -1; G.mira_lascia()
 				G.rilascia(_btn_dito[e.index]); _btn_dito.erase(e.index); queue_redraw()
 			if e.index == joy_id:
 				joy_id = -1; G.joy_x = 0; G.joy_y = 0; G.joy_mag = 0; queue_redraw()
+	elif e is InputEventScreenDrag and e.index == _dito_atk and _dito_atk >= 0:
+		_verso = get_global_transform_with_canvas().affine_inverse() * e.position - _da; G.mira_trascina(_verso); queue_redraw(); get_viewport().set_input_as_handled()
 	elif e is InputEventScreenDrag and e.index == joy_id:
 		var pos: Vector2 = get_global_transform_with_canvas().affine_inverse() * e.position
 		var dx := pos.x - bx; var dy := pos.y - by; var l := Vector2(dx, dy).length()
@@ -152,10 +161,13 @@ func _draw() -> void:
 		var f := Furo.font_rubik(800) if nome != "wpn" else Furo.font_rubik(400)
 		var fs: int = roundi(b[5] * kf)
 		var t: String = lab[0]
-		if nome == "wpn" and (t == "leppa" or t == "resolza"):  # G0.13: lo stesso disegno della ruota delle armi
+		if nome == "wpn" and t in G.DISEGNATE:  # G0.13: lo stesso disegno della ruota delle armi
 			var tx := _coltello(t)
 			var lato := r * 1.25
 			draw_texture_rect(tx, Rect2(co - Vector2(lato, lato) / 2, Vector2(lato, lato)), false)
+			if lab.size() > 3:  # colpi nell'arma · scorta
+				var fm := Furo.font_rubik(800); var fz := roundi(12 * kf); var sm := fm.get_string_size(lab[3], HORIZONTAL_ALIGNMENT_LEFT, -1, fz)
+				draw_rect(Rect2(co.x - sm.x / 2 - 6, co.y + r - sm.y * .6, sm.x + 12, sm.y), Color(.06, .07, .09, .92)); draw_string(fm, Vector2(co.x - sm.x / 2, co.y + r - sm.y * .6 + fm.get_ascent(fz)), lab[3], HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Ctx.col(SUN))
 			continue
 		if bool(tema.get("icone", false)) and _icona(nome, t, co - Vector2(0, r * 0.18), r * 0.36, bg if st == 3 else fg):
 			fs = roundi(minf(fs, 10) * kf); f = Furo.font_rubik(800)
@@ -181,7 +193,7 @@ func _coltello(k: String) -> Texture2D:
 	if not _coltelli.has(k):
 		var tl := Tela.nuova(self, 96, 96)
 		tl.dipingi(func(x: Ctx) -> void:
-			x.translate(48, 48); x.rotate(-PI / 4); x.scale(64 / 22.0 * 1.6, 64 / 22.0 * 1.6); x.translate(-1.6 if k == "leppa" else -.4, 0); G.paint_knife(x, k))
+			x.translate(48, 48); x.rotate(-PI / 4); x.scale(64 / 22.0 * 1.6, 64 / 22.0 * 1.6); x.translate(-1.6 if k == "leppa" else -.4, 0); G.paint_knife(x, k))  # anche le armi nuove
 		_coltelli[k] = tl
 	return (_coltelli[k] as Tela).get_texture()
 ## icone semplici disegnate a linee (pulsanti con icone, G0.13): true se il pulsante ne ha una

@@ -94,6 +94,7 @@ func draw_person(c: Ctx, L, o: Dictionary) -> void:
 		var e := sin(minf(1, atk) * PI); var sh := (6.3 if jeq(L, "sex", "f") else 6.7) * w; var hx := 2.5 + e * 7.5; var hy := sh * .75 - e * 2
 		c.save(); c.translate(hx, hy)
 		if wpn == 1 or wpn == 3: c.rotate(-0.9 + atk * 1.6); c.translate(2.8, 0); c.scale(.48, .48); paint_knife(c, "resolza" if wpn == 3 else "leppa")
+		if wpn > 3: c.scale(.6, .6); c.translate(8, 0); paint_knife(c, get("WEAPONS")[wpn].k)
 		if wpn == 2: c.fill_style = "#c9ccd2"; c.fill_rect(0, -.8, 9, 1.6); c.stroke_style = OUTL; c.line_width = .4; c.stroke_rect(0, -.8, 9, 1.6)
 		c.restore()
 	if hh != 1: c.restore()

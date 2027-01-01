@@ -541,7 +541,7 @@ func gen_interior1(p: Dictionary, old: Dictionary, salt: int) -> Dictionary:
 		I.talk = [["narr", "Si prende il numero all'ingresso e si aspetta il proprio turno."]]
 	elif K == "armeria":
 		floor = "cementine" if R.n() < .5 else "graniglia"; var vy: float = F.y0 + maxf(26, fh * .4); var vw := minf(fw - 36, 120); add.call("vetrinaBanco", (F.x0 + F.x1) / 2 - vw / 2, vy, vw, 14, {merce = "armeria", force = true})
-		staff.call((F.x0 + F.x1) / 2, vy - 10, PI / 2); add.call("rastrelliera", F.x0 + 10, F.y0 - 2, fw - 20, 10, {force = true}); add.call("rastrelliera", F.x0 - 2, F.y0 + 14, 10, fh * .5); add.call("rastrelliera", F.x1 - 8, F.y0 + 14, 10, fh * .5)
+		staff.call((F.x0 + F.x1) / 2, vy - 10, PI / 2); svc_at.call((F.x0 + F.x1) / 2, vy + 24, 0); add.call("rastrelliera", F.x0 + 10, F.y0 - 2, fw - 20, 10, {force = true}); add.call("rastrelliera", F.x0 - 2, F.y0 + 14, 10, fh * .5); add.call("rastrelliera", F.x1 - 8, F.y0 + 14, 10, fh * .5)
 		add.call("scaffale", F.x0 - 2, F.y1 - 70, 10, 40, {merce = "scatole"}); add.call("bersaglio", F.x1 - 16, F.y1 - 60, 12, 12, {nob = true}); add.call("insegna", (F.x0 + F.x1) / 2 - 24, F.y0 + 16, 48, 8, {l = "ARMERIA", nob = true})
 		I.talk = old.get("talk"); I.lights.append([(F.x0 + F.x1) / 2, vy, 40])
 	else:  # negozi: merce del tipo giusto sugli scaffali lungo i muri, al centro esposizione, cassa vicino alla porta

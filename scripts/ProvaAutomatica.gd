@@ -516,8 +516,10 @@ func _arresto() -> void:
 		P.inv = {}; P.weapon = 0; P.money = c[0]; await _arresta()
 		_dice(P.money == c[1], N, "con %d € ne restano %d invece di %d" % [c[0], P.money, c[1]]); _dice(davanti.call(), N, "non si riparte davanti al commissariato")
 		_dice(P.weapon == 0 and G.verbale.armi.is_empty(), N, "armi sbagliate a mani vuote"); G.verbale_chiudi(); _dice(G.puo_aggiornare(), N, "chiuso il verbale il gioco resta fermo")
-	P.inv = {leppa = 1, revolver = 1, resolza = 1, panino = 2}; P.weapon = 2; P.money = 1000; await _arresta(); G.verbale_chiudi()
-	_dice(G.has_item("leppa") and P.weapon == 1 and not G.has_item("revolver") and not G.has_item("resolza") and int(P.inv.panino) == 2, N, "il sequestro ha preso le cose sbagliate")
+	P.inv = {panino = 2, colpi = 9, cartucce = 9}
+	for W in G.WEAPONS: if W.k != "": P.inv[W.k] = 1  # 0.15.0: tutte, dall'unico elenco
+	P.weapon = 2; P.money = 1000; await _arresta(); G.verbale_chiudi()
+	_dice(G.has_item("leppa") and P.weapon == 1 and P.inv.size() == 2 and int(P.inv.panino) == 2, N, "il sequestro ha preso le cose sbagliate")
 	_riapri(); P = G.player; _dice(G.sequestro.size() == 2 and not G.has_item("revolver"), N, "il sequestro si perde salvando")
 	_dice(G.tel.msg.has("commissariato"), N, "manca il messaggio del commissariato")
 	G.notif = null; G.notif_q = []; G.enter_interior(G.POLI, {x = porta.x, y = porta.y + 30}); P.x = 58; P.y = 58; P.money = 100

@@ -49,7 +49,7 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new(); p.bus = n[1]; p.stream = _file(n[0].trim_suffix("2")); add_child(p); _loop[n[0]] = p
 	for n in ["stacco", "atterra_asfalto", "atterra_pietra", "atterra_erba"]: _effetti[n] = _file(n)
 	_solo_prepara = true
-	for k in ["drum", "big", "slashbig", "swing", "slash", "hit", "down", "hurt", "tick", "grunt", "door", "pick"]: G.sfx(k)
+	for k in ["drum", "big", "slashbig", "swing", "slash", "hit", "down", "hurt", "tick", "grunt", "door", "pick", "sparo_revolver", "sparo_doppietta", "ricarica", "scatto"]: G.sfx(k)
 	for f in [523, 659, 784, 1046]: tone(f, .4, "triangle", .25)
 	for d in [[.05, .05, 500], [.05, .07, 1500]]: noise(d[0], d[1], d[2], 0, 1.2)
 	_solo_prepara = false

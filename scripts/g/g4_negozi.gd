@@ -420,7 +420,8 @@ func make_shop_interior(p: Dictionary) -> Dictionary:
 			I.talk = [["narr", "Musica alta, risate, gente che si saluta da un tavolo all'altro: La Centrale è il posto dove a Ozieri succede tutto."]]
 		"armeria":
 			I.w = 160.0; I.h = 190.0; floor_.call("#9c9a94", {tile = 16}); S.call([0, 0, 160, 16], "metallo"); S.call([0, 20, 16, 130], "metallo"); S.call([144, 20, 16, 130], "metallo"); S.call([40, 56, 80, 20], "banco", "Bancone"); staff.call(80, 42, PI / 2)
-			I.talk = [["narr", "L'armiere alza gli occhi dal bancone: \"Torna tra un po', sto aspettando la merce nuova.\""]]
+			I.svc.append({x = 80, y = 96, label = "COMPRA", armeria = 1, items = [{n = "Armeria", p = 0, hp = 0}]})
+			I.talk = [["narr", "L'armiere alza gli occhi dal bancone: \"Buongiorno. Guardi pure con calma, e se ha domande chieda.\""]]
 		"fioraio":
 			I.w = 150.0; I.h = 180.0; floor_.call("#e6ece0", {tile = 12})
 			S.call([0, 0, 150, 18], "fiori"); S.call([0, 22, 16, 110], "fiori"); S.call([134, 22, 16, 110], "fiori"); S.call([44, 60, 62, 22], "banco", "Banco"); staff.call(75, 46, PI / 2)

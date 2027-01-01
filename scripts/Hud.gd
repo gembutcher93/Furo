@@ -835,7 +835,8 @@ func _sovrapposti() -> void:
 		var sz := clampi(roundi(W * .13), 40, 96)
 		x.save(); x.translate(W / 2, H / 2); x.rotate(deg_to_rad(-4)); ombra_testo(G.msg_text, 0, 0, "%dpx Bungee" % sz, DANGER, 5, 5); x.restore()
 	if G.wheel_open: _ruota()
-	if G.bag_open: _zaino()
+	if G.armeria_open: _armeria()
+	elif G.bag_open: _zaino()
 	if G.codes_open: _codici()
 	if not G.cv_found.is_empty(): _cv_trovato()
 	if G.bus_open: _bus()
@@ -1159,28 +1160,48 @@ func _zaino() -> void:
 	righe.append({h = 52.0, draw = func(px: float, py: float, cw: float) -> void: bottone(Rect2(px, py + 6, cw, 43), "Chiudi", func(_p) -> void: G.bag_close())})
 	scheda("zaino", w, "Zaino", righe)
 	hits.insert(0, [Rect2(0, 0, W, H), func(_p) -> void: G.bag_close()])
+## 0.15.0: il banco dell'armeria
+func _armeria() -> void:
+	_velo(); var w := minf(W * .92, 380.0)
+	var righe: Array = [{h = 30.0, draw = func(px: float, py: float, _cw: float) -> void: t("Hai " + _euro(G.player.money) + " €", px, py + 10, "800 14px Rubik", SUN, 0, 1)}]
+	for i in G.ARMERIA.size():
+		var v: Array = G.ARMERIA[i]; var it: Dictionary = G.ITEMS[v[0]]; var ce: bool = G.arma_i(v[0]) > 0 and G.has_item(v[0]); var hai: int = int(G.player.inv.get(v[0], 0))
+		var dl = a_capo(it.d + (" Ne hai %d." % hai if v[1] > 1 and hai else ""), "11px Rubik", w - 36 - 50 - 86); var hh := maxf(50, 24 + dl.size() * 14 + 8)
+		righe.append({h = hh + 8, draw = func(px: float, py: float, cw: float) -> void:
+			rr(Rect2(px, py, cw, hh), 10, CELLA2, LINE); _icona(it.ic, px + 25, py + hh / 2, 24)
+			t(("%d " % v[1] if v[1] > 1 else "") + it.n, px + 50, py + 15, "800 13px Rubik", FG, 0, 1)
+			for j in dl.size(): t(dl[j], px + 50, py + 31 + j * 14, "11px Rubik", MUTED, 0, 1)
+			if ce: t("Ce l'hai", px + cw - 42, py + hh / 2, "700 12px Rubik", MUTED, 1, 1)
+			else: bottone(Rect2(px + cw - 82, py + hh / 2 - 20, 74, 40), "%d €" % v[2], func(_p) -> void: G.compra_arma(i), false, "800 14px Rubik")})
+	righe.append({h = 52.0, fisso = true, draw = func(px: float, py: float, cw: float) -> void: bottone(Rect2(px, py + 6, cw, 43), "Chiudi", func(_p) -> void: G.bag_close())})
+	scheda("armeria", w, "Armeria", righe)
+	hits.insert(0, [Rect2(0, 0, W, H), func(_p) -> void: G.bag_close()])
 func _icona(ic: String, cx: float, cy: float, sz: float, col := "") -> void:
-	if ic == "leppa" or ic == "resolza":
+	if ic in G.DISEGNATE:
 		x.save(); x.translate(cx, cy); x.rotate(-PI / 4); x.scale(sz / 22.0 * 1.6, sz / 22.0 * 1.6); x.translate(-1.6 if ic == "leppa" else -.4, 0); G.paint_knife(x, ic); x.restore()
 	else: t(ic, cx, cy, "%dpx Rubik" % int(sz), col if col != "" else FG, 1, 1)
+## 0.15.0: un anello di spicchi, solo le armi che si hanno, tutto dentro lo schermo e attorno al pulsante dell'arma
 func _ruota() -> void:
 	x.fill_style = "rgba(0,0,0,.45)"; x.fill_rect(0, 0, W, H)
 	hit(Rect2(0, 0, W, H), func(_p) -> void: G.wheel_close())
-	var c := Vector2(W - ins.z - 32 - 27, H - ins.w - 222 - 27); var R := 92.0
-	for i in G.WEAPONS.size():
-		var w: Dictionary = G.WEAPONS[i]; var a := PI + (i - 1) * 0.62 - 0.5
-		var p := Vector2(minf(W - 44, c.x + cos(a) * R), c.y + sin(a) * R)
-		var own: bool = G.owned(i)
-		x.global_alpha = 1.0 if own else .4
-		x.fill_style = "rgba(20,18,15,.95)"; x.circle(p.x, p.y, 38)
-		x.stroke_style = SUN if i == G.player.weapon else LINE; x.line_width = 2; x.begin_path(); x.arc(p.x, p.y, 37, 0, TAU); x.stroke()
-		if own: _icona(w.ic, p.x, p.y - 7, 28, "#f6f1e4")
-		else: t("🔒", p.x, p.y - 7, "28px Rubik", "#f6f1e4", 1, 1)
-		# G0.13: il cerchio è sempre scuro: il nome sempre chiaro (nello stile Cartolina FG è marrone e non si leggeva)
-		t(w.n.split(" ")[0], p.x, p.y + 20, "800 11px Rubik", "#f6f1e4", 1, 1)
-		x.global_alpha = 1
-		hit(Rect2(p - Vector2(38, 38), Vector2(76, 76)), func(_p) -> void:
-			if G.set_weapon(i): G.wheel_close())
+	var L := range(G.WEAPONS.size()).filter(func(i) -> bool: return G.owned(i)); var n := L.size(); var R := 124.0 if n > 4 else 108.0; var R0 := 42.0
+	var b: Vector2 = get_node("../Comandi")._centro("wpn"); var c := Vector2(clampf(b.x, ins.x + R + 8, W - ins.z - R - 8), clampf(b.y, ins.y + R + 8, H - ins.w - R - 8))
+	var passo := TAU / n
+	for k in n:
+		var i: int = L[k]; var w: Dictionary = G.WEAPONS[i]; var on: bool = i == G.player.weapon; var a := -PI / 2 + k * passo
+		x.fill_style = SUN if on else "rgba(20,18,15,.94)"; x.stroke_style = "rgba(246,241,228,.35)"; x.line_width = 1.5
+		x.begin_path(); x.arc(c.x, c.y, R, a - passo / 2 + .02, a + passo / 2 - .02)
+		var q := 12; for j in q + 1: var v := c + Vector2.from_angle(a + passo / 2 - .05 - (passo - .1) * j / q) * R0; x.line_to(v.x, v.y)
+		x.close_path(); x.fill(); x.stroke()
+		var p := c + Vector2.from_angle(a) * (R + R0) * .5 if n > 1 else c - Vector2(0, 82); var col := "#1a1408" if on else "#f6f1e4"
+		if w.has("fuoco"): p.y -= 9
+		_icona(w.ic, p.x, p.y - 7, 30, col); t(w.n.split(" ")[0], p.x, p.y + 17, "800 11px Rubik", col, 1, 1)
+		if w.has("fuoco"): t("%d · %d" % [int(G.player.x_.get("carico", {}).get(w.k, 0)), int(G.player.inv.get(w.fuoco.mun, 0))], p.x, p.y + 30, "700 10px Rubik", col, 1, 1)
+	x.fill_style = "rgba(20,18,15,.96)"; x.circle(c.x, c.y, R0 - 4); t("Chiudi", c.x, c.y, "700 11px Rubik", "#f6f1e4", 1, 1)
+	hit(Rect2(c - Vector2(R, R), Vector2(R, R) * 2), func(pp) -> void:
+		var v: Vector2 = pp - c
+		if v.length() < R0 - 4 or v.length() > R + 10: G.wheel_close(); return
+		if G.set_weapon(L[posmod(roundi((v.angle() + PI / 2) / passo), n)]): G.wheel_close())
 var cod_tab := 0
 func _codici() -> void:
 	_velo("rgba(8,8,8,.86)")

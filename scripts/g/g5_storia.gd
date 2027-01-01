@@ -122,24 +122,50 @@ func make_foe(x: float, y: float) -> E:
 	f.look = {skin = int(randf() * 4), hair = 0, style = 0 if randf() < .5 else 1, width = 1.1 + randf() * .15, shirtHex = pick(["#2a2a2a", "#3a2f2a", "#20283a"]), pants = 0}
 	f.x_["bandana"] = "#9b1c1c"
 	return f
-var WEAPONS := [{n = "Pugni", ic = "✊", dmg = 12, range = 24, cd = 0.38}, {n = "Leppa", ic = "leppa", dmg = 30, range = 30, cd = 0.5}, {n = "Revolver Broccu", ic = "🔫", dmg = 60, range = 260, cd = 0.7}, {n = "Resolza", ic = "resolza", dmg = 26, range = 28, cd = 0.42}]
+## 0.15.0: l'unico elenco delle armi. Il numero (player.weapon) sta nei salvataggi: le nuove vanno in coda.
+## k = oggetto dello zaino; unica = non si compra, si riscatta allo sportello; quanti = quante persone prende un colpo (1);
+## fuoco = {mun, cap, ric, cono, rosa, pallini}: munizione, colpi carichi, secondi per ricaricare, errore e apertura in radianti (gy_armi)
+var WEAPONS := [{n = "Pugni", ic = "✊", k = "", dmg = 12, range = 24, cd = 0.38}, {n = "Leppa", ic = "leppa", k = "leppa", dmg = 30, range = 30, cd = 0.5},
+	{n = "Revolver Broccu", ic = "revolver", k = "revolver", dmg = 60, range = 300, cd = 0.55, unica = true, fuoco = {mun = "colpi", cap = 6, ric = 1.8, cono = .02, rosa = 0.0, pallini = 1}},
+	{n = "Resolza", ic = "resolza", k = "resolza", dmg = 26, range = 28, cd = 0.42, unica = true},
+	{n = "Doppietta Monte Nieddu", ic = "doppietta", k = "doppietta", dmg = 136, range = 320, cd = 0.5, fuoco = {mun = "cartucce", cap = 2, ric = 1.7, cono = .025, rosa = .06, pallini = 8}},
+	{n = "Catena", ic = "catena", k = "catena", dmg = 20, range = 42, cd = 0.62, quanti = 2},
+	{n = "Spranga", ic = "spranga", k = "spranga", dmg = 42, range = 33, cd = 0.85}, {n = "Mazza", ic = "mazza", k = "mazza", dmg = 50, range = 35, cd = 1.0}]
+func arma_i(k: String) -> int:
+	for i in WEAPONS.size(): if WEAPONS[i].k == k: return i
+	return 0
+## chi prende il colpo di un'arma da mano: i più vicini davanti, tanti quanti ne prende l'arma (prima tutti quelli davanti)
+var _presi: Array = []
+func vicini_mano() -> Array:
+	var L: Array = []
+	for f in foes: if f.state != "dead": L.append(f)
+	for p in peds: if p.state != "dead" and p.state != "ko": L.append(p)
+	for a in animals: if a.state != "dead": L.append(a)
+	return L
+func arriva(_o) -> bool: return true  # gy_armi: niente colpi attraverso i muri
+func scegli_presi(W_: Dictionary) -> void:
+	var f := Vector2.from_angle(player.a); var C: Array = []
+	for o in vicini_mano():
+		if o is E and lv_clash(o, player): continue
+		var d := Vector2(o.x - player.x, o.y - player.y); var l := d.length()
+		if l < W_.range + 8 and d.dot(f) / (l if l else 1.0) > .2: C.append([l, o])
+	C.sort_custom(func(a, b) -> bool: return a[0] < b[0]); _presi.clear()
+	for c in C:
+		if _presi.size() >= int(W_.get("quanti", 1)): break
+		if arriva(c[1]): _presi.append(c[1])
+func preso(o) -> bool: return _presi.any(func(q) -> bool: return is_same(q, o))
+func colpisci_foe(f: E, dmg: float) -> void:
+	f.hp -= dmg * (0.85 + randf() * .3); f.hurt = 0.2; f.wind = 0
+	var d := Vector2(f.x - player.x, f.y - player.y).length()
+	if d == 0: d = 1
+	var kx = f.x + (f.x - player.x) / d * 14; var ky = f.y + (f.y - player.y) / d * 14
+	if free_circle(kx, ky, 7): f.x = kx; f.y = ky
+	if f.hp <= 0: f.state = "dead"; f.t = 999; f.a = randf() * 6.28; sfx("down")
 func attack() -> void:
 	if paused or dlg_open or call_open or player.in_car or player.atk_cd > 0 or not started: return
 	var W_: Dictionary = WEAPONS[player.weapon]; player.atk_cd = W_.cd; player.atk = 0.001; sfx("slash" if player.weapon else "swing")
-	var fx := cos(player.a); var fy := sin(player.a)
-	var hit := func(o) -> bool:
-		if o is E and lv_clash(o, player): return false
-		var dx: float = o.x - player.x; var dy: float = o.y - player.y; var d := Vector2(dx, dy).length()
-		return d < W_.range + 8 and (dx * fx + dy * fy) / (d if d else 1.0) > 0.2
-	var any := false
-	for f in foes:
-		if f.state == "dead" or not hit.call(f): continue
-		any = true; f.hp -= W_.dmg * (0.85 + randf() * .3); f.hurt = 0.2; f.wind = 0
-		var d := Vector2(f.x - player.x, f.y - player.y).length()
-		if d == 0: d = 1
-		var kx = f.x + (f.x - player.x) / d * 14; var ky = f.y + (f.y - player.y) / d * 14
-		if free_circle(kx, ky, 7): f.x = kx; f.y = ky
-		if f.hp <= 0: f.state = "dead"; f.t = 999; f.a = randf() * 6.28; sfx("down")
+	scegli_presi(W_); var hit := preso; var any := false
+	for f in foes: if f.state != "dead" and hit.call(f): any = true; colpisci_foe(f, W_.dmg)
 	for p in peds:
 		if p.state == "dead" or p.state == "ko" or not hit.call(p): continue
 		any = true; hit_ped(p, W_)
@@ -412,7 +438,7 @@ func tasto(e: InputEvent) -> void:
 	if k == KEY_B:
 		if bag_open: bag_close()
 		else: bag_apri()
-	if k >= KEY_1 and k <= KEY_4: set_weapon(k - KEY_1)
+	if k >= KEY_1 and k < KEY_1 + WEAPONS.size(): set_weapon(k - KEY_1)
 	if k == KEY_R and ACT and not paused: ACT.fn.call()
 func toggle_big() -> void:
 	if not started or INT: return
@@ -428,7 +454,13 @@ var big_info := ""
 var ITEMS := {
 	leppa = {n = "Leppa", ic = "leppa", d = "Il coltello sardo di Gem, a lama fissa. Equipaggiala dalla ruota delle armi."},
 	resolza = {n = "Resolza", ic = "resolza", d = "Pattadese a serramanico, manico in corno. Equipaggiala dalla ruota delle armi."},
-	revolver = {n = "Revolver Broccu", ic = "🔫", d = "Vecchio revolver di famiglia."},
+	revolver = {n = "Revolver Broccu", ic = "revolver", d = "Vecchio revolver di famiglia. Sei colpi."},
+	doppietta = {n = "Doppietta Monte Nieddu", ic = "doppietta", d = "Due canne, due colpi. Da vicino non perdona."},
+	catena = {n = "Catena", ic = "catena", d = "Arriva lontano e prende due persone."},
+	spranga = {n = "Spranga", ic = "spranga", d = "Ferro pieno: lenta e pesante."},
+	mazza = {n = "Mazza", ic = "mazza", d = "Di legno duro: la più lenta e la più pesante."},
+	colpi = {n = "Colpi da revolver", ic = "colpi", d = "Per il revolver."},
+	cartucce = {n = "Cartucce", ic = "cartucce", d = "Per la doppietta."},
 	pacco = {n = "Pacco", ic = "📦", d = "Da consegnare. Non aprirlo."},
 	pizze = {n = "Pizze calde", ic = "🍕", d = "Per una consegna. Sbrigati."},
 	busta = {n = "Busta chiusa", ic = "✉️", d = "Una commissione da riportare."},
@@ -466,7 +498,7 @@ func bag_apri() -> void:
 	if not started or dlg_open or call_open: return
 	bag_open = true; paused = true; sfx("tick")
 func bag_close() -> void: bag_open = false; paused = false
-func owned(i: int) -> bool: return i == 0 or (i == 1 and has_item("leppa")) or (i == 2 and has_item("revolver")) or (i == 3 and has_item("resolza"))
+func owned(i: int) -> bool: return i == 0 or (i > 0 and i < WEAPONS.size() and has_item(WEAPONS[i].k))
 func set_weapon(i: int) -> bool:
 	if not owned(i): banner(WEAPONS[i].n, "Non ce l'hai ancora" if i == 2 else "Non ce l'hai", 1300); sfx("hurt"); return false
 	player.weapon = i; sfx("tick"); return true
@@ -493,7 +525,7 @@ func hit_ped(p: E, W_: Dictionary) -> void:
 		if player.weapon == 0:
 			p.state = "ko"; p.t = 9 + randf() * 5; p.a = randf() * 6.28; sfx("down")
 			if police_near(): crime(1)
-		else: p.state = "dead"; p.t = 40; p.a = randf() * 6.28; sfx("down"); crime(2 if player.weapon == 2 else 1)
+		else: p.state = "dead"; p.t = 40; p.a = randf() * 6.28; sfx("down"); crime(2 if W_.has("fuoco") else 1)
 	else:
 		var fight: bool = player.weapon == 0 and (p.temper == "rissoso" or (p.temper == "normale" and randf() < .45)) and p.hp > p.max_hp * .3
 		if fight: p.state = "fight"; p.t = 12; p.cd = .4 + randf() * .4

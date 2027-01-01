@@ -145,6 +145,10 @@ func _process(dt: float) -> void:
 	if _t_ric and G.started: print("DebugShot: partita ripresa %d ms dopo la ricarica, giocatore a %d,%d m" % [Time.get_ticks_msec() - _t_ric, G.player.x / 10, G.player.y / 10]); _t_ric = 0
 	# --vicino=GEM|LUCA|VICKY|ALDO: al fotogramma 10 il giocatore va accanto a quel personaggio fisso (G0.11, foto)
 	if _args.has("obj") and _frame == 12: G.set_objective(_args.obj)  # G0.13: --obj=testo (riquadro dell'obiettivo)
+	if _args.has("mira") and _frame > 20: G.player.a = deg_to_rad(float(_args.mira)); G.mira = {a = G.player.a, annulla = false}  # 0.15.0: --mira=gradi [--spara=fotogramma]
+	if int(_args.get("spara", -1)) == _frame:
+		G.player.atk_cd = 0.0; if G.fuoco(G.player): G.spara(G.player, G.player.a)
+		else: G.attack()
 	if _args.has("siedi"): G._rai_t = 9.0; if _frame == 200: var c: Dictionary = G.CABINE[0]; var q: Vector2 = G.cab_mondo(c, G.CAB_SEDIA); G.player.x = q.x; G.player.y = q.y; G.player.a = c.a + PI / 2; G.player.x_.sedia = c  # 0.14.1
 	if _args.has("vicino") and _frame == 10:
 		var o = G.get(_args.vicino)
@@ -260,7 +264,7 @@ func _prepara() -> void:
 		G.look_changed(G.player.look)
 	if _args.has("separati"): preload("res://scripts/Personaggio3D.gd").UNISCI = false  # G0.13: pezzi non uniti (prove)
 	if _args.has("lod"): preload("res://scripts/Personaggio3D.gd").LOD_PROVA = float(_args.lod)
-	if _args.has("arma"): G.player.inv[["", "leppa", "revolver", "resolza"][int(_args.arma)]] = 1; G.player.weapon = int(_args.arma)  # G0.13
+	if _args.has("arma"): if int(_args.arma): G.add_item(G.WEAPONS[int(_args.arma)].k); G.player.weapon = int(_args.arma)  # G0.13
 	if _args.has("vista"): G.LS["furo_vista3d"] = int(_args.vista)  # G0.13: 0 dall'alto, 1 media, 2 inclinata
 	if _args.has("velcam"): G.LS["furo_velcam"] = int(_args.velcam)  # 0.13.2: 0 lenta, 1 normale, 2 veloce
 	if _args.has("vicoli-no"): G.LS["furo_vicoli"] = false
@@ -437,7 +441,7 @@ func _sovrapposti() -> void:
 			for h in hud.hits:
 				var r: Rect2 = h[0]
 				if h.size() == 2 and r.size.x < 140 and r.size.y < 140: rq.append(r)
-			for gruppo in [["car", "atk", "wpn", "act", "jump"], ["car", "hand", "radio", "radiooff", "act"]]:
+			for gruppo in [["car", "atk", "wpn", "act", "jump", "ric"], ["car", "hand", "radio", "radiooff", "act"]]:
 				var cer: Array = []
 				for n in gruppo: var m: Array = cm._misure(n); cer.append([n, cm._centro(n), m[0] / 2.0])
 				for a in cer.size():

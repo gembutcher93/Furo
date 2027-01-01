@@ -6,7 +6,6 @@ var RT: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data
 
 # ------------------------------------------------------------------ arresto: verbale, armi sequestrate, sportello
 const RISCATTO := 150
-const UNICHE := ["revolver", "resolza"]  # non si comprano da nessuna parte: si riprendono allo sportello
 var sequestro: Array = []  # nel salvataggio
 var verbale := {}          # {soldi, armi, uniche}: la schermata aperta
 var _soldi_prima := 0
@@ -25,10 +24,10 @@ func after_respawn(t: String) -> void:
 	if t != "ARRESTATO": return
 	var armi: Array = []; var un: Array = []
 	for i in range(2, WEAPONS.size()):  # 1 = la leppa di Gem Butcher, che resta
-		var k: String = ["", "leppa", "revolver", "resolza"][i]
+		var k: String = WEAPONS[i].k
 		if not has_item(k): continue
 		player.inv.erase(k); armi.append(WEAPONS[i].n)
-		if k in UNICHE:
+		if WEAPONS[i].get("unica", false):  # non si comprano da nessuna parte: si riprendono allo sportello
 			un.append(WEAPONS[i].n)
 			if not sequestro.has(k): sequestro.append(k)
 	if not owned(player.weapon): player.weapon = 1 if has_item("leppa") else 0
@@ -156,15 +155,20 @@ func _cc_colpito(f: E, W_: Dictionary) -> void:
 	if f.hp <= 0: f.state = "ko"; f.t = 0.0; f.a = randf() * 6.28; sfx("down")
 	if time - _cc_colpo > .8: _cc_colpo = time; crime(1)
 
+func vicini_mano() -> Array:
+	var L := super()
+	for c in cc: if c.state != "ko": L.append(c)
+	if INT:
+		if rissa: for w in rissa.P: if w.r != "ko" and not w.o.get("fuori"): L.append(w.o)
+		if not rissa and player.weapon == 0 and _luogo_ok(): for n in INT.npcs: if _cliente(n): L.append(n)
+	return L
 func attack() -> void:
 	if _presa > .15 and not _divincolato and not INT: divincolati(); return
 	var cd := player.atk_cd; super()
 	if player.atk_cd <= cd: return
-	var W_: Dictionary = WEAPONS[player.weapon]; var f := Vector2.from_angle(player.a)
-	var preso := func(o) -> bool:
-		var d := Vector2(o.x - player.x, o.y - player.y); return d.length() < W_.range + 8 and d.normalized().dot(f) > .2
+	var W_: Dictionary = WEAPONS[player.weapon]
 	if INT: _attacca_dentro(preso, W_); return
-	for c: E in cc.duplicate(): if c.state != "ko" and not lv_clash(c, player) and preso.call(c): _cc_colpito(c, W_)
+	for c: E in cc.duplicate(): if c.state != "ko" and preso(c): _cc_colpito(c, W_)
 
 # ------------------------------------------------------------------ risse
 const RIS_R := 120.0     # px: 12 m
