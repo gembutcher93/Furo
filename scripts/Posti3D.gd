@@ -67,10 +67,11 @@ static func gradinata(C: Node, a: Object, S: Dictionary, col: Color) -> void:
 	for i in S.n:
 		var m: Vector2 = S.a / 10.0 + d * (i + .5) * p; var h: float = S.qa + (i + 1) * al - C.q0; var lo := h - al - .35
 		a.scatola(Vector3(m.x - C.O.x, lo, m.y - C.O.y), p / 2 + .003, S.hw, h - lo, ang, col if i % 2 else col.darkened(.04), .3)
-		var f := m - d * (p / 2 - .03); a.scatola(Vector3(f.x - C.O.x, h - .045, f.y - C.O.y), .035, S.hw + .01, .05, ang, col.darkened(.38))
+		var f := m - d * (p / 2 - .03); a.scatola(Vector3(f.x - C.O.x, h - .045, f.y - C.O.y), .035, S.hw + .01, .057, ang, col.darkened(.38))
 
 static func blocco(C: Node, d: Dictionary, te: Object, a: Object, det: Object, tetti: Object, fe: Object, ogg: Dictionary, qui: Callable) -> void:
 	if G.TUN.size() and qui.call(G.TUN.a.x, G.TUN.a.y): _satta(C, a, det, fe, ogg)
+	if G.DUOMO.size() and qui.call(G.DUOMO.f.cx, G.DUOMO.f.cy): _duomo(C, d, te, a, det, tetti, fe, ogg)
 
 # ------------------------------------------------------------------ A. piazza Satta
 static func _satta(C: Node, a: Object, det: Object, fe: Object, ogg: Dictionary) -> void:
@@ -151,3 +152,136 @@ static func palazzo(C: Node, muri: Object, tetti: Object, piatti: Object, te: Ob
 			for i in 5: piatti.scatola(c + n * .1 + u * (i - 2) * .17, .015, .015, q[1], ang, FERRO)
 	for x: float in [-3.3, 3.3, 11.5]: piatti.scatola(A + u * x + n * .2, .05, .05, 14.5, ang, Color("#5a3a2e"))
 	var l := A + n * .9 + Vector3(0, cima - fa + .9, 0); piatti.scatola(A + n * .5 + Vector3(0, cima - fa + .75, 0), .03, .42, .05, ang, FERRO); lanterna(piatti, l, 1.3)
+
+# ------------------------------------------------------------------ B. Duomo
+const CHIARA := Color(0, .93, 0)
+const CHIARA2 := Color(0, .84, 0)
+const BIANCA := Color("#e6dfcf")
+const BIANCA2 := Color("#cfc6b3")
+const MATTONE := Color("#9a5a45")
+const PORTONE := Color("#6e3a22")
+static func _duomo(C: Node, d: Dictionary, te: Object, a: Object, det: Object, tetti: Object, fe: Object, ogg: Dictionary) -> void:
+	var t0: Array = [te, a, det, tetti].map(func(q) -> int: return q.V.size() / 3)
+	var f = G.DUOMO.f; var id := float(f.bi + 1); var o3 := Vector3(C.O.x, 0, C.O.y); var U := v3(G.DUO_U); var N := v3(G.DUO_O); var an := atan2(U.z, U.x); var Q: float = G.DUO_Q - C.q0; var c: float = G.DUO_C
+	for q in [te, a, det, tetti]: q.cur = id
+	var P := func(s: float, k: float, y: float) -> Vector3: var v: Vector2 = G.duo(s, k) / 10.0; return Vector3(v.x - o3.x, Q + y, v.y - o3.z)
+	# x = m dal centro della facciata, k = quanto sporge: scatole di pietra e scatole di dettaglio
+	var box := func(ob: Object, x: float, k: float, y: float, hx: float, hk: float, h: float, col: Color) -> void: ob.scatola(P.call(c + x, k, y), hx, hk, h, an, col, .1)
+	var pie := func(x: float, k: float, y: float, hx: float, hk: float, h: float, col := CHIARA) -> void: blocco_te(te, P.call(c + x, k, y), hx, hk, h, an, col)
+	# corpo basso sul contorno vero (senza l'angolo del campanile), coi tetti di coppi
+	var V: Array = Array(f.pv).map(func(q) -> Vector2: return q / 10.0 - C.O); var m := Vector2.ZERO; var W := PackedVector2Array()
+	for q in V: m += q / V.size()
+	for q in V:
+		var l: Vector3 = Vector3(q.x, 0, q.y) - P.call(23.8, 0, 0)
+		if Vector2(l.x, l.z).length() < 1.0:
+			for e in [[18.6, 0.0], [18.6, -2.4], [23.6, -2.4]]: var z: Vector3 = P.call(e[0], e[1], 0); W.append(Vector2(z.x, z.z))
+		else: W.append(q)
+	if not Geometry2D.is_polygon_clockwise(W): W.reverse()
+	for i in W.size():
+		var p := W[i]; var q := W[(i + 1) % W.size()]; var n := (q - p).orthogonal().normalized()
+		if n.dot((p + q) / 2 - m) < 0 and Geometry2D.is_point_in_polygon((p + q) / 2 + n * .3, W): n = -n
+		if Geometry2D.is_point_in_polygon((p + q) / 2 + n * .3, W): n = -n
+		var g := minf(C._alt((p.x + C.O.x) * 10, (p.y + C.O.y) * 10), C._alt((q.x + C.O.x) * 10, (q.y + C.O.y) * 10)); faccia(te, Vector3(p.x, minf(g, Q) - .8, p.y), Vector3(q.x, minf(g, Q) - .8, q.y), Q + 8.2, Q + 8.2, v3(n), CHIARA2, i * 7.0)
+	C._tetto_contorno(W if not Geometry2D.is_polygon_clockwise(W) else _gira(W), Q + 8.2, Color("#b5583a"), tetti); d.edif.append(C._ingombro(f, id, Q + 9.0))
+	# navata più alta, a due falde
+	for s: float in [-1.0, 1.0]:
+		faccia(te, P.call(c + 4.9 * s, -.6, 7), P.call(c + 4.9 * s, -36, 7), Q + 12.0, Q + 12.0, U * s, CHIARA2); C._falda(tetti, P.call(c + 5.3 * s, -.9, 11.9), P.call(c + 5.3 * s, -36.3, 11.9), P.call(c, -36.3, 14.1), P.call(c, -.9, 14.1), Color("#b5583a"))
+		for i in 5: arco(det, P.call(c + 4.95 * s, -5.0 - i * 6.5, 9.4), N, U * s, .7, .7, Color("#2b2f36"), 6)
+	te.tri(P.call(c - 4.9, -36, 12), P.call(c + 4.9, -36, 12), P.call(c, -36, 14.1), -N, CHIARA2, Vector2(0, 0), Vector2(10, 0), Vector2(5, 2)); faccia(te, P.call(c - 4.9, -36, 7), P.call(c + 4.9, -36, 7), Q + 12, Q + 12, -N, CHIARA2)
+	# facciata: corpo centrale con il timpano, trabeazione bassa spezzata, attico
+	pie.call(0, -.15, 8.2, 5.15, .45, 4.9); pie.call(0, .2, -.1, 9.3, .12, 7.5)
+	for s: float in [-1.0, 1.0]: pie.call(s * 4.85, .12, 8.9, .45, .35, 4.2); pie.call(s * 6.1, .45, 7.3, 3.35, .55, 1.25); box.call(a, s * 6.1, .5, 8.55, 3.45, .7, .22, BIANCA); pie.call(s * 7.1, .0, 8.77, 2.1, .3, 1.0, CHIARA2); box.call(a, s * 5.6, .0, 9.77, .6, .32, .25, BIANCA2)
+	box.call(a, 0, .3, 8.5, 2.8, .35, .22, BIANCA); pie.call(0, .2, 7.4, 2.8, .25, 1.1)
+	box.call(a, 0, .1, 13.0, 5.6, .75, .3, BIANCA)  # cornice sotto il timpano, con i dentelli
+	for i in 23: box.call(det, -5.06 + i * .46, .72, 12.82, .1, .1, .18, BIANCA2)
+	for k: float in [.35, -.5]: te.tri(P.call(c - 5.3, k, 13.3), P.call(c + 5.3, k, 13.3), P.call(c, k, 15.4), N * signf(k), CHIARA, Vector2(0, 0), Vector2(10.6, 0), Vector2(5.3, 2.1))
+	for s: float in [-1.0, 1.0]:
+		var p0: Vector3 = P.call(c + 5.75 * s, .9, 13.25); var p1: Vector3 = P.call(c, .9, 15.55); var q0: Vector3 = P.call(c + 5.75 * s, -.7, 13.25); var q1: Vector3 = P.call(c, -.7, 15.55); var h := Vector3(0, .3, 0)
+		a.quad(p0 + h, p1 + h, q1 + h, q0 + h, (Vector3.UP + U * s * .35).normalized(), BIANCA); a.quad(p0, p1, p1 + h, p0 + h, N, BIANCA); a.quad(p0, p1, q1, q0, Vector3.DOWN, BIANCA2); a.quad(q0, q1, q1 + h, q0 + h, -N, BIANCA2)
+	box.call(a, 0, -.1, 15.6, .55, .5, .9, BIANCA); box.call(a, 0, -.1, 16.5, .7, .6, .12, BIANCA2); box.call(a, 0, -.1, 16.6, .05, .05, 2.0, FERRO); box.call(a, 0, -.1, 17.8, .5, .05, .09, FERRO)
+	for q in [[3.3, 3.75, .3], [2.0, 2.3, .28]]: ghiera(a, P.call(c, .35, 8.75), U, N, q[0], q[1], q[2], BIANCA, 14)
+	box.call(det, 0, .33, 12.0, 2.7, .05, .75, BIANCA2)  # fascia scolpita, semplice
+	for i in 11: C._palla(det, P.call(c - 2.4 + i * .48, .4, 12.37 + (.14 if i % 2 else -.1)), Vector3(.2, .17, .08), BIANCA, 5, 3)
+	# colonne ioniche a coppie, sui piedistalli
+	for s: float in [-1.0, 1.0]:
+		box.call(a, s * 3.75, .75, -.1, 1.3, .65, 1.1, BIANCA2); box.call(a, s * 8.35, .6, -.1, 1.0, .5, 1.1, BIANCA2)
+		for x: float in [3.0, 4.5, 7.75, 8.95]:
+			var b: Vector3 = P.call(c + s * x, .72, 1.0); C._cilindro(a, b, .42, .16, BIANCA, 10); C._cilindro(a, b + Vector3(0, .16, 0), .34, 5.8, BIANCA, 10); a.scatola(b + Vector3(0, 5.95, 0), .46, .38, .14, an, BIANCA); a.scatola(b + Vector3(0, 6.15, 0), .42, .42, .15, an, BIANCA2)
+			for z: float in [-.4, .4]: C._palla(det, b + U * z + Vector3(0, 5.98, 0), Vector3(.16, .16, .36), BIANCA2, 6, 4)
+	# portoni, cornici, lunette
+	for q in [[0.0, 1.35, 5.4], [-6.1, .95, 3.9], [6.1, .95, 3.9]]:
+		var x: float = q[0]; var w: float = q[1]; var h: float = q[2]
+		box.call(a, x, .36, 0, w + .35, .06, h + .35, BIANCA); box.call(a, x, .42, .02, w, .05, h, PORTONE); box.call(det, x, .48, .02, .025, .02, h, PORTONE.darkened(.5))
+		for s: float in [-1.0, 1.0]:
+			for i in 4: box.call(det, x + s * w * .5, .48, .25 + i * h / 4.1, w * .36, .02, h / 4.1 - .3, PORTONE.lightened(.08) if i % 2 else PORTONE.darkened(.12))
+		if x == 0: box.call(a, 0, .6, h + .5, 1.95, .35, .3, BIANCA); box.call(a, 0, .45, h + .3, 1.75, .2, .2, BIANCA2)
+		else: arco(a, P.call(c + x, .36, 5.1), U, N, 1.0, 0, Color("#4a2b20")); ghiera(a, P.call(c + x, .36, 5.1), U, N, 1.0, 1.25, .1, BIANCA, 8); box.call(det, x, .36, 4.75, 1.9, .07, .16, BIANCA2)
+	box.call(a, 0, .5, -.05, 1.8, .3, .1, BIANCA2)
+	# scalinata, balaustre curve coi pilastrini rossicci, sagrato
+	for S in G.GRADINATE: if S.tipo == "duomo": gradinata(C, a, S, Color("#b9b2a3"))
+	for s: float in [-1.0, 1.0]:
+		var B: Array = G.DUO_BALAUSTRA; var curva: Array = []
+		for i in B.size() - 1: for j in 2: curva.append(Vector2(lerpf(B[i][0], B[i + 1][0], j / 2.0), lerpf(B[i][1], B[i + 1][1], j / 2.0)))
+		curva.append(Vector2(B[-1][0], B[-1][1]))
+		var su := func(k: float) -> float: return lerpf(0, G.DUO_Q0 - G.DUO_Q, clampf((k - 1.1) / 5.2, 0, 1))
+		for i in curva.size() - 1:
+			var p: Vector2 = curva[i]; var q: Vector2 = curva[i + 1]; _balaustra(C, te, a, det, P.call(c + p.x * s, p.y, su.call(p.y)), P.call(c + q.x * s, q.y, su.call(q.y)))
+		for i in [0, 3, 6]: var q: Array = B[i]; _pilastrino(C, a, P.call(c + q[0] * s, q[1], su.call(q[1])), an)
+		var e := [[c - 7.7, 1.0], [.1, 1.0], [.1, .2]] if s < 0 else [[c + 7.7, 1.0], [18.2, 1.0], [18.2, .2]]
+		for i in 2: _balaustra(C, te, a, det, P.call(e[i][0], e[i][1], 0), P.call(e[i + 1][0], e[i + 1][1], 0))
+		_pilastrino(C, a, P.call(e[1][0], e[1][1], 0), an)
+	_campanile(C, te, a, det, tetti, P, U, N, an)
+	G.tri_duomo = [te, a, det, tetti].map(func(q) -> int: return q.V.size() / 3)
+	for i in 4: G.tri_duomo[i] -= t0[i]
+	for q in [te, a, det, tetti]: q.cur = 0.0
+	# piazza Episcopio: alberi, ringhiera su via Derna, due lampioni
+	for q in G.DUO_ALBERI: var v: Vector2 = G.duo(q[0], q[1]); C._un_albero(ogg, v.x, v.y, q[2], 2)
+	for i in G.DUO_DERNA.size() - 1: var p: Array = G.DUO_DERNA[i]; var q: Array = G.DUO_DERNA[i + 1]; ringhiera(C, fe, G.q4(p[0], p[1]), G.q4(q[0], q[1]), .0, 1.0)
+	for q in [[1.2, 11.6], [17.6, 11.6]]: var v: Vector2 = G.duo(q[0], q[1]); ogg.lampione.append([C._tr(v.x, v.y, an, 1.0), Color.WHITE])
+static func _gira(W: PackedVector2Array) -> PackedVector2Array: var r := W.duplicate(); r.reverse(); return r
+static func _pilastrino(C: Node, a: Object, p: Vector3, an: float) -> void:
+	a.scatola(p - Vector3(0, 1.2, 0), .22, .22, 2.35, an, MATTONE); a.scatola(p + Vector3(0, 1.15, 0), .28, .28, .1, an, MATTONE.darkened(.1)); C._palla(a, p + Vector3(0, 1.45, 0), Vector3(.2, .2, .2), MATTONE, 7, 5)
+## muro pieno sotto, fascia rossiccia, colonnine e corrimano, tra due punti in pendenza
+static func _balaustra(C: Node, te: Object, a: Object, det: Object, p: Vector3, q: Vector3) -> void:
+	var d := q - p; var w := Vector3(-d.z, 0, d.x).normalized(); var n := maxi(1, int(Vector2(d.x, d.z).length() / .32))
+	for s: float in [-1.0, 1.0]:
+		var k := w * .15 * s; var g := Vector3(0, -4.0, 0); faccia(te, p + k + g, q + k + g, p.y + .1, q.y + .1, w * s, CHIARA2)
+		for y in [[.1, .25, .19, MATTONE], [.85, 1.02, .19, BIANCA2]]: var z: Vector3 = w * y[2] * s; a.quad(p + z + Vector3(0, y[0], 0), q + z + Vector3(0, y[0], 0), q + z + Vector3(0, y[1], 0), p + z + Vector3(0, y[1], 0), w * s, y[3])
+	for y in [.25, 1.02]: a.quad(p - w * .19 + Vector3(0, y, 0), q - w * .19 + Vector3(0, y, 0), q + w * .19 + Vector3(0, y, 0), p + w * .19 + Vector3(0, y, 0), Vector3.UP, MATTONE if y < .5 else BIANCA)
+	for i in n: C._cilindro(det, p.lerp(q, (i + .5) / n) + Vector3(0, .25, 0), .075, .62, BIANCA2, 5)
+static func _campanile(C: Node, te: Object, a: Object, det: Object, tetti: Object, P: Callable, U: Vector3, N: Vector3, an: float) -> void:
+	var s := 21.2; var k := -2.6; var giu := -4.6
+	blocco_te(te, P.call(s, k + 1.1, giu), 2.7, 2.4, 4.4, an, CHIARA2); a.scatola(P.call(s, k + 1.1, -.25), 2.8, 2.5, .25, an, BIANCA2)  # basamento
+	for L in [[-.1, 8.6, 2.45], [8.6, 15.4, 2.3], [15.4, 22.2, 2.2], [22.6, 24.4, 2.15]]:  # quattro corpi con le cornici
+		blocco_te(te, P.call(s, k, L[0]), L[2], L[2], L[1] - L[0], an, CHIARA, false)
+		if L[1] < 24: a.scatola(P.call(s, k, L[1] - .25), L[2] + .18, L[2] + .18, .28, an, BIANCA)
+		for i in 4:
+			var n := Vector3(cos(an + i * PI / 2), 0, sin(an + i * PI / 2)); var u := Vector3(-n.z, 0, n.x); var b: Vector3 = P.call(s, k, L[0]) + n * (L[2] + .02); var h: float = L[1] - L[0]
+			if h > 3: for z: float in [-1.0, 1.0]: det.scatola(b + u * z * (L[2] - .32), .07, .24, h - .3, an + i * PI / 2, BIANCA2)
+			if L[0] == 8.6: arco(a, b + Vector3(0, 2.2, 0), u, n, .55, 2.0, Color("#2a2622"), 6); ghiera(det, b + Vector3(0, 4.2, 0), u, n, .55, .75, .06, BIANCA, 6)
+			elif L[0] == 15.4:  # cella campanaria: bifora con balaustrina
+				arco(a, b + Vector3(0, 1.5, 0), u, n, .75, 2.6, Color("#231f1c"), 8); ghiera(a, b + Vector3(0, 4.1, 0), u, n, .75, 1.0, .08, BIANCA, 8); det.scatola(b + Vector3(0, 1.5, 0), .1, .95, .7, an + i * PI / 2, BIANCA2)
+				for z: float in [-.85, .85]: C._cilindro(det, b + u * z + n * .05 + Vector3(0, 1.5, 0), .1, 2.6, BIANCA, 6)
+			elif L[0] == -.1 and i == 1: arco(a, b + Vector3(0, 5.6, 0), u, n, .4, .2, Color("#2a2622"), 6)
+			elif h < 3:
+				var q := b + Vector3(0, .95, 0) + n * .03  # orologio
+				for r in [[.72, Color("#3a3a3c")], [.62, Color("#e9e4d6")]]:
+					for j in 14: a.tri(q, q + (u * cos(TAU * j / 14) + Vector3.UP * sin(TAU * j / 14)) * r[0], q + (u * cos(TAU * (j + 1) / 14) + Vector3.UP * sin(TAU * (j + 1) / 14)) * r[0], n, r[1])
+					q += n * .02
+				for m in [[.0, .5], [2.1, .34]]: var e := u * sin(m[0]) + Vector3.UP * cos(m[0]); var w := e.cross(n) * .035; a.quad(q - w, q + w, q + e * m[1] + w, q + e * m[1] - w, n, Color("#1c1c1e"))
+	a.scatola(P.call(s, k, 22.2), 2.75, 2.75, .4, an, BIANCA)
+	var t := 24.4; a.scatola(P.call(s, k, t), 2.3, 2.3, .15, an, BIANCA2)  # terrazzino: pilastrini, ringhiera, tamburo, cupoletta a squame, croce
+	for i in 4:
+		var x: float = [-1, 1, 1, -1][i]; var z: float = [-1, -1, 1, 1][i]; a.scatola(P.call(s + 2.05 * x, k + 2.05 * z, t), .22, .22, 1.5, an, BIANCA); C._palla(a, P.call(s + 2.05 * x, k + 2.05 * z, t + 1.68), Vector3(.17, .22, .17), BIANCA2, 6, 4)
+		var n := Vector3(cos(an + i * PI / 2), 0, sin(an + i * PI / 2)); var c: Vector3 = P.call(s, k, t) + n * 2.05; for y: float in [.55, 1.1]: a.scatola(c + Vector3(0, y, 0), .03, 1.9, .05, an + i * PI / 2, FERRO)
+		for j in 7: det.scatola(c + Vector3(-n.z, 0, n.x) * (j - 3) * .5, .02, .02, 1.1, an, FERRO)
+	C._cilindro(a, P.call(s, k, t + .1), 1.45, 2.0, BIANCA, 12); C._cilindro(a, P.call(s, k, t + 2.1), 1.65, .18, BIANCA2, 12)
+	var cu: Vector3 = P.call(s, k, t + 2.28)
+	for j in 6:
+		for i in 12:
+			var q := func(ii: int, jj: int) -> Vector3: var th := PI / 2 * jj / 6.0; return cu + Vector3(cos(TAU * ii / 12) * cos(th) * 1.5, sin(th) * 2.0, sin(TAU * ii / 12) * cos(th) * 1.5)
+			var e := cu + Vector3(0, .2, 0); var col := [Color("#b08a3e"), Color("#7d8a52"), Color("#8f6a34")][(i + j) % 3] as Color; var n: Vector3 = (q.call(i, j) + q.call(i + 1, j + 1)) / 2 - e
+			if j == 5: a.tri(q.call(i, j), q.call(i + 1, j), q.call(i, 6), n.normalized(), col)
+			else: a.quad(q.call(i, j), q.call(i + 1, j), q.call(i + 1, j + 1), q.call(i, j + 1), n.normalized(), col)
+	C._palla(a, cu + Vector3(0, 2.15, 0), Vector3(.2, .25, .2), BIANCA2, 6, 4); a.scatola(cu + Vector3(0, 2.3, 0), .035, .035, 1.1, an, FERRO); a.scatola(cu + Vector3(0, 2.95, 0), .28, .035, .07, an, FERRO)
+

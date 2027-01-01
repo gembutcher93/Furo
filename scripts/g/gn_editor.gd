@@ -28,7 +28,10 @@ func correzioni_bozze() -> Array:
 ## 0.14.3: zone rifatte da noi. Le bozze di terreno fatte prima (ord più vecchio) che ci cadono dentro non si applicano più: restano nel file
 ## col segno da_parte, e l'editor chiede se rimetterle. Chi rifà una zona aggiunge una riga, o alza l'ord di quella che c'è
 const ZONE_RIFATTE := [{id = "san-sebastiano", nome = "San Sebastiano", ord = 1798830000.0, p = [[366, 20], [384, 4], [399, -10], [414, -18], [430, -12], [439, 2], [439, 18], [428, 33], [404, 48], [382, 52], [366, 46]], da = [30000, 25000]},
-	{id = "piazza-satta", nome = "piazza Satta", ord = 1798840000.0, p = [[618, 430], [632, 433], [641, 434], [662, 448], [669, 458], [664, 462], [656, 455], [640, 446], [632, 447], [618, 445]], da = [30000, 25000]}]
+	{id = "piazza-satta", nome = "piazza Satta", ord = 1798840000.0, p = [[618, 430], [632, 433], [641, 434], [662, 448], [669, 458], [664, 462], [656, 455], [640, 446], [632, 447], [618, 445]], da = [30000, 25000]},
+	{id = "duomo", nome = "il Duomo", ord = 1798840000.0, p = [[496.2, 246], [500.5, 265.2], [491, 268.5], [485.5, 247.5]], da = [30000, 25000]},
+	{id = "cantareddu", nome = "piazza Cantareddu", ord = 1798840000.0, p = [[414.6, 400.2], [431.4, 410.4], [446.4, 411.3], [456.4, 399.8], [454.3, 386.8], [433, 366.5], [418.5, 370.5], [416.4, 382.4], [398, 383.5], [396, 386.5], [409, 394.5]], da = [30000, 25000]},
+	{id = "cantaro", nome = "il Cantaro", ord = 1798840000.0, p = [[122.5, 329], [110.8, 340.6], [200.4, 328.4], [214.6, 263.6], [163.5, 244], [157.4, 268.3], [148.6, 296.8]], da = [30000, 25000]}]
 func _da_parte(l: Array) -> Array:
 	var gia := {}
 	for z: Dictionary in ZONE_RIFATTE:

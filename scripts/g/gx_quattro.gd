@@ -48,7 +48,7 @@ func scala_su(x: float, y: float) -> float:
 	return super(x, y)
 
 func dopo_core() -> void:
-	super(); _satta()
+	super(); _satta(); _duomo()
 
 # ------------------------------------------------------------------ A. piazza Satta: cortile della fontana, giardinetto, auto, palazzo col tunnel
 class Passaggio:
@@ -134,4 +134,46 @@ func _quattro_auto() -> void:
 		for i in l.size():
 			var v := q4(l[i][0], l[i][1]); var c := make_car(v.x, v.y, ang + (PI if h2(i, seme) < .4 else 0.0) + (h2(i, seme + 1) - .5) * .08, "", CARCOLS[int(h2(i, seme + 2) * CARCOLS.size())])
 			c.model = ["panda", "berlina", "panda", "pickup"][int(h2(i, seme + 3) * 4)]; c.keep = true; cars.append(c); SATTA_PARK.append(c)
-	metti.call(SATTA_AUTO, atan2(.84, -.54), 5)
+	metti.call(SATTA_AUTO, atan2(.84, -.54), 5); metti.call(DUO_AUTO.map(func(q) -> Array: var v := duo(q[0], q[1]) / PXM - O4; return [v.x, v.y]), DUO_O.angle(), 31)
+
+# ------------------------------------------------------------------ B. Duomo dell'Immacolata: s = m lungo la facciata da nord, d = m verso la piazza
+const DUO_N := Vector2(492.5, 247.0)
+const DUO_U := Vector2(.2524, .9676)
+const DUO_O := Vector2(-.9676, .2524)
+const DUO_C := 9.0       # centro della facciata; il campanile sta a sud, tra 18,7 e 23,8
+const DUO_Q := 393.4     # sagrato
+const DUO_Q0 := 389.8    # piede della scalinata
+const DUO_BALAUSTRA := [[7.7, 1.0], [7.75, 2.1], [8.15, 3.0], [8.2, 3.3], [7.8, 4.3], [8.0, 5.4], [8.75, 6.3]]  # metà larghezza, d: curva due volte
+const DUO_AUTO := [[2.5, 13.4], [5.2, 13.4], [7.9, 13.4], [13.3, 13.4], [16.0, 13.4]]
+const DUO_ALBERI := [[10.6, 14.2, 2.0], [18.9, 13.6, 2.2]]
+const DUO_DERNA := [[472.9, 248.3], [473.9, 252.5], [475.2, 257.5], [476.0, 259.5], [476.9, 263.5], [477.9, 270.3]]
+var DUOMO := {}
+var tri_duomo := []  # triangoli di pietra, colori pieni, dettagli (spariscono da lontano), tetti
+func duo(s: float, d: float) -> Vector2: return (O4 + DUO_N + DUO_U * s + DUO_O * d) * PXM
+func _duomo() -> void:
+	for f in BLDS: if f.bi == 7448: DUOMO = {f = f}
+	if DUOMO.is_empty(): return
+	GRADINATE.append({a = duo(DUO_C, 6.3), b = duo(DUO_C, 1.1), hw = 7.4, n = 22, qa = DUO_Q0, qb = DUO_Q, tipo = "duomo"}); _q_zone.append(Rect2(q4(470, 240), Vector2(330, 360)))
+	for s: float in [-1.0, 1.0]: ferma_linea(DUO_BALAUSTRA.map(func(q) -> Vector2: return duo(DUO_C + q[0] * s, q[1])), .16, INF)
+	ferma_linea([duo(.1, .2), duo(.1, 1.0), duo(DUO_C - 7.7, 1.0)], .14, INF); ferma_linea([duo(DUO_C + 7.7, 1.0), duo(18.2, 1.0), duo(18.2, .2)], .14, INF)
+	for q in DUO_ALBERI: ferma(duo(q[0], q[1]), .25, .25, 0, INF)
+	ferma_linea(DUO_DERNA.map(func(q) -> Vector2: return q4(q[0], q[1])), .1, 1.0)
+	DECOR.append({x = duo(9, 8).x, y = duo(9, 8).y, r = 210.0, fisso = true, solo3d = true, lo = _paint_duomo})
+## piazza Episcopio: lastre grigie, con la corsia segnata da due file più chiare
+func _paint_duomo(x: Ctx) -> void:
+	var P := PackedVector2Array([q4(474.3, 250.5), q4(484.3, 246.4), q4(492.3, 246.6), duo(23.6, 0), duo(24.2, 9.5), q4(478.6, 271.6)]); var R := Rnd.new(71)
+	x.save(); x.fill_style = "#9a958a"; x.begin_path(); x.path(P, true); x.fill()
+	var bb := Rect2(P[0], Vector2.ZERO)
+	for v in P: bb = bb.expand(v)
+	var u := DUO_U; var w := DUO_O; var c := bb.get_center()
+	for i in range(-24, 25):
+		for j in range(-15, 16):
+			var q := c + u * (i + .5 * (j & 1)) * 9.0 + w * j * 9.0
+			if not Geometry2D.is_point_in_polygon(q, P): continue
+			x.fill_style = ["#a29d91", "#948f84", "#9d988b", "#8c887e"][int(R.n() * 4)]; x.begin_path()
+			for e in [[-4.3, -4.3], [4.3, -4.3], [4.3, 4.3], [-4.3, 4.3]]: var z: Vector2 = q + u * e[0] + w * e[1]; x.line_to(z.x, z.y)
+			x.close_path(); x.fill()
+	x.stroke_style = "#c3bcab"; x.line_width = 4
+	for d: float in [6.9, 11.0]: x.begin_path(); var a := duo(1, d); var b := duo(18.5, d); x.move_to(a.x, a.y); x.line_to(b.x, b.y); x.stroke()
+	x.restore()
+

@@ -99,8 +99,11 @@ func apri(cam = null) -> void:
 # ------------------------------------------------------------------ 0.14.3: bozze di terreno messe da parte perché la zona è stata rifatta
 func da_parte() -> Array: return bozze.filter(func(c) -> bool: return c.get("da_parte") or c.get("celle_da_parte"))
 func chiedi_da_parte() -> void:
-	var nomi: Array = G.ZONE_RIFATTE.map(func(z) -> String: return z.nome)
-	dialogo = {titolo = "%s è stata rifatta" % ", ".join(nomi), righe = ["Le tue modifiche al terreno di quella zona sono da parte (%d). Non si sono perse." % da_parte().size(), "Le ritrovi anche dopo, nel menu ⋯."], bot = [
+	var nomi := []  # solo le zone dove aveva lavorato
+	for z: Dictionary in G.ZONE_RIFATTE:
+		var P := PackedVector2Array(z.p.map(func(q) -> Vector2: return Vector2(q[0] + z.da[0], q[1] + z.da[1]) * G.PXM / G.TERR_CELL))
+		if da_parte().any(func(c) -> bool: return c.get("da_parte") == z.id or c.get("celle_da_parte", {}).keys().any(func(k: String) -> bool: return Geometry2D.is_point_in_polygon(Vector2(k.get_slice(",", 0).to_float() + .5, k.get_slice(",", 1).to_float() + .5), P))): nomi.append(z.nome)
+	dialogo = {titolo = ("Zone rifatte: %s" if nomi.size() != 1 else "%s: zona rifatta") % ", ".join(nomi), righe = ["Le tue modifiche al terreno fatte lì sono da parte (%d). Non si sono perse." % da_parte().size(), "Le ritrovi anche dopo, nel menu ⋯."], bot = [
 		["Rimettile", rimetti_da_parte], ["Ok", ok_da_parte, true]]}
 func ok_da_parte() -> void:
 	dialogo = {}

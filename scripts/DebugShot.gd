@@ -820,6 +820,7 @@ func _ed_terr() -> void:
 	print("EDTERR fine: %d bozze, storia %d" % [ed.bozze.size(), ed.storia.size()]); ed.salva(); get_tree().quit()
 
 func _occhi() -> void:
+	if G.tri_duomo.size(): print("DUOMO triangoli: pietra %d, colori %d, dettagli %d, tetti %d" % G.tri_duomo)
 	for r in FileAccess.get_file_as_string(_args.occhi).split("\n", false):
 		var n := r.get_slice(" ", 0); var v := r.get_slice(" ", 1).split_floats(","); var c := Vector2(v[0], v[1]); var d := (Vector2(v[3], v[4]) - c).normalized()
 		if absf(v[2] - v[5]) > 40: d = Vector2(0, 0)

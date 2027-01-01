@@ -1303,6 +1303,7 @@ func _calcola_blocco(k: int) -> void:
 	for f in B.get("edifici", []):
 		if f.por: continue
 		if is_same(f, G.TUN.get("f")): d.portici.append(_palazzo_tunnel(f)); d.edif.append_array(d.portici[-1].edif); continue  # 0.14.4
+		if is_same(f, G.DUOMO.get("f")): continue  # ha il suo modello (Posti3D)
 		var id := float(f.bi + 1); muri.cur = id; tetti.cur = id; piatti.cur = id
 		var top := _edificio(f, muri, tetti, piatti)
 		if top > 0.0: d.edif.append(_ingombro(f, id, top))

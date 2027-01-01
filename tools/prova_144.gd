@@ -60,6 +60,8 @@ func _init() -> void:
 	if "cant" in A or A.is_empty(): _cant()
 	if "cantaro" in A or A.is_empty(): _cantaro()
 	print("P144 %s in %.0f s" % ["tutto a posto" if male == 0 else "%d problemi" % male, (Time.get_ticks_msec() - t) / 1000.0]); quit(mini(male, 1))
-func _duomo() -> void: pass
+func _duomo() -> void:
+	piedi("dal piazzale al portone del Duomo", p(482, 262), g.duo(9, .9), 120); piedi("fianco nord del Duomo (scala 7643)", p(498.5, 244.3), p(513, 240.8), 40)
+	auto("via Grixoni davanti al Duomo", strada(1207).slice(0, 8), [-.8, 0.0, .8])
 func _cant() -> void: pass
 func _cantaro() -> void: pass

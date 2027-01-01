@@ -24,7 +24,7 @@ func bozze(_f: String) -> void:
 	dillo("il piano vecchio sulla piazza è da parte", absf(g.quota(304000, 250250) - q0) < .02, g.quota(304000, 250250))
 	dillo("le altre bozze restano", ed.bozze.size() == 4 and ed.da_parte().size() == 2 and absf(g.quota(301500, 250220) - 358) < .1, [ed.bozze.size(), ed.da_parte().size(), g.quota(301500, 250220)])
 	dillo("pennello: da parte solo le celle della zona", ed.bozze[3].celle3d.has("15100,12512") and not ed.bozze[3].celle3d.has("15200,12512") and ed.bozze[3].celle_da_parte.has("15200,12512"))
-	ed.chiedi_da_parte(); dillo("domanda", ed.dialogo.titolo == "San Sebastiano è stata rifatta" and ed.dialogo.bot.size() == 2, ed.dialogo.righe)
+	ed.chiedi_da_parte(); dillo("domanda", ed.dialogo.titolo == "San Sebastiano: zona rifatta" and ed.dialogo.bot.size() == 2, ed.dialogo.righe)
 	ed.ok_da_parte(); var dopo: Array = g.correzioni_bozze(); dillo("Ok: restano nel file e non si richiede", dopo.filter(func(c) -> bool: return (c.get("da_parte") or c.get("celle_da_parte")) and c.get("visto")).size() == 2)
 	var cod: Dictionary = ed.leggi_codice(ed.codice()); dillo("codice: le porta con sé", cod.get("l", []).any(func(c) -> bool: return c.get("da_parte") == "san-sebastiano"))
 	ed.rimetti_da_parte(); ed.bozze = g.correzioni_bozze(); rifai()
