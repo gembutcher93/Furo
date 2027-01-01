@@ -122,16 +122,20 @@ var _nero: ColorRect
 var _velo_a := 0.0
 var _velo_t := 0.0
 var _coperto := false
+var _int_prima = null
 func _dissolvi() -> void:
 	var cop: bool = G.fade_txt != "" or G.msg_text != "" or not G.started or G.menu_on()
 	if _coperto and not cop: _velo_a = 1.0; _velo_t = 0.0
+	if G.INT != _int_prima:  # 0.14.2: entrando in un locale i mobili si preparano dietro il nero
+		if G.INT != null and G.c3d and G.c3d.attiva and G.started: _velo_a = 1.0; _velo_t = .1
+		_int_prima = G.INT
 	_coperto = cop
 	if _nero == null:
 		_nero = ColorRect.new(); _nero.color = Color.BLACK; _nero.mouse_filter = Control.MOUSE_FILTER_IGNORE; _nero.z_index = 50; add_child(_nero); _nero.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_nero.visible = _velo_a > 0; _nero.modulate.a = _velo_a
 	if _velo_a <= 0: return
 	var dt := minf(.05, get_process_delta_time()); _velo_t += dt
-	if _velo_t < .15 or (_velo_t < 3.0 and G.c3d and G.c3d.attiva and not G.c3d.blocchi_pronti()): return
+	if _velo_t < .15 or (_velo_t < 1.5 and G.INT != null and G.c3d and G.c3d.attiva and not G.c3d.mobili_pronti()) or (_velo_t < 3.0 and G.c3d and G.c3d.attiva and not G.c3d.blocchi_pronti()): return
 	_velo_a -= dt / .35
 var _fase := 0
 func _process(dt: float) -> void:

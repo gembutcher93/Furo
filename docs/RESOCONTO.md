@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (1 gennaio 2027, 0.14.1)
+# FURO – resoconto per stare al passo (1 gennaio 2027, 0.14.2)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -235,11 +235,22 @@ Scelte fatte senza chiedere a Gem:
   - La quota sotto il pennello si legge da una griglia pronta: stesse quote su 40.000 punti, circa metà del tempo.
   - Gli alberi vicini si rifanno quando cambia il loro blocco.
 
+## 0.14.2 (via gli scatti, negozi e bar veri)
+
+- **Scatti**: i posti sui muri e in strada e le corsie si calcolavano la prima volta che servivano, in partita. Ora si fanno al caricamento e si tengono salvati. Confronto automatico col conto vecchio: 150 posti e 7.735 corsie uguali. Collisioni e traffico uguali su 30.000 punti e 12.000 casi.
+- **Numeri sul PC** (logica per fotogramma, prima e dopo; 6 finestre insieme, quindi con un po' di rumore): piazza a piedi 3,6 → 3,2 ms, Cantaro 4,2 → 3,0, San Sebastiano 3,6 → 2,2, auto in centro 5,5 → 4,3, auto Inclinata 8,7 → 4,6. "Auto, Inclinata" da sola: fotogramma peggiore da 117 a 18 ms. Nessuno scatto da posti o corsie.
+- **Cantaro e Cantareddu**: il disegno a terra si dipingeva arrivandoci (73 e 195 ms sul PC). Ora si fa al caricamento, che dura 0,3 s in più. Dentro il supermercato, sul PC: fotogramma peggiore da 136 a 33 ms.
+- **Rapporto della Prova prestazioni**: batteria e calore, prima tappa ripetuta alla fine, sezione che ha pesato di più in ogni scatto, limite di fps mai sopra quello dello schermo.
+- **Negozi e bar**: scaffali, frighi, banchi, tavoli, vestiti, scarpe, pane, bottiglie veri in 3D. Posizioni e collisioni sono quelle di prima, il 2D anche. Prodotti inventati. Foto in `docs/prova142/`.
+- **Peso**: al massimo 39 mila triangoli e 8 chiamate per stanza. Provati tutti i 215 locali (210 hanno mobili veri): si entra, si arriva a ogni servizio, si esce.
+- **Limite**: sul PC, entrando in tanti locali di fila, resta circa uno scatto isolato da 90–110 ms per avvio, in attesa dello schermo o della GPU. C'era uguale nella 0.14.1, nello stesso locale: la causa non è trovata.
+- **Restano scatole**: sportello degli uffici, rastrelliera, schedario, eliminacode, forno a legna, bersaglio.
+
 ## Dove siamo adesso
 
-- **Versione 0.14.1** (code 25) su `main`. APK release in `build/furo-0.14.1.apk` (solo Mobile).
+- **Versione 0.14.2** (code 26) su `main`. APK release in `build/furo-0.14.2.apk` (solo Mobile).
 - **Prove automatiche OK**: guida contro il web nei due orientamenti, avvio con Continua e Nuova partita, camera dopo porte e viaggi, pulsanti che non si sovrappongono, 10 minuti di gioco senza cali.
-- **Da provare sul telefono**: cabina di Rai, San Sebastiano, spostare un pullman con l'editor, tappa "San Sebastiano a piedi" della Prova prestazioni; cellulare, arresto e risse della 0.14.0; Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
+- **Da provare sul telefono**: Prova prestazioni intera (c'è la tappa "Dentro un supermercato", la prima tappa ripetuta alla fine e la batteria), entrare in negozi e bar; cabina di Rai, San Sebastiano, spostare un pullman con l'editor, tappa "San Sebastiano a piedi" della Prova prestazioni; cellulare, arresto e risse della 0.14.0; Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
 - **Problema noto**: una volta, su molte prove, un Godot chiuso da DebugShot a metà caricamento è rimasto fermo (CPU a zero). Non si è più ripetuto in 9 prove fatte apposta: causa non trovata.
 - **Problema noto**: all'uscita dopo certe prove compare un errore "Attempted to free invalid ID". C'era già nella G0.12 e non dà fastidio in gioco.
 

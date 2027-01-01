@@ -364,8 +364,7 @@ func prepara_partenza() -> bool:
 	if citta3d > 0: return suolo3d != null and suolo3d.get_parent().suolo_partenza()  # Citta3D
 	var z: float = base_z * 1.3
 	var pp := punti_partenza()
-	var r := 1200.0
-	return prepara_intorno(pp[0].x, pp[0].y, z) and prepara_intorno(pp[1].x, pp[1].y, z) and prepara_fissi(pp[0].x, pp[0].y, r) and prepara_fissi(pp[1].x, pp[1].y, r)
+	return prepara_intorno(pp[0].x, pp[0].y, z) and prepara_intorno(pp[1].x, pp[1].y, z) and prepara_fissi(0, 0, INF)  # 0.14.2: tutti (mezzo secondo), non solo quelli vicini
 ## dove si comincia: nuova partita e partita salvata (o accanto allo studio), in px
 func punti_partenza() -> Array:
 	var s = load_save()

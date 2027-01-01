@@ -332,7 +332,7 @@ func _ready() -> void:
 	env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_hdr_threshold = 1.1
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	# il pavimento degli interni: il 2D del gioco in un SubViewport che condivide il mondo 2D. Fuori il suolo è a piastrelle (Suolo3D)
-	vista = SubViewport.new(); vista.size = Vector2i(1024, 1024); vista.world_2d = get_tree().root.world_2d
+	vista = SubViewport.new(); vista.size = Vector2i(1024, 1024); vista.world_2d = get_tree().root.world_2d; vista.canvas_cull_mask = 0xFFFFFFFF & ~Ctx.S_SOLO2D
 	vista.render_target_update_mode = SubViewport.UPDATE_DISABLED; vista.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
 	vista.msaa_2d = Viewport.MSAA_2X
 	add_child(vista)
@@ -457,6 +457,8 @@ func scalda() -> bool:
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = 1
 			mm.set_instance_transform(0, Transform3D(Basis(), mi.position + Vector3(0, 0, 0.5)))
 			var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.material_override = mats[i]; _sv.add_child(mmi)
+		var mb: RefCounted = Mobili3D.new(); mb.C = self; mb.a = Arr.new(); mb.v = Arr.new(); mb.it = {x = -5.0, y = 0.0, w = 10.0, h = 10.0}  # 0.14.2: merce e vetri dei negozi
+		mb.verso(Vector2.DOWN); mb.o0 = Vector3.ZERO; mb.box(0, .2, 0, .2, 0, .2, Color.WHITE); mb.box(0, .2, 0, .2, .2, .4, Color(1, 1, 1, .1), null, mb.v); mb.m("scatola", 0, 0, 0, Color.WHITE); var mn := Node3D.new(); _sv.add_child(mn); mb.metti(mn)
 	_sv_n += 1
 	if _sv_n < 4: return false
 	_sv.queue_free(); _sv = null; scaldato = true
@@ -514,7 +516,7 @@ func suolo_partenza() -> bool:
 	if _partenze.is_empty(): _partenze = G.punti_partenza()
 	if not suolo.aggiorna(_partenze[0 if G.creator_open else 1]): return false
 	if not _altro: _altro = G.prepara_suolo(Rect2(_partenze[0], Vector2.ZERO).grow(2000), Time.get_ticks_usec() + (14000 if G.fretta() else 4000))
-	return _altro
+	return _altro and G.prepara_fissi(0, 0, INF, 14000 if G.fretta() else 4000)  # 0.14.2: Cantaro e Cantareddu dipinti arrivandoci erano scatti da 73 e 195 ms
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_lavora(dt)
@@ -1221,6 +1223,7 @@ func _mesh(n: Node3D, a: Array, m: Material, ombra := true) -> MeshInstance3D:
 	return mi
 
 # ------------------------------------------------------------------ nel thread: un blocco
+const Mobili3D := preload("res://scripts/Mobili3D.gd")
 const Arredi3D := preload("res://scripts/Arredi3D.gd")
 class Arr:
 	var V := PackedVector3Array()
@@ -2682,7 +2685,8 @@ const MOBILI := {  # altezza in m, colore dei fianchi
 	teca = [1.0, "#7fb0c2"], libri = [1.9, "#5a4636"], banco = [1.0, "#4a3020"], bottiglie = [1.8, "#5a4636"], scaffale = [1.8, "#5a4636"],
 	tavolo = [.75, "#8a7a64"], lavandino = [.85, "#c9d0d6"], lavello = [.86, "#dfe3e6"], stender = [1.2, "#8a8f96"], letto = [.55, "#d8d4cc"]}
 ## altezza del piano di un mobile (m), per scriverci sopra il nome (G0.13)
-func altezza_mobile(k: String) -> float:
+func altezza_mobile(k: String, I := {}) -> float:
+	if Mobili3D.tipo(I, k) != "": return Mobili3D.TIPI[Mobili3D.tipo(I, k)]
 	if k == "reception": return 1.05
 	if k == "wc": return .8
 	return float(MOBILI.get(k, [.8])[0])
@@ -2738,7 +2742,7 @@ func _pp(xpx: float, ypx: float, su := 0.0) -> Vector3:
 func _stanza() -> void:
 	var I = G.INT
 	var chiave = null if I == null else [I, I.solids.size(), I.walls.size(), I.chairs.size(), G.HELI.x_.get("where") if I == G.get("ROOF") and G.HELI else 0]
-	if chiave == _int_di: return
+	if chiave == _int_di: _mobili_agg(I); return
 	_int_di = chiave
 	if interno3d: interno3d.queue_free(); interno3d = null
 	for f in fissi: f.p.visible = false; _pool.append(f.p)
@@ -2754,7 +2758,21 @@ func _stanza() -> void:
 	var t0 := Time.get_ticks_usec()
 	interno3d = _interno(I); add_child(interno3d)
 	G.ev("interno creato %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
-	_luce_int(I)
+	_luce_int(I); _mobili_agg(I)
+## 0.14.2: i mobili si calcolano in un thread mentre lo schermo è nero (Hud._dissolvi aspetta mobili_pronti) e si montano qui
+var mob_ultimo: RefCounted = null  # per la prova automatica
+var _mob := {}  # {id, n = nodo della stanza, m = Mobili3D quando è pronto}
+func mobili_pronti() -> bool: return G.INT == null or _mob.is_empty() and _int_di != null and _int_di[0] == G.INT
+func _mobili_agg(I) -> void:
+	if _mob.is_empty():
+		if interno3d == null or interno3d.has_meta("mobili") or I == null: return
+		interno3d.set_meta("mobili", true)
+		if Mobili3D.elenco(I).is_empty(): return
+		var d := {n = interno3d, m = null}; d.id = WorkerThreadPool.add_task(func() -> void: d.m = Mobili3D.prepara(self, G, I), true, "mobili"); _mob = d; return
+	if not WorkerThreadPool.is_task_completed(_mob.id): return
+	WorkerThreadPool.wait_for_task_completion(_mob.id); var t0 := Time.get_ticks_usec(); var d := _mob; _mob = {}
+	if is_instance_valid(d.n) and d.n == interno3d and d.m: d.m.metti(interno3d); G.ev_t("mobili montati", t0); mob_ultimo = d.m; d.m.monta = (Time.get_ticks_usec() - t0) / 1000.0
+	else: _mobili_agg(I)
 func _esci_stanza() -> void:
 	vista.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	in_int = false; M.suolo.set_shader_parameter("grana", 1.0)
@@ -2829,7 +2847,9 @@ func _interno(I: Dictionary) -> Node3D:
 			_blocco(sud, piani, -2.5, h - 2.5, d.x - d.w / 2, h + 2.5, hm, col, zoc)
 			_blocco(sud, piani, d.x + d.w / 2, h - 2.5, w + 2.5, h + 2.5, hm, col, zoc)
 		else: _blocco(sud, piani, -2.5, h - 2.5, w + 2.5, h + 2.5, hm, col, zoc)
-	# mobili
+	# mobili (0.14.2: quelli col modello li fa Mobili3D)
+	var con := {}
+	for o in Mobili3D.elenco(I): con[Vector2(o.x, o.y)] = true
 	for o in I.solids:
 		var k: String = o.get("k", ""); var r: Array = o.r
 		if k == "reception":  # banco curvo a quarto di cerchio, come il disegno
@@ -2849,7 +2869,7 @@ func _interno(I: Dictionary) -> Node3D:
 				_cilindro(fianchi, _pp(r[0] + r[2] / 2.0, r[1] + r[3] * .62), r[2] * .4 / G.PXM, .42, bianco, 10)
 			else: _blocco(fianchi, piani, r[0], r[1], r[0] + r[2], r[1] + r[3], .86, bianco)
 			continue
-		if k == "vuoto" or k == "scale": continue
+		if k == "vuoto" or k == "scale" or Mobili3D.tipo(I, k) != "" or con.has(Vector2(r[0], r[1])): continue
 		var m: Array = MOBILI.get(k, [.8, "#7a6a58"])
 		var c := Color(o.c) if o.get("c") is String and not MOBILI.has(k) else Color(m[1])
 		if k == "tavolo" and not o.get("sq"):  # tavolo tondo
@@ -2857,7 +2877,7 @@ func _interno(I: Dictionary) -> Node3D:
 			_cilindro(fianchi, _pp(r[0] + r[2] / 2, r[1] + r[3] / 2, .72), r[2] / 2 / G.PXM, .04, Color("#d9d2c4"), 12)
 			continue
 		_blocco(fianchi, piani, r[0], r[1], r[0] + r[2], r[1] + r[3], m[0], c)
-	for ch in I.chairs: _cilindro(fianchi, _pp(ch[0], ch[1]), .45, .45, Color("#d6d1c4"), 8)
+	for ch in ([] if Mobili3D.speciale(I) else I.chairs): _cilindro(fianchi, _pp(ch[0], ch[1]), .45, .45, Color("#d6d1c4"), 8)
 	_mesh(n, fianchi.arrays(), M.colore)
 	_mesh(n, sud.arrays(), M.sud, false)
 	_mesh(n, piani.arrays(), M.suolo)

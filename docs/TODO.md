@@ -17,10 +17,11 @@
 - **Da guardare**: a 30395,6 / 25355,7 (cima di una scaletta tra due muretti) la prova automatica del salto una volta è rimasta incastrata dopo l'arrivo; in tre ripetizioni no (i punti sono a caso).
 - **0.14.0** (1 gennaio 2027): cellulare, arresto col verbale, carabinieri a piedi, risse. **Da provare sul telefono**: chiamata e messaggi, arresto con le armi e ritiro allo sportello, fuga a piedi, una rissa in piazza e una in un locale, "Prova automatica" (fasi Arresto e Risse) e "Prova prestazioni" (tappa "Rissa con 10 persone").
 - **0.14.1** (1 gennaio 2027): via i disegni piatti col 3D acceso (`docs/disegni-a-terra.md`), cabina di Rai in cui si entra, paline BUS e cartelli veri, pullman e pensilina che seguono il terreno e si spostano con l'editor, risse anche coi gruppi fermi davanti alla Centrale. **Da provare sul telefono**: cabina (SIEDITI, Rai che esce e rientra), San Sebastiano, l'editor con un pullman, "Prova prestazioni" (tappa nuova "San Sebastiano a piedi": i 24 fps della foto si capiscono da lì).
+- **0.14.2** (1 gennaio 2027): posti e corsie calcolati al caricamento, traffico e urti più leggeri; negozi e bar con mobili e merce veri in 3D. **Da provare sul telefono**: Prova prestazioni intera (mandare il rapporto), entrare in supermercato, bar Taras, abbigliamento, scarpe, forno.
+- **Da guardare**: entrando nei locali, sul PC, circa uno scatto isolato da 90–110 ms per avvio (attesa dello schermo o della GPU). C'era già nella 0.14.1.
 
-**Ordine deciso dopo la 0.14.1:**
+**Ordine deciso dopo la 0.14.1** (la 0.14.2 è fatta):
 
-1. **0.14.2 – negozi e bar veri**: mobili e merce in 3D al posto delle scatole col disegno sopra; supermercato, bar, abbigliamento per primi.
 2. **0.15 – armi da fuoco e caccia**: mira, munizioni, colpi fermati dai muri, acquisti in armeria, animali in 3D, battute coi cacciatori incontrati nei bar.
 3. **Missioni 1.2–1.5**, avviate dal cellulare.
 4. **Battle Royale**, che usa le armi della 0.15.

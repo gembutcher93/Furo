@@ -19,6 +19,7 @@ const GIRO := [
 	{n = "In auto, Inclinata", at = [30330, 25260], auto = true, vista = 2},
 	{n = "Rissa con 10 persone", at = PIAZZA, rissa = 10},
 	{n = "Dentro il bar Taras", poi = "Taras"},
+	{n = "Dentro un supermercato", poi = "Mereu"},
 	{n = "Dentro l'ospedale", ospedale = true}]
 const BREVE := [
 	{n = "Piazza, Dall'alto", at = PIAZZA},

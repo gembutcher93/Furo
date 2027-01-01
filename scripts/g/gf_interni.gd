@@ -11,6 +11,7 @@ const IDEEP := 235.0
 const IKM := 1.7
 const IWALL := 7.0
 const IDOOR := 28.0
+const Mobili3D := preload("res://scripts/Mobili3D.gd")
 const GEN_SKIP := ["pizzeria", "cardinale", "gelateria", "centrale"]
 var GEN_REQ := {bar = ["bancone", "bottiglie"], farmacia = ["vetrinaBanco", "scaffale", "croce", "espositore"], forno = ["vetrinaBanco"], tabacchi = ["vetrinaBanco", "scaffale"], ristorante = ["tavolo", "cassa"],
 	ufficio = ["sportello", "scrivania"], funebre = ["scrivania", "poltrona"], armeria = ["vetrinaBanco", "rastrelliera"], abiti = ["scaffale", "cassa", "stender"], scarpe = ["scaffale", "cassa", "tavoloScarpe"],
@@ -809,7 +810,8 @@ func _band(g: Ctx, poly: Array, w: float, col: Variant, giunti := true) -> void:
 		var o := Vector2(-d.y, d.x).normalized() * (w / 2)
 		g.begin_path(); g.move_to(a.x + o.x, a.y + o.y); g.line_to(b.x + o.x, b.y + o.y); g.line_to(b.x - o.x, b.y - o.y); g.line_to(a.x - o.x, a.y - o.y); g.close_path(); g.fill()
 		if giunti: g.circle(a.x, a.y, w / 2)
-func paint_interior(g: Ctx, I: Dictionary) -> void:
+## 0.14.2: gm = mobili che nel 3D hanno un modello (li vede solo il 2D, Ctx.S_SOLO2D), gs = quello che sta sopra (luci, muri)
+func paint_interior(g: Ctx, I: Dictionary, gm: Ctx = null, gs: Ctx = null) -> void:
 	var R := Rnd.new(int(I.w * 31 + I.h * 17)); var PAD := 14.0; var poly: Array = I.poly
 	g.fill_style = "#0d0e10"; g.fill_rect(-4000, -4000, I.w + 8000, I.h + 8000)
 	g.save(); _poly_path(g, poly); g.clip(); paint_floor(g, I.floor, I.w, I.h, R)
@@ -826,8 +828,10 @@ func paint_interior(g: Ctx, I: Dictionary) -> void:
 	for pass_ in 2:
 		for o in I.items:
 			if (o.k == "tappeto") != (pass_ == 0): continue
-			if o.k == "sedia": m_chair(g, o.x + o.w / 2, o.y + o.h / 2, o.get("a", 0.0), o.get("col", "#6b4a33")); continue
-			g.save(); g.translate(o.x, o.y); mob(g, o.k, o.w, o.h, o); g.restore()
+			var x: Ctx = gm if gm and Mobili3D.tipo(I, o.k) != "" else g
+			if o.k == "sedia": m_chair(x, o.x + o.w / 2, o.y + o.h / 2, o.get("a", 0.0), o.get("col", "#6b4a33")); continue
+			x.save(); x.translate(o.x, o.y); mob(x, o.k, o.w, o.h, o); x.restore()
+	if gs: g.restore(); g = gs; g.save(); _poly_path(g, poly); g.clip()
 	# aloni delle lampade
 	g.composite("lighter")
 	for L in I.lights:
@@ -887,15 +891,24 @@ func make_shop_interior(p: Dictionary) -> Dictionary:
 func gen_start(p: Dictionary, crea: Callable) -> void:
 	if GEN_TASKS.has(p.i): return
 	door_of(p)  # la porta si calcola qui (scrive in p)
-	var it := Ctx.nuovo_item(); var c := Ctx.new(it); c.registra = true; c.oversample = xi.oversample
-	var t := {it = it, c = c, I = {}}
-	t.id = WorkerThreadPool.add_task(func() -> void: var I: Dictionary = crea.call(); paint_interior(c, I); c.flush(); t.I = I, false, "interno")
+	var it := Ctx.nuovo_item(); var cc: Array = []
+	for i in 3:
+		var k := it if i == 0 else Ctx.nuovo_item()
+		if i: RenderingServer.canvas_item_set_parent(k, it)
+		if i == 1: RenderingServer.canvas_item_set_visibility_layer(k, Ctx.S_SOLO2D)
+		var c := Ctx.new(k); c.registra = true; c.oversample = xi.oversample; cc.append(c)
+	var t := {it = it, c = cc, I = {}}
+	t.id = WorkerThreadPool.add_task(_gen_lavoro.bind(t, crea), false, "interno")
 	GEN_TASKS[p.i] = t
+func _gen_lavoro(t: Dictionary, crea: Callable) -> void:
+	var I: Dictionary = crea.call(); paint_interior(t.c[0], I, t.c[1], t.c[2])
+	for c: Ctx in t.c: c.flush()
+	t.I = I
 func gen_wait(p: Dictionary) -> Dictionary:
 	var t: Dictionary = GEN_TASKS[p.i]; GEN_TASKS.erase(p.i)
 	WorkerThreadPool.wait_for_task_completion(t.id)
-	var c: Ctx = t.c; c.riproduci(); c.registra = false; c.testi_riproduci(); c.flush()
-	var I: Dictionary = t.I; I._item = t.it; I._ctx = c; return I
+	for c: Ctx in t.c: c.riproduci(); c.registra = false; c.testi_riproduci(); c.flush()
+	var I: Dictionary = t.I; I._item = t.it; I._ctx = t.c; return I
 func gen_prefetch(p: Dictionary) -> void:
 	_solo_avvio = true; make_shop_interior(p); _solo_avvio = false
 var _pref_t := 0.0

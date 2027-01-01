@@ -6,7 +6,7 @@ func debug_moduli(a: Dictionary) -> void:
 	super(a)
 	if a.has("poi"):  # G0.10: --poi=Nome entra in quel negozio o locale (prove degli interni 3D)
 		for p in POIS:
-			if p.get("n", "") == a.poi: p.door = door_of(p); player.x = p.x; player.y = p.y; cam_x = p.x; cam_y = p.y; dopo_timer(float(a.get("entra_dopo", "1.5")), func() -> void: enter_door({kind = "poi", p = p})); break
+			if p.get("n", "") == a.poi: p.door = door_of(p); player.x = p.x; player.y = p.y; cam_x = p.x; cam_y = p.y; dopo_timer(float(a.get("entra_dopo", "1.5")), func() -> void: enter_door({kind = "poi", p = p}); _dentro(a)); break
 	match a.get("fai", ""):
 		"pausa": set_pause(true)
 		"mappa": toggle_big()
@@ -112,3 +112,7 @@ func debug_bench() -> void:
 	var t6 := Time.get_ticks_usec()
 	for i in 2000: h_at(c0 + i, c1); h_at(c0, c1 + i)
 	print("BENCH µs: drive_core %.1f (%d), update_ped %.1f, solid_at %.1f, upd_lv %.1f, lagged %.1f, veg+forest %.1f, 2 h_at %.1f" % [(t1 - t0) / 5000.0, h, (t2 - t1) / 5000.0, (t3 - t2) / 5000.0, (t4 - t3) / 5000.0, (t5 - t4) / 5000.0, (t6 - t5) / 2000.0, (Time.get_ticks_usec() - t6) / 2000.0])
+## --dentro=0.3,0.5 (con --poi, 0.14.2): il giocatore in quel punto della stanza (parti di larghezza e profondità)
+func _dentro(a: Dictionary) -> void:
+	if INT == null or not a.has("dentro"): return
+	var q := str(a.dentro).split(","); var p := int_safe_spot(float(q[0]) * INT.w, float(q[1]) * INT.h); player.x = p.x; player.y = p.y; cam_x = p.x; cam_y = p.y

@@ -448,7 +448,7 @@ func _int_fissi_via() -> void:
 func render_interior() -> void:
 	if cam_int != INT and not INT.get("garage"): int_cam(0)
 	var I: Dictionary = INT
-	var chiave := [I, I.solids.size(), I.walls.size(), I.chairs.size()]
+	var chiave := [I, I.solids.size(), I.walls.size(), I.chairs.size(), vista3d.has_area()]
 	if _int_chiave != chiave:
 		_int_fissi_via(); _int_chiave = chiave
 		for c: Ctx in [_ia, _ib, _ic]: c.oversample = xi.oversample
@@ -495,11 +495,12 @@ func _int_a(x: Ctx, I: Dictionary) -> void:
 		var wp := IP(205, 300); var sp := IP(290, 300)
 		x.fill_style = "#fff"; x.begin_path(); x.ellipse(wp[0] + 4, wp[1] + 8, 5, 7, 0, 0, PI2); x.fill(); x.stroke_style = "#aab"; x.line_width = .8; x.stroke()
 		x.fill_rect(sp[0] - 6, sp[1], 14, 9); x.stroke_rect(sp[0] - 6, sp[1], 14, 9)
-	for o in I.solids: _draw_solid(x, o)
+	for o in I.solids: if not (vista3d.has_area() and preload("res://scripts/Mobili3D.gd").tipo(I, o.get("k", "")) != ""): _draw_solid(x, o)  # 0.14.2: col 3D il modello
 ## fisso: sedie, muri, vetrate, porte interne
 func _int_b(x: Ctx, I: Dictionary) -> void:
 	var d: Dictionary = I.door
 	for c in I.chairs:
+		if vista3d.has_area() and preload("res://scripts/Mobili3D.gd").speciale(I): break
 		x.fill_style = "rgba(0,0,0,.35)"; x.begin_path(); x.arc(c[0] + 1.5, c[1] + 2, 5, 0, PI2); x.fill(); x.fill_style = "#d6d1c4"; x.begin_path(); x.arc(c[0], c[1], 5, 0, PI2); x.fill()
 	x.fill_style = "#e7e2d6"
 	for w in I.walls: x.fill_rect(w[0], w[1], w[2], w[3])
@@ -542,7 +543,7 @@ func _int_sopra(x: Ctx, I: Dictionary, d: Dictionary) -> void:
 	var c = get("c3d")
 	if vista3d.has_area() and c:  # G0.13: nomi dei mobili sopra il mobile, leggibili (a terra finivano a pezzi sotto mobili e muri)
 		for o in I.solids:
-			if o.get("l"): var r: Array = o.r; testo3d(o.l, r[0] + r[2] / 2, r[1] + r[3] / 2, "mobile", "", c.altezza_mobile(o.get("k", "")) + 0.25)
+			if o.get("l"): var r: Array = o.r; testo3d(o.l, r[0] + r[2] / 2, r[1] + r[3] / 2, "mobile", "", c.altezza_mobile(o.get("k", ""), I) + 0.25)
 	for sv in I.svc:
 		var near := Vector2(player.x - sv.x, player.y - sv.y).length() < 26
 		x.stroke_style = "rgba(123,227,143,.9)" if near else "rgba(123,227,143,.35)"; x.line_width = 1.2; x.begin_path(); x.arc(sv.x, sv.y, 9, 0, PI2); x.stroke()

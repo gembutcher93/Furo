@@ -6,8 +6,8 @@ extends Node
 
 const SEGNO := "user://prova-automatica.json"  # da dove riprendere
 const FILE := "user://prova-automatica.txt"
-const FASI := ["Palazzi", "Ospedale", "Oggetti", "Salto", "Quote", "Muri", "Strade", "Modifiche", "Cellulare", "Arresto", "Risse", "Punti", "Porte"]
-const SECONDI := {Arresto = 25.0, Risse = 40.0, Salto = 25.0, Quote = 20.0, Muri = 20.0, Punti = 20.0, Porte = 130.0}  # sul telefono; le altre fasi durano poco
+const FASI := ["Palazzi", "Ospedale", "Oggetti", "Salto", "Quote", "Muri", "Strade", "Modifiche", "Cellulare", "Arresto", "Risse", "Locali", "Punti", "Porte"]
+const SECONDI := {Locali = 30.0, Arresto = 25.0, Risse = 40.0, Salto = 25.0, Quote = 20.0, Muri = 20.0, Punti = 20.0, Porte = 130.0}  # sul telefono; le altre fasi durano poco
 const TOLL := .20  # m: quanto può galleggiare o sprofondare un oggetto
 
 var attiva := false
@@ -591,6 +591,43 @@ func _risse() -> void:
 	G.wanted = 0; G.peds.clear(); G.peds.append_array(gente0); G.DROPS.clear()
 	_fatto.append("Risse: %d, la più lunga %.0f s, %d persone, %d finite a terra" % [n, durata, via, ko])
 func pick_(a: Array): return a[randi() % a.size()]
+
+# ------------------------------------------------------------------ 0.14.2: negozi e bar: si entra, si arriva al banco, si torna alla porta; quanto pesano i modelli
+var _loc := {t = 0, c = 0, ms = 0.0, chi = "", monta = 0.0, quanti = 0, entra = 0.0, lenti = 0}
+func _locali() -> void:
+	var L: Array = G.POIS.filter(func(p) -> bool: return G.enterable(p))
+	await _a_giro(L, "Locali", _locale)
+	_fatto.append("Mobili veri in %d locali: al massimo %d triangoli (%s) e %d chiamate; preparati nel thread in %.0f ms al massimo, montati in %.1f ms; fotogramma peggiore subito dopo %.0f ms, %d locali oltre 30" % [_loc.quanti, _loc.t, _loc.chi, _loc.c, _loc.ms, _loc.monta, _loc.entra, _loc.lenti])
+func _locale(p: Dictionary) -> void:
+	if not p.get("int"): p.int = G.make_shop_interior(p)
+	var I: Dictionary = p.int; var nome := str(p.n); var parla = I.get("talked"); I.talked = true; G.player.money = maxi(G.player.money, 1000)
+	G.enter_interior(I, {x = p.x, y = p.y}); var p0 := Vector2(G.player.x, G.player.y); var g := 4.0
+	var visti := {Vector2i.ZERO: 1}; var coda: Array[Vector2i] = [Vector2i.ZERO]; var i := 0  # tutti i punti dove si arriva a piedi dalla porta
+	while i < coda.size():
+		var c := coda[i]; i += 1
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n := c + d; var w := p0 + Vector2(n) * g
+			if not visti.has(n) and w.x > 0 and w.y > 0 and w.x < I.w and w.y < I.h: visti[n] = 1; if G.int_free(w.x, w.y, 6): coda.append(n)
+	for s in I.svc:
+		if not coda.any(func(c: Vector2i) -> bool: return (p0 + Vector2(c) * g).distance_to(Vector2(s.x, s.y)) < 24): _problema(nome, s.x, s.y, "dalla porta non si arriva a «%s»" % s.get("label", ""))
+	var t0 := Time.get_ticks_msec(); await get_tree().process_frame
+	while (not G.c3d.in_int or not G.c3d.mobili_pronti()) and Time.get_ticks_msec() - t0 < 4000: await get_tree().process_frame
+	var m = G.c3d.mob_ultimo
+	if not G.c3d.in_int or not G.c3d.mobili_pronti(): _problema(nome, p0.x, p0.y, "i mobili 3D non arrivano")
+	elif m and m.I == I:
+		var q: Array = m.conto(); _loc.quanti += 1; _loc.c = maxi(_loc.c, q[1]); _loc.ms = maxf(_loc.ms, m.ms); _loc.monta = maxf(_loc.monta, m.monta)
+		var mx := 0.0; var chi := ""
+		for k in 10:
+			var a := Time.get_ticks_usec(); await get_tree().process_frame; var t := (Time.get_ticks_usec() - a) / 1000.0
+			if t > mx: mx = t; chi = "fotogramma %d: %s" % [k, G.perche(t)]
+		_loc.entra = maxf(_loc.entra, mx); _loc.lenti += int(mx > 30)
+		if mx > 30: print("AUTOPROVA lento: n. %d %s %.0f ms, %s" % [_loc.quanti, nome, mx, chi])
+		if q[0] > _loc.t: _loc.t = q[0]; _loc.chi = nome
+		if q[0] > 60000 or q[1] > 15: _problema(nome, p0.x, p0.y, "mobili troppo pesanti: %d triangoli, %d chiamate" % q)
+	G.exit_interior(); if G.INT: _problema(nome, p.x, p.y, "non si esce")
+	if parla == null: I.erase("talked")
+	else: I.talked = parla
+	await get_tree().process_frame
 
 # ------------------------------------------------------------------ 5. porte: si raggiunge, si entra, si esce, fuori c'è la città
 func _porte() -> void:
