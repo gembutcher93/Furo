@@ -2054,9 +2054,9 @@ func _parapetto(a: Arr, L: Array, ferro = null) -> void:
 		a.quad(t0 + off, t1 + off, t1 - off, t0 - off, Vector3.UP, col.lightened(0.08))  # cima
 
 # ------------------------------------------------------------------ G0.11: parco del Cantaro e piazza San Sebastiano (dati di ge_cantaro e gm_sansebastiano)
+## segue il terreno: a pezzi da un metro, ognuno inclinato tra le sue due quote (0.14.4: prima era una scatola sola e in discesa finiva sotto terra)
 func _muretto(a: Arr, x0: float, y0: float, x1: float, y1: float, larg: float, alt: float, col: Color) -> void:
-	var c := _p3((x0 + x1) / 2, (y0 + y1) / 2) - Vector3(0, 0.1, 0)
-	a.scatola(c, Vector2(x1 - x0, y1 - y0).length() / G.PXM / 2 + larg / 2, larg / 2, alt + 0.1, atan2(y1 - y0, x1 - x0), col)
+	Posti3D.muretto(self, a, Vector2(x0, y0), Vector2(x1, y1), larg / 2, alt, col)
 func _cantaro(bx: int, by: int, piatti: Arr, ogg: Dictionary) -> void:
 	if G.CNT_PRATI == null or G.CNT_PRATI.is_empty(): return
 	var M := G.PXM

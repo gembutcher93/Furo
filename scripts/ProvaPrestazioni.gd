@@ -13,6 +13,7 @@ const CASI_PC := [["senza bagliore", "bagliore"], ["senza contorno", "contorno"]
 const GIRO := [
 	{n = "Piazza Garibaldi a piedi", at = PIAZZA},
 	{n = "Cantaro a piedi", at = [30205, 25300]},
+	{n = "Duomo", at = [30481, 25261]},  # 0.14.4
 	{n = "San Sebastiano a piedi", at = [30387, 25040]},
 	{n = "In auto (centro)", at = [30330, 25260], auto = true},
 	{n = "Piazza, Inclinata", at = PIAZZA, vista = 2},
@@ -28,7 +29,6 @@ const BREVE := [
 	{n = "Auto, Dall'alto", at = [30330, 25260], auto = true},
 	{n = "Auto, Inclinata", at = [30330, 25260], auto = true, vista = 2},
 	{n = "Bar Taras", poi = "Taras", vista = 2}]
-const COST := "Prestazioni costanti: "
 const RIPETE := "Inclinata: normale (ripetuta alla fine)"
 const FILE := "user://prova-prestazioni.txt"
 
@@ -67,7 +67,6 @@ func _tappe(breve: bool) -> Array:
 	for k in CASI + (CASI_PC if solo_casi else []): out.append({n = "Inclinata: " + k[0], at = PIAZZA, vista = 2, senza = k[1], s = 4.0 if solo_casi else 6.0, a = 1.5})
 	if solo_casi: return out
 	for T in GIRO: out.append(T.merged({s = 12.0, a = 3.0}))
-	for k in 4: out.append({n = COST + ("no" if k % 2 == 0 else "sì") + " (%d)" % (k / 2 + 1), at = PIAZZA, vista = 2, costanti = k % 2 == 1, s = 10.0, a = 2.5})  # 0.14.3: con e senza, due volte
 	out.append({n = RIPETE, at = PIAZZA, vista = 2, senza = "", s = 6.0, a = 1.5})  # 0.14.2: la prima di nuovo, a telefono caldo
 	return out
 
@@ -160,7 +159,6 @@ func _prossima() -> void:
 		G.enter_interior(G.H0, {x = G.OSP_DOOR.x, y = G.OSP_DOOR.y + 30})
 	G.cam_x = G.player.x; G.cam_y = G.player.y
 	if T.has("rissa"): G.rissa_prova(T.rissa)
-	G.costanti(T.get("costanti", bool(G.ls_get("furo_costanti", false))))  # le altre tappe con la scelta di Gem
 	_senza(T.get("senza", ""), true)
 
 func _process(dt: float) -> void:
@@ -202,7 +200,6 @@ func _process(dt: float) -> void:
 			c[k[2]] += RenderingServer.viewport_get_render_info(_rid[0], k[0], RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
 		if G.c3d and G.c3d.attiva: c.pers += G.c3d.n_pers; c.scala = c.get("scala", 0.0) + get_viewport().scaling_3d_scale
 	if t >= T.s:
-		if T.get("costanti"): _hint = [G.PRES.hint + (" (%d fotogrammi detti)" % G.PRES.riportati if G.PRES.sessione else ""), G.PRES.sost]
 		if G.c3d and G.c3d.attiva: c.tipi = G.c3d.disegnati()  # fuori dalla misura: guarda ogni mesh
 		_scrivi_tappa(); _prossima()
 
@@ -247,18 +244,6 @@ func confronto() -> String:
 	if a == null or b == null: return ""
 	var p := func(k: int) -> String: return "%+.0f%%" % (100.0 * (b[k] - a[k]) / a[k]) if a[k] > .05 else "-"
 	return "Inclinata: normale, prima e alla fine: fps %.0f e %.0f · CPU %.1f e %.1f ms (%s) · GPU %.1f e %.1f ms (%s) · %.0f e %.0f mila triangoli · temperatura %s e %s\n" % [a[3], b[3], a[1], b[1], p.call(1), a[2], b[2], p.call(2), a[5], b[5], a[6], b[6]]
-## 0.14.3: la stessa scena con e senza Prestazioni costanti (no, sì, no, sì: così il telefono che si scalda pesa su tutte e due)
-func costanza() -> String:
-	var L := [[], []]
-	for e in _esiti: if str(e[0]).begins_with(COST): L[1 if "sì" in e[0] else 0].append(e)
-	if L[0].size() < 2 or L[1].size() < 2: return ""
-	var m := func(l: Array, k: int) -> float: return l.reduce(func(a: float, e) -> float: return a + e[k], 0.0) / l.size()
-	var a: float = m.call(L[0], 3); var b: float = m.call(L[1], 3)
-	var s := "Prestazioni costanti, media di due giri: senza %.1f fps (CPU %.1f, GPU %.1f ms) · con %.1f fps (CPU %.1f, GPU %.1f ms)" % [a, m.call(L[0], 1), m.call(L[0], 2), b, m.call(L[1], 1), m.call(L[1], 2)]
-	# conta solo se i due giri dicono la stessa cosa e la differenza supera 2 fps
-	var su: bool = L[1][0][3] > L[0][0][3] + 2 and L[1][1][3] > L[0][1][3] + 2
-	return s + "\n  sessione di Android: %s · modalità sostenuta: %s · %s\n" % [_hint[0], _hint[1], "AIUTA: conviene accenderla" if su else "nessun aiuto chiaro: meglio spenta"]
-var _hint := ["-", "-"]
 ## carica della batteria, senza permessi (BatteryManager)
 static func batteria() -> String:
 	if not Engine.has_singleton("AndroidRuntime"): return "non disponibile"
@@ -296,10 +281,9 @@ func _fine() -> void:
 	testa += "schermo %dx%d a %.0f Hz · città 3D %s · qualità 3D %s · temperatura: %s\n" % [ws.x, ws.y, DisplayServer.screen_get_refresh_rate(), ["spenta", "giorno", "tramonto"][clampi(G.citta3d, 0, 2)],
 		q[clampi(G.c3d.qualita, 0, 2)] if G.c3d and G.c3d.attiva else "-", termico()]
 	testa += "limite scelto %d fps · %s · risoluzione 3D automatica %s (ferma durante la prova)\n" % [Engine.max_fps, swappy(), "accesa" if G.ls_get("furo_ris3d", true) else "spenta"]
-	testa += "risparmio energetico: %s · Prestazioni costanti %s\n" % [G.PRES.risparmio(), "accese" if G.ls_get("furo_costanti", false) else "spente"]
+	testa += "risparmio energetico: %s · Prestazioni costanti %s\n" % [G.PRES.risparmio(), "non ci sono su questo telefono" if not G.PRES.disponibili() else ("accese" if G.ls_get("furo_costanti", false) else "spente")]
 	testa += "batteria: %s all'inizio, %s alla fine\n" % [_batt0, batteria()]
 	var conf := confronto()
-	conf += costanza()
 	var peg := "Fotogrammi peggiori:\n"
 	for p in _peggiori: peg += "  %.0f ms · %s · %s\n" % [p[0], p[1], p[2]]
 	var ks := _cause.keys(); ks.sort_custom(func(x, y) -> bool: return _cause[x] > _cause[y])

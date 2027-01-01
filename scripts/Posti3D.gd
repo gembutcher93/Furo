@@ -39,7 +39,7 @@ static func ringhiera(C: Node, fe: Object, p: Vector2, q: Vector2, su: float, al
 		var A: Vector2 = p.lerp(q, float(i) / n); var B: Vector2 = p.lerp(q, float(i + 1) / n); var P: Vector3 = C._p3(A.x, A.y, su); var Q: Vector3 = C._p3(B.x, B.y, su); var l := P.distance_to(Q)
 		T3.ringhiera(fe, P, Q, L, L + l, ruggine, alta); L += l
 ## muretto che segue il terreno: pezzi da un metro circa, ognuno inclinato tra le due quote, e con i fianchi che scendono sotto il più basso dei due lati
-static func muretto(C: Node, a: Object, p: Vector2, q: Vector2, hw: float, alt: float, col: Color, giu := .25) -> void:
+static func muretto(C: Node, a: Object, p: Vector2, q: Vector2, hw: float, alt: float, col: Color, giu := .5) -> void:
 	var L := p.distance_to(q) / 10
 	if L < .01: return
 	var d := (q - p) / (L * 10); var w := Vector2(-d.y, d.x) * hw * 10; var n := maxi(1, ceili(L)); var A := p - d * hw * 10; var B := q + d * hw * 10; var P := []

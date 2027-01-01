@@ -45,8 +45,9 @@ func auto(nome: String, P: Array, lati := [0.0]) -> void:
 func strada(rdi: int) -> Array:
 	for f in g.ROADS: if f.rdi == rdi: return Array(f.pv)
 	return []
-func _init() -> void:
-	g = load("res://scripts/g/gz_fine.gd").new(); g.carica(); g._modo(true); g.cambia_modo()
+func _initialize() -> void: avvia.call_deferred()
+func avvia() -> void:
+	g = root.get_node("G"); g.carica(); g._modo(true); g.cambia_modo()
 	var A := OS.get_cmdline_user_args(); var t := Time.get_ticks_msec()
 	if A.is_empty() or "satta" in A:
 		piedi("cortile della fontana, dal piazzale alla vasca", p(618, 437), g.grix_mondo(4.6, 0), 60)
@@ -79,4 +80,36 @@ func _cant() -> void:
 	var muri := 0
 	for M in g.TMU: for i in M.p.size() / 5: muri += int(Geometry2D.is_point_in_polygon(Vector2(M.p[i * 5], M.p[i * 5 + 1]) * (10 if M.p[i * 5] < 100000 else 1), B) and absf(M.p[i * 5 + 3] - M.p[i * 5 + 2]) > .15)
 	dillo(muri == 0 and peg[0] < .16, "piazza: pendenza media %.1f%%, massima %.1f%% a %s, %d punti di muro dentro" % [tot / n * 100, peg[0] * 100, peg[1], muri])
-func _cantaro() -> void: pass
+## al posto di Citta3D e della mesh: la quota è quella vera, i pezzi si tengono qui
+class Finta extends Node:
+	var g: Node; var O := Vector2(30000, 25000); var Q := []
+	func _p3(x: float, y: float, su := 0.0) -> Vector3: return Vector3(x / 10 - O.x, g.quota(x, y) + su, y / 10 - O.y)
+	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, _c: Color) -> void: Q.append([a, b, c, d, n])
+## quanto il bordo finisce sotto terra (in cima) e quanto resta sollevato (sotto), su tutti i punti
+func bordi(nome: String, L: Array) -> void:
+	var c := Finta.new(); c.g = g; var P3: GDScript = load("res://scripts/Posti3D.gd"); var sotto := 0.0; var aria := 0.0; var n := 0; var dove := Vector2.ZERO
+	for w in L:
+		c.Q.clear(); P3.muretto(c, c, Vector2(w[0], w[1]), Vector2(w[2], w[3]), w[4] / 2, w[5], Color.WHITE)
+		for q in c.Q:
+			for i in 5:
+				var a: Vector3 = q[3].lerp(q[2], i / 4.0) if q[4].y < .2 else q[0].lerp(q[1], i / 4.0); var b: Vector3 = q[0].lerp(q[1], i / 4.0) if q[4].y < .2 else q[3].lerp(q[2], i / 4.0)
+				for v: Vector3 in ([a] if q[4].y < .2 else [a, b, (a + b) / 2]):
+					var h: float = g.quota((v.x + 30000) * 10, (v.z + 25000) * 10) - v.y; n += 1
+					if h > sotto: sotto = h; dove = Vector2(v.x, v.z)
+				if q[4].y < .2: aria = maxf(aria, b.y - g.quota((b.x + 30000) * 10, (b.z + 25000) * 10))
+	dillo(sotto < .1 and aria < .1, "%s: %d lati, %d punti, sotto terra al massimo %.0f cm%s, sollevati al massimo %.0f cm" % [nome, L.size(), n, sotto * 100, " a %s" % dove if sotto > .02 else "", aria * 100])
+func _cantaro() -> void:
+	var M := 10.0; var A := []
+	for a in g.CNT_AIU: for i in a.size(): A.append([a[i][0] * M, a[i][1] * M, a[(i + 1) % a.size()][0] * M, a[(i + 1) % a.size()][1] * M, .9, .6])
+	bordi("aiuole del Cantaro", A); bordi("prati del Cantaro", g.CNT_HEDGE.map(func(w) -> Array: return w + [.8, .9])); bordi("siepe del bordo", g.CNT_WALLS.map(func(w) -> Array: return w + [1.1, 1.2])); bordi("muretti del resto della città", g.MURETTI3D)
+	var V: Array = g.P("cantaro.vialetti")
+	for k in V.size():
+		var L: Array = V[k][0]; var a := Vector2(L[0][0], L[0][1]) * M; var b := Vector2(L[-1][0], L[-1][1]) * M; var salto := 0.0; var ripida := 0.0
+		for i in L.size() - 1:
+			var p0 := Vector2(L[i][0], L[i][1]) * M; var p1 := Vector2(L[i + 1][0], L[i + 1][1]) * M; var n := int(p0.distance_to(p1) / 2.5)
+			for j in n: var v := p0.lerp(p1, float(j) / n); var w := p0.lerp(p1, float(j + 1) / n); salto = maxf(salto, absf(quota(w) - quota(v))); ripida = maxf(ripida, absf(quota(w + (w - v) * 2) - quota(v - (w - v) * 2)) / 1.25)
+		dillo(salto < .12, "vialetto %d: scalino più alto %.0f cm, pendenza massima %.0f%%" % [k + 1, salto * 100, ripida * 100]); piedi("vialetto %d" % (k + 1), a + (b - a).normalized() * 40, b, 60)  # i primi metri di due vialetti stanno fuori dalla siepe del bordo
+	for z in [["anfiteatro", 169, 295, 178, 309], ["palco", 186, 294, 193, 309], ["parco giochi", 150, 293, 158, 312]]:
+		var lo := INF; var hi := -INF
+		for x in range(z[1], z[3] + 1): for y in range(z[2], z[4] + 1): var h: float = g.quota((30000 + x) * M, (25000 + y) * M); lo = minf(lo, h); hi = maxf(hi, h)
+		dillo(hi - lo < .1, "%s in piano: dislivello %.0f cm" % [z[0], (hi - lo) * 100])

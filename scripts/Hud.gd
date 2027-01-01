@@ -981,7 +981,7 @@ func _impostazioni() -> void:
 		G.sfx("tick"); G.ls_set("furo_ris3d", not bool(G.ls_get("furo_ris3d", true)))))
 	righe.append(b.call("Fotogrammi al secondo: %d al massimo%s" % [int(G.ls_get("furo_maxfps", 60)), " (lo schermo ne fa %d)" % Engine.max_fps if Engine.max_fps < int(G.ls_get("furo_maxfps", 60)) else ""], func(_p) -> void:
 		G.sfx("tick"); G.ls_set("furo_maxfps", {30: 60, 60: 90, 90: 120}.get(int(G.ls_get("furo_maxfps", 60)), 30)); G.limite_fps()))
-	righe.append(b.call("Prestazioni costanti: " + ("sì" if G.ls_get("furo_costanti", false) else "no"), func(_p) -> void:  # 0.14.3
+	if G.PRES.disponibili(): righe.append(b.call("Prestazioni costanti: " + ("sì" if G.ls_get("furo_costanti", false) else "no"), func(_p) -> void:  # 0.14.3
 		G.sfx("tick"); G.ls_set("furo_costanti", not bool(G.ls_get("furo_costanti", false))); G.limite_fps()))
 	righe.append(b.call("Contorno fumetto: " + ("sì" if G.ls_get("furo_contorno", true) else "no"), func(_p) -> void:
 		var on := not bool(G.ls_get("furo_contorno", true)); G.ls_set("furo_contorno", on)

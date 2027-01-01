@@ -21,6 +21,13 @@ static func _servizio(n: String) -> Object:
 static func _sdk() -> int:
 	var V = JavaClassWrapper.wrap("android.os.Build$VERSION") if Engine.has_singleton("AndroidRuntime") else null
 	return int(V.SDK_INT) if V else 0
+static var _ci := -1
+## 0.14.4: il telefono ha almeno una delle due? (il GT2 Pro no: la voce nelle Impostazioni non si vede)
+static func disponibili() -> bool:
+	if _ci < 0:
+		var pm = _servizio("performance_hint") if _sdk() >= 31 else null; var pw = _servizio("power")
+		_ci = int((pm != null and pm.getPreferredUpdateRateNanos() > 0) or (pw != null and pw.isSustainedPerformanceModeSupported()))
+	return _ci == 1
 static func metti(on: bool, fps: int) -> void:
 	if on == accese: return
 	accese = on

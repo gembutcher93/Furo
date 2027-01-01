@@ -5832,6 +5832,239 @@
    "piani": 2,
    "tetto": "padiglione",
    "intonaco": "#e6bda4"
+  },
+  {
+   "id": "cantaro-terreno",
+   "tipo": "t_naturale",
+   "ord": 1798840012.0,
+   "quando": "2027-01-01",
+   "commento": "0.14.4: il parco scende liscio, senza gobbe né muretti dentro",
+   "poligono": [
+    [
+     30122.5,
+     25329.0
+    ],
+    [
+     30110.8,
+     25340.6
+    ],
+    [
+     30108.5,
+     25343.0
+    ],
+    [
+     30200.4,
+     25328.4
+    ],
+    [
+     30214.6,
+     25263.6
+    ],
+    [
+     30163.5,
+     25244.0
+    ],
+    [
+     30162.0,
+     25247.5
+    ],
+    [
+     30157.4,
+     25268.3
+    ],
+    [
+     30148.6,
+     25296.8
+    ]
+   ]
+  },
+  {
+   "id": "cantaro-anfiteatro",
+   "tipo": "t_piano",
+   "ord": 1798840013.0,
+   "quando": "2027-01-01",
+   "commento": "0.14.4: anfiteatro in piano",
+   "poligono": [
+    [
+     30167.0,
+     25296.5
+    ],
+    [
+     30171.5,
+     25291.0
+    ],
+    [
+     30179.6,
+     25290.4
+    ],
+    [
+     30179.6,
+     25313.2
+    ],
+    [
+     30171.5,
+     25312.6
+    ],
+    [
+     30167.0,
+     25307.1
+    ]
+   ],
+   "quota": 386.0,
+   "bordo": "scarpata",
+   "cima": "niente",
+   "aspetto": 0,
+   "raccordo": 2.9
+  },
+  {
+   "id": "cantaro-palco",
+   "tipo": "t_piano",
+   "ord": 1798840014.0,
+   "quando": "2027-01-01",
+   "commento": "0.14.4: palco in piano",
+   "poligono": [
+    [
+     30185.5,
+     25291.6
+    ],
+    [
+     30191,
+     25291.6
+    ],
+    [
+     30195.2,
+     25296.5
+    ],
+    [
+     30195.2,
+     25307.1
+    ],
+    [
+     30191,
+     25312
+    ],
+    [
+     30185.5,
+     25312
+    ]
+   ],
+   "quota": 384.75,
+   "bordo": "scarpata",
+   "cima": "niente",
+   "aspetto": 0,
+   "raccordo": 2.9
+  },
+  {
+   "id": "cantaro-giochi",
+   "tipo": "t_piano",
+   "ord": 1798840015.0,
+   "quando": "2027-01-01",
+   "commento": "0.14.4: parco giochi in piano",
+   "poligono": [
+    [
+     30149.8,
+     25292
+    ],
+    [
+     30158.6,
+     25292
+    ],
+    [
+     30159.0,
+     25313
+    ],
+    [
+     30148.0,
+     25313
+    ],
+    [
+     30148.0,
+     25300
+    ]
+   ],
+   "quota": 388.25,
+   "bordo": "scarpata",
+   "cima": "niente",
+   "aspetto": 0,
+   "raccordo": 2.5
+  },
+  {
+   "id": "cantaro-tavolini-1",
+   "tipo": "t_piano",
+   "ord": 1798840016.0,
+   "quando": "2027-01-01",
+   "commento": "0.14.4: tavolini del Bar Il Cantaro quasi in piano",
+   "poligono": [
+    [
+     30147.8,
+     25330.5
+    ],
+    [
+     30164.3,
+     25328.8
+    ],
+    [
+     30164.8,
+     25333.6
+    ],
+    [
+     30148.3,
+     25335.3
+    ]
+   ],
+   "quota": 389.0,
+   "bordo": "scarpata",
+   "cima": "niente",
+   "aspetto": 0,
+   "raccordo": 2,
+   "quota2": 388.35,
+   "da": [
+    30148,
+    25333
+   ],
+   "a": [
+    30164.4,
+    25331.4
+   ]
+  },
+  {
+   "id": "cantaro-tavolini-2",
+   "tipo": "t_piano",
+   "ord": 1798840017.0,
+   "quando": "2027-01-01",
+   "commento": "0.14.4: tavolini della Pizzeria Sanna quasi in piano",
+   "poligono": [
+    [
+     30166.6,
+     25328.6
+    ],
+    [
+     30183.0,
+     25326.8
+    ],
+    [
+     30183.5,
+     25331.4
+    ],
+    [
+     30167.1,
+     25333.3
+    ]
+   ],
+   "quota": 388.05,
+   "bordo": "scarpata",
+   "cima": "niente",
+   "aspetto": 0,
+   "raccordo": 2,
+   "quota2": 387.45,
+   "da": [
+    30166.6,
+    25331.1
+   ],
+   "a": [
+    30183,
+    25329.4
+   ]
   }
  ]
 }
