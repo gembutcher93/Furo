@@ -27,7 +27,8 @@ func correzioni_bozze() -> Array:
 	return _da_parte(j.get("correzioni", [])) if j is Dictionary else []
 ## 0.14.3: zone rifatte da noi. Le bozze di terreno fatte prima (ord più vecchio) che ci cadono dentro non si applicano più: restano nel file
 ## col segno da_parte, e l'editor chiede se rimetterle. Chi rifà una zona aggiunge una riga, o alza l'ord di quella che c'è
-const ZONE_RIFATTE := [{id = "san-sebastiano", nome = "San Sebastiano", ord = 1798830000.0, p = [[366, 20], [384, 4], [399, -10], [414, -18], [430, -12], [439, 2], [439, 18], [428, 33], [404, 48], [382, 52], [366, 46]], da = [30000, 25000]}]
+const ZONE_RIFATTE := [{id = "san-sebastiano", nome = "San Sebastiano", ord = 1798830000.0, p = [[366, 20], [384, 4], [399, -10], [414, -18], [430, -12], [439, 2], [439, 18], [428, 33], [404, 48], [382, 52], [366, 46]], da = [30000, 25000]},
+	{id = "piazza-satta", nome = "piazza Satta", ord = 1798840000.0, p = [[618, 430], [632, 433], [641, 434], [662, 448], [669, 458], [664, 462], [656, 455], [640, 446], [632, 447], [618, 445]], da = [30000, 25000]}]
 func _da_parte(l: Array) -> Array:
 	var gia := {}
 	for z: Dictionary in ZONE_RIFATTE:

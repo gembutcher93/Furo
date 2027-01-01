@@ -1136,7 +1136,7 @@ func _costruisci(d: Dictionary, q: int) -> void:
 		var la: Array = d.terra_l[i]; var ml: ArrayMesh = null
 		if la.size(): ml = ArrayMesh.new(); ml.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, la)
 		celle.append([_r_terra(bx, by, i), false, [mt]]); d.nodi_terra.append([_r_terra(bx, by, i), mt, mt.mesh, ml])
-	for L in [[d.muri, M.facciata, true], [d.tetti, M.tetto, true], [d.piatti, M.colore, true], [d.terr, M.muro, true], [d.orli, M.muro, false, ORLI_FINE], [d.ferro, M.ferro, false], [d.scale, M.scale, true], [d.pia, M.sotto, true], [d.vetri, M.lucido, false], [d.traspa, M.vetro, false]]: _metti_celle(n, L, ox, oz, celle)
+	for L in [[d.muri, M.facciata, true], [d.tetti, M.tetto, true], [d.piatti, M.colore, true], [d.terr, M.muro, true], [d.orli, M.muro, false, ORLI_FINE], [d.det, M.colore, false, ORLI_FINE], [d.ferro, M.ferro, false], [d.scale, M.scale, true], [d.pia, M.sotto, true], [d.vetri, M.lucido, false], [d.traspa, M.vetro, false]]: _metti_celle(n, L, ox, oz, celle)
 	var nt := func(a: Array) -> int: return 0 if a.is_empty() else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	var tri := {suolo = 0, palazzi = nt.call(d.muri) + nt.call(d.piatti), tetti = nt.call(d.tetti), oggetti = 0}
 	for t in d.terra: tri.suolo += (t[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
@@ -1241,6 +1241,7 @@ func _mesh(n: Node3D, a: Array, m: Material, ombra := true) -> MeshInstance3D:
 const Mobili3D := preload("res://scripts/Mobili3D.gd")
 const Piazze3D := preload("res://scripts/Piazze3D.gd")
 const Arredi3D := preload("res://scripts/Arredi3D.gd")
+const Posti3D := preload("res://scripts/Posti3D.gd")
 class Arr:
 	var V := PackedVector3Array()
 	var N := PackedVector3Array()
@@ -1301,6 +1302,7 @@ func _calcola_blocco(k: int) -> void:
 	d.edif = []
 	for f in B.get("edifici", []):
 		if f.por: continue
+		if is_same(f, G.TUN.get("f")): d.portici.append(_palazzo_tunnel(f)); d.edif.append_array(d.portici[-1].edif); continue  # 0.14.4
 		var id := float(f.bi + 1); muri.cur = id; tetti.cur = id; piatti.cur = id
 		var top := _edificio(f, muri, tetti, piatti)
 		if top > 0.0: d.edif.append(_ingombro(f, id, top))
@@ -1325,6 +1327,7 @@ func _calcola_blocco(k: int) -> void:
 	d.traspa = traspa.arrays()
 	var orli := Arr.new(); orli.uv = true; Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro, orli); d.orli = orli.arrays()
 	var pia := Arr.new(); Piazze3D.blocco(self, k, terr, piatti, pia, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by)
+	var det := Arr.new(); Posti3D.blocco(self, d, terr, piatti, det, tetti, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by); d.det = det.arrays()
 	d.terr = terr.arrays(); d.ferro = ferro.arrays(); d.pia = pia.arrays(); d.scale = sca.arrays()
 	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays(); d.vetri = vetri.arrays()
 	_costruisci(d, maxi(qualita, 0))
@@ -1376,6 +1379,12 @@ func _forma(f) -> Dictionary:
 		r.tetto = c.tetto; r.moderno = c.tetto == "terrazza"
 	return r
 
+## 0.14.4: il palazzo di piazza Satta col passaggio sotto: come un portico, con in più la pietra
+func _palazzo_tunnel(f) -> Dictionary:
+	var muri := Arr.new(); muri.uv = true; muri.uv2 = true; var tetti := Arr.new(); tetti.uv = true; var piatti := Arr.new(); var te := Arr.new(); te.uv = true; var id := float(f.bi + 1)
+	for q in [muri, tetti, piatti, te]: q.cur = id
+	var top := _edificio(f, muri, tetti, piatti); Posti3D.palazzo(self, muri, tetti, piatti, te)
+	return {P = G.TUN.P, muri = muri.arrays(), tetti = tetti.arrays(), piatti = piatti.arrays(), te = te.arrays(), edif = [_ingombro(f, id, top)]}
 func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 	var pts := PackedVector2Array()
 	for v: Vector2 in f.pv: pts.append(v / G.PXM - O)
@@ -1442,16 +1451,27 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 					nt.append([maxf(s0, tg[0]), minf(s1, tg[1]), 100.0])
 					if s1 < tg[1]: nt.append([s1, tg[1], 0.0])
 				pezzi_m = nt
+			var bocca := 0.0  # 0.14.4: dove esce il passaggio di piazza Satta il muro parte da sopra l'arco
+			if is_same(f, G.TUN.get("f")):
+				for w in [[G.TUN.a, 398.5], [G.TUN.b, 401.3]]:
+					var pm: Vector2 = w[0] / G.PXM - O; var t := (pm - a).dot(e / L)
+					if absf((pm - a).cross(e / L)) > .4 or t < 0 or t > L: continue
+					var s0 := maxf(0.0, t - G.TUN_HW); var s1 := minf(L, t + G.TUN_HW); bocca = w[1] + G.TUN_ALTO - .06 - q0; pezzi_m = [[0.0, s0, 100.0 if L < 8 else 0.0], [s0, s1, 200.0]]
+					if s1 < L - .05: pezzi_m.append([s1, L, 0.0])
 			var q_l := _terra_lato(a, b)
 			for tg in pezzi_m:
 				# 0.13.5: dove la strada è più bassa la facciata ha più piani (le finestre restano allineate a quelle di sopra)
 				var gt: float = q_l[1] if tg[2] == 0.0 else _terra_lato(a + e * (tg[0] / L), a + e * (tg[1] / L))[1]
-				var pu := clampi(floori((gmax - gt) / PIANO + .15), 0, 6); var gu := gmax - pu * PIANO
+				var pu := clampi(floori((gmax - gt) / PIANO + .15), 0, 6)
+				if bocca > 0.0 and L > 20: pu = roundi((gmax + q0 - 400.0) / PIANO)  # il piano terra di pietra di piazza Satta
+				var gu := gmax - pu * PIANO
 				var pa: Vector2 = a + e * (tg[0] / L); var pb: Vector2 = a + e * (tg[1] / L)
 				var ua := lerpf(u0, u1, tg[0] / L); var ub := lerpf(u0, u1, tg[1] / L)
-				var A := Vector3(pa.x, base, pa.y); var Bv := Vector3(pb.x, base, pb.y)
+				var ba := base
+				if tg[2] == 200.0: ba = bocca; tg[2] = 0.0
+				var A := Vector3(pa.x, ba, pa.y); var Bv := Vector3(pb.x, ba, pb.y)
 				var A2 := Vector3(pa.x, top + para, pa.y); var B2 := Vector3(pb.x, top + para, pb.y)
-				muri.quad(A, Bv, B2, A2, n, col, Vector2(ua, base - gu), Vector2(ub, base - gu), Vector2(ub, top + para - gu), Vector2(ua, top + para - gu), Vector2(seme + 100.0 * pu, piani + tg[2]))
+				muri.quad(A, Bv, B2, A2, n, col, Vector2(ua, ba - gu), Vector2(ub, ba - gu), Vector2(ub, top + para - gu), Vector2(ua, top + para - gu), Vector2(seme + 100.0 * pu, piani + tg[2]))
 			if para > 0: piatti.quad(Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), Vector3(b.x, top + para, b.y), Vector3(a.x, top + para, a.y), -n, Color("#c9c2b4"))
 			u0 = u1 + 0.5
 	var tcol := Color(G.ROOFS[f.ri]) if f.ri < G.ROOFS.size() else Color("#c79a72")
@@ -1622,6 +1642,7 @@ func _portico_mesh(n: Node3D, p: Dictionary) -> Array:
 	var mats := [M.facciata.duplicate(), M.tetto.duplicate(), M.colore.duplicate()]
 	var nn := Node3D.new(); n.add_child(nn)
 	_mesh(nn, p.muri, mats[0]); _mesh(nn, p.tetti, mats[1]); _mesh(nn, p.piatti, mats[2])
+	if p.has("te"): mats.append(M.muro.duplicate()); _mesh(nn, p.te, mats[3])
 	for m: ShaderMaterial in mats: m.set_shader_parameter("sera", 1.0 if sera else 0.0)
 	return [p.P, nn, mats]
 

@@ -5214,34 +5214,158 @@
    "tipo": "strada"
   },
   {
+   "id": "satta-terrazza",
+   "tipo": "t_piano",
+   "ord": 1798840001.0,
+   "quando": "2027-01-01",
+   "commento": "0.14.4: terrazza col giardinetto dietro la fontana",
+   "poligono": [
+    [
+     30630.45,
+     25434.85
+    ],
+    [
+     30635.0,
+     25434.7
+    ],
+    [
+     30638.0,
+     25436.6
+    ],
+    [
+     30638.0,
+     25441.5
+    ],
+    [
+     30636.6,
+     25443.4
+    ],
+    [
+     30633.6,
+     25444.3
+    ],
+    [
+     30628.12,
+     25443.55
+    ]
+   ],
+   "quota": 395.5,
+   "bordo": "muro",
+   "cima": "ringhiera",
+   "aspetto": 0,
+   "raccordo": 3
+  },
+  {
+   "id": "satta-cortile",
+   "tipo": "t_piano",
+   "ord": 1798840002.0,
+   "quando": "2027-01-01",
+   "commento": "0.14.4: cortile tondo davanti alla fontana",
+   "poligono": [
+    [
+     30620.83,
+     25437.14
+    ],
+    [
+     30621.54,
+     25435.71
+    ],
+    [
+     30622.74,
+     25434.65
+    ],
+    [
+     30624.26,
+     25434.14
+    ],
+    [
+     30625.85,
+     25434.24
+    ],
+    [
+     30627.29,
+     25434.95
+    ],
+    [
+     30628.34,
+     25436.15
+    ],
+    [
+     30628.86,
+     25437.67
+    ],
+    [
+     30628.75,
+     25439.26
+    ],
+    [
+     30628.04,
+     25440.7
+    ],
+    [
+     30626.84,
+     25441.75
+    ],
+    [
+     30625.33,
+     25442.27
+    ],
+    [
+     30623.73,
+     25442.16
+    ],
+    [
+     30622.3,
+     25441.45
+    ],
+    [
+     30621.24,
+     25440.25
+    ],
+    [
+     30620.73,
+     25438.74
+    ]
+   ],
+   "quota": 392.25,
+   "bordo": "scarpata",
+   "cima": "niente",
+   "aspetto": 0,
+   "raccordo": 1.6
+  },
+  {
    "id": "grixoni-scala-nord",
    "tipo": "strada",
    "classe": "steps",
    "nome": "Fontana Grixoni",
    "punti": [
     [
-     30631.96,
-     25433.73
+     30626.26,
+     25433.88
     ],
     [
-     30631.89,
-     25434.83
+     30627.45,
+     25434.46
     ],
     [
-     30635.88,
-     25435.08
+     30628.61,
+     25435.55
+    ],
+    [
+     30631.13,
+     25436.59
     ]
    ],
-   "larghezza": 2.2,
+   "larghezza": 1.7,
    "quote": [
-    393.7,
+    392.25,
     395.5
    ],
-   "gradini": 11,
+   "gradini": 20,
    "cima": "niente",
-   "ord": 1798830010.0,
+   "ord": 1798840003.0,
    "quando": "2027-01-01",
-   "commento": "0.14.3: scala della fontana (il modello è in scripts/Piazze3D.gd)"
+   "commento": "0.14.4: scala curva della fontana (il modello è in scripts/Piazze3D.gd)"
   },
   {
    "id": "grixoni-scala-sud",
@@ -5250,84 +5374,86 @@
    "nome": "Fontana Grixoni",
    "punti": [
     [
-     30630.17,
-     25443.14
+     30623.9,
+     25442.67
     ],
     [
-     30631.36,
-     25443.21
+     30625.22,
+     25442.77
     ],
     [
-     30631.45,
-     25441.82
+     30626.77,
+     25442.41
     ],
     [
-     30634.25,
-     25441.99
+     30629.47,
+     25442.77
     ]
    ],
-   "larghezza": 2.2,
+   "larghezza": 1.7,
    "quote": [
-    392.65,
-    395.55
+    392.25,
+    395.5
    ],
-   "gradini": 17,
+   "gradini": 20,
    "cima": "niente",
-   "ord": 1798830011.0,
+   "ord": 1798840004.0,
    "quando": "2027-01-01",
-   "commento": "0.14.3: scala della fontana (il modello è in scripts/Piazze3D.gd)"
+   "commento": "0.14.4: scala curva della fontana (il modello è in scripts/Piazze3D.gd)"
   },
   {
-   "id": "grixoni-muretto",
-   "tipo": "t_togli",
-   "punti": [
+   "id": "satta-tunnel",
+   "tipo": "t_piano",
+   "ord": 1798840005.0,
+   "quando": "2027-01-01",
+   "commento": "0.14.4: gradinata dentro il passaggio sotto il palazzo",
+   "poligono": [
     [
-     30633.119,
-     25434.92,
-     394.2,
-     395.39
+     30658.41,
+     25453.28
     ],
     [
-     30633.75,
-     25434.939,
-     394.2,
-     395.39
+     30661.39,
+     25450.92
     ],
     [
-     30634.359,
-     25435.0,
-     394.53,
-     395.4
+     30666.49,
+     25457.32
     ],
     [
-     30635.641,
-     25436.25,
-     394.85,
-     395.48
-    ],
-    [
-     30636.25,
-     25436.561,
-     394.95,
-     395.57
-    ],
-    [
-     30637.5,
-     25436.881,
-     395.12,
-     395.6
-    ],
-    [
-     30638.119,
-     25436.881,
-     395.4,
-     395.4
+     30663.51,
+     25459.68
     ]
    ],
-   "come": "rampa",
-   "ord": 1798830009.0,
+   "quota": 398.6,
+   "bordo": "muro",
+   "cima": "niente",
+   "aspetto": 0,
+   "raccordo": 2,
+   "quota2": 401.3,
+   "da": [
+    30659.9,
+    25452.1
+   ],
+   "a": [
+    30665.0,
+    25458.5
+   ]
+  },
+  {
+   "id": "satta-palazzo",
+   "tipo": "edificio",
+   "rif": {
+    "centro": [
+     30672.33,
+     25466.43
+    ]
+   },
    "quando": "2027-01-01",
-   "commento": "0.14.3: il muretto tagliava la cima della scala nord della fontana"
+   "commento": "0.14.4: palazzo col passaggio di piazza Satta",
+   "piani": 1,
+   "tetto": "coppi",
+   "intonaco": "#e3bd68"
   }
  ]
 }

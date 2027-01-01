@@ -136,6 +136,19 @@ func _strada_a(p: Vector2, strade: Array, marc: bool):
 		if _seg_vicino(r.p, p.x, p.y, m * m): return r
 	return null
 func scala_vera(f: F) -> bool: return not _pezzi_id.get(f.id, []).is_empty()
+## 0.14.4: il pavimento sotto i gradini solo dove ci sono i gradini: il resto restava come un riquadro chiaro in mezzo alla strada
+func scala_strisce(f: F) -> Array:
+	var S: Dictionary = SCALA_DI.get(f, {}); var out := []
+	if S.is_empty():
+		for T in SCALE:
+			if T.f.id == f.id: S = T; break
+	if S.is_empty(): return [f.pv]
+	for q in S.pezzi:
+		var l := PackedVector2Array([scala_punto(S, q[0])])
+		for i in S.P.size():
+			if S.cum[i] > q[0] + .05 and S.cum[i] < q[1] - .05: l.append(S.P[i])
+		l.append(scala_punto(S, q[1])); out.append(l)
+	return out
 func scala_dentro(S: Dictionary, s: float) -> bool:
 	for q in S.pezzi:
 		if s >= q[0] and s <= q[1]: return true

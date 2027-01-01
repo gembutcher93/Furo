@@ -118,7 +118,7 @@ static func blocco(C: Node, k: int, te: Object, a: Object, pia: Object, fe: Obje
 const MARMO := Color("#e9e4d8")
 const MARMO2 := Color("#d3cbbb")
 const BRONZO := Color("#4b5a4a")
-const MASCHERE := [-3.2, -2.1, -.75, .75, 2.1, 3.2]
+const MASCHERE := [-2.8, -1.9, -.75, .75, 1.9, 2.8]
 static func grix_base(C: Node) -> Vector3: var p: Vector2 = G.grix_mondo(3.9, 0); return C._p3(p.x, p.y)
 static func _grixoni(C: Node, a: Object) -> void:
 	var an: float = G.GRIX.a; var c := grix_base(C); var F := Vector3(cos(an), 0, sin(an)); var L := Vector3(-sin(an), 0, cos(an)); var t2: Vector2 = G.grix_mondo(-1.4, 0)
@@ -146,22 +146,21 @@ static func _grixoni(C: Node, a: Object) -> void:
 	for q in [[.52, .75, .22], [.42, .97, .2], [.28, 1.17, .18]]: box.call(2.6, 0, hc + q[1], .24, q[0], q[2], MARMO)
 	for s in [-1, 1]: C._palla(a, P.call(2.65, .68 * s, hc + .85), Vector3(.2, .24, .2), MARMO2, 7, 4); C._palla(a, P.call(2.65, .45 * s, hc + 1.2), Vector3(.15, .18, .15), MARMO2, 6, 4)
 	C._palla(a, P.call(2.9, 0, hc + .62), Vector3(.22, .36, .22), MARMO2, 8, 5); C._palla(a, P.call(2.6, 0, hc + 1.5), Vector3(.2, .28, .2), MARMO, 7, 4)
-	# parapetti delle scale: pieni davanti, in piano vicino al corpo e poi giù verso fuori
+	# 0.14.4: parapetti curvi ai due lati di ogni scala, pieni sotto e con la balaustra sopra
+	var qs := func(f: float) -> float: return lerpf(0.0, H, clampf((4.2 - f) / 5.2, 0, 1))
 	for s: int in [-1, 1]:
-		var terra: Vector2 = G.grix_mondo(1.2, 4.3 * s); var h1 := clampf(C._p3(terra.x, terra.y).y - c.y, 0, H - .3) + .1; var nf := F; var X := [[2.0, H], [2.5, H], [3.8, h1]]
-		for i in 2:
-			var l0: float = X[i][0] * s; var l1: float = X[i + 1][0] * s; var y0: float = X[i][1]; var y1: float = X[i + 1][1]
-			a.quad(P.call(2.72, l0, giu), P.call(2.72, l1, giu), P.call(2.72, l1, y1), P.call(2.72, l0, y0), nf, MARMO); a.quad(P.call(2.48, l0, giu), P.call(2.48, l1, giu), P.call(2.48, l1, y1), P.call(2.48, l0, y0), -nf, MARMO)
-			a.quad(P.call(2.44, l0, y0), P.call(2.44, l1, y1), P.call(2.76, l1, y1), P.call(2.76, l0, y0), Vector3.UP, MARMO2)
-			bal.call(2.6, l0, y0, 2.6, l1, y1, 2 if i == 0 else 8)
-		box.call(2.6, 3.85 * s, giu, .17, .17, h1 + .95 - giu, MARMO2); C._palla(a, P.call(2.6, 3.85 * s, h1 + 1.08), Vector3(.16, .16, .16), MARMO, 6, 4)
-		box.call(2.76, 3.0 * s, .2, .05, .8, .8, MARMO2)
-		for q in [[4.35, 2.9], [4.35, 1.4]]: C._cilindro(a, P.call(q[0], q[1] * s, -.1), .19, .36, Color("#a8613f"), 7); C._palla(a, P.call(q[0], q[1] * s, .52), Vector3(.3, .32, .3), Color("#4f7a35"), 7, 4)
+		for l: Array in [G.PAR_IN, G.PAR_FUORI]:
+			for i in l.size() - 1:
+				var f0: float = l[i][0]; var f1: float = l[i + 1][0]; var l0: float = l[i][1] * s; var l1: float = l[i + 1][1] * s; var y0: float = qs.call(f0); var y1: float = qs.call(f1)
+				var A: Vector3 = P.call(f0, l0, 0); var B: Vector3 = P.call(f1, l1, 0); var d := (B - A).normalized(); var w := Vector3(-d.z, 0, d.x); var g := Vector3(0, giu, 0)
+				for k: float in [-1.0, 1.0]: a.quad(A + w * .12 * k + g, B + w * .12 * k + g, B + w * .12 * k + Vector3(0, y1 + .1, 0), A + w * .12 * k + Vector3(0, y0 + .1, 0), w * k, MARMO)
+				bal.call(f0, l0, y0 + .08, f1, l1, y1 + .08, int(A.distance_to(B) / .3))
+			for i in [0, l.size() - 1]: box.call(l[i][0], l[i][1] * s, giu, .17, .17, qs.call(l[i][0]) + 1.0 - giu, MARMO2); C._palla(a, P.call(l[i][0], l[i][1] * s, qs.call(l[i][0]) + 1.13), Vector3(.16, .16, .16), MARMO, 6, 4)
+		for q in [[4.35, 2.7]]: C._cilindro(a, P.call(q[0], q[1] * s, -.1), .22, .4, Color("#a8613f"), 7); C._palla(a, P.call(q[0], q[1] * s, .62), Vector3(.42, .45, .42), Color("#4f7a35"), 7, 4)
 	# vasca lunga, acqua ferma e mascheroni
-	box.call(3.88, 0, giu, .09, 3.6, .5 - giu, MARMO2); for s in [-1, 1]: box.call(3.35, 3.52 * s, giu, .6, .08, .5 - giu, MARMO2)
-	a.quad(P.call(2.7, -3.5, .36), P.call(2.7, 3.5, .36), P.call(3.84, 3.5, .36), P.call(3.84, -3.5, .36), Vector3.UP, Color("#3d5a5c"))
+	box.call(3.88, 0, giu, .09, 3.2, .5 - giu, MARMO2); for s in [-1, 1]: box.call(3.35, 3.12 * s, giu, .6, .08, .5 - giu, MARMO2)
+	a.quad(P.call(2.7, -3.1, .36), P.call(2.7, 3.1, .36), P.call(3.84, 3.1, .36), P.call(3.84, -3.1, .36), Vector3.UP, Color("#3d5a5c"))
 	for l in MASCHERE: var f := 2.95 if absf(l) < 2 else 2.8; C._palla(a, P.call(f, l, 1.05), Vector3(.15, .19, .15), BRONZO, 6, 4); box.call(f + .14, l, 1.0, .07, .04, .06, BRONZO)
-	for p in G.GRIX_PALI: var q: Vector2 = G.grix_mondo(p[0], p[1]); a.scatola(C._p3(q.x, q.y) - Vector3(0, .15, 0), .15, .15, .95, an, MARMO2); a.scatola(C._p3(q.x, q.y) + Vector3(0, .8, 0), .18, .18, .1, an, MARMO)
 static func _cortile(C: Node, a: Object, fe: Object, ogg: Dictionary) -> void:
 	for b in G.SSEB_SCUOLA: A3.pullman(C, a, b)
 	# rete dentro il cortile, lungo il marciapiede

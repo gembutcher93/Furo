@@ -1,0 +1,65 @@
+extends SceneTree
+## 0.14.4, senza finestra: percorsi a piedi e in auto nei quattro posti. Godot --headless --path . --script res://tools/prova_144.gd -- [satta|duomo|cant|cantaro …]
+## A piedi: una ricerca passo per passo (40 cm) con le collisioni vere trova un percorso da un punto all'altro entro un corridoio, e lo scalino più
+## alto lungo il percorso (quota più gradini). In auto: la sagoma dell'auto lungo la mezzeria, avanti e indietro
+var g: Node
+var male := 0
+func p(x: float, y: float) -> Vector2: return (Vector2(30000, 25000) + Vector2(x, y)) * 10
+func dillo(ok: bool, s: String) -> void:
+	male += int(not ok); print("P144 ", "OK   " if ok else "MALE ", s)
+func quota(v: Vector2) -> float: return g.quota(v.x, v.y) + g.scala_su(v.x, v.y)
+func libero(v: Vector2) -> bool:
+	for a in 4: if g.solid_at(v.x + cos(a * PI / 2) * 3.5, v.y + sin(a * PI / 2) * 3.5): return false
+	return not g.solid_at(v.x, v.y)
+func piedi(nome: String, A: Vector2, B: Vector2, largo := 120.0, lungo := 2.5) -> void:
+	for giro in 2:
+		var a := A if giro == 0 else B; var b := B if giro == 0 else A; var st := 4.0; var da := {Vector2i.ZERO: Vector2i.ZERO}; var costo := {Vector2i.ZERO: 0.0}; var coda := [Vector2i.ZERO]; var fine = null; var box := Rect2(a, Vector2.ZERO).expand(b).grow(largo); var i := 0
+		while i < coda.size():
+			var c: Vector2i = coda[i]; i += 1; var v := a + Vector2(c) * st
+			if v.distance_to(b) < 6: fine = c; break
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var n: Vector2i = c + d
+				if da.has(n): continue
+				var w := a + Vector2(n) * st
+				if not box.has_point(w) or not libero(w) or g.solid_at((v.x + w.x) / 2, (v.y + w.y) / 2): continue
+				if absf(quota(w) - quota(v)) > 1.0: continue
+				da[n] = c; costo[n] = costo[c] + .4; coda.append(n)
+		var verso := "andata" if giro == 0 else "ritorno"
+		if fine == null: dillo(false, "%s, %s: non si arriva (%d passi provati)" % [nome, verso, coda.size()]); continue
+		var su := 0.0; var k: Vector2i = fine
+		while k != Vector2i.ZERO: su = maxf(su, absf(quota(a + Vector2(k) * st) - quota(a + Vector2(da[k]) * st))); k = da[k]
+		var m: float = costo[fine]; dillo(m < a.distance_to(b) / 10 * lungo + 6, "%s, %s: %.0f m (in linea %.0f), scalino più alto %.0f cm" % [nome, verso, m, a.distance_to(b) / 10, su * 100])
+func auto(nome: String, P: Array, lati := [0.0]) -> void:
+	for verso in 2:
+		for l: float in lati:
+			var Q := P.duplicate(); if verso: Q.reverse()
+			var ferma := []; var salto := 0.0; var h0 := NAN
+			for i in Q.size() - 1:
+				var a: Vector2 = Q[i]; var b: Vector2 = Q[i + 1]; var d := (b - a).normalized(); var n := int(a.distance_to(b) / 5)
+				for j in n:
+					var v := a + d * j * 5 + d.orthogonal() * l * 10
+					if g.car_hits(v.x, v.y, d.angle()): ferma.append("%.1f,%.1f" % [v.x / 10 - 30000, v.y / 10 - 25000])
+					var h: float = g.quota(v.x, v.y); if not is_nan(h0): salto = maxf(salto, absf(h - h0))
+					h0 = h
+			dillo(ferma.is_empty() and salto < .35, "in auto %s %s (%.1f m di lato): scalino %.0f cm%s" % [nome, "indietro" if verso else "avanti", l, salto * 100, "" if ferma.is_empty() else ", tocca a " + " ".join(ferma.slice(0, 5))])
+func strada(rdi: int) -> Array:
+	for f in g.ROADS: if f.rdi == rdi: return Array(f.pv)
+	return []
+func _init() -> void:
+	g = load("res://scripts/g/gz_fine.gd").new(); g.carica(); g._modo(true); g.cambia_modo()
+	var A := OS.get_cmdline_user_args(); var t := Time.get_ticks_msec()
+	if A.is_empty() or "satta" in A:
+		piedi("cortile della fontana, dal piazzale alla vasca", p(618, 437), g.grix_mondo(4.6, 0), 60)
+		for s: float in [-1.0, 1.0]: piedi("scala della fontana " + ("sud" if s < 0 else "nord"), p(618, 437), g.grix_mondo(-1.6, 2.9 * s), 80)
+		piedi("dalla terrazza della fontana alla salita", g.grix_mondo(-1.6, 0), p(645, 444), 80)
+		piedi("dalla salita all'arco", p(618, 437), p(657.5, 450), 160); piedi("passaggio sotto il palazzo", p(657.5, 450), p(667, 461), 20)
+		piedi("via Asilo fino a via Gavino Cocco", p(667, 461), p(698, 445), 160, 4); piedi("via Madau", p(645, 443), p(657, 402.5), 100, 3)
+		piedi("scala 7322", p(634, 446), p(627, 459), 40); piedi("scala 7345", p(650, 455.5), p(640.5, 471), 40)
+		auto("salita di piazza Satta", strada(7309)); auto("slargo di piazza Satta", [p(640.5, 439.5), p(644.5, 443.5), p(653, 447.5)])
+	if "duomo" in A or A.is_empty(): _duomo()
+	if "cant" in A or A.is_empty(): _cant()
+	if "cantaro" in A or A.is_empty(): _cantaro()
+	print("P144 %s in %.0f s" % ["tutto a posto" if male == 0 else "%d problemi" % male, (Time.get_ticks_msec() - t) / 1000.0]); quit(mini(male, 1))
+func _duomo() -> void: pass
+func _cant() -> void: pass
+func _cantaro() -> void: pass

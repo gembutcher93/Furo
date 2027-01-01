@@ -437,6 +437,7 @@ func _draw_roads(RO: Array, items: Array, J: Array) -> void:
 			J.append(xs.stroke_path.bind(f.pv, false))
 ## 0.14.1: dove la città 3D ha i gradini veri il disegno dei gradini è solo del 2D; sul suolo 3D resta il pavimento liscio
 func scala_vera(_f: F) -> bool: return false
+func scala_strisce(f: F) -> Array: return [f.pv]
 ## 0.14.3: i gradini tratteggiati costavano fino a 9 ms l'uno: ogni scala ha un elemento suo, calcolato in un thread; torna l'elemento su cui
 ## continuano le strade dopo (così l'ordine resta lo stesso)
 var _attese: Array = []
@@ -446,7 +447,9 @@ func _scala_lavori(J: Array, x: Ctx, f: F, z: int, items: Array) -> Ctx:
 	if not scala_vera(f): x = _item(z, items); x.cap("round"); x.join("round"); return x
 	RenderingServer.canvas_item_set_visibility_layer(x2.item, Ctx.S_SOLO2D)
 	var x3 := _item(z, items); RenderingServer.canvas_item_set_visibility_layer(x3.item, Ctx.S_SOLO3D)
-	J.append(func() -> void: x3.cap("butt"); x3.stroke_style = "#b3ab9c"; x3.line_width = 2 * f.pw; x3.stroke_path(f.pv, false))
+	J.append(func() -> void:
+		x3.cap("butt"); x3.stroke_style = "#b3ab9c"; x3.line_width = 2 * f.pw
+		for l in scala_strisce(f): x3.stroke_path(l, false))
 	return x
 func draw_steps(x: Ctx, f: F) -> void:
 	var w := 2 * f.pw

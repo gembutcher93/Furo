@@ -23,8 +23,7 @@ func dopo_core() -> void:
 ## Si vede e si tocca solo con la città 3D: il 2D resta com'era
 var GRIX := {}
 const GRIX_F0 := 1.9  # m dal muro al centro del riquadro
-const GRIX_PALI := [[5.3, -4.4], [5.3, -2.2], [5.3, 0.0], [5.3, 2.2], [5.3, 4.4]]
-const GRIX_PIENI := [[-.2, 2.9, -2.1, 2.1, INF], [2.45, 2.75, -3.9, 3.9, INF], [2.7, 3.95, -3.6, 3.6, .5]]  # corpo, parapetti delle scale, vasca: da, a (m dal muro), lato, altezza
+const GRIX_PIENI := [[-.2, 2.9, -2.1, 2.1, INF], [2.7, 3.95, -3.2, 3.2, .5]]  # corpo, vasca (0.14.4: parapetti, pilastrini e leoni in gx_quattro): da, a (m dal muro), lato, altezza
 func _grixoni() -> void:
 	var v: Array = P("fontana.grixoni"); GRIX = {x = v[0] * PXM, y = v[1] * PXM, a = deg_to_rad(v[2]), hl = 21.0, hw = 54.0}
 	_mappa("fontana.grixoni", "Fontana Grixoni", GRIX.x, GRIX.y, GRIX.a, GRIX.hl, GRIX.hw); BIGLBL.append({t = "Fontana Grixoni", x = GRIX.x, y = GRIX.y, a = 0.0})
@@ -42,7 +41,6 @@ func solid_at(x: float, y: float, car := false) -> bool:
 	if not grix_vicino(x, y): return false
 	var l := (Vector2(x, y) - Vector2(GRIX.x, GRIX.y)).rotated(-GRIX.a) / PXM; l.x += GRIX_F0
 	for r in GRIX_PIENI: if l.x > r[0] and l.x < r[1] and l.y > r[2] and l.y < r[3]: SOLID_H = r[4]; SOLID_HARD = true; return true
-	for p in GRIX_PALI: if absf(l.x - p[0]) < .2 and absf(l.y - p[1]) < .2: SOLID_H = .9; SOLID_HARD = true; return true
 	return false
 func _cel_bit(x: float, y: float) -> int: return 0 if grix_vicino(x, y) else super(x, y)
 
