@@ -275,8 +275,17 @@ func _tri3d() -> String:  # G0.11: triangoli della città 3D per tipo (migliaia)
 	if not G.c3d or not G.c3d.attiva: return "città 3D spenta"
 	var t: Dictionary = G.c3d.triangoli()
 	return "k tri: pal %.0f tet %.0f suo %.0f pers %.0f auto %.0f ogg %.0f" % [t.palazzi / 1000.0, t.tetti / 1000.0, t.suolo / 1000.0, t.personaggi / 1000.0, t.auto / 1000.0, t.oggetti / 1000.0]
+## 0.14.3: un'insegna è dietro un palazzo? I raggi costavano metà dell'HUD: la risposta vale 0,3 s e se ne rifà una per disegno (le nuove subito)
+var _ins := {}; var _ins_fatte := 0
+func _coperta(e: Dictionary, su: float) -> bool:
+	var k := Vector2(e.x, e.y); var v: Array = _ins.get(k, []); var ora := Time.get_ticks_msec()
+	if v.is_empty() or (ora - v[1] > 300 and _ins_fatte < 1) or ora - v[1] > 1500:
+		if _ins.size() > 200: _ins.clear()
+		_ins_fatte += 1; v = [G.c3d.coperto(G.c3d._pp(e.x, e.y, su)), ora]; _ins[k] = v
+	return v[0]
 ## G0.11: fumetti e nomi della città 3D, sopra la testa giusta (G.testo3d li raccoglie mentre si disegna il mondo)
 func _scritte3d() -> void:
+	_ins_fatte = 0
 	var L: Array = G.scritte3d
 	if L.is_empty(): return
 	var ultimo := 0
@@ -288,7 +297,7 @@ func _scritte3d() -> void:
 		var su: float = e.su if e.get("su", -1.0) >= 0.0 else {fumetto = 3.75, nome = 3.5, testo = 3.3, excl = 4.0, mobile = 1.0}[e.tipo]
 		var p: Vector2 = G.c3d.a_schermo(e.x, e.y, su, Vector2(W, H))
 		if p.x < -80 or p.y < -40 or p.x > W + 80 or p.y > H + 40: continue
-		if e.tipo == "insegna" and (Vector2(e.x - G.player.x, e.y - G.player.y).length() > 300 or G.c3d.coperto(G.c3d._pp(e.x, e.y, su))): continue
+		if e.tipo == "insegna" and (Vector2(e.x - G.player.x, e.y - G.player.y).length() > 300 or _coperta(e, su)): continue
 		match e.tipo:
 			"fumetto":
 				x.font("600 13px Rubik"); var L2 := a_capo(e.t, "600 13px Rubik", minf(240.0, W - 40)); var bw := 0.0
@@ -972,6 +981,8 @@ func _impostazioni() -> void:
 		G.sfx("tick"); G.ls_set("furo_ris3d", not bool(G.ls_get("furo_ris3d", true)))))
 	righe.append(b.call("Fotogrammi al secondo: %d al massimo%s" % [int(G.ls_get("furo_maxfps", 60)), " (lo schermo ne fa %d)" % Engine.max_fps if Engine.max_fps < int(G.ls_get("furo_maxfps", 60)) else ""], func(_p) -> void:
 		G.sfx("tick"); G.ls_set("furo_maxfps", {30: 60, 60: 90, 90: 120}.get(int(G.ls_get("furo_maxfps", 60)), 30)); G.limite_fps()))
+	righe.append(b.call("Prestazioni costanti: " + ("sì" if G.ls_get("furo_costanti", false) else "no"), func(_p) -> void:  # 0.14.3
+		G.sfx("tick"); G.ls_set("furo_costanti", not bool(G.ls_get("furo_costanti", false))); G.limite_fps()))
 	righe.append(b.call("Contorno fumetto: " + ("sì" if G.ls_get("furo_contorno", true) else "no"), func(_p) -> void:
 		var on := not bool(G.ls_get("furo_contorno", true)); G.ls_set("furo_contorno", on)
 		if G.c3d: G.c3d.contorno(on)))

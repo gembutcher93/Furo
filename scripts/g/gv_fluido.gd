@@ -55,6 +55,12 @@ func limite_fps() -> void:
 	if _prova: return
 	var v := clampi(int(ls_get("furo_maxfps", 60)), 30, 120); var hz := roundi(DisplayServer.screen_get_refresh_rate())
 	Engine.max_fps = mini(v, hz) if hz >= 30 else v
+	costanti(bool(ls_get("furo_costanti", false)))
+## 0.14.3: Prestazioni costanti (Prestazioni.gd); la misura del disegno serve per dire ad Android quanto dura davvero un fotogramma
+func costanti(on: bool) -> void:
+	PRES.metti(on, Engine.max_fps)
+	if PRES.sessione: RenderingServer.viewport_set_measure_render_time(c3d.get_viewport().get_viewport_rid() if c3d else get_viewport().get_viewport_rid(), true)
+const PRES := preload("res://scripts/Prestazioni.gd")
 
 # ------------------------------------------------------------------ corsie
 ## lo stesso conto di prima (una prova ogni 12 px, a destra e a sinistra), saltando i tratti dove non c'è niente che possa fermare un'auto

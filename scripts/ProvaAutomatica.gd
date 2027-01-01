@@ -378,6 +378,10 @@ func _muri() -> void:
 				if not G.free_circle(w.x, w.y, 7) or G.trunk_hit(w.x, w.y, 6) or (G.livello(w.x, w.y) > D[2]) != (z[0] > 0): continue
 				var giu := false
 				if z[0] > 0: _vai(w.x, w.y); G.player.a = (-D[1]).angle(); var S: Dictionary = G.salto_trova(G.player, -D[1].x, -D[1].y, 1.0); giu = S.k > 0 and S.q0 > S.q1  # da un terrazzino si può sempre saltare giù
+				if not giu and not _alla_strada(w) and z[0] > 0:  # 0.14.3: un ciglio chiuso da ringhiere basse: si scavalca e da lì si torna in strada
+					for k in 8:
+						var d := Vector2.from_angle(TAU * k / 8); _vai(w.x, w.y); G.player.a = d.angle(); var S: Dictionary = G.salto_trova(G.player, d.x, d.y, 1.0)
+						if S.k > 0 and _alla_strada(Vector2(S.x1, S.y1)): giu = true; break
 				if not giu and not _alla_strada(w): _problema("Muro alto %.1f m" % q[2], w.x, w.y, "%s si resta chiusi" % z[1])
 				break
 		if randf() < .1: await get_tree().process_frame)

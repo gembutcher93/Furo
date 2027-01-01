@@ -35,7 +35,8 @@ func attach_moduli() -> void:
 		g.fill_style = gr; g.fill_rect(0, 0, 64, 64))
 	pshadow = t.get_texture()
 
-func person_budget() -> void: p_budget = 2
+## 0.14.3: col 3D i passanti piatti sono lontani: niente pittura qui (5-17 ms), per qualche fotogramma solo ombra finché il thread finisce
+func person_budget() -> void: p_budget = 0 if vista3d.has_area() else 2
 func fine_render_moduli() -> void:
 	super()
 	_persone_pronte(); p_budget = 2

@@ -296,7 +296,7 @@ func lavori_blocco(k: int) -> Dictionary:
 		if a.o != b.o: return a.o < b.o
 		if (a.pav != "") != (b.pav != ""): return b.pav != ""  # 0.14.3: un pavimento scelto con l'editor sta sopra alla piazza della mappa
 		return (a.bb[2] - a.bb[0]) * (a.bb[3] - a.bb[1]) > (b.bb[2] - b.bb[0]) * (b.bb[3] - b.bb[1]))
-	var attese: Array = []
+	var attese: Array = []; _attese = attese
 	if aree.size():
 		var x := _item(Z_AREE, items)
 		for f: F in aree:
@@ -336,7 +336,7 @@ func lavori_blocco(k: int) -> Dictionary:
 	if cuts.size():
 		var x := _item(Z_TAGLI, items)
 		for f: F in cuts:
-			if f.cls == "steps": _scala_lavori(J, x, f, Z_TAGLI, items)
+			if f.cls == "steps": x = _scala_lavori(J, x, f, Z_TAGLI, items)
 			else: J.append(draw_cut.bind(x, f))
 	var ctxs := _ctx_aperti; _ctx_aperti = []
 	return {items = items, jobs = J, ctxs = ctxs, i = 0, attese = attese}
@@ -352,6 +352,7 @@ func _lavora(L: Dictionary, fino: int) -> bool:
 		if fino > 0 and not WorkerThreadPool.is_task_completed(st.id): return false
 		WorkerThreadPool.wait_for_task_completion(st.id); st.id = -1
 		(st.c as Ctx).riproduci()
+		if fino > 0 and Time.get_ticks_usec() > fino: return false  # 0.14.3: una per volta: tutte insieme arrivavano a 46 ms
 	L.attese = []
 	for x: Ctx in L.ctxs: x.flush()
 	return true
@@ -366,7 +367,8 @@ func _avvia_area(st: Dictionary) -> void:
 	var f: F = st.f
 	if f.pv.is_empty(): f.pv = to_v2(f.p)
 	var c := Ctx.new((st.x as Ctx).item); c.registra = true; st.c = c
-	st.id = WorkerThreadPool.add_task(func() -> void: _draw_area_static(c, f); c.flush(), fretta(), "area")
+	var fn: Callable = st.get("fn", _draw_area_static)
+	st.id = WorkerThreadPool.add_task(func() -> void: fn.call(c, f); c.flush(), fretta(), "area")
 ## ombre_tex: punto (i, j) dell'immagine a x = i*OC, y = j*OC (passo 20 m); texel i copre (i - .5, i + .5)*OC
 const OC := 200.0
 func _ombre_blocco(it: RID, r: Rect2) -> void:
@@ -419,14 +421,14 @@ func _draw_roads(RO: Array, items: Array, J: Array) -> void:
 		if not xa.has(f.pr):
 			xa[f.pr] = _item(Z_ASF + f.pr, items); xa[f.pr].cap("round"); xa[f.pr].join("round")
 		var x: Ctx = xa[f.pr]
-		if f.cls == "steps": _scala_lavori(J, x, f, Z_ASF + f.pr, items); continue
+		if f.cls == "steps": xa[f.pr] = _scala_lavori(J, x, f, Z_ASF + f.pr, items); continue
 		J.append(func() -> void: x.stroke_style = ROADCOL[f.pr]; x.line_width = f.w; x.stroke_path(f.pv, false))
 	if PENDENZA.vie:
 		var xl: Ctx = null
 		for f: F in RO:
-			if f.cls == "steps" or road_steep(f).is_empty(): continue
+			if f.cls == "steps": continue
 			if not xl: xl = _item(Z_SALITE, items)
-			J.append(draw_salita.bind(xl, f))
+			J.append(func() -> void: if road_steep(f).size(): draw_salita(xl, f))  # 0.14.3: il conto delle pendenze sta nel lavoro, non nell'elenco
 	var xs: Ctx = null
 	for f: F in RO:
 		if f.pr >= 4 and not f.ow and f.w >= 60:
@@ -435,11 +437,17 @@ func _draw_roads(RO: Array, items: Array, J: Array) -> void:
 			J.append(xs.stroke_path.bind(f.pv, false))
 ## 0.14.1: dove la città 3D ha i gradini veri il disegno dei gradini è solo del 2D; sul suolo 3D resta il pavimento liscio
 func scala_vera(_f: F) -> bool: return false
-func _scala_lavori(J: Array, x: Ctx, f: F, z: int, items: Array) -> void:
-	if not scala_vera(f): J.append(draw_steps.bind(x, f)); return
-	var x2 := _item(z, items); RenderingServer.canvas_item_set_visibility_layer(x2.item, Ctx.S_SOLO2D); J.append(draw_steps.bind(x2, f))
+## 0.14.3: i gradini tratteggiati costavano fino a 9 ms l'uno: ogni scala ha un elemento suo, calcolato in un thread; torna l'elemento su cui
+## continuano le strade dopo (così l'ordine resta lo stesso)
+var _attese: Array = []
+func _scala_lavori(J: Array, x: Ctx, f: F, z: int, items: Array) -> Ctx:
+	var x2 := _item(z, items); var st := {f = f, x = x2, id = -1, fn = draw_steps}
+	_attese.append(st); J.append(func() -> void: step_dir(f); _avvia_area(st))
+	if not scala_vera(f): x = _item(z, items); x.cap("round"); x.join("round"); return x
+	RenderingServer.canvas_item_set_visibility_layer(x2.item, Ctx.S_SOLO2D)
 	var x3 := _item(z, items); RenderingServer.canvas_item_set_visibility_layer(x3.item, Ctx.S_SOLO3D)
 	J.append(func() -> void: x3.cap("butt"); x3.stroke_style = "#b3ab9c"; x3.line_width = 2 * f.pw; x3.stroke_path(f.pv, false))
+	return x
 func draw_steps(x: Ctx, f: F) -> void:
 	var w := 2 * f.pw
 	x.cap("butt"); x.stroke_style = "rgba(0,0,0,.35)"; x.line_width = w + 4; x.stroke_path(f.pv, false)
@@ -546,12 +554,24 @@ func _blocchi(vx0: float, vy0: float, vx1: float, vy1: float) -> void:
 		blk_items.erase(old)
 	_grandi(vx0, vy0, vx1, vy1)
 ## aree, acque e ferrovie più grandi di un blocco
-func _grandi(vx0: float, vy0: float, vx1: float, vy1: float) -> void:
+## fine (µs): col 3D si calcolano in un thread e si posano a pezzi (0.14.3: arrivando in un posto nuovo erano fino a 280 ms); true = ci sono tutte
+var _grandi_st := {}
+func _grandi(vx0: float, vy0: float, vx1: float, vy1: float, fine := 0) -> bool:
+	for id in _grandi_st.keys():
+		var st: Dictionary = _grandi_st[id]
+		if not WorkerThreadPool.is_task_completed(st.id): continue
+		WorkerThreadPool.wait_for_task_completion(st.id); (st.c as Ctx).riproduci(); grandi_items[id] = st.items; _grandi_st.erase(id)
+		if fine and Time.get_ticks_usec() > fine: return false
 	for f: F in grandi:
 		var b := f.bb
 		var vis := not (b[2] < vx0 - BLK or b[0] > vx1 + BLK or b[3] < vy0 - BLK or b[1] > vy1 + BLK)
 		if vis and not grandi_items.has(f.id):
+			if _grandi_st.has(f.id): continue
 			var items: Array = []
+			if fine and (f.L != 0 or _area_dipinta(f)):
+				var x := _item(Z_AREE if f.L == 0 else (Z_FERR if f.L != 1 else (Z_FILARI if f.t == 2 else Z_ACQUE)), items); _ctx_aperti.erase(x)
+				_grandi_st[f.id] = {f = f, x = x, id = -1, items = items, fn = _draw_area_static if f.L == 0 else (draw_water if f.L == 1 else draw_rail)}
+				_avvia_area(_grandi_st[f.id]); continue
 			if f.L == 0: _draw_area_static(_item(Z_AREE, items), f)
 			elif f.L == 1: draw_water(_item(Z_FILARI if f.t == 2 else Z_ACQUE, items), f)
 			else: draw_rail(_item(Z_FERR, items), f)
@@ -560,6 +580,7 @@ func _grandi(vx0: float, vy0: float, vx1: float, vy1: float) -> void:
 		elif not vis and grandi_items.has(f.id) and not _vicino(b, vx0, vy0, vx1, vy1):
 			for it in grandi_items[f.id]: Ctx.libera(it)
 			grandi_items.erase(f.id)
+	return _grandi_st.is_empty()
 ## blocchi in preparazione (fuori vista): uno alla volta, il più vicino, per `budget` µs a fotogramma
 const BUDGET_BLOCCHI := 3000
 var _cantiere := {}  # chiave -> lavori
@@ -568,7 +589,9 @@ func _avanza_cantiere(need: Array, budget: int) -> void:
 	for n in need:
 		var k: int = n[1]
 		if blk_items.has(k): continue
-		if not _cantiere.has(k): _cantiere[k] = lavori_blocco(k)
+		if not _cantiere.has(k):
+			_cantiere[k] = lavori_blocco(k)
+			if Time.get_ticks_usec() > fino: return
 		if _lavora(_cantiere[k], fino):
 			blk_items[k] = _cantiere[k].items; _cantiere.erase(k); blk_lru.append(k)
 		if Time.get_ticks_usec() > fino: return
@@ -605,7 +628,8 @@ func aspetta_compiti() -> void:
 	for k in _cantiere:
 		for st: Dictionary in _cantiere[k].attese:
 			if st.id >= 0: WorkerThreadPool.wait_for_task_completion(st.id); st.id = -1
-	_cantiere.clear()
+	for st: Dictionary in _grandi_st.values(): WorkerThreadPool.wait_for_task_completion(st.id)
+	_grandi_st.clear(); _cantiere.clear()
 	aspetta_compiti_moduli()
 func aspetta_compiti_moduli() -> void: pass
 func _vicino(b: PackedFloat32Array, vx0: float, vy0: float, vx1: float, vy1: float) -> bool:
@@ -1145,7 +1169,7 @@ func prepara_suolo(r: Rect2, fine: int) -> bool:
 		var old: int = blk_lru.pop_front()
 		for it in blk_items[old]: Ctx.libera(it)
 		blk_items.erase(old)
-	_grandi(r.position.x, r.position.y, r.end.x, r.end.y)
+	if not _grandi(r.position.x, r.position.y, r.end.x, r.end.y, fine): return false
 	# terreno: i pezzi da 500 m che bastano al livello largo, attorno al centro
 	var q := Rect2(cen, Vector2.ZERO).grow(2900.0); var made := [0]; var pezzi: Array = []; var tutti := true; var kt: Array = []
 	for cy in range(floori(q.position.y / GCH), floori(q.end.y / GCH) + 1):

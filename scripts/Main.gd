@@ -4,8 +4,10 @@ extends Node2D
 @onready var camera: Camera2D = $Camera
 @onready var mondo: Node2D = $Mondo
 
+const Prestazioni := preload("res://scripts/Prestazioni.gd")
 var fx_rect: ColorRect
 func _ready() -> void:
+	RenderingServer.frame_pre_draw.connect(Prestazioni.prima_del_disegno)
 	get_viewport().size_changed.connect(_resize)
 	# effetti di sbronza e fumo sopra il mondo, sotto l'HUD
 	$HUD.layer = 2
@@ -48,6 +50,7 @@ func _process(delta: float) -> void:
 		if WorkerThreadPool.is_task_completed(_carico): _finisci_carico()
 		return
 	var dt := minf(0.05, delta)
+	if Prestazioni.sessione: Prestazioni.fotogramma(Engine.max_fps, RenderingServer.get_frame_setup_time_cpu() + RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()))
 	G.eventi_prima = G.eventi; G.eventi = PackedStringArray()
 	var c3 := float(G.pp.get("c3d", 0))
 	G.tempi_prima = [G.ultimo_us.x / 1000.0, G.ultimo_us.y / 1000.0, $HUD/Hud.hud_us / 1000.0, (c3 - _c3p) / 1000.0]; _c3p = c3

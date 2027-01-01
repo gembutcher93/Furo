@@ -99,7 +99,8 @@ static func _tagliata(G: Node, j: int, i: int, V: PackedVector3Array, N: PackedV
 		for k in P.size() + 1: N.append(no)
 
 ## muri del blocco k: corpo (UV = metri lungo il muro, quota; colore r = aspetto / 4), copertina, ringhiera di ferro o muretto
-static func muri(G: Node, org: Vector3, k: int, a: Object, fe: Object) -> void:
+## orli: bordo della copertina e dietro del muretto, in una maglia a parte che non fa ombra e da lontano non c'è (0.14.3)
+static func muri(G: Node, org: Vector3, k: int, a: Object, fe: Object, orli: Object) -> void:
 	for e: Vector2i in G.TMB.get(k, []):
 		var M: Dictionary = G.TMU[e.x]
 		if M.get("op", "") == "sseb-piano": continue  # 0.14.3: il bordo del solaio lo fa Piazze3D
@@ -122,14 +123,14 @@ static func muri(G: Node, org: Vector3, k: int, a: Object, fe: Object) -> void:
 		var pt := func(q: Vector2, g: Vector2, off: float, y: float) -> Vector3: return Vector3(q.x + g.x * off - org.x, y, q.y + g.y * off - org.z)
 		var N3 := Vector3(nn.x, 0, nn.y); var t0 := hi0 + mur; var t1 := hi1 + mur; var bs := VERSO_BASSO
 		a.quad(pt.call(P0, g0, -bs, lo0 - SOTTO), pt.call(P1, g1, -bs, lo1 - SOTTO), pt.call(P1, g1, -bs, t1), pt.call(P0, g0, -bs, t0), -N3, asp, Vector2(u0, lo0 - SOTTO), Vector2(u1, lo1 - SOTTO), Vector2(u1, t1), Vector2(u0, t0))
-		if mur > 0: a.quad(pt.call(P0, g0, VERSO_ALTO, hi0 - .2), pt.call(P1, g1, VERSO_ALTO, hi1 - .2), pt.call(P1, g1, VERSO_ALTO, t1), pt.call(P0, g0, VERSO_ALTO, t0), N3, asp, Vector2(u0, hi0 - .2), Vector2(u1, hi1 - .2), Vector2(u1, t1), Vector2(u0, t0))
+		if mur > 0: orli.quad(pt.call(P0, g0, VERSO_ALTO, hi0 - .2), pt.call(P1, g1, VERSO_ALTO, hi1 - .2), pt.call(P1, g1, VERSO_ALTO, t1), pt.call(P0, g0, VERSO_ALTO, t0), N3, asp, Vector2(u0, hi0 - .2), Vector2(u1, hi1 - .2), Vector2(u1, t1), Vector2(u0, t0))
 		# copertina: più bassa dove il muro si azzera
 		var c0 := minf(.1, (hi0 - lo0) * .25 + .02); var c1 := minf(.1, (hi1 - lo1) * .25 + .02); var cop: Color = COPERTINA[M.a]; cop.b = cop.b; cop.a = 1.0
 		var cc := Color(cop.r, cop.g, cop.b); cc = Color(1.0, cc.v, 0)  # r = 1: pietra della copertina, g = chiarezza
 		var A := VERSO_ALTO + .05; var Bs := -VERSO_BASSO - .05; var uv := [Vector2(u0, 0), Vector2(u1, 0), Vector2(u1, .4), Vector2(u0, .4)]
 		a.quad(pt.call(P0, g0, Bs, t0 + c0), pt.call(P1, g1, Bs, t1 + c1), pt.call(P1, g1, A, t1 + c1), pt.call(P0, g0, A, t0 + c0), Vector3.UP, cc, uv[0], uv[1], uv[2], uv[3])
-		a.quad(pt.call(P0, g0, Bs, t0 - .02), pt.call(P1, g1, Bs, t1 - .02), pt.call(P1, g1, Bs, t1 + c1), pt.call(P0, g0, Bs, t0 + c0), -N3, cc, uv[0], uv[1], uv[2], uv[3])
-		a.quad(pt.call(P0, g0, A, t0 - .1), pt.call(P1, g1, A, t1 - .1), pt.call(P1, g1, A, t1 + c1), pt.call(P0, g0, A, t0 + c0), N3, cc, uv[0], uv[1], uv[2], uv[3])
+		orli.quad(pt.call(P0, g0, Bs, t0 - .02), pt.call(P1, g1, Bs, t1 - .02), pt.call(P1, g1, Bs, t1 + c1), pt.call(P0, g0, Bs, t0 + c0), -N3, cc, uv[0], uv[1], uv[2], uv[3])
+		orli.quad(pt.call(P0, g0, A, t0 - .1), pt.call(P1, g1, A, t1 - .1), pt.call(P1, g1, A, t1 + c1), pt.call(P0, g0, A, t0 + c0), N3, cc, uv[0], uv[1], uv[2], uv[3])
 		for capo in [[e.y == 0, P0, g0, lo0, t0 + c0, -d], [e.y == n - 2, P1, g1, lo1, t1 + c1, d]]:  # testate
 			if capo[0] and capo[4] - capo[3] > .15:
 				a.quad(pt.call(capo[1], capo[2], Bs, capo[3] - SOTTO), pt.call(capo[1], capo[2], A, capo[3] - SOTTO), pt.call(capo[1], capo[2], A, capo[4]), pt.call(capo[1], capo[2], Bs, capo[4]), Vector3(capo[5].x, 0, capo[5].y), asp, Vector2(0, capo[3] - SOTTO), Vector2(.4, capo[3] - SOTTO), Vector2(.4, capo[4]), Vector2(0, capo[4]))

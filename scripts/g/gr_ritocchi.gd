@@ -325,7 +325,10 @@ func _stacca(z: Rect2, spezza: Callable, via: Callable, quasi_tutto := false) ->
 		if not tocco: restano.append(M); continue
 		for q in pezzi:
 			if q[0]: tolti.append(q[1])
-			else: var pp := PackedFloat32Array(); for v in q[1]: pp.append_array(v); restano.append(_muro_da(pp, M.a, M.muretto, M.o, M.op))
+			else:  # 0.14.3: a capo: scritto in riga il `for` si prendeva anche l'append e il muro si copiava una volta per ogni suo punto
+				var pp := PackedFloat32Array()
+				for v in q[1]: pp.append_array(v)
+				restano.append(_muro_da(pp, M.a, M.muretto, M.o, M.op))
 	TMU = restano; return tolti
 static func _lungh(P: Array) -> float:
 	var l := 0.0; for i in range(1, P.size()): l += Vector2(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]).length()

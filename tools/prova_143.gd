@@ -39,6 +39,8 @@ func _init() -> void:
 	seed(4); g = load("res://scripts/g/gz_fine.gd").new(); g.carica(); g._modo(true); g.cambia_modo()
 	var A := OS.get_cmdline_user_args(); var c = g.make_car(0, 0, 0, "", "#aa3030"); var dentro := func() -> bool: return g.INT != null and g.INT.name == g.SSEB_G.name
 	if A.is_empty() or "percorsi" in A:
+		var D := {}; for M in g.TMU: D[str(M.p)] = 1
+		dillo("nessun muro doppio", D.size() == g.TMU.size(), "%d muri" % g.TMU.size())
 		var r := guida(c, [[384, 53.5], [390, 51.5], [392, 46], [397.7, 40.3], [409, 31.8], [418.5, 24.6], [418.8, 20], [413.3, 21], [392.5, 36.7], [383, 43], [375.5, 49]], Callable()); dillo("auto: rotonda, piazza, market", r == "", r)
 		r = guida(c, [[413.3, 21], [410, 31], [397.7, 40.3], [392, 46], [390, 51.5], [386, 52]], Callable()); dillo("auto: dalla piazza alla rotonda", r == "", r)
 		r = guida(c, [[432.5, -10], [428.5, -19], [425.5, -13], [424.3, -6], [421.8, 3], [417.1, 10.2], [415.5, 12]], dentro); dillo("auto: dalla strada al cortile e sotto", r == "", r)

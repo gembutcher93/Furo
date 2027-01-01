@@ -1,4 +1,4 @@
-# Editor della mappa (0.14.1)
+# Editor della mappa (0.14.3)
 
 > **Prima volta?** Leggi "In due minuti" e poi segui l'esempio 1. Le istruzioni brevi di ogni strumento sono in **⋯ → ? Aiuto**.
 > Niente di quello che fai rovina il gioco: **↶** torna indietro di 60 passi e, finché non mandi il codice a Claude, le modifiche valgono solo sul tuo telefono.
@@ -65,6 +65,10 @@ Le altezze sono in metri sul mare, quelle vere. In alto una riga dice la **quota
 ![Tastiera](prova136/tastiera.jpg)
 
 **⚠** in alto conta gli avvisi (una strada troppo ripida, un muro che chiude una via, un dislivello senza muro). Non bloccano niente: toccalo e la vista va sul punto, segnato in viola. Toccalo ancora per il prossimo.
+
+**Le strade restano aperte (0.14.3).** Un **Piano** o una **Pendenza** non chiude più le strade che arrivano sul bordo: lì non c'è muro, il terreno sale o scende con una rampa. Se il dislivello è più di 4,8 m la rampa sarebbe troppo ripida: resta il muro e un avviso te lo dice. I piani fatti prima si sistemano quando riapri l'editor.
+
+Se un muro taglia una strada, sul posto compare un **punto rosso** e l'editor chiede: **Apri varco** o lasciarlo così. Anche l'avviso ⚠ ti porta lì.
 
 ### Modifica muro
 
@@ -180,6 +184,8 @@ Dentro **⋯**: **Applica** (salva e rifà la mappa, circa 10 s, con l'editor ri
 
 ![Menu](prova137/menu.jpg)
 
+**Da parte** (0.14.3), sempre in **⋯**: quando una piazza viene rifatta nel gioco, le tue modifiche al terreno di quella zona (muri, piani, pennello) non valgono più, ma **non si perdono**. All'apertura l'editor te lo dice; da qui le puoi rimettere. Per ora riguarda solo piazza San Sebastiano.
+
 Quando ci sono avvisi compare anche **⚠ n**: tocca per andare sul punto.
 
 ### La visuale
@@ -239,6 +245,8 @@ Il pannello ha sempre X e Y (con − e + di mezzo metro, o di 1 m con la griglia
 - Dopo una modifica al terreno oggetti e palazzi si rimettono alla quota nuova da soli, anche se esci subito.
 
 ![1 · Oggetti](prova12/editor/oggetti-catalogo.png)
+
+Anche la **Fontana Grixoni** si sposta da qui (0.14.3). Le due scalette ai lati sono modifiche a parte (strumento Scala): se sposti la fontana, vanno spostate anche loro.
 
 ### 2 · Palazzi — `palazzi.png`, `verticale-palazzi.png`
 

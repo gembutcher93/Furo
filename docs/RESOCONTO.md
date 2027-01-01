@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (1 gennaio 2027, 0.14.2)
+# FURO – resoconto per stare al passo (1 gennaio 2027, 0.14.3)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -246,11 +246,25 @@ Scelte fatte senza chiedere a Gem:
 - **Limite**: sul PC, entrando in tanti locali di fila, resta circa uno scatto isolato da 90–110 ms per avvio, in attesa dello schermo o della GPU. C'era uguale nella 0.14.1, nello stesso locale: la causa non è trovata.
 - **Restano scatole**: sportello degli uffici, rastrelliera, schedario, eliminacode, forno a legna, bersaglio.
 
+## 0.14.3 (piazza San Sebastiano, editor, Fontana Grixoni, fluidità)
+
+- **Piazza San Sebastiano** dalle foto di Gem (solo guardate, non copiate): piano dei pullman, bordo curvo di cemento col murale, cortile, parcheggio sotto in cui si entra a piedi e in auto, rotonda. È fatta con correzioni sopra `terrazze.bin`. Le bozze di terreno di Gem in quella zona sono messe da parte e si possono rimettere.
+- **Traffico**: un'auto incastrata fa retromarcia e, se non basta, torna in corsia. Tre minuti alla rotonda: ferma al massimo 5,5 s.
+- **Editor**: piani e pendenze lasciano aperte le strade (rampa fino a 4,8 m di dislivello), punto rosso dove un muro ne taglia una, "Apri varco". Via Eritrea e Via Cirenaica finiscono prima del muro già nella web app: non sono strade tagliate.
+- **Fontana Grixoni**: 2.430 triangoli, acqua, suono, due scale che si salgono, nome sulla mappa. Il punto esatto è una stima.
+- **Trovato un errore vecchio (dalla 0.13.6)**: ogni muro tagliato dall'editor si copiava una volta per ogni suo punto. I muri erano 4.396 invece di 1.418. Vicino alla piazza una cella della mappa si calcolava in 24 ms.
+- **Numeri sul PC**: muraglioni di San Sebastiano da 16,5 a meno di 4 mila triangoli; auto in Inclinata, sezione `auto` da 1,4 a 0,6 ms.
+- **`r_sotto` non era il suolo**: erano i passanti lontani, dipinti sul momento la prima volta (5–17 ms sul PC). Ora solo nel thread.
+- **Suolo**: scalinate, acque e ferrovie si calcolano in un thread e le aree si posano una alla volta. Prima c'erano pezzi da 46 e 280 ms. Ora, sul PC, 120 su 125 stanno sotto i 3 ms e il peggiore è 7: **l'obiettivo dei 3 ms non è raggiunto sempre**. Dopo un viaggio o una porta i pezzi sono più lunghi, ma lo schermo è nero.
+- **Prestazioni costanti** (Impostazioni, spenta): chiede ad Android di tenere il passo. Provata sull'emulatore (le chiamate funzionano), **non sul telefono**: se serve lo dice il rapporto.
+- **Rapporto**: risparmio energetico acceso o spento, confronto con e senza "Prestazioni costanti".
+- **Prova automatica**: 0 problemi in tutte le parti. La prova dei muri ora accetta un ciglio da cui si esce scavalcando la ringhiera.
+
 ## Dove siamo adesso
 
-- **Versione 0.14.2** (code 26) su `main`. APK release in `build/furo-0.14.2.apk` (solo Mobile).
+- **Versione 0.14.3** (code 27) su `main`. APK release in `build/furo-0.14.3.apk` (solo Mobile).
 - **Prove automatiche OK**: guida contro il web nei due orientamenti, avvio con Continua e Nuova partita, camera dopo porte e viaggi, pulsanti che non si sovrappongono, 10 minuti di gioco senza cali.
-- **Da provare sul telefono**: Prova prestazioni intera (c'è la tappa "Dentro un supermercato", la prima tappa ripetuta alla fine e la batteria), entrare in negozi e bar; cabina di Rai, San Sebastiano, spostare un pullman con l'editor, tappa "San Sebastiano a piedi" della Prova prestazioni; cellulare, arresto e risse della 0.14.0; Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
+- **Da provare sul telefono**: piazza San Sebastiano, Fontana Grixoni e "Prestazioni costanti" della 0.14.3; Prova prestazioni intera (c'è la tappa "Dentro un supermercato", la prima tappa ripetuta alla fine e la batteria), entrare in negozi e bar; cabina di Rai, San Sebastiano, spostare un pullman con l'editor, tappa "San Sebastiano a piedi" della Prova prestazioni; cellulare, arresto e risse della 0.14.0; Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
 - **Problema noto**: una volta, su molte prove, un Godot chiuso da DebugShot a metà caricamento è rimasto fermo (CPU a zero). Non si è più ripetuto in 9 prove fatte apposta: causa non trovata.
 - **Problema noto**: all'uscita dopo certe prove compare un errore "Attempted to free invalid ID". C'era già nella G0.12 e non dà fastidio in gioco.
 

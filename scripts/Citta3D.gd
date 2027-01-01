@@ -1036,8 +1036,8 @@ func _calcola_terra(n: int, J: Array) -> void:
 	if i >= 0: d.terra[i] = _terra(bx, by, i)
 	else:
 		var terr := Arr.new(); terr.uv = true; var ferro := Arr.new(); ferro.uv = true; var sca := Arr.new()
-		_scale3d(bx, by, sca, ferro); Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro); var pia := Arr.new(); Piazze3D.bordo(G, self, k, terr, pia, ferro)
-		d.parti = [[terr.arrays(), M.muro, true], [pia.arrays(), M.sotto, true], [ferro.arrays(), M.ferro, false], [sca.arrays(), M.scale, true]]
+		_scale3d(bx, by, sca, ferro); var orli := Arr.new(); orli.uv = true; Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro, orli); var pia := Arr.new(); Piazze3D.bordo(G, self, k, terr, pia, ferro)
+		d.parti = [[terr.arrays(), M.muro, true], [orli.arrays(), M.muro, false, ORLI_FINE], [pia.arrays(), M.sotto, true], [ferro.arrays(), M.ferro, false], [sca.arrays(), M.scale, true]]
 	_terra_f[n] = d
 func _raccogli_terra() -> void:
 	if _terra_id < 0 or not WorkerThreadPool.is_group_task_completed(_terra_id): return
@@ -1057,10 +1057,12 @@ func _raccogli_terra() -> void:
 func rifai_blocchi(r: Rect2) -> void:
 	for k: int in blocchi: if Rect2(k % 100000 * BLK, k / 100000 * BLK, BLK, BLK).grow(50).intersects(r): da_rifare[k] = true
 ## i triangoli di un materiale, divisi per cella, dentro il nodo del blocco
+const ORLI_FINE := 95.0  # m: gli orli dei muraglioni più in là sono meno di un pixel
 func _metti_celle(n: Node3D, L: Array, ox: float, oz: float, celle: Array) -> void:
 	var P := _dividi(L[0], ox, oz, N_CELLE)
 	for c in P:
 		var mi := _mesh(n, P[c], L[1], L[2])
+		if mi and L.size() > 3: mi.visibility_range_end = L[3]
 		if mi: mi.set_meta("m", L[1]); mi.material_override = PIENI.get(L[1]) if not celle[c][1] else L[1]; if PIENI.has(L[1]): celle[c][2].append(mi)
 
 ## 0.13.3: celle dentro il blocco (la metà per suolo e arredi), così quello che sta di lato o dietro la camera non si disegna.
@@ -1134,7 +1136,7 @@ func _costruisci(d: Dictionary, q: int) -> void:
 		var la: Array = d.terra_l[i]; var ml: ArrayMesh = null
 		if la.size(): ml = ArrayMesh.new(); ml.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, la)
 		celle.append([_r_terra(bx, by, i), false, [mt]]); d.nodi_terra.append([_r_terra(bx, by, i), mt, mt.mesh, ml])
-	for L in [[d.muri, M.facciata, true], [d.tetti, M.tetto, true], [d.piatti, M.colore, true], [d.terr, M.muro, true], [d.ferro, M.ferro, false], [d.scale, M.scale, true], [d.pia, M.sotto, true], [d.vetri, M.lucido, false], [d.traspa, M.vetro, false]]: _metti_celle(n, L, ox, oz, celle)
+	for L in [[d.muri, M.facciata, true], [d.tetti, M.tetto, true], [d.piatti, M.colore, true], [d.terr, M.muro, true], [d.orli, M.muro, false, ORLI_FINE], [d.ferro, M.ferro, false], [d.scale, M.scale, true], [d.pia, M.sotto, true], [d.vetri, M.lucido, false], [d.traspa, M.vetro, false]]: _metti_celle(n, L, ox, oz, celle)
 	var nt := func(a: Array) -> int: return 0 if a.is_empty() else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	var tri := {suolo = 0, palazzi = nt.call(d.muri) + nt.call(d.piatti), tetti = nt.call(d.tetti), oggetti = 0}
 	for t in d.terra: tri.suolo += (t[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
@@ -1321,7 +1323,7 @@ func _calcola_blocco(k: int) -> void:
 	_porte3d(bx, by, piatti, vetri)
 	Arredi3D.blocco(self, bx, by, piatti, traspa, ferro, d.ogg)
 	d.traspa = traspa.arrays()
-	Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro)
+	var orli := Arr.new(); orli.uv = true; Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro, orli); d.orli = orli.arrays()
 	var pia := Arr.new(); Piazze3D.blocco(self, k, terr, piatti, pia, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by)
 	d.terr = terr.arrays(); d.ferro = ferro.arrays(); d.pia = pia.arrays(); d.scale = sca.arrays()
 	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays(); d.vetri = vetri.arrays()
