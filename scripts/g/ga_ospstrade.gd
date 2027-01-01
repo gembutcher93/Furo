@@ -57,21 +57,23 @@ var OSP_DOOR2 := {}
 var PIAZZETTA: Array = []
 var PB_M: Array = []
 var PB := {}
+var PB_REC: Array = []
 var SALITA: Array = []
 var DISCESA: Array = []
 var DISC_BB := Rect2()
 var OW_GATES: Array = []
 
+func OGG_DATI_ORIG(id: String) -> Array: return get("OGG_ORIG").get(id, P(id))
 func dopo_core() -> void:
 	super()
 	MUR_PTS = P("osp.muraglione"); MUR = wall_line(MUR_PTS, 8, 1.0)  # 0.13.5: ringhiera; dal basso non si sale perché il piano è più alto (livello)
-	SB_TIP = {x = SB.x, y = SB.y + SB.len}
+	var sb0: Array = OGG_DATI_ORIG("osp.sbarra_rai"); SB_TIP = {x = sb0[0] * PXM, y = sb0[1] * PXM + SB.len}  # il muretto dopo la sbarra resta dov'è
 	SB_MURO = P("osp.muro_sbarra_fine"); SB_BOLL = P("osp.bollardi_pedonale")
 	wall_line([[SB_MURO[0], (SB_TIP.y + 8) / PXM], SB_MURO], 8, 1.0); MURETTI3D.append([SB_MURO[0] * PXM, SB_TIP.y + 12, SB_MURO[0] * PXM, SB_MURO[1] * PXM, .5, 1.0, "#bdb5a4"])
 	for ab in SB_BOLL: car_blk(ab[0], ab[1], 8)
-	var sb_blk: Array = P("osp.sbarra_inizio_blocco")
+	var sb_blk := [SB.x / PXM, SB.y / PXM]; var sb_fin := [sb_blk[0] + cos(SB.a) * SB.len / PXM, sb_blk[1] + sin(SB.a) * SB.len / PXM]
 	var sb_giu := func() -> bool: return SB.open < .7
-	car_blk(sb_blk, [sb_blk[0], SB_TIP.y / PXM], 12, sb_giu); foot_blk(sb_blk, [sb_blk[0], SB_TIP.y / PXM], 1.0, sb_giu)
+	car_blk(sb_blk, sb_fin, 12, sb_giu); foot_blk(sb_blk, sb_fin, 1.0, sb_giu)
 	SB.wait = 0.0
 	# dopo la sbarra: 10 posti auto lungo il muraglione, sei occupati
 	for s in P("osp.posti_auto"): SLOTS.append({x = s[0] * PXM, y = s[1] * PXM, a = float(s[2])})
@@ -88,13 +90,14 @@ func dopo_core() -> void:
 	POIS.append({i = 9003 + POIS.size(), c = 4, n = "Ospedale · ingresso della piazzetta", t = "hospital", custom = "ospedale2", x = OSP_DOOR2.x, y = OSP_DOOR2.y - 30, door = OSP_DOOR2, int = H0})
 	for p in P("osp.piazzetta"): PIAZZETTA.append(Vector2(p[0] * PXM, p[1] * PXM))
 	# parcheggio grande: sbarra automatica a pagamento all'ingresso, recinto per le auto
-	PB_M = P("osp.sbarra_parcheggio"); PB = {x = PB_M[0] * PXM, y = PB_M[1] * PXM, a = PI / 2, len = 62.0, open = 0.0, wait = 0.0, paid = 0, warn = 0}
+	PB_M = P("osp.sbarra_parcheggio"); PB = {x = PB_M[0] * PXM, y = PB_M[1] * PXM, a = PB_M[2] if PB_M.size() > 2 else PI / 2, len = 62.0, open = 0.0, wait = 0.0, paid = 0, warn = 0}
+	var pb_fin := [PB_M[0] + cos(PB.a) * 6.2, PB_M[1] + sin(PB.a) * 6.2]; var pb_ini := [PB_M[0], PB_M[1]]; PB_M = OGG_DATI_ORIG("osp.sbarra_parcheggio")
 	wall_line([[PB_M[0], PB_M[1] - 1], [PB_M[0], PB_M[1] - 4]], 8, 1.0); MURETTI3D.append([PB_M[0] * PXM, (PB_M[1] - 1) * PXM, PB_M[0] * PXM, (PB_M[1] - 4) * PXM, .5, 1.0, "#bdb5a4"])
 	var n0 := CARBLK.size()
 	var pb_giu := func() -> bool: return PB.open < .7
-	car_blk(PB_M, [PB_M[0], PB_M[1] + 6.2], 12, pb_giu); foot_blk(PB_M, [PB_M[0], PB_M[1] + 6.2], 1.0, pb_giu)
+	car_blk(pb_ini, pb_fin, 12, pb_giu); foot_blk(pb_ini, pb_fin, 1.0, pb_giu)
 	for ab in P("osp.recinto_parcheggio"): car_blk(ab[0], ab[1], 10)
-	var recinto := CARBLK.slice(maxi(n0, CARBLK.size() - 4))
+	PB_REC = CARBLK.slice(maxi(n0, CARBLK.size() - 4))
 	for p in P("osp.salita"): SALITA.append(Vector2(p[0] * PXM, p[1] * PXM))
 	# lato ovest a senso unico (0.26): la discesa a sud della piazzetta passa dentro un edificio per 16 m in OSM, qui si apre un corridoio
 	for p in P("osp.discesa"): DISCESA.append(Vector2(p[0] * PXM, p[1] * PXM))
@@ -114,7 +117,7 @@ func dopo_core() -> void:
 	DECOR.append({x = m4.x, y = m4.y, r = 700, solo2d = true, hi = _strade_hi})
 	DECOR.append({x = PB.x, y = PB.y + 300, r = 520, fisso = true, solo2d = true, lo = func(x: Ctx) -> void:
 		x.save(); x.stroke_style = "rgba(60,60,60,.85)"; x.line_width = 2; x.set_line_dash([3, 3])
-		for s in recinto: x.begin_path(); x.move_to(s.x1, s.y1); x.line_to(s.x2, s.y2); x.stroke()
+		for s in PB_REC: x.begin_path(); x.move_to(s.x1, s.y1); x.line_to(s.x2, s.y2); x.stroke()
 		x.set_line_dash([]); x.restore()})
 	DECOR.append({x = PB.x, y = PB.y, r = 120, mobile = true, solo2d = true, hi = func(x: Ctx) -> void:
 		draw_bar_arm(x, PB); var mm := Mm(PB_M[0] - 1.5, PB_M[1] - 1.8); x.fill_style = "rgba(0,0,0,.3)"; x.fill_rect(mm.x - 3, mm.y - 2, 8, 8); x.fill_style = "#2c5aa0"; x.fill_rect(mm.x - 4, mm.y - 4, 8, 8)
@@ -146,8 +149,8 @@ func pb_tick(dt: float) -> void:
 	for k in cars:
 		if k == player.in_car or k.ai == "": continue
 		if absf(k.x - PB.x) < 160 and absf(k.y - PB.y) < 160: up = true; break
-	if c and Vector2(c.x - PB.x, c.y - (PB.y + 30)).length() < 120:
-		var inside: bool = c.x > PB.x + 8
+	if c and Vector2(c.x - PB.x - cos(PB.a) * 30, c.y - PB.y - sin(PB.a) * 30).length() < 120:
+		var inside: bool = (c.x - PB.x) * sin(PB.a) - (c.y - PB.y) * cos(PB.a) > 8
 		if Vector2(c.vx, c.vy).length() < 80: PB.wait += dt
 		if PB.wait > .4 and not PB.paid:
 			if inside: PB.paid = 1  # si esce gratis

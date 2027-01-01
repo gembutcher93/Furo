@@ -13,6 +13,7 @@ const CASI_PC := [["senza bagliore", "bagliore"], ["senza contorno", "contorno"]
 const GIRO := [
 	{n = "Piazza Garibaldi a piedi", at = PIAZZA},
 	{n = "Cantaro a piedi", at = [30205, 25300]},
+	{n = "San Sebastiano a piedi", at = [30387, 25040]},
 	{n = "In auto (centro)", at = [30330, 25260], auto = true},
 	{n = "Piazza, Inclinata", at = PIAZZA, vista = 2},
 	{n = "In auto, Inclinata", at = [30330, 25260], auto = true, vista = 2},

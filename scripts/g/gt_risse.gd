@@ -188,7 +188,7 @@ func _persone(x: float, y: float, r := RIS_R) -> Array:
 	if INT:
 		for n in INT.npcs: if not n.get("fuori") and not n.get("lying") and (n.x - x) ** 2 + (n.y - y) ** 2 < r2: out.append(n)
 	else:
-		for p in peds: if p.state != "dead" and p.state != "ko" and p.state != "hang" and not p.x_.get("imb") and (p.x - x) ** 2 + (p.y - y) ** 2 < r2: out.append(p)
+		for p in peds: if p.state != "dead" and p.state != "ko" and not p.x_.get("imb") and (p.x - x) ** 2 + (p.y - y) ** 2 < r2: out.append(p)
 	return out
 func calca(x: float, y: float) -> bool: return _persone(x, y).size() >= RIS_CALCA
 

@@ -110,6 +110,7 @@ func _ritratta() -> void:
 # ------------------------------------------------------------------ 0.13.8: il pennello Terreno a strati
 ## ed-terreno: celle3d (i dati di sempre: vengono prima di tutto) e strati3d = [{ord, celle3d}] per quello dipinto dopo un piano. Dentro un
 ## t_piano o un t_naturale conta solo il pennello usato dopo; attorno torna piano piano. Eliminando il piano torna anche il pennello di prima
+var TERRA_Q := {}         # 0.14.1: i quadrati da 5 m toccati dal pennello: solo lì il terreno 3D vuole la maglia fitta
 var STRATI: Array = []   # {ord, c: Vector2i -> m, bb (px)}
 var MASCH: Array = []    # {ord, p (m), f: m di sfumatura attorno, bb (m)}
 static func strati_di(l: Array) -> Array:
@@ -122,6 +123,11 @@ static func strati_di(l: Array) -> Array:
 			for k: String in q.celle3d:
 				var v := Vector2i(k.get_slice(",", 0).to_int(), k.get_slice(",", 1).to_int()); s.c[v] = float(q.celle3d[k])
 				var r := Rect2(v.x - 1, v.y - 1, 3, 3); s.bb = r if not s.bb.has_area() else s.bb.merge(r)
+			# 0.14.1: la griglia già pronta (il dizionario a ogni quota costava); se le pennellate sono lontanissime tra loro resta il dizionario
+			s.i0 = int(s.bb.position.x) - 1; s.j0 = int(s.bb.position.y) - 1; s.w = int(s.bb.size.x) + 3; var h := int(s.bb.size.y) + 3; s.g = PackedFloat64Array()
+			if s.w * h < 2000000:
+				s.g.resize(s.w * h)
+				for v: Vector2i in s.c: s.g[(v.y - s.j0) * s.w + v.x - s.i0] = s.c[v]
 			s.bb = Rect2(s.bb.position * TERR_CELL, s.bb.size * TERR_CELL); S.append(s)
 	return S
 ## mette gli strati di queste correzioni; torna il riquadro cambiato (px)
@@ -129,16 +135,25 @@ func metti_strati(l: Array) -> Rect2:
 	var S := strati_di(l); var A := {}; var B := {}; var out := Rect2()
 	for q in [[STRATI, A], [S, B]]: for s in q[0]: for k in s.c: q[1][[s.ord, k]] = q[1].get([s.ord, k], 0.0) + s.c[k]
 	for q in [[A, B], [B, A]]: for k in q[0]: if q[0][k] != q[1].get(k): var r := Rect2(Vector2(k[1] - Vector2i.ONE) * TERR_CELL, Vector2(3, 3) * TERR_CELL); out = r if not out.has_area() else out.merge(r)
-	STRATI = S; TERR3D = {}; TERR3D_BB = Rect2()
+	STRATI = S; TERR3D = {}; TERR3D_BB = Rect2(); TERRA_Q = {}
 	for s in S: TERR3D[s.ord] = 1; TERR3D_BB = s.bb if not TERR3D_BB.has_area() else TERR3D_BB.merge(s.bb)
+	for s in S: for v: Vector2i in s.c:
+		var a := Vector2i(floori(((v.x - 1) * TERR_CELL - TX0) / 50), floori(((v.y - 1) * TERR_CELL - TY0) / 50)); var b := Vector2i(floori(((v.x + 2) * TERR_CELL - TX0) / 50), floori(((v.y + 2) * TERR_CELL - TY0) / 50))
+		for j in range(a.y, b.y + 1): for i in range(a.x, b.x + 1): TERRA_Q[Vector2i(i, j)] = 1
 	return out
 func _ritocco(x: float, y: float) -> float: return 0.0 if STRATI.is_empty() or not TERR3D_BB.has_point(Vector2(x, y)) else ritocco_di(STRATI, x, y)
 func ritocco_di(S: Array, x: float, y: float) -> float:
 	var gx := x / TERR_CELL - .5; var gy := y / TERR_CELL - .5; var i := floori(gx); var j := floori(gy); var fx := gx - i; var fy := gy - j; var tot := 0.0
 	for s in S:
 		if not s.bb.has_point(Vector2(x, y)): continue
+		var v: float
+		if s.g.size():
+			var q: PackedFloat64Array = s.g; var k: int = (j - s.j0) * s.w + i - s.i0; var k2: int = k + s.w
+			v = (q[k] * (1 - fx) + q[k + 1] * fx) * (1 - fy) + (q[k2] * (1 - fx) + q[k2 + 1] * fx) * fy
+			if v != 0.0: tot += v if MASCH.is_empty() else v * _scoperto(Vector2(x, y) / PXM, s.ord)
+			continue
 		var c: Dictionary = s.c
-		var v: float = (c.get(Vector2i(i, j), 0.0) * (1 - fx) + c.get(Vector2i(i + 1, j), 0.0) * fx) * (1 - fy) + (c.get(Vector2i(i, j + 1), 0.0) * (1 - fx) + c.get(Vector2i(i + 1, j + 1), 0.0) * fx) * fy
+		v = (c.get(Vector2i(i, j), 0.0) * (1 - fx) + c.get(Vector2i(i + 1, j), 0.0) * fx) * (1 - fy) + (c.get(Vector2i(i, j + 1), 0.0) * (1 - fx) + c.get(Vector2i(i + 1, j + 1), 0.0) * fx) * fy
 		if v != 0.0: tot += v * _scoperto(Vector2(x, y) / PXM, s.ord)
 	return tot
 func _scoperto(p: Vector2, ord: float) -> float:

@@ -351,6 +351,7 @@ func _ready() -> void:
 	M.tetto = ShaderMaterial.new(); M.tetto.shader = load("res://shaders/c3d_tetto.gdshader")
 	M.colore = ShaderMaterial.new(); M.colore.shader = load("res://shaders/c3d_colore.gdshader")
 	M.scale = ShaderMaterial.new(); M.scale.shader = M.colore.shader  # 0.13.6: le scale da sole, così l'editor le rifà senza il resto
+	var ve := StandardMaterial3D.new(); ve.vertex_color_use_as_albedo = true; ve.vertex_color_is_srgb = true; ve.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; ve.cull_mode = BaseMaterial3D.CULL_DISABLED; ve.roughness = .2; M.vetro = ve  # 0.14.1
 	M.lucido = ShaderMaterial.new(); M.lucido.shader = M.colore.shader; M.lucido.set_shader_parameter("lucido", 1.0)
 	var pv := StandardMaterial3D.new(); pv.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; pv.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pv.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; pv.vertex_color_use_as_albedo = true; pv.disable_receive_shadows = true; M.polvere = pv
@@ -574,6 +575,8 @@ func _lavora(dt: float) -> void:
 ## personaggio, nello shader), con una dissolvenza
 ## di 0,25 s; entra dopo 0,08 s che copre ed esce 0,3 s dopo che non copre più (niente lampeggi lungo i bordi)
 var _dir := {}  # numero dell'edificio -> {a, visto, perso}
+const ID_SOLETTA := 2100001.0
+const ID_GAZEBO := 2100002.0
 const DIR_A := 0.25
 func _dirada(dt: float, testa: Vector3) -> void:
 	var occ := {}
@@ -595,6 +598,13 @@ func _dirada(dt: float, testa: Vector3) -> void:
 				for e in cand:
 					if q.y < e[2] + 0.3 and (e[3] as Rect2).has_point(Vector2(q.x, q.z)) and Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), e[1]):
 						occ[e[0]] = true
+	# 0.14.1: il tetto sotto cui stai: la cabina, la soletta e il gazebo di piazza Cantareddu
+	var pl = G.player.in_car if G.player.in_car else G.player; var cb = G.cabina_di(pl.x, pl.y)
+	if cb != null: occ[cb.id] = true
+	if not G.CT.is_empty() and G.ct_in(pl.x, pl.y): 
+		var st: Array = G._ct_stato()
+		if st[0]: occ[ID_SOLETTA] = true
+		if st[1]: occ[ID_GAZEBO] = true
 	for id in occ:
 		if not _dir.has(id): _dir[id] = {a = 1.0, visto = 0.0, perso = 0.0}
 	for id in _dir.keys():
@@ -982,7 +992,7 @@ func _raccogli() -> void:
 	portici.append_array(d.nodi_portici)
 	if blocchi.has(k): (blocchi[k].n as Node).queue_free()
 	blocchi[k] = {n = n, t = Engine.get_process_frames(), tri = d.tri, edif = d.edif, tess = d.tess, q = d.q, celle = d.celle, terra = d.nodi_terra}
-	_pieni()
+	_pieni(); _carte_n = -1  # 0.14.1: un blocco rifatto ha alberi nuovi (stesso numero di blocchi: le carte restavano quelle vecchie)
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	G.ev("blocco messo in scena %.1f ms" % ms)
 	if G._prova: print("Città3D: blocco %d calcolato in %.0f ms (terreno %.0f), %d triangoli di suolo" % [k, d.ms, d.ms_t, d.tri.suolo])
@@ -1109,7 +1119,7 @@ func _costruisci(d: Dictionary, q: int) -> void:
 		var la: Array = d.terra_l[i]; var ml: ArrayMesh = null
 		if la.size(): ml = ArrayMesh.new(); ml.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, la)
 		celle.append([_r_terra(bx, by, i), false, [mt]]); d.nodi_terra.append([_r_terra(bx, by, i), mt, mt.mesh, ml])
-	for L in [[d.muri, M.facciata, true], [d.tetti, M.tetto, true], [d.piatti, M.colore, true], [d.terr, M.muro, true], [d.ferro, M.ferro, false], [d.scale, M.scale, true], [d.vetri, M.lucido, false]]: _metti_celle(n, L, ox, oz, celle)
+	for L in [[d.muri, M.facciata, true], [d.tetti, M.tetto, true], [d.piatti, M.colore, true], [d.terr, M.muro, true], [d.ferro, M.ferro, false], [d.scale, M.scale, true], [d.vetri, M.lucido, false], [d.traspa, M.vetro, false]]: _metti_celle(n, L, ox, oz, celle)
 	var nt := func(a: Array) -> int: return 0 if a.is_empty() else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	var tri := {suolo = 0, palazzi = nt.call(d.muri) + nt.call(d.piatti), tetti = nt.call(d.tetti), oggetti = 0}
 	for t in d.terra: tri.suolo += (t[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
@@ -1211,6 +1221,7 @@ func _mesh(n: Node3D, a: Array, m: Material, ombra := true) -> MeshInstance3D:
 	return mi
 
 # ------------------------------------------------------------------ nel thread: un blocco
+const Arredi3D := preload("res://scripts/Arredi3D.gd")
 class Arr:
 	var V := PackedVector3Array()
 	var N := PackedVector3Array()
@@ -1241,6 +1252,11 @@ class Arr:
 			var j := (i + 1) % 4
 			var n: Vector3 = ((bot[i] + bot[j]) / 2 - c); n.y = 0; n = n.normalized()
 			quad(bot[i], bot[j], top[j], top[i], n, col.darkened(scuro))
+	## 0.14.1: aggiunge un modello fatto attorno all'origine, girato e inclinato (il numero dell'edificio è quello di qui)
+	func metti(b: Arr, t: Transform3D) -> void:
+		V.append_array(t * b.V); C.append_array(b.C)
+		for n in b.N: N.append(t.basis * n)
+		var k := ID.size(); ID.resize(V.size()); for i in range(k, V.size()): ID[i] = cur
 	func arrays() -> Array:
 		var a := []; a.resize(Mesh.ARRAY_MAX)
 		if V.is_empty(): return []
@@ -1277,7 +1293,7 @@ func _calcola_blocco(k: int) -> void:
 	_strade(B.get("strade", []), d.ogg)
 	_piazza(bx, by, piatti, d.ogg)
 	_cantaro(bx, by, piatti, d.ogg)
-	_sseb(bx, by, piatti)
+	var traspa := Arr.new()
 	for w in G.MURETTI3D:
 		if floori((w[0] + w[2]) / 2 / BLK) == bx and floori((w[1] + w[3]) / 2 / BLK) == by: _muretto(piatti, w[0], w[1], w[2], w[3], w[4], w[5], Color(w[6]))
 	d.pezzi = _editor3d(bx, by, piatti, d.ogg)
@@ -1286,6 +1302,8 @@ func _calcola_blocco(k: int) -> void:
 	_arredi_terrazze(bx, by, d.ogg)
 	var vetri := Arr.new()
 	_porte3d(bx, by, piatti, vetri)
+	Arredi3D.blocco(self, bx, by, piatti, traspa, ferro, d.ogg)
+	d.traspa = traspa.arrays()
 	Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro)
 	d.terr = terr.arrays(); d.ferro = ferro.arrays(); d.scale = sca.arrays()
 	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays(); d.vetri = vetri.arrays()
@@ -1965,6 +1983,9 @@ func _scale3d(bx: int, by: int, a: Arr, ferro: Arr) -> void:
 				var lo := minf(_alt(mid.x, mid.y), h) - 0.5
 				var col := PIETRA.lerp(Color("#a49c8c"), G.h2(roundi(hs * 10), 7) * 0.5)  # pedate chiare, alzate scure
 				a.scatola(Vector3(mid.x / G.PXM - O.x, lo, mid.y / G.PXM - O.y), (t2 - t) / 2 + 0.005, w / 2, h - lo, ang, col, 0.38)
+				# 0.14.1: il bordo scuro della pedata, verso la discesa: senza il disegno sotto i gradini si leggono lo stesso
+				var gi := 1.0 if G.scala_h(S, s0 + minf(t2 + .05, Lm)) < G.scala_h(S, s0 + maxf(t - .05, 0.0)) else -1.0; var bo := mid + d * ((t2 - t) / 2 - .04) * gi * G.PXM
+				a.scatola(Vector3(bo.x / G.PXM - O.x, h - .05, bo.y / G.PXM - O.y), .045, w / 2, .056, ang, Color("#857b69"))
 				for k in 2:  # muretti: punti lungo i lati, poi un muro continuo con la cima in pendenza
 					var lato := -1.0 if k == 0 else 1.0
 					var q: Vector2 = mid + nrm * lato * (w / 2 + 0.6) * G.PXM
@@ -2022,21 +2043,28 @@ func _cantaro(bx: int, by: int, piatti: Arr, ogg: Dictionary) -> void:
 				piatti.quad(base + d0 * ra + up, base + d1 * ra + up, base + d1 * rb + up, base + d0 * rb + up, Vector3.UP, col)  # seduta
 				piatti.quad(base + d0 * ra, base + d1 * ra, base + d1 * ra + up, base + d0 * ra + up, -(d0 + d1).normalized(), col.darkened(0.18))  # alzata
 				if k == n - 1: piatti.quad(base + d0 * rb, base + d1 * rb, base + d1 * rb + up, base + d0 * rb + up, (d0 + d1).normalized(), col.darkened(0.25))
-	# palco rialzato a D (70 cm), legno
+	# palco a D, legno: una pedana che segue il terreno (0.14.1: piatta alla quota del centro, da un lato finiva sotto terra)
 	var PP: Array = G.CNT_PALCO_P
 	if PP.size() > 2:
 		var cc := Vector2.ZERO
 		for q in PP: cc += Vector2(q[0], q[1])
 		cc /= PP.size()
 		if dentro.call(cc.x * M, cc.y * M):
-			var y := _p3(cc.x * M, cc.y * M).y + 0.7; var legno := Color("#a88458")
-			var P3 := func(q) -> Vector3: return Vector3(q[0] - O.x, y, q[1] - O.y)
+			var P3 := func(q: Vector2, su: float) -> Vector3: return _p3(q.x * M, q.y * M, su)
 			for i in PP.size():
-				var p0: Vector3 = P3.call(PP[i]); var p1: Vector3 = P3.call(PP[(i + 1) % PP.size()])
-				piatti.tri(Vector3(cc.x - O.x, y, cc.y - O.y), p0, p1, Vector3.UP, legno)
-				var nn := (p1 - p0).cross(Vector3.UP).normalized()
-				if nn.dot(p0 - Vector3(cc.x - O.x, y, cc.y - O.y)) < 0: nn = -nn
-				piatti.quad(p0 - Vector3(0, 1.2, 0), p1 - Vector3(0, 1.2, 0), p1, p0, nn, Color("#6d5134"))
+				var p0 := Vector2(PP[i][0], PP[i][1]); var p1 := Vector2(PP[(i + 1) % PP.size()][0], PP[(i + 1) % PP.size()][1]); var n := maxi(1, ceili(p0.distance_to(p1) / 1.5))
+				for t in n:
+					var a0 := p0.lerp(p1, float(t) / n); var a1 := p0.lerp(p1, float(t + 1) / n)
+					for k in 6:
+						var r0 := k / 6.0; var r1 := (k + 1) / 6.0
+						piatti.quad(P3.call(cc.lerp(a0, r0), .26), P3.call(cc.lerp(a1, r0), .26), P3.call(cc.lerp(a1, r1), .26), P3.call(cc.lerp(a0, r1), .26), Vector3.UP, Color("#a88458"))
+					var v := (a1 - a0).orthogonal().normalized(); if v.dot(a0 - cc) < 0: v = -v
+					piatti.quad(P3.call(a0, -.3), P3.call(a1, -.3), P3.call(a1, .26), P3.call(a0, .26), Vector3(v.x, 0, v.y), Color("#6d5134"))
+			# assi: righe scure ogni 70 cm
+			var D := PackedVector2Array(PP.map(func(q) -> Vector2: return Vector2(q[0], q[1]))); var u := -14.0
+			while u < 14:
+				for L in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([cc + Vector2(-20, u), cc + Vector2(20, u)]), D): Arredi3D.tratto(self, piatti, L[0] * M, L[-1] * M, .05, .18, .275, Color("#7d6040"))
+				u += .7
 	# parco giochi
 	for gg in G.CNT_GIOCHI:
 		var X: float = gg[1] * M; var Y: float = gg[2] * M
@@ -2064,26 +2092,6 @@ func _cantaro(bx: int, by: int, piatti: Arr, ogg: Dictionary) -> void:
 		if dentro.call(t.x, t.y): ogg.tavolino.append([_tr(t.x, t.y, t.a, 1.0), Color(.75, .75, .75) if t.lo.chi == "Marilena" else Color.WHITE])
 	for o in G.CNT_OMBR:
 		if dentro.call(o.x, o.y): ogg.ombrellone.append([_tr(o.x, o.y, 0.0, 1.0), Color(o.c)])
-## piazza San Sebastiano: i pullman blu senza scritte e la pensilina senza insegna
-func _sseb(bx: int, by: int, piatti: Arr) -> void:
-	var dentro := func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by
-	for b in G.SSEB_BUS:
-		if not dentro.call(b.x, b.y): continue
-		var u := Vector3(cos(b.a), 0, sin(b.a)); var c := _p3(b.x, b.y); var L: float = b.hl / G.PXM; var W: float = b.hw / G.PXM
-		piatti.scatola(c, L - 0.1, W - 0.12, 0.45, b.a, Color("#1b1b1f"))                       # sotto, con le ruote
-		piatti.scatola(c + Vector3(0, 0.45, 0), L, W, 0.95, b.a, Color("#1f4f9c"))              # fiancata bassa
-		piatti.scatola(c + Vector3(0, 1.4, 0), L - 0.05, W + 0.01, 1.05, b.a, Color("#1b2430")) # finestrini
-		piatti.scatola(c + Vector3(0, 2.45, 0), L, W, 0.6, b.a, Color("#1f4f9c"))               # sopra
-		piatti.scatola(c + Vector3(0, 3.05, 0), L - 0.3, W - 0.25, 0.12, b.a, Color("#e4e8ee"))  # tetto
-		piatti.scatola(c + Vector3(0, 3.17, 0) - u * 1.0, 1.3, 0.7, 0.25, b.a, Color("#c3c9d2")) # condizionatore
-	var S: Dictionary = G.SSEB_PENS
-	if S.is_empty() or not dentro.call(S.x, S.y): return
-	var u := Vector3(cos(S.a), 0, sin(S.a)); var w := Vector3(-sin(S.a), 0, cos(S.a)); var c := _p3(S.x, S.y); var L: float = S.hl / G.PXM; var W: float = S.hw / G.PXM
-	for sg in [-1.0, 1.0]: piatti.scatola(c + u * sg * (L - 0.6) - w * (W - 0.3), 0.07, 0.07, 2.5, S.a, Color("#8d949a"))
-	piatti.scatola(c - w * (W - 0.15), L - 0.4, 0.03, 2.1, S.a, Color("#5b6e78"))       # vetro dietro
-	piatti.scatola(c + Vector3(0, 2.5, 0), L, W, 0.08, S.a, Color("#46606a"))             # tetto fumé
-	piatti.scatola(c - w * (W - 0.6), L - 1.0, 0.22, 0.45, S.a, Color("#6e5b45"))         # panca
-
 # ------------------------------------------------------------------ oggetti generati (o modelli veri da data/modelli3d.json)
 func _leggi_modelli() -> void:
 	var t := FileAccess.get_file_as_string("res://data/modelli3d.json")
@@ -2103,6 +2111,7 @@ func _modello(nome: String) -> Mesh:
 	return m
 
 func _crea_oggetti() -> void:
+	Arredi3D.prepara()
 	for f in 3: mesh_alb.append([_m_albero3d(f), _m_albero3d(f, true), _m_albero3d(f, true, true)])  # 0.13.3: carte, piena, lontana
 	mesh_cesp3d = _m_cespuglio3d()
 	var gen := {albero = _m_albero(), cespuglio = _m_cespuglio(), lampione = _m_lampione(), panchina = _m_panchina(), tavolino = _m_tavolino(), cassonetto = _m_cassonetto(), ombrellone = _m_ombrellone()}
@@ -2352,6 +2361,7 @@ func _auto() -> void:
 
 ## 0.13.4: le sbarre dell'ospedale e del parcheggio, a 1 m da terra (prima si vedevano solo dipinte a terra): il braccio si alza davvero
 var _sbar: Array = []
+var _pal: Array = []
 func _sbarre() -> void:
 	if _sbar.is_empty():
 		for s in [G.SB, G.PB]:
@@ -2361,8 +2371,16 @@ func _sbarre() -> void:
 			var b := Arr.new(); var L: float = s.len / G.PXM; var k := 0; var u := 0.0
 			while u < L: var l := minf(.6, L - u); b.scatola(Vector3(u + l / 2, -.05, 0), l / 2, .05, .1, 0, Color("#d23c2c") if k % 2 else Color("#f6f4ee")); u += .6; k += 1
 			var br := MeshInstance3D.new(); br.mesh = _am(b); br.material_override = M.colore; br.position.y = .95; n.add_child(br); _sbar.append([s, n, br])
+		for g in G.OW_GATES:  # 0.14.1: paletti a scomparsa dell'uscita
+			for k in [-1, 0, 1]:
+				var a := Arr.new(); _cilindro(a, Vector3.ZERO, .13, .75, Color("#e9e6df"), 8); _cilindro(a, Vector3(0, .5, 0), .135, .12, Color("#c0392b"), 8)
+				var n := MeshInstance3D.new(); n.mesh = _am(a); n.material_override = M.colore; add_child(n); _pal.append([g, n, g.x + g.px * k * g.hw * .8, g.y + g.py * k * g.hw * .8])
+	for q in _pal:
+		q[1].visible = rect_vista.grow(100).has_point(Vector2(q[2], q[3]))
+		if q[1].visible: q[1].position = _p3(q[2], q[3], -.72 * float(q[0].open))
 	for q in _sbar:
-		q[1].visible = rect_vista.grow(100).has_point(Vector2(q[0].x, q[0].y)); q[2].rotation.z = float(q[0].open) * 1.35
+		q[1].visible = rect_vista.grow(100).has_point(Vector2(q[0].x, q[0].y)); q[1].position = _p3(q[0].x, q[0].y)  # segue il terreno cambiato con l'editor
+		q[2].rotation.z = float(q[0].open) * 1.35
 
 # ------------------------------------------------------------------ elicotteri (ospedale e Chilivani) e aerei leggeri (aerei.js)
 ## generati in codice; in data/modelli3d.json "elicottero" e "aereo" per i modelli veri (muso verso +X, rotore a parte)
@@ -2476,6 +2494,7 @@ func _anima(p: Node3D, o, dt: float, lont: bool) -> void:
 	p.muovi(st.v, dt)
 	st.atk = o.atk; st.hurt = o.hurt; _stato[o] = st
 	p.position = _pp(o.x, o.y, o.z); p.rotation.y = PI / 2 - o.a
+	if is_same(o, G.player): p.posa("seduto" if o.x_.has("sedia") else "")  # 0.14.1: SIEDITI
 	p.lontano(lont)
 	if lont: p.avanza_lontano(dt)
 ## 0.13.4: velocità vera (anche in salita) di chi si aggiorna a passi alterni o dieci volte al secondo: strada diviso il tempo tra due
@@ -2588,6 +2607,7 @@ func _fissi(dt: float) -> void:
 		var steso: bool = o.get("lying", false)
 		p.sdraiato(steso)  # G0.13: sul lettino a pancia in su (prima la posa della caduta, con le braccia sopra la testa)
 		if f.nome != "" and G.dlg_open and G.dlg_who == f.nome: p.posa("parla")  # parla e guarda il giocatore (il 2D lo gira già)
+		elif o.get("siede", false): p.posa("seduto")  # 0.14.1: Rai nella cabina
 		elif f.nome != "" and f.v < .15: p.posa(P3D.dati().personaggi[f.nome].get("posa", ""))
 		elif o.get("sit", false): p.posa("seduto")
 		p.muovi(f.v, dt); p.dentro(in_int)

@@ -945,18 +945,15 @@ func demo_draw(x: Ctx) -> void:
 			code_spot(c)
 		if vis(c.s): draw_sticker(x, c.s, i)
 	for s in STOPS:
-		if absf(s.x - player.x) > 1500 or absf(s.y - player.y) > 1500: continue
-		var p := stop_spot(s)
-		if not vis(p): continue
-		statico(x, s, Z_MEZZO, _quadro(p.x, p.y, 24), func(x: Ctx) -> void:
-			x.fill_style = "rgba(0,0,0,.3)"; x.circle(p.x + 9, p.y + 2, 2.5); x.fill_style = "#7a7f86"; x.fill_rect(p.x + 7, p.y - 10, 2, 12)
-			x.fill_style = "#1d4fa8"; x.begin_path(); x.round_rect(p.x + 2, p.y - 17, 12, 8, 1.5); x.fill(); x.fill_style = "#fff"; x.font("800 4px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("ARST", p.x + 8, p.y - 13))
+		if absf(s.x - player.x) > 1500 or absf(s.y - player.y) > 1500 or not vis(s): continue
+		statico(x, s, Z_MEZZO, _quadro(s.x, s.y, 24), func(x: Ctx) -> void:
+			x.fill_style = "rgba(0,0,0,.3)"; x.circle(s.x + 1, s.y + 2, 2.5); x.fill_style = "#7a7f86"; x.fill_rect(s.x - 1, s.y - 10, 2, 12)
+			x.fill_style = "#1d4fa8"; x.begin_path(); x.round_rect(s.x - 6, s.y - 17, 12, 8, 1.5); x.fill(); x.fill_style = "#fff"; x.font("800 4px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("BUS", s.x, s.y - 13))
 	for s in STAZ:
-		if not s.has("s") or not vis(s.s): continue
-		var p: Dictionary = s.s
-		statico(x, s, Z_MEZZO, _quadro(p.x, p.y, 24), func(x: Ctx) -> void:
-			x.fill_style = "rgba(0,0,0,.3)"; x.circle(p.x + 9, p.y + 2, 2.5); x.fill_style = "#7a7f86"; x.fill_rect(p.x + 7, p.y - 12, 2, 14)
-			x.fill_style = "#2a2d33"; x.begin_path(); x.round_rect(p.x - 1, p.y - 20, 18, 9, 1.5); x.fill(); x.fill_style = "#fff"; x.font("800 4px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("STAZIONE", p.x + 8, p.y - 15.5))
+		if not vis(s): continue
+		statico(x, s, Z_MEZZO, _quadro(s.x, s.y, 24), func(x: Ctx) -> void:
+			x.fill_style = "rgba(0,0,0,.3)"; x.circle(s.x + 1, s.y + 2, 2.5); x.fill_style = "#7a7f86"; x.fill_rect(s.x - 1, s.y - 12, 2, 14)
+			x.fill_style = "#2a2d33"; x.begin_path(); x.round_rect(s.x - 9, s.y - 20, 18, 9, 1.5); x.fill(); x.fill_style = "#fff"; x.font("800 4px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("STAZIONE", s.x, s.y - 15.5))
 	if QST and QST.id == "manifesti":
 		for p in POSTERS:
 			if not vis(p): continue

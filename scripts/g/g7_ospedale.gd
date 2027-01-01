@@ -30,6 +30,13 @@ const KEYHOOK := {x = 132.0, y = 170.0}
 var RAI_LOOK := {sex = "m", skin = 1, hs = "pelato", hairHex = "#cf6a2a", beard = "corta", glasses = "oro", badge = 1, shirtHex = "#1c2c4a", top = "maglietta", pantsHex = "#141a26", width = 1, h = 1}
 var MAN_LOOK := {sex = "m", skin = 1, hs = "pelato", sides = 1, hairHex = "#c9c9c4", beard = "corta", glasses = "fronte", top = "cappotto", shirtHex = "#f1f1ec", scrub = "#3f9a73", pantsHex = "#3f9a73", width = 1.05, h = 1}
 var ALE_LOOK := {sex = "f", skin = 1, hs = "ricci", hairHex = "#1b1411", cap = "lana", capHex = "#26262c", glasses = "tondi", top = "felpa", shirtHex = "#121212", pantsHex = "#1e1e22", width = 1, h = .97}
+func draw_gabbiotto(x: Ctx, g: Dictionary) -> void:
+	x.save(); x.translate(g.x, g.y); x.rotate(g.a); x.fill_style = "rgba(0,0,0,.28)"; x.fill_rect(-g.hl + 4, -g.hw + 5, 2 * g.hl, 2 * g.hw)
+	x.fill_style = "#e9e6dc"; x.fill_rect(-g.hl, -g.hw, 2 * g.hl, 2 * g.hw); x.fill_style = "#d2cec2"
+	var u: float = -g.hl + 3
+	while u < g.hl: x.fill_rect(u, -g.hw, 1, 2 * g.hw); u += 5
+	x.stroke_style = "#8a8f96"; x.line_width = 1; x.stroke_rect(-g.hl, -g.hw, 2 * g.hl, 2 * g.hw); x.fill_style = "rgba(150,200,230,.8)"; x.fill_rect(g.hl - 1.5, -6, 2, 12); x.fill_style = "#fff"; x.fill_rect(g.hl - 1.5, -.5, 2, 1)
+	x.fill_style = "#1b2a44"; x.font("800 3.4px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("VIGILANZA", 0, 0); x.restore()
 func nurse() -> Dictionary:
 	var L := random_look(pick(HAIR), "#86bfe0"); L.top = "maglietta"; L.pantsHex = "#86bfe0"; L.glasses = 0; return L
 
@@ -96,7 +103,7 @@ func room(I: Dictionary, R: Dictionary, x: float, y: float, w: float, h: float, 
 func dopo_core() -> void:
 	super()
 	BT = JSON.parse_string(FileAccess.get_file_as_string("res://data/battute.json"))
-	var v: Array = P("osp.sbarra_rai"); SB.x = v[0] * PXM; SB.y = v[1] * PXM
+	var v: Array = P("osp.sbarra_rai"); SB.x = v[0] * PXM; SB.y = v[1] * PXM; SB.a = v[2] if v.size() > 2 else PI / 2
 	v = P("osp.gabbiotto"); GABBIOTTO.x = v[0] * PXM; GABBIOTTO.y = v[1] * PXM; GABBIOTTO.a = v[2]
 	v = P("npc.rai"); RAI_POS = {x = v[0] * PXM, y = v[1] * PXM}
 	v = P("osp.porta_principale"); OSP_DOOR = wall_door(v[0], v[1], 0, 1)
@@ -104,7 +111,6 @@ func dopo_core() -> void:
 	v = P("comm.porta"); POL_DOOR = wall_door(v[0], v[1], 0, -1)
 	v = P("osp.eliporto"); PAD = Mm(v[0], v[1])
 	PS_CANC = P("osp.cancello_ps")
-	add_solid(box_poly(GABBIOTTO.x, GABBIOTTO.y, GABBIOTTO.a, GABBIOTTO.hl, GABBIOTTO.hw))
 	add_tettoia(box_poly(OSP_DOOR.x, OSP_DOOR.y - 36, 0, 22, 20), false, "#f6f4ee")
 	var pOsp := {i = 9000 + POIS.size(), c = 4, n = "Ospedale A. Segni", t = "hospital", custom = "ospedale", x = OSP_DOOR.x, y = OSP_DOOR.y + 40, door = OSP_DOOR}
 	var pPS := {i = 9001 + POIS.size(), c = 4, n = "Pronto Soccorso", t = "hospital", custom = "ps", x = PS_DOOR.x, y = PS_DOOR.y + 40, door = PS_DOOR}
@@ -120,13 +126,7 @@ func dopo_core() -> void:
 			x.begin_path(); x.move_to(q[0], q[1]); x.line_to(q[0] + 6, q[1]); x.stroke(); x.fill_style = "#d8dadd"; x.fill_rect(q[0] - 1, q[1] - 1, 2, 2); x.fill_rect(q[0] + 5, q[1] - 1, 2, 2)
 		x.fill_style = "#fff"; x.fill_rect(22, -16, 20, 10); x.fill_style = "#c0392b"; x.fill_rect(23, -15, 18, 8); x.fill_style = "#fff"; x.font("800 3.2px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1
 		x.fill_text("PRONTO", 32, -12.8); x.fill_text("SOCCORSO", 32, -9.6); x.restore()})
-	DECOR.append({x = GABBIOTTO.x, y = GABBIOTTO.y, r = 60, solo2d = true, hi = func(x: Ctx) -> void:
-		var g := GABBIOTTO; x.save(); x.translate(g.x, g.y); x.rotate(g.a); x.fill_style = "rgba(0,0,0,.28)"; x.fill_rect(-g.hl + 4, -g.hw + 5, 2 * g.hl, 2 * g.hw)
-		x.fill_style = "#e9e6dc"; x.fill_rect(-g.hl, -g.hw, 2 * g.hl, 2 * g.hw); x.fill_style = "#d2cec2"
-		var u: float = -g.hl + 3
-		while u < g.hl: x.fill_rect(u, -g.hw, 1, 2 * g.hw); u += 5
-		x.stroke_style = "#8a8f96"; x.line_width = 1; x.stroke_rect(-g.hl, -g.hw, 2 * g.hl, 2 * g.hw); x.fill_style = "rgba(150,200,230,.8)"; x.fill_rect(g.hl - 1.5, -6, 2, 12); x.fill_style = "#fff"; x.fill_rect(g.hl - 1.5, -.5, 2, 1)
-		x.fill_style = "#1b2a44"; x.font("800 3.4px Rubik, sans-serif"); x.text_align = 1; x.text_baseline = 1; x.fill_text("VIGILANZA", 0, 0); x.restore()})
+	DECOR.append({x = GABBIOTTO.x, y = GABBIOTTO.y, r = 60, solo2d = true, hi = draw_gabbiotto.bind(GABBIOTTO)})
 	for k in ["rai", "manunta", "alessia", "furbu", "agente", "infermiera", "radio", "commendatore", "sucorvu", "incognito"]: pass
 	SPEAKERS.merge({rai = {n = "Rai", c = "#f0913f"}, manunta = {n = "Dott. Antonio Manunta", c = "#9fe0c0"}, alessia = {n = "Alessia", c = "#ff8fb0"},
 		furbu = {n = "Il furbo della sbarra", c = "#c9a7ff"}, agente = {n = "Agente allo sportello", c = "#7bc7e3"}, infermiera = {n = "Infermiera", c = "#9fd3e6"}, radio = {n = "Radio · Dott. Manunta", c = "#9fe0c0"},
@@ -885,7 +885,7 @@ func osp_act() -> bool:
 		if HELI.x_.where == "world" and near.call(HELI.x, HELI.y, 70): set_act("PILOTA", func() -> void: heli_board_world(HELI)); return true
 	return false
 func osp_draw(x: Ctx) -> void:
-	if vis(RAI): x.save(); x.translate(RAI.x, RAI.y); x.rotate(RAI.a); draw_person(x, RAI_LOOK, {walk = 0.0, a = RAI.a}); x.restore()
+	if vis(RAI): x.save(); x.translate(RAI.x, RAI.y); x.rotate(RAI.a); draw_person(x, RAI_LOOK, {walk = 0.0, a = RAI.a, siede = RAI.get("siede", false)}); x.restore()
 func osp_draw_top(x: Ctx) -> void:
 	draw_heli_world(x); heli_cps_draw(x); imb_draw(x); x.text_align = 1; x.text_baseline = 1
 	if sq_open() and not SIDE and not QST and (not sq_fatte.has("copuletas") or not sq_fatte.has("furbu")) and Vector2(RAI.x - cam_x, RAI.y - cam_y).length() < 900: excl(x, RAI.x, RAI.y - 24)

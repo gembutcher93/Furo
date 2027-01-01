@@ -144,6 +144,7 @@ func _process(dt: float) -> void:
 	if _t_ric and G.started: print("DebugShot: partita ripresa %d ms dopo la ricarica, giocatore a %d,%d m" % [Time.get_ticks_msec() - _t_ric, G.player.x / 10, G.player.y / 10]); _t_ric = 0
 	# --vicino=GEM|LUCA|VICKY|ALDO: al fotogramma 10 il giocatore va accanto a quel personaggio fisso (G0.11, foto)
 	if _args.has("obj") and _frame == 12: G.set_objective(_args.obj)  # G0.13: --obj=testo (riquadro dell'obiettivo)
+	if _args.has("siedi"): G._rai_t = 9.0; if _frame == 200: var c: Dictionary = G.CABINE[0]; var q: Vector2 = G.cab_mondo(c, G.CAB_SEDIA); G.player.x = q.x; G.player.y = q.y; G.player.a = c.a + PI / 2; G.player.x_.sedia = c  # 0.14.1
 	if _args.has("vicino") and _frame == 10:
 		var o = G.get(_args.vicino)
 		if o is Dictionary: G.player.x = o.x; G.player.y = o.y + 30; G.player.a = -PI / 2
@@ -773,6 +774,30 @@ func _ed_terr() -> void:
 		print("EDTERR Canc su un muro già modificato: %s, resti %d" % [ed.sel.get("tipo"), resti]); ed.elimina(ed.sel); print("EDTERR rimetti quello modificato: ", "OK" if await imp.call() == i1 else "DIVERSO")
 		ed.annulla(); await fermo.call(); ed.annulla(); print("EDTERR annulla due volte: ", "OK" if await imp.call() == i1 else "DIVERSO")
 		ed.sel = te._nuova({tipo = "t_muro", punti = [[bm.x + 30, bm.y, 380, 382], [bm.x + 40, bm.y, 380, 382]], raccordo = 4.0}); ed.fai(); ed.sel_v = 0; ed.togli_vertice(); print("EDTERR togli il punto su due punti: ", ed.dialogo.get("titolo", "NIENTE AVVISO")); await foto.call("138-due-punti"); id = ed.sel.id; ed.dialogo.bot[1][1].call(); await fermo.call(); print("EDTERR muro fatto qui, tolto: ", dopo_id.call(id) and ed.dialogo.is_empty())
+	if solo.has("ogg141"):  # 0.14.1 (AT=30395,25030): pullman scelto e spostato col dito, avviso sulla pensilina, uscita subito, Applica, Rimetti al suo posto
+		G.started = true; var i0: String = await imp.call(); await vai.call(base.x, base.y, .7, 20.0); ed.scegli_strumento("terrazze"); ed.scegli_modo("piano"); ed.sel = {}; te.forma_area = false
+		var S: Dictionary = G.SSEB_PENS; var c0 := Vector2(S.x, S.y) / 10; for q in [[-14, -14], [0, -14], [0, 14], [-14, 14]]: tocca.call(c0.x + q[0], c0.y + q[1])
+		ed.fine_tratto(); ed.fai(); te._metti_campo(ed.sel, "quota", G._qm(c0) + 2.0); ed._ridisegna(); await fermo.call()
+		print("EDTERR avviso della pensilina: ", "OK" if te.avvisi.any(func(a) -> bool: return a.t == "La pensilina è a metà tra due quote: spostala") else "MANCA %s" % [te.avvisi.map(func(a) -> String: return a.t)]); await foto.call("141-avviso")
+		ed.fai(); te._metti_campo(ed.sel, "quota", G._qm(c0) + 1.0); te.cambia(); ed.chiudi(); var nb: Dictionary = {}; for k in G.c3d.blocchi: nb[k] = G.c3d.blocchi[k].n.get_instance_id()
+		for i in 1800: await get_tree().process_frame; if not te._serve and not te._acc.has_area() and G.c3d.da_rifare.is_empty() and G.c3d.libera_terreno(): break
+		for i in 30: await get_tree().process_frame
+		print("EDTERR uscito subito: terreno %s, blocchi rifatti %d, ed_terra %s" % ["OK" if not te._serve and not te._acc.has_area() and G.impronta_terreno() != i0 else "NON FINITO", nb.keys().filter(func(k) -> bool: return G.c3d.blocchi.has(k) and G.c3d.blocchi[k].n.get_instance_id() != nb[k]).size(), G.ed_terra])
+		ed.apri(G.ed_cam); ed.bozze.clear(); ed.sel = {}; te.cambia(); await fermo.call(); print("EDTERR annullato tutto: ", "OK" if G.impronta_terreno() == i0 else "DIVERSO"); ed.scegli_strumento("oggetti"); await vai.call(base.x, base.y, .7, 20.0)
+		var B: Dictionary = G.SSEB_BUS[2]; var p0 := Vector2(B.x, B.y) / 10; tocca.call(p0.x, p0.y); print("EDTERR tocco %s -> %s, mappa %s, azione %s" % [p0, ed.da_schermo(ed.a_schermo(p0)), G.ogg_mappa_a(p0).get("ref"), ed._scegli_azione(ed.a_schermo(p0))]); print("EDTERR scelto: %s" % ed.sel.get("ref", "NIENTE")); await foto.call("141-pullman")
+		await trasc.call(p0, p0 + Vector2(-6, 6)); var p1 := Vector2(ed.sel.pos[0], ed.sel.pos[1]); ed.sel.angolo = 0.0; print("EDTERR trascinato di %.1f m, bozze %d" % [p1.distance_to(p0), ed.bozze.size()])
+		tocca.call(G.CABINE[0].x / 10, G.CABINE[0].y / 10) ; ed.sel = {}; ed.posa = "cabina"; tocca.call(base.x - 8, base.y + 8); ed.posa = ""; await foto.call("141-cabina"); var qui: Vector2 = Vector2(base.x - 8, base.y + 8)
+		for giro in 2:
+			ed.applica(false)
+			for i in 60: await get_tree().process_frame
+			for i in 1500: await get_tree().process_frame; if G.loaded and G.started and not G.menu_on() and G.c3d and G.c3d.attiva: break
+			for i in 120: await get_tree().process_frame
+			ed = get_tree().root.get_node("Main/HUD/Hud").ed; te = ed.te; if not G.ed_on: ed.apri(G.ed_cam)
+			var b2: Dictionary = G.SSEB_BUS[2]; var atteso := p1 if giro == 0 else p0; print("EDTERR applica %d: pullman a %.2f m da dove deve stare, angolo %.2f, lo ferma %s, cabine %d" % [giro, Vector2(b2.x, b2.y).distance_to(atteso * 10) / 10, b2.a, G.solid_at(atteso.x * 10, atteso.y * 10), G.CABINE.size()])
+			if giro == 0:
+				G.cam_x = base.x * 10; G.cam_y = base.y * 10; G.cam_z = G.base_z * .7; G.c3d.incl = 30.0; for i in 200: await get_tree().process_frame
+				get_viewport().get_texture().get_image().save_png("C:/Progetti/furo-godot/tools/shots/terr-141-applicato.png"); ed.scegli_strumento("oggetti"); ed.tap(ed.a_schermo(p1)); print("EDTERR riscelto: %s" % ed.sel.get("ref", "NIENTE")); ed.elimina(ed.sel)
+		get_tree().quit(); return
 	if solo.has("naturale138"):
 		var i0: String = await imp.call(); await vai.call(base.x, base.y, .8, 45.0); await get_tree().create_timer(6).timeout; await foto.call("138-terrazza-prima"); G.c3d.incl = 0.0; await fermo.call(); ed.scegli_modo("naturale"); ed.sel = {}
 		for q in [[-12, -14], [12, -14], [12, 14], [-12, 14]]: tocca.call(base.x + q[0], base.y + q[1])

@@ -6,7 +6,7 @@ extends Node
 
 const SEGNO := "user://prova-automatica.json"  # da dove riprendere
 const FILE := "user://prova-automatica.txt"
-const FASI := ["Palazzi", "Ospedale", "Salto", "Quote", "Muri", "Strade", "Modifiche", "Cellulare", "Arresto", "Risse", "Punti", "Porte"]
+const FASI := ["Palazzi", "Ospedale", "Oggetti", "Salto", "Quote", "Muri", "Strade", "Modifiche", "Cellulare", "Arresto", "Risse", "Punti", "Porte"]
 const SECONDI := {Arresto = 25.0, Risse = 40.0, Salto = 25.0, Quote = 20.0, Muri = 20.0, Punti = 20.0, Porte = 130.0}  # sul telefono; le altre fasi durano poco
 const TOLL := .20  # m: quanto può galleggiare o sprofondare un oggetto
 
@@ -135,6 +135,82 @@ func _ospedale() -> void:
 		G.cur_o = null; G.player.in_car = null
 		if not _arriva(p + u * 40, func(q: Vector2) -> bool: return q.distance_to(p - u * 40) < 12, 2500): _problema("Paletti dell'uscita", p.x, p.y, "a piedi non si passa")
 	_fatto.append("Ospedale: 2 sbarre, pedonale, %d uscite coi paletti" % G.OW_GATES.size())
+
+# ------------------------------------------------------------------ 0.14.1: oggetti veri: fermate, cabina di Rai, pullman e pensilina sul terreno, risse davanti alla Centrale
+func _posati(quando: String) -> void:
+	var A = G.c3d.Arredi3D
+	for b in G.SSEB_BUS:
+		var P: Array = A.pullman_posa(G.c3d, b); var basso := INF
+		for i in range(-20, 21): for j in range(-5, 6):
+			var v: Vector3 = P[0] * Vector3(b.hl / 10 * i / 20.0, A.BUS_FONDO, b.hw / 10 * j / 5.0); basso = minf(basso, v.y - G.c3d._alt((v.x + G.c3d.O.x) * 10, (v.z + G.c3d.O.y) * 10))
+		if basso < -.02: _problema("Pullman " + quando, b.x, b.y, "%.2f m sotto terra" % -basso)
+		if basso > A.BUS_FONDO + .1: _problema("Pullman " + quando, b.x, b.y, "sospeso di %.2f m" % (basso - A.BUS_FONDO))
+		for r: Vector3 in P[1]: if absf(r.y - A.RUOTA - G.c3d._alt((r.x + G.c3d.O.x) * 10, (r.z + G.c3d.O.y) * 10)) > .1: _problema("Pullman " + quando, b.x, b.y, "una ruota non tocca terra")
+	var S: Dictionary = G.SSEB_PENS; var q: Array = A.sotto(G, S.x, S.y, S.a, S.hl, S.hw)
+	if A.pensilina_tetto(G, S) < q[1] + 2.3: _problema("Pensilina " + quando, S.x, S.y, "tetto troppo basso")
+func _ms(n: int) -> Array:  # tempo medio e peggiore del lavoro di un fotogramma (ms)
+	var s := 0.0; var m := 0.0
+	for i in n: await get_tree().process_frame; var t0 := Time.get_ticks_usec(); await RenderingServer.frame_pre_draw; var t := (Time.get_ticks_usec() - t0) / 1000.0; s += t; m = maxf(m, t)
+	return [s / n, m]
+func _tasto() -> String: return G.ACT.label if G.ACT else ""
+func _oggetti() -> void:
+	# fermate e cartelli: fuori dalla strada, e ci si arriva
+	for s in G.STOPS + G.STAZ:
+		if G.on_drive_road_at(s.x, s.y): _problema("Fermata " + s.n, s.x, s.y, "in mezzo alla strada")
+		if not G.OGG_NUOVI.size() and not G.free_circle(s.x + 11, s.y, 7) and not G.free_circle(s.x - 11, s.y, 7) and not G.free_circle(s.x, s.y + 11, 7) and not G.free_circle(s.x, s.y - 11, 7): _problema("Fermata " + s.n, s.x, s.y, "non ci si arriva")
+	# la cabina: dalla strada alla sedia, SIEDITI, ALZATI; Rai esce se gli parli e poi rientra
+	var c: Dictionary = G.CABINE[0]; var sedia: Vector2 = G.cab_mondo(c, G.CAB_SEDIA); var A = G.c3d.Arredi3D; var q: Array = A.sotto(G, c.x, c.y, c.a, c.hl - 3, c.hw - 3)
+	print("AUTOPROVA cabina: terreno sotto tra %.2f e %.2f, al centro %.2f" % [q[0], q[1], G.quota(c.x, c.y)])
+	var ok := false
+	for off in 4: ok = ok or _arriva(sedia + Vector2(off % 2, off / 2) * 2, func(p: Vector2) -> bool: return G.on_road_at(p.x, p.y), 12000, 4.0)
+	if not ok: _problema("Cabina di Rai", c.x, c.y, "dalla strada non si entra")
+	var V: PackedVector2Array = G._rai_via()
+	for i in range(1, V.size()): for k in 11: var p := V[i - 1].lerp(V[i], k / 10.0); if G.solid_at(p.x, p.y) and not (i == V.size() - 1 and k == 10): _problema("Rai", p.x, p.y, "passa attraverso qualcosa"); break
+	_vai(c.x, c.y + 120); G._rai_t = 0.0
+	for i in 400: G.rai_tick(1 / 30.0)
+	if not G.RAI.siede: _problema("Rai", G.RAI.x, G.RAI.y, "non torna a sedersi")
+	G._rai_t = 8.0
+	for i in 150: G.rai_tick(1 / 30.0)
+	if G.RAI.siede or Vector2(G.RAI.x - G.RAI_POS.x, G.RAI.y - G.RAI_POS.y).length() > 3: _problema("Rai", G.RAI.x, G.RAI.y, "non esce dalla cabina")
+	_vai(sedia.x + 4, sedia.y); G.osp_act()
+	if _tasto() != "SIEDITI": _problema("Cabina di Rai", c.x, c.y, "manca il tasto SIEDITI (%s)" % _tasto())
+	else:
+		G.ACT.fn.call(); G.osp_act(); if _tasto() != "ALZATI": _problema("Cabina di Rai", c.x, c.y, "manca il tasto ALZATI")
+		_cammina(Vector2.RIGHT, 6); if G.player.x_.has("sedia"): _problema("Cabina di Rai", c.x, c.y, "camminando non ci si alza")
+	G.player.x_.erase("sedia")
+	# San Sebastiano: metà piazza in piano, 80 cm più su; poi si toglie
+	var P0 := Vector2(G.SSEB_PENS.x, G.SSEB_PENS.y); _vai(303870, 250400); await _citta(6000); await _ms(30); var m0: Array = await _ms(60)
+	_posati("com'è"); var prima: Array = G.RITO.map(func(r) -> Dictionary: return r.c); var l0: String = str(G.SSEB_BUS.map(func(b) -> Transform3D: return A.pullman_posa(G.c3d, b)[0]))
+	while not G.c3d.libera_terreno(): G.ed_terra = true; await get_tree().process_frame
+	G.ed_terra = true; var com_era: String = G.impronta_terreno(); var h: float = G._qm(Vector2(30396, 25030)) + .8
+	var f := {id = "finta-sseb", tipo = "t_piano", ord = 9e9, poligono = [[30382, 25012], [30403, 25012], [30403, 25045], [30382, 25045]], quota = h, bordo = "muro", aspetto = 1, cima = "niente", raccordo = 4.0}
+	var z: Rect2 = G.ritocca(G.ritocchi_di(prima + [f])); _posati("sul piano di prova"); G.ed_terra = false; G.c3d.rifai_blocchi(z)
+	if str(G.SSEB_BUS.map(func(b) -> Transform3D: return A.pullman_posa(G.c3d, b)[0])) == l0: _problema("Pullman", P0.x, P0.y, "non seguono il terreno")
+	if not G.SSEB_BUS.any(func(b) -> bool: return A.sotto(G, b.x, b.y, b.a, b.hl, b.hw)[2] > .5): _problema("Pullman", P0.x, P0.y, "la prova non mette nessuno a metà tra due quote")
+	var m1: Array = await _ms(60); await _citta(8000); await _ms(20); var m2: Array = await _ms(60)
+	while not G.c3d.libera_terreno(): G.ed_terra = true; await get_tree().process_frame
+	G.ed_terra = true; G.ritocca(G.ritocchi_di(prima)); G.ed_terra = false; G.c3d.rifai_blocchi(z)
+	if G.impronta_terreno() != com_era or str(G.SSEB_BUS.map(func(b) -> Transform3D: return A.pullman_posa(G.c3d, b)[0])) != l0: _problema("San Sebastiano", P0.x, P0.y, "tolto il piano non torna com'era")
+	_fatto.append("San Sebastiano, lavoro per fotogramma (medio / peggiore): prima %.1f / %.1f ms, appena cambiato il terreno %.1f / %.1f, dopo %.1f / %.1f" % [m0[0], m0[1], m1[0], m1[1], m2[0], m2[1]]); print(_fatto[-1])
+	# dieci risse col gruppo fermo davanti alla Centrale
+	var s = null
+	for w in G.CROWDS: if s == null or Vector2(w.x - G.POL_DOOR.x, w.y - G.POL_DOOR.y).length() < Vector2(s.x - G.POL_DOOR.x, s.y - G.POL_DOOR.y).length(): s = w
+	var gente0: Array = G.peds.duplicate(); var fatte := 0; var dentro := 0
+	for k in 10:
+		G.peds.clear(); G.wanted = 0; G.player.hp = 100.0; s.on = false; s.erase("rif"); _vai(s.x + 60, s.y + 30); G.locals_update(.1)
+		var fermi: Array = G.peds.filter(func(p) -> bool: return p.state == "hang"); var via := false
+		for p in fermi: if G.calca(p.x, p.y) and G.rissa_avvia(p.x, p.y): via = true; break
+		if not via: _problema("Rissa alla Centrale %d" % (k + 1), s.x, s.y, "non parte (%d fermi)" % fermi.size()); continue
+		fatte += 1; dentro += G.rissa.P.filter(func(w) -> bool: return fermi.has(w.o)).size(); var t := 0.0
+		while G.rissa and t < 95:
+			G.time += 1 / 30.0; t += 1 / 30.0; G.rissa_tick(1 / 30.0); G.player.hp = 100.0
+			for p in G.peds: G.update_ped(p, 1 / 30.0)
+		if G.rissa: _problema("Rissa alla Centrale", s.x, s.y, "non finisce"); G.rissa_fine()
+		if G.peds.any(func(p) -> bool: return p.state == "hang" or p.state == "rissa"): _problema("Rissa alla Centrale", s.x, s.y, "finita la rissa qualcuno resta lì fermo")
+		if not s.has("rif"): _problema("Rissa alla Centrale", s.x, s.y, "il gruppo non si riforma")
+		await get_tree().process_frame
+	s.on = false; s.erase("rif"); G.wanted = 0; G.peds.clear(); G.peds.append_array(gente0); G.DROPS.clear()
+	_fatto.append("Oggetti: %d fermate, cabina di Rai, 3 pullman e pensilina su due terreni, %d risse alla Centrale con %d persone del gruppo" % [G.STOPS.size() + G.STAZ.size(), fatte, dentro])
 
 ## 0.13.6: con una strada e un palazzo in più gli altri palazzi restano identici (altezza, tetto, colori: tutto viene da f.asp e f.ri)
 func _aspetti() -> int: return hash(G.BLDS.filter(func(f) -> bool: return f.bi < G.ASP_NUOVI).map(func(f) -> Array: return [f.bi, f.asp, f.ri, G.c3d._forma(f)]))

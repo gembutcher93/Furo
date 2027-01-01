@@ -19,7 +19,7 @@ static func terreno(G: Node, org: Vector3, x0: float, y0: float, tol := 0) -> Ar
 	var passo: float = G.TP / G.PXM; var rig := n * 2
 	var liv := func(qj: int, qi: int) -> int:
 		if qj < 0 or qi < 0 or qj >= G.TNQ or qi >= G.TNQ: return 0
-		return 2 if rit and G.TERR3D_BB.intersects(Rect2(G.TX0 + qi * 50, G.TY0 + qj * 50, 50, 50)) else G.TLIV[qj * G.TNQ + qi]
+		return 2 if rit and G.TERRA_Q.has(Vector2i(qi, qj)) else G.TLIV[qj * G.TNQ + qi]
 	var ve := func(j: int, i: int) -> int:
 		var k := (j - j0) * 41 + i - i0; var r := ind[k]
 		if r >= 0: return r
@@ -36,7 +36,7 @@ static func terreno(G: Node, org: Vector3, x0: float, y0: float, tol := 0) -> Ar
 	var q0 := j0 / 4; var p0 := i0 / 4; var LV := PackedInt32Array(); LV.resize(100); var prima := 0; var dopo := 0
 	for q in 100:
 		var L0: int = liv.call(q0 + q / 10, p0 + q % 10); LV[q] = L0
-		if tol > 0 and L0 > 0 and not rit: LV[q] = _livello_largo(G, (q0 + q / 10) * 4, (p0 + q % 10) * 4, L0, tol)
+		if tol > 0 and L0 > 0 and not (rit and G.TERRA_Q.has(Vector2i(p0 + q % 10, q0 + q / 10))): LV[q] = _livello_largo(G, (q0 + q / 10) * 4, (p0 + q % 10) * 4, L0, tol)
 		prima += 2 << (2 * L0); dopo += 2 << (2 * LV[q])
 	if tol > 0 and dopo > prima * .85: return []  # non conviene
 	var lato := func(qj: int, qi: int, mio: int) -> int:  # quanto è fitto il lato comune con quel vicino

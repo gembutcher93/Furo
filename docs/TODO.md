@@ -16,7 +16,15 @@
 - **0.13.8** (31 dicembre 2026): editor: Togli muro nel pannello, Togli terrazza, Piano che copre il pennello, Gomma, forma della piazza, Pareggia al bordo più alto. **Da provare sul telefono**: tutti e sei col dito. **Piazza San Sebastiano la alza Gem**; i parcheggi sotto arrivano dopo.
 - **Da guardare**: a 30395,6 / 25355,7 (cima di una scaletta tra due muretti) la prova automatica del salto una volta è rimasta incastrata dopo l'arrivo; in tre ripetizioni no (i punti sono a caso).
 - **0.14.0** (1 gennaio 2027): cellulare, arresto col verbale, carabinieri a piedi, risse. **Da provare sul telefono**: chiamata e messaggi, arresto con le armi e ritiro allo sportello, fuga a piedi, una rissa in piazza e una in un locale, "Prova automatica" (fasi Arresto e Risse) e "Prova prestazioni" (tappa "Rissa con 10 persone").
-- **0.14.1**: missioni 1.2–1.5, avviate dal cellulare.
+- **0.14.1** (1 gennaio 2027): via i disegni piatti col 3D acceso (`docs/disegni-a-terra.md`), cabina di Rai in cui si entra, paline BUS e cartelli veri, pullman e pensilina che seguono il terreno e si spostano con l'editor, risse anche coi gruppi fermi davanti alla Centrale. **Da provare sul telefono**: cabina (SIEDITI, Rai che esce e rientra), San Sebastiano, l'editor con un pullman, "Prova prestazioni" (tappa nuova "San Sebastiano a piedi": i 24 fps della foto si capiscono da lì).
+
+**Ordine deciso dopo la 0.14.1:**
+
+1. **0.14.2 – negozi e bar veri**: mobili e merce in 3D al posto delle scatole col disegno sopra; supermercato, bar, abbigliamento per primi.
+2. **0.15 – armi da fuoco e caccia**: mira, munizioni, colpi fermati dai muri, acquisti in armeria, animali in 3D, battute coi cacciatori incontrati nei bar.
+3. **Missioni 1.2–1.5**, avviate dal cellulare.
+4. **Battle Royale**, che usa le armi della 0.15.
+
 - **Piazza San Sebastiano**: parcheggio sotto la piazza dei pullman, che è il piano più alto. Ingresso laterale, in basso, sul lato da cui si esce verso Ozieri, dove c'è la discesina. Ambiente basso, buio e trascurato. Base: il parcheggio sotto piazza Cantareddu. Si fa dopo che Gem ha sistemato la piazza con l'editor.
 - **Battle Royale**: regole prese da Nexus Royale, ma con i premi in euro del gioco. Niente crediti Nexus né collegamenti all'altro universo.
 - **Risse, da vedere con Gem**: le sedie non cadono (solo bicchieri a terra), perché rifare la stanza 3D a ogni sedia costerebbe uno scatto. Per farle cadere servono sedie 3D separate dalla stanza.

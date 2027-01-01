@@ -51,8 +51,8 @@ const MODI := {palazzi = [["", "Scegli"], ["disegna", "Disegna nuovo"], ["portic
 	terreno = [["alza", "Alza"], ["abbassa", "Abbassa"], ["spiana", "Spiana"], ["liscia", "Liscia"], ["gomma", "Gomma"], ["rampa", "Rampa"]],
 	blocchi = [["tutti", "Blocca"], ["auto", "Ferma auto"], ["pedoni", "Ferma pedoni"], ["libero", "Libera"], ["gomma", "Gomma"]],
 	terrazze = preload("res://scripts/EditorTerrazze.gd").MODI, scale = [["", "Tocca due punti"]], porte = [["", "Tocca un muro"]], oggetti = [["", "Scegli"]]}
-const ARREDI := ["panchina", "lampione", "fontana", "albero", "cespuglio", "cassonetto", "tavolino", "ombrellone", "sbarra", "paletti"]
-const ICONE := {panchina = "🪑", lampione = "💡", fontana = "⛲", albero = "🌳", cespuglio = "🌿", cassonetto = "🗑", tavolino = "☕", ombrellone = "⛱", sbarra = "🚧", paletti = "⚫"}
+const ARREDI := ["panchina", "lampione", "fontana", "albero", "cespuglio", "cassonetto", "tavolino", "ombrellone", "sbarra", "paletti", "cabina"]
+const ICONE := {panchina = "🪑", lampione = "💡", fontana = "⛲", albero = "🌳", cespuglio = "🌿", cassonetto = "🗑", tavolino = "☕", ombrellone = "⛱", sbarra = "🚧", paletti = "⚫", cabina = "🛖"}
 const TETTI := ["", "coppi", "falde", "padiglione", "terrazza"]
 const INTONACI := ["", "#e8d9b5", "#d9a77a", "#c97f5d", "#efe6d2", "#b9c4a8", "#d7c7a6", "#e2b8a0", "#cfd3d6"]
 const PERSIANE := ["a caso", "verdi", "marroni", "rosse", "grigie", "azzurre"]
@@ -241,7 +241,7 @@ func perno_di(c: Dictionary) -> Vector2:
 
 # ------------------------------------------------------------------ ogni fotogramma: tasti, pennello, salvataggio automatico
 func _process(dt: float) -> void:
-	if not G.ed_on: return
+	if not G.ed_on: te.finisci(); return
 	t_msg = maxf(0.0, t_msg - dt)
 	if _tieni:
 		_tieni.t += dt
@@ -484,6 +484,11 @@ func _scegli_a(m: Vector2) -> void:
 	if strumento == "strade":
 		var f = _strada_a(m)
 		if f: sel = _strada_di(f); _ridisegna(); return
+	if strumento == "oggetti":  # 0.14.1: pullman, pensilina, cabina, sbarre, fermate: entrano nelle bozze quando si spostano
+		var o: Dictionary = G.ogg_mappa_a(m)
+		sel = sospesa(o) if o else {}
+		if sel.get("annullata") or sel.get("elimina"): sel = {}; avviso("Tocca Applica, poi riprova")
+		_ridisegna(); return
 	sel = {}; _ridisegna()
 ## ogni strumento sceglie solo le sue cose
 func _di_strumento(c: Dictionary) -> bool:
@@ -998,10 +1003,12 @@ func _proprieta(W: float, H: float, ins: Vector4, fondo: float) -> void:
 	var passo := 1.0 if griglia else 0.5
 	riga.call("X %.1f m" % cen.x, func() -> void: fai(); _trasla(c, Vector2(-passo, 0)), func() -> void: fai(); _trasla(c, Vector2(passo, 0)))
 	riga.call("Y %.1f m" % cen.y, func() -> void: fai(); _trasla(c, Vector2(0, -passo)), func() -> void: fai(); _trasla(c, Vector2(0, passo)))
+	var mappa: bool = c.get("cosa") == "mappa"
+	if mappa: titolo = str(c.get("nome", "Oggetto")).capitalize()
 	if tipo == "oggetto" and not c.get("fine"):
 		riga.call("Rotazione %d°" % roundi(rad_to_deg(float(c.get("angolo", 0)))), func() -> void: fai(); c.angolo = float(c.get("angolo", 0)) - PI / 12, func() -> void: fai(); c.angolo = float(c.get("angolo", 0)) + PI / 12)
-		riga.call("Scala %.2f" % float(c.get("scala", 1.0)), func() -> void: fai(); c.scala = maxf(0.2, float(c.get("scala", 1.0)) - 0.1), func() -> void: fai(); c.scala = minf(5.0, float(c.get("scala", 1.0)) + 0.1))
-	if tipo in ["oggetto", "area"] and not c.get("cosa") in ["strisce", "stalli"]:
+		if not mappa and c.get("cosa") != "cabina": riga.call("Scala %.2f" % float(c.get("scala", 1.0)), func() -> void: fai(); c.scala = maxf(0.2, float(c.get("scala", 1.0)) - 0.1), func() -> void: fai(); c.scala = minf(5.0, float(c.get("scala", 1.0)) + 0.1))
+	if tipo in ["oggetto", "area"] and not c.get("cosa") in ["strisce", "stalli", "mappa", "cabina"]:
 		bot.call("Blocca chi passa: " + ("sì" if c.get("blocca") else "no"), func() -> void: fai(); c.blocca = not c.get("blocca", false))
 	if c.get("cosa") == "stalli": riga.call("Stalli %d" % int(c.get("n", 1)), func() -> void: fai(); c.n = maxi(1, int(c.get("n", 1)) - 1), func() -> void: fai(); c.n = int(c.get("n", 1)) + 1)
 	if c.get("cosa") == "strisce": riga.call("Larghezza %.1f m" % float(c.get("larghezza", 3)), func() -> void: fai(); c.larghezza = maxf(1.0, float(c.get("larghezza", 3)) - .5), func() -> void: fai(); c.larghezza = float(c.get("larghezza", 3)) + .5)
@@ -1024,8 +1031,8 @@ func _proprieta(W: float, H: float, ins: Vector4, fondo: float) -> void:
 	if tipo == "area" and sel_v >= 0: bot.call("Togli il vertice %d" % sel_v, togli_vertice)
 	if tipo == "portico":
 		riga.call("Dentro %.1f m" % float(c.get("dentro", 3.5)), func() -> void: fai(); c.dentro = maxf(1.0, float(c.get("dentro", 3.5)) - .5), func() -> void: fai(); c.dentro = float(c.get("dentro", 3.5)) + .5)
-	if tipo in ["oggetto", "muro", "area", "portico"]: bot.call("Duplica", func() -> void: duplica(c))
-	bot.call("Elimina", func() -> void: elimina(c))
+	if tipo in ["oggetto", "muro", "area", "portico"] and not mappa: bot.call("Duplica", func() -> void: duplica(c))
+	if not c.get("_sosp"): bot.call("Rimetti al suo posto" if mappa else "Elimina", func() -> void: elimina(c))
 	bot.call("Nota" + (" ✓" if c.get("commento") else ""), func() -> void: te.num = {nome = "Nota (per Claude)", v = str(c.get("commento", "")), testo = true, metti = func(t: String) -> void: fai(); c.commento = t})
 	var R: Array = []  # i pulsanti semplici vanno a due per riga
 	for q in righe:

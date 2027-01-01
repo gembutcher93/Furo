@@ -1263,7 +1263,7 @@ func _bus() -> void:
 	var s: Dictionary = G.bus_open; var w := minf(W * .92, 420.0)
 	var treno: bool = s.get("treno", false)
 	var lst: Array = G.STAZ.filter(func(o) -> bool: return o.n != s.n) if treno else G.bus_list(s)
-	var sub := "Treno della linea Chilivani – Olbia: scegli dove scendere." if treno else "Bus ARST: scegli dove scendere."
+	var sub := "Treno della linea Chilivani – Olbia: scegli dove scendere." if treno else "Bus: scegli dove scendere."
 	var righe: Array = [{h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t(sub, px, py + 6, "12px Rubik", MUTED, 0, 1)}]
 	if lst.is_empty(): righe.append({h = 30.0, draw = func(px: float, py: float, _cw: float) -> void: t("Da qui non parte nessuna linea.", px, py + 12, "14px Rubik", MUTED, 0, 1)})
 	for o in lst:

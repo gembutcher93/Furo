@@ -60,8 +60,8 @@ func dopo_core() -> void:
 	add_solid(box_poly(CT_KIOSK.x * PXM, CT_KIOSK.y * PXM, 0, CT_KIOSK.w * PXM / 2, CT_KIOSK.h * PXM / 2)); add_solid(box_poly(CT_FONT.x * PXM, CT_FONT.y * PXM, 0, CT_FONT.r * PXM * .8, CT_FONT.r * PXM * .8), .6)
 	add_solid(box_poly(CT_FIOR.x * PXM, CT_FIOR.y * PXM, 0, CT_FIOR.r * PXM * .8, CT_FIOR.r * PXM * .8), .6)
 	_ct_alberi()
-	DECOR.append({x = (CT_AREA[0][0] + 44) * PXM, y = (CT_AREA[0][1] + 46) * PXM, r = 900, fisso = true, lo = ct_paint})
-	DECOR.append({x = (CT_AREA[0][0] + 44) * PXM, y = (CT_AREA[0][1] + 46) * PXM, r = 900, hi = ct_hi, chiave = _ct_stato})
+	DECOR.append({x = (CT_AREA[0][0] + 44) * PXM, y = (CT_AREA[0][1] + 46) * PXM, r = 900, fisso = true, misto = true, lo = ct_paint})
+	DECOR.append({x = (CT_AREA[0][0] + 44) * PXM, y = (CT_AREA[0][1] + 46) * PXM, r = 900, solo2d = true, hi = ct_hi, chiave = _ct_stato})
 	# Canalis Sport: la porta del negozio sul palazzo nuovo, verso la fine di via Eritrea
 	for p in POIS:
 		if p.n != "Canalis Sport": continue
@@ -216,7 +216,7 @@ func ct_paint(g: Ctx) -> void:
 	for i in 9:
 		g.fill_style = "#3f7a34" if i % 3 else "#e8c3e8"; g.begin_path(); g.arc(-_ctM(1.6) + i * _ctM(.4), (-1 if i % 2 else 1) * _ctM(.35), _ctM(.35), 0, 6.283); g.fill()
 	g.restore()
-	for q in CT_TAV:
+	for q in CT_TAV if not senza_ogg else []:
 		var x: float = q[0]; var y: float = q[1]
 		g.fill_style = "rgba(0,0,0,.25)"; g.begin_path(); g.arc(_ctM(x) + 3, _ctM(y) + 4, _ctM(.75), 0, 6.283); g.fill()
 		for k in 3:
@@ -262,7 +262,7 @@ func ct_paint(g: Ctx) -> void:
 		var w := ctW(.2, v); g.fill_style = "#1b1b1e" if int((v + 3.2) / .8) % 2 else "#e8c13a"; g.circle(_ctM(w[0]), _ctM(w[1]), _ctM(.28)); v += .8
 	# ---- muretti e ringhiere, con l'ombra verso il basso ----
 	g.line_cap = 0
-	for q in CT_PARA:
+	for q in CT_PARA if not senza_ogg else []:
 		var pa: Array = q[0]; var pb: Array = q[1]
 		g.stroke_style = "rgba(0,0,0,.32)"; g.line_width = _ctM(.7); g.begin_path(); g.move_to(_ctM(pa[0]) + 4, _ctM(pa[1]) + 5); g.line_to(_ctM(pb[0]) + 4, _ctM(pb[1]) + 5); g.stroke()
 		g.stroke_style = "#8d8578"; g.line_width = _ctM(.45); g.begin_path(); g.move_to(_ctM(pa[0]), _ctM(pa[1])); g.line_to(_ctM(pb[0]), _ctM(pb[1])); g.stroke()
@@ -272,6 +272,7 @@ func ct_paint(g: Ctx) -> void:
 			g.fill_rect(_ctM(pa[0] + (pb[0] - pa[0]) * s / L) - 1.5, _ctM(pa[1] + (pb[1] - pa[1]) * s / L) - 1.5, 3, 3); s += 1.6
 	# il basso è più in ombra
 	g.fill_style = "rgba(15,20,35,.2)"; _ct_path(g, CT_LOW); g.fill()
+	if senza_ogg: return
 	# ---- la fioriera tonda in cima alla scalinata, il pavimento del gazebo coi tavolini ----
 	var x := _ctM(CT_FIOR.x); var y := _ctM(CT_FIOR.y); var r := _ctM(CT_FIOR.r)
 	g.fill_style = "rgba(0,0,0,.3)"; g.circle(x + 4, y + 5, r); g.fill_style = "#c9c0ad"; g.circle(x, y, r); g.fill_style = "#6b5a3a"; g.circle(x, y, r - 5)

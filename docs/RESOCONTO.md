@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (1 gennaio 2027, 0.14.0)
+# FURO – resoconto per stare al passo (1 gennaio 2027, 0.14.1)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -32,7 +32,7 @@ Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude
   - Prima i moduli della web app, in ordine: core, disegno, persone, interni, negozi, storia, mappa, ospedale, ritratti, intro.
   - Poi quelli del pareggio con le versioni web 0.23–0.32: notte, Oschiri, aerei, Cantaro, stazione, codici, audio, San Sebastiano…
   - Infine `gn_editor` (G0.12), `go_scale` (G0.13: scale e tasto V) e `gz_fine`.
-  - Dalla 0.14.0: `gs_cellulare` (contatti, messaggi, notifiche, eventi) e `gt_risse` (arresto, carabinieri a piedi, risse), prima di `gz_fine`. La schermata del telefono è in `Cellulare.gd`.
+  - Dalla 0.14.0: `gs_cellulare` (contatti, messaggi, notifiche, eventi) e `gt_risse` (arresto, carabinieri a piedi, risse), prima di `gz_fine`. Dalla 0.14.1 c'è in mezzo `gu_oggetti` (cabina di Rai, fermate, oggetti della mappa spostabili); i modelli 3D sono in `Arredi3D.gd`. La schermata del telefono è in `Cellulare.gd`.
 - **File principali**:
   - `Hud.gd`: tutto l'HUD e i pannelli, disegnati a mano;
   - `Comandi.gd`: joystick e pulsanti touch;
@@ -223,11 +223,23 @@ Scelte fatte senza chiedere a Gem:
 - **Usa la forma della piazza** e **Pareggia al bordo più alto**.
 - **Limiti**: la regola "nessun salto oltre 40 cm" (tra punti a 1,25 m) vale dentro la zona, se il versante non è già più ripido del 32%. Curva del Gobbo intera arriva a 84 cm, sotto l'ospedale in largo a 65 cm. Appena fuori dal bordo, dove finisce un muro alto, restano scarpate ripide (nelle prove fino a 1,8 m in 1,25 m): si vede l'avviso ⚠.
 
+## 0.14.1 (via i disegni piatti, oggetti veri in 3D)
+
+- **Disegni a terra**: col 3D acceso resta disegnato solo quello che è piatto. Inventario in `docs/disegni-a-terra.md`. Il 2D è come prima, a parte la scritta BUS al posto del nome dell'azienda e i pali spostati fuori dalla strada.
+- **Cabina di Rai**: muratura, vetri, banchetto, lampada, registro, ventilatore, scritta VIGILANZA. Ci si entra camminando e ci si siede. Rai sta seduto dentro, esce per le auto o se gli parli, poi rientra. **Misura vera: 3,6 × 2,6 m, alta 3,5** (i personaggi sono più grandi del vero), e sta **circa 3 m più a ovest** del gabbiotto disegnato: lì sotto passa il muraglione, con 2 m di salto.
+- **Fermate**: palina blu BUS alta 2,6 m, scritta da due lati, nel posto libero più vicino fuori dalla carreggiata. Quella di San Sebastiano sta accanto alla pensilina.
+- **Terreno**: pullman inclinati come la strada con le ruote a terra, pensilina dritta coi pali lunghi quanto serve. Dall'editor si scelgono, si spostano e si girano pullman, pensilina, cabina, sbarre e paline. Uscendo subito dopo una modifica case e oggetti si aggiornano lo stesso (prima restavano alla quota vecchia).
+- **Risse**: contano anche i gruppi fermi davanti ai locali; finita la rissa se ne vanno e più tardi il gruppo si riforma.
+- **Fluidità a San Sebastiano**: trovate e corrette due cose, ma **la causa dei 24 fps visti sul telefono non è dimostrata**, perché sul PC non si riproduce.
+  - Bastavano poche pennellate di terreno lontane tra loro perché tutto il paese usasse la maglia più fitta. Triangoli del suolo caricati, prima e dopo: San Sebastiano 109 → 70 mila, Cantaro 256 → 154, scalinata 240 → 166, ospedale 168 → 134.
+  - La quota sotto il pennello si legge da una griglia pronta: stesse quote su 40.000 punti, circa metà del tempo.
+  - Gli alberi vicini si rifanno quando cambia il loro blocco.
+
 ## Dove siamo adesso
 
-- **Versione 0.13.8** (code 23) su `main`. APK release in `build/furo-0.13.8.apk` (solo Mobile, 87 MB).
+- **Versione 0.14.1** (code 25) su `main`. APK release in `build/furo-0.14.1.apk` (solo Mobile).
 - **Prove automatiche OK**: guida contro il web nei due orientamenti, avvio con Continua e Nuova partita, camera dopo porte e viaggi, pulsanti che non si sovrappongono, 10 minuti di gioco senza cali.
-- **Da provare sul telefono**: Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
+- **Da provare sul telefono**: cabina di Rai, San Sebastiano, spostare un pullman con l'editor, tappa "San Sebastiano a piedi" della Prova prestazioni; cellulare, arresto e risse della 0.14.0; Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
 - **Problema noto**: una volta, su molte prove, un Godot chiuso da DebugShot a metà caricamento è rimasto fermo (CPU a zero). Non si è più ripetuto in 9 prove fatte apposta: causa non trovata.
 - **Problema noto**: all'uscita dopo certe prove compare un errore "Attempted to free invalid ID". C'era già nella G0.12 e non dà fastidio in gioco.
 

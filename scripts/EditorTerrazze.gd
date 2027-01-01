@@ -75,6 +75,15 @@ func passo(dt: float) -> void:
 	linee()
 	var c := Vector2(G.cam_x, G.cam_y)
 	if attivo() and c.distance_to(_cam) > 400: _cam = c; ed._ridisegna_solo()
+## 0.14.1: uscendo (o con Prova qui) prima che finisse, case e oggetti restavano alla quota vecchia: si finisce anche a editor chiuso
+func finisci() -> void:
+	if not _serve and not _acc.has_area(): return
+	if _serve: G.ed_terra = true
+	if G.c3d != null and not G.c3d.libera_terreno(): return
+	if _serve: _applica()
+	if _acc.has_area() and (G.c3d == null or G.c3d.libera_terreno()):
+		if on3d(): G.c3d.rifai_blocchi(_acc)
+		_acc = Rect2()
 func _applica() -> void:
 	_serve = false; var l: Array = ed.elementi(); var t0 := Time.get_ticks_usec(); var r: Rect2 = G.metti_strati(l)
 	if _par:  # il bordo si misura sul terreno senza questo piano
@@ -113,7 +122,14 @@ func _prepara_controlli(r: Rect2) -> void:
 		if G.enterable(p) and G.porta_vera(p): _coda.append(_c_posto.bind("Porta: " + str(p.n), Vector2(G.porta_vera(p).x, G.porta_vera(p).y)))
 	for s in G.STOPS: if r.has_point(Vector2(s.x, s.y)): _coda.append(_c_posto.bind("Fermata: " + str(s.n), Vector2(G.stop_spot(s).x, G.stop_spot(s).y)))
 	for f in G.ROADS: if f.pr >= 2 and r.intersects(Rect2(f.bb[0], f.bb[1], f.bb[2] - f.bb[0], f.bb[3] - f.bb[1]).grow(1)): _coda.append(_c_strada.bind(f, r))
+	for o in G.OGG_MAPPA: if r.intersects(Rect2(o.x, o.y, 0, 0).grow(o.hl + o.hw)): _coda.append(_c_meta.bind(str(o.nome), o.x, o.y, o.a, o.hl, o.hw))
+	for c in G.CORR_OBJ:
+		if c.get("fine") or not c.get("pos") or not r.has_point(_v2(c.pos) * G.PXM): continue
+		var mi: Vector2 = G.misure_ogg(c) * G.PXM; _coda.append(_c_meta.bind(ed._nome_posa(("pezzo:" + str(c.get("pezzo"))) if c.cosa == "pezzo" else str(c.cosa)), c.pos[0] * G.PXM, c.pos[1] * G.PXM, float(c.get("angolo", 0)), mi.x, mi.y))
 	_coda.append(_c_salti.bind(Rect2(r.position / G.PXM, r.size / G.PXM)))
+static func _v2(q) -> Vector2: return Vector2(q[0], q[1])
+func _c_meta(nome: String, x: float, y: float, a: float, hl: float, hw: float) -> void:
+	if load("res://scripts/Arredi3D.gd").sotto(G, x, y, a, hl, hw)[2] > 1.0: _avvisa("A metà tra due quote: %s. Spostalo" % nome if nome != "pensilina" else "La pensilina è a metà tra due quote: spostala", Vector2(x, y))
 func _avvisa(t: String, px: Vector2) -> void: avvisi.append({t = t, m = px / G.PXM}); ed.avviso("⚠ " + t)
 func _c_posto(nome: String, p: Vector2) -> void:
 	var q := p if G.free_circle(p.x, p.y, 7) else G.debug_libero(p.x, p.y)

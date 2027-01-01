@@ -1,4 +1,4 @@
-# Editor della mappa (0.13.8)
+# Editor della mappa (0.14.1)
 
 > **Prima volta?** Leggi "In due minuti" e poi segui l'esempio 1. Le istruzioni brevi di ogni strumento sono in **⋯ → ? Aiuto**.
 > Niente di quello che fai rovina il gioco: **↶** torna indietro di 60 passi e, finché non mandi il codice a Claude, le modifiche valgono solo sul tuo telefono.
@@ -234,6 +234,10 @@ Il pannello ha sempre X e Y (con − e + di mezzo metro, o di 1 m con la griglia
 - Proprietà: posizione, **rotazione** (15° a passo), **scala**, **Blocca chi passa** (sì = nessuno ci passa attraverso). **Blocca i nuovi** nella fila in basso vale per i prossimi che posi.
 - I pezzi 3D si vedono in 3D; in 2D sono un rettangolo della loro misura.
 
+- **Pullman, pensilina, cabina di Rai, sbarre, paline BUS e cartelli della stazione** (0.14.1): si toccano, si trascinano e si girano come gli altri. Il posto nuovo, collisioni comprese, vale con **Applica** o **Prova qui**. **Rimetti al suo posto** torna a quello di prima. Nel catalogo c'è anche la **Cabina**.
+- **"La pensilina è a metà tra due quote: spostala"**: sotto l'oggetto il terreno fa un salto di oltre un metro. È un avviso, non blocca.
+- Dopo una modifica al terreno oggetti e palazzi si rimettono alla quota nuova da soli, anche se esci subito.
+
 ![1 · Oggetti](prova12/editor/oggetti-catalogo.png)
 
 ### 2 · Palazzi — `palazzi.png`, `verticale-palazzi.png`
@@ -322,6 +326,7 @@ Legge anche i formati vecchi (JSON e zip della G0.12), che si sommano a quello c
 
 ## 5. Per chi sviluppa
 
+- Oggetti della mappa: correzione `{tipo: "oggetto", cosa: "mappa", ref, pos, angolo, id: "ogg-" + ref}`, letta da `gu_oggetti.carica_oggetti`. Prova: `T=170 AT=30395,25030 sh tools/prova_editor.sh ogg141`.
 - Codice: `scripts/Editor.gd` (interfaccia, strumenti, annulla, pacchetto), `scripts/g/gn_editor.gd` (bozze dentro le correzioni del gioco, blocchi, portici, marciapiedi, oggetti nuovi in 2D, catalogo dei pezzi), `Citta3D._editor3d` (muri, oggetti, pezzi e scale in 3D), `G.quota()` con il terreno dell'editor (`TERR3D`).
 - **Applica** non ricarica il gioco: `Main.ricarica()` salva dove sei in `Furo.ripresa`, rimette lo script di `G` (azzera tutto senza cambiare il nodo, che è un autoload) e ricarica la scena; `G.riprendi()` rimette la partita.
 - Terrazze: `scripts/EditorTerrazze.gd` (strumento) e `scripts/g/gr_ritocchi.gd` (motore, lo stesso del gioco finito). Le modifiche sono `t_piano`, `t_muro`, `t_togli`, `t_varco`, `t_strada` e le scale con `quote`, in metri veri, dentro `data/correzioni.json`; `terrazze.bin` non cambia. Prove: `sh tools/prova_editor.sh`, `tools/prova_ritocchi.gd`, `sh tools/autoprova.sh Modifiche`.
