@@ -51,13 +51,14 @@ func _terrazza() -> void:
 	metti(o, 60, 3.2, 1); v = g.vola(o, o.x, o.y, g.piedi(o) + 1.3, n.angle(), -.2, 120.0); dillo(v.d > 60, "dalla terrazza verso la piazza: %.0f m, %s" % [v.d / 10, v.cosa])
 	# chi insegue
 	g.c3d = Attiva.new()
-	for prova in [["da terra alla terrazza", 20, 8.9, -1, 60, 1.5, 1], ["dalla terrazza a terra", 70, 1.5, 1, 40, 9.5, -1], ["tutti e due sopra", 5, 1.5, 1, 80, 1.5, 1], ["dalla scala alla terrazza", 27, 5.1, 1, 12, 1.5, 1]]:
-		metti(e, prova[1], prova[2], prova[3]); e.x_ = {}; e.stuck = 0.0; e.salto = null; metti(o, prova[4], prova[5], prova[6]); var tt := 0.0
-		while tt < 60 and (Vector2(o.x - e.x, o.y - e.y).length() > 14 or (e.lv == 1) != (o.lv == 1)):
-			if not g.salta_lui(e, .033): var r := Vector2(o.x - e.x, o.y - e.y); g.insegui(e, r.x, r.y, r.length(), 45.0, .033)
-			else: g.upd_lv(e)
-			tt += .033
-		dillo(tt < 60, "chi insegue, %s: arriva in %.0f s%s" % [prova[0], tt, "" if tt < 60 else " (resta a s %.1f v %.1f lv %d)" % [T.sv(e.x, e.y).x, T.sv(e.x, e.y).y, e.lv]])
+	for prova in [["da terra alla terrazza", 20, 8.9, -1, 60, 1.5, 1], ["dalla terrazza a terra", 70, 1.5, 1, 40, 9.5, -1], ["tutti e due sopra", 5, 1.5, 1, 80, 1.5, 1], ["dalla scala alla terrazza", 27, 5.1, 1, 12, 1.5, 1], ["da sotto il portico alla piazza, oltre la scala", 30, 2.0, 0, 30, 9.5, -1], ["dalla piazza a sotto il portico", 31, 9.0, -1, 28, 2.0, 0]]:
+		for lato in 2:
+			metti(e, prova[1], prova[2], prova[3]); e.x_ = {}; e.seed = 1000.0 * lato; e.stuck = 0.0; e.salto = null; metti(o, prova[4], prova[5], prova[6]); var tt := 0.0
+			while tt < 60 and (Vector2(o.x - e.x, o.y - e.y).length() > 14 or (e.lv == 1) != (o.lv == 1)):
+				if not g.salta_lui(e, .033): var r := Vector2(o.x - e.x, o.y - e.y); g.insegui(e, r.x, r.y, r.length(), 45.0, .033)
+				else: g.upd_lv(e)
+				tt += .033
+			dillo(tt < 60, "chi insegue, %s: arriva in %.0f s%s" % [prova[0], tt, "" if tt < 60 else " (resta a s %.1f v %.1f lv %d)" % [T.sv(e.x, e.y).x, T.sv(e.x, e.y).y, e.lv]])
 	g.c3d.free(); g.c3d = null
 class Attiva extends Node:
 	var attiva := true
@@ -73,3 +74,19 @@ func _piazza() -> void:
 	var n := 0
 	for q in g.posti_gar(): var c = g.make_car(q[0].x, q[0].y, q[1], ""); n += int(g.car_hits(q[0].x, q[0].y, q[1]))
 	dillo(n == 0, "%d stalli in diagonale, %d toccano qualcosa" % [g.posti_gar().size(), n])
+func _partenza() -> void:
+	var Q := func(x: float, y: float) -> Vector2: return g.q4(x, y)
+	for p in g.POIS:
+		if p.n in ["Bar Polo", "Commissariato", "Logudoro", "Da Rosaria", "Comune di Ozieri", "2P carni", "Mereu", "Calzia Pintor", "Hypnotic"]:
+			var d = g.door_of(p); var q := Vector2(d.x, d.y) + Vector2.from_angle(d.a) * 12
+			piedi("dalla strada a " + p.n, Q.call(246, 167.5) if d.x > 302200 and d.y > 251550 else (Q.call(209, 148) if d.x < 302150 else Q.call(219.5, 129)), q, 250, 4)
+	piedi("gradoni del Logudoro", Q.call(291, 162.5), Q.call(290.95, 158.6), 30); piedi("giù per la discesa", Q.call(273, 167), Q.call(265, 122), 60, 2); piedi("davanti al Comune fino all'aiuola a sud", Q.call(209, 148), Q.call(220.5, 182.5), 200, 3)
+	piedi("dal Comune alla strada di mezzo", Q.call(209, 148), Q.call(208.5, 100), 200, 3); piedi("dalla partenza alla strada bassa", Q.call(209, 148), Q.call(219.5, 100), 250, 4); piedi("Santa Lucia, attorno al campanile", Q.call(443, 575), Q.call(456, 587.5), 150, 3)
+	for r in [[1229, "discesa"], [1237, "stradina del Comune"], [8618, "stradina del Comune, ingresso"], [1228, "strada bassa"]]: auto(r[1], strada(r[0]), [-.3, 0.0, .3])
+	for r in [[191, "via Vittorio Veneto"], [149, "via Rosselli"]]: auto(r[1], strada(r[0]).filter(func(v) -> bool: return v.x > 301700 and v.x < 303200 and v.y > 250850 and v.y < 251800), [-1.5, 0.0, 1.5])
+	var n := 0
+	for l in [[g.COM_AUTO, 1.37], [g.CONDO_AUTO, -PI / 4], [g.DISCESA_AUTO, 0.0]]:
+		for v in l[0]:
+			var c: Vector2 = Q.call(v[0], v[1])
+			if g.car_hits(c.x, c.y, l[1]): n += 1; print("P152      auto ferma dentro qualcosa a ", v)
+	dillo(n == 0, "auto parcheggiate al posto giusto"); dillo(g.free_circle(302090, 251480, 7), "la partenza è libera")

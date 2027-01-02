@@ -1340,11 +1340,12 @@ func _calcola_blocco(k: int) -> void:
 	var tetti := Arr.new(); tetti.uv = true
 	var piatti := Arr.new()
 	var B: Dictionary = G.blk_feats.get(k, {})
-	d.edif = []
+	d.edif = []; var veri := []
 	for f in B.get("edifici", []):
 		if f.por: continue
 		if is_same(f, G.TUN.get("f")): d.portici.append(_palazzo_tunnel(f)); d.edif.append_array(d.portici[-1].edif); continue  # 0.14.4
 		if is_same(f, G.DUOMO.get("f")): continue  # ha il suo modello (Posti3D)
+		if Partenza3D.VERI.has(int(f.bi)) and G.D.get("BH", {}).get(str(f.bi), {}).is_empty(): veri.append(f); continue  # 0.15.2: anche questi
 		var id := float(f.bi + 1); muri.cur = id; tetti.cur = id; piatti.cur = id
 		var top := _edificio(f, muri, tetti, piatti)
 		if top > 0.0: d.edif.append(_ingombro(f, id, top))
@@ -1369,7 +1370,7 @@ func _calcola_blocco(k: int) -> void:
 	d.traspa = traspa.arrays()
 	var orli := Arr.new(); orli.uv = true; Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro, orli); d.orli = orli.arrays()
 	var pia := Arr.new(); Piazze3D.blocco(self, k, terr, piatti, pia, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by)
-	var det := Arr.new(); Posti3D.blocco(self, d, terr, piatti, det, tetti, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by); Partenza3D.blocco(self, d, terr, piatti, det, tetti, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by); d.det = det.arrays()
+	var det := Arr.new(); Posti3D.blocco(self, d, terr, piatti, det, tetti, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by); Partenza3D.blocco(self, d, terr, piatti, det, tetti, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by); Partenza3D.palazzi(self, d, veri, muri, piatti, det, terr, tetti, ferro, d.ogg); d.det = det.arrays()
 	d.terr = terr.arrays(); d.ferro = ferro.arrays(); d.pia = pia.arrays(); d.scale = sca.arrays()
 	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays(); d.vetri = vetri.arrays()
 	_costruisci(d, maxi(qualita, 0))
@@ -1583,7 +1584,7 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 		_:
 			for pz: PackedVector2Array in pezzi:
 				var rq := Case3D.riquadro(pz)  # 0.15.2: edifici lunghi e stretti in un pezzo solo: due falde vere
-				if f.k != 1 and rq.size() and rq[2] - rq[1] > rq[3] * 2.0 and rq[3] < 16.0 and absf(Case3D.area(pz)) > (rq[2] - rq[1]) * rq[3] * .75:
+				if f.k != 1 and rq.size() and rq[2] - rq[1] > rq[3] * 1.8 and rq[3] < 20.0 and absf(Case3D.area(pz)) > (rq[2] - rq[1]) * rq[3] * .6:
 					var t := Case3D.Tetto.new(pz, rq[0], .5, .42); var c := {pz = pz, g = gmax, piani = float(piani), top = top, seme = seme, t = t, fuori = []}
 					for i in pz.size(): c.fuori.append(true)
 					for i in pz.size(): var b: Vector2 = pz[(i + 1) % pz.size()]; var e := b - pz[i]; _timpano(muri, pz[i], b, Vector3(e.y, 0, -e.x).normalized(), c, col, top)

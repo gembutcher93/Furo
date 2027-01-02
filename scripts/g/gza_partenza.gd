@@ -43,10 +43,14 @@ func su_terrazza(o) -> bool: return o != null and o is E and o.lv == 1 and o.br 
 ## metri tra il terreno e i piedi di chi sta sulla terrazza (lo leggono il 3D e le armi)
 func alza(o) -> float: return o.br.quota(o.x, o.y) - quota(o.x, o.y) - scala_su(o.x, o.y) if not INT and su_terrazza(o) else 0.0
 
-func dopo_core() -> void: super(); _partenza_ferma()
+func dopo_core() -> void:
+	super(); _partenza_ferma(); _comune_ferma()
+	place_poi({n = "Bar Polo", c = 0, t = "cafe", x = 30259, y = 25153, dx = 30261, dy = 25160.2, a = PI / 2})
 func carica() -> void: super(); _fai_terrazze()
 func ritocca(ops: Array) -> Rect2: var r := super(ops); _fai_terrazze(); return r  # dall'editor: la terrazza segue il terreno
 func _fai_terrazze() -> void:
+	if GRADINATE.all(func(s) -> bool: return s.tipo != "logudoro"):
+		var q := quota(302910, 251606); GRADINATE.append({a = q4(291, 159.5), b = q4(290.95, 157.9), hw = 1.75, n = 3, qa = q, qb = q + .45, tipo = "logudoro"})
 	var nuove: Array[Terrazza] = []  # l'elenco si cambia in un colpo: lo leggono anche i thread della città
 	for P: Portico in PORTICI:
 		if not P.terr or P.dout < 15: continue
@@ -142,7 +146,15 @@ func exit_interior() -> void:
 	if T and _t3d and not INT: player.x = p.x; player.y = p.y; player.br = T; player.lv = 1; cam_x = p.x; cam_y = p.y
 func insegui(f: E, dx: float, dy: float, d: float, v: float, dt: float) -> void:
 	var a := su_terrazza(f); var b := su_terrazza(player)
-	if not _t3d or INT or not (a or b): super(f, dx, dy, d, v, dt); return
+	if not _t3d or INT: super(f, dx, dy, d, v, dt); return
+	if not (a or b):  # tutti e due a terra: la scala in mezzo si gira
+		for t in TERRAZZE:
+			if t.scala.is_empty() or Vector2(f.x - t.cx, f.y - t.cy).length() > t.P.r + 100: continue
+			var F: Vector2 = t.sv(f.x, f.y); var P2: Vector2 = t.sv(f.x + dx, f.y + dy); var s0: float = t.scala.s0 + .5; var s1: float = t.scala.s2 + .8
+			if Geometry2D.segment_intersects_segment(F, P2, Vector2(s0, 3.2), Vector2(s1, 6.3)) == null and Geometry2D.segment_intersects_segment(F, P2, Vector2(s0, 6.3), Vector2(s1, 3.2)) == null: continue
+			var capo: float = s1 + 1.6 if F.x + P2.x > s0 + s1 else s0 - 1.2
+			var w: Vector2 = t.xy(capo, 2.2 if (P2.y if absf(F.x - capo) < .5 else F.y) < 4.7 else 7.3); dx = w.x - f.x; dy = w.y - f.y; d = maxf(1, Vector2(dx, dy).length())
+		super(f, dx, dy, d, v, dt); return
 	var T: Terrazza = f.br if a else player.br
 	if T.scala and Vector2(player.x - f.x - dx, player.y - f.y - dy).length() < 60:
 		var S := T.scala; var vm: float = (S.v0 + S.v1) / 2; var sm: float = (S.s1 + S.s2) / 2; var qf := T.sv(f.x, f.y); var qp := T.sv(player.x, player.y)
@@ -209,3 +221,50 @@ func cambia_modo() -> void:
 			if q.car and cars.has(q.car) and q.car != player.in_car and not q.car.ai: cars.erase(q.car)
 			q.car = null
 	PARK_SLOTS = GAR_PARK[int(_t3d)]
+
+# ------------------------------------------------------------------ E. dal Logudoro alla Curva del Gobbo, e Santa Lucia (modelli in Partenza3D.palazzi)
+const COM_ISOLA := [[204.6, 145], [205.3, 152.4], [206.6, 155.5], [208.5, 156], [210.3, 165.8], [210.7, 169.3], [216.6, 169.5], [218.6, 168.2], [216, 164.3], [210.6, 155.6], [208, 150.5]]
+const COM_AIUOLA := [[213, 175], [225.5, 174.8], [229, 176], [226, 182.5], [216.3, 189]]
+const COM_ALBERI := [[212.4, 162.5, 2.5, 2], [217.5, 180.5, 3.3, 0], [222.6, 178.2, 2.9, 0], [206.4, 118.5, 4.8, 2], [277.3, 162.2, 2.5, 2], [293.4, 161.9, 2.6, 2], [304.6, 159.6, 2.3, 2]]  # x, y, raggio, tipo
+const COM_PALME := [[206.3, 151.0, 8.0], [214.4, 167.0, 5.5], [214.8, 177.4, 9.5], [226.3, 177.0, 6.5]]
+const COM_MASSI := [[212.0, 167.6, .7], [209.2, 156.9, .5], [215.8, 176.0, .8], [219.6, 176.0, .6], [224.3, 180.6, .7]]
+const COM_CESP := [[209.9, 158.6, .7], [211.8, 168.5, .8], [215.9, 168.4, .6], [217.6, 176.4, .9], [221.2, 175.8, .7], [224.5, 176.2, .8], [219.5, 184.0, .9], [205.8, 148.4, .6]]
+const COM_DIVIETI := [[225.3, 172.6, -PI / 2], [218.0, 167.5, .5]]
+const POL_MURO := [[229.7, 155.6], [230.4, 160.2], [233.0, 163.4], [237.3, 165.0], [243.5, 164.7]]
+const POLO_TAV := [[253.8, 162.3], [256.2, 162.1], [258.4, 161.9], [263.8, 161.5], [266.2, 161.3]]
+const LOG_BUS := [285.0, 163.4]
+const LUCIA_C := [447.0, 578.0]
+const COM_AUTO := [[207.35, 159.0], [208.45, 164.3]]          # polizia locale, accanto al Comune
+const CONDO_AUTO := [[223.0, 101.5], [223.0, 106.0], [223.0, 115.9], [223.2, 124.3], [223.3, 131.2]]  # il palazzetto a 30219,25142 l'ha messo Gem con l'editor: resta
+const DISCESA_AUTO := [[260.8, 126.5], [261.0, 130.0], [261.2, 137.0]]
+var COM_PARK: Array = []
+func _comune_ferma() -> void:
+	_q_zone.append(Rect2(q4(180, 90), Vector2(1360, 1000))); _q_zone.append(Rect2(q4(440, 550), Vector2(270, 400)))
+	var giro := func(L: Array) -> Array: return L.map(func(p) -> Vector2: return q4(p[0], p[1]))
+	for t in COM_ALBERI: ferma(q4(t[0], t[1]), .3, .3, 0, INF)
+	for t in COM_PALME: ferma(q4(t[0], t[1]), .25, .25, 0, INF)
+	for t in COM_MASSI: ferma(q4(t[0], t[1]), t[2] * .7, t[2] * .7, 0, .6)
+	ferma_linea(giro.call(POL_MURO), .13, 1.3)
+	for v in POLO_TAV: ferma(q4(v[0], v[1]), .4, .4, 0, .8)
+	for v in [[281.0, 161.6], [299.5, 160.4]]: ferma(q4(v[0], v[1]), .9, .25, 0, .5)
+	ferma(q4(LUCIA_C[0], LUCIA_C[1]), 1.95, 1.8, 0, INF)
+	var c := q4(215, 150); DECOR.append({x = c.x, y = c.y, r = 620.0, fisso = true, solo3d = true, lo = _paint_comune})
+func _paint_comune(x: Ctx) -> void:
+	var P := func(L: Array) -> PackedVector2Array: return PackedVector2Array(L.map(func(p) -> Vector2: return q4(p[0], p[1])))
+	x.fill_style = ROADCOL[4]; x.fill_path(P.call([[206, 155], [208.6, 155.8], [210.5, 166], [208.2, 166.4]]))  # dove sta la polizia locale
+	for A in [COM_ISOLA, COM_AIUOLA]: x.fill_style = "#86a25a"; x.fill_path(P.call(A))
+	# marciapiedi larghi: davanti a bar e commissariato e davanti al Logudoro
+	for A in [[[230.2, 156], [231.0, 160.0], [233.4, 163], [237.5, 164.6], [245, 165.6], [262, 166.2], [268.6, 165], [269.2, 158.4], [250, 160.3], [237.5, 161.5], [232.5, 158]], [[273.4, 157.8], [275.4, 165.2], [290, 164.6], [307, 161.0], [311.5, 157.8], [311.5, 156.4]]]: x.fill_style = "#c9bfa9"; x.fill_path(P.call(A)); x.stroke_style = "#b3a892"; x.line_width = 1; x.begin_path(); x.path(P.call(A), true); x.stroke()
+	# parcheggio davanti ai condomini e sulla discesa
+	x.fill_style = "#8d8880"; x.fill_path(P.call([[220.9, 99], [225.3, 98.6], [226.2, 121], [226.4, 140], [221.2, 140]])); x.stroke_style = "#e8e5db"; x.line_width = 1.3; x.begin_path()
+	for i in 9: var y := 99.6 + i * 4.5; var a := q4(221.1, y + 3.4); var b := q4(224.9, y - .4); x.move_to(a.x, a.y); x.line_to(b.x, b.y)
+	for i in 5: var y := 124.7 + i * 3.5; var a := q4(258.4, y); var b := q4(263.4, y); x.move_to(a.x, a.y); x.line_to(b.x, b.y)
+	x.stroke()
+func cant_update() -> void:
+	super()
+	if _t3d and not INT and COM_PARK.is_empty(): _comune_auto()
+func _comune_auto() -> void:
+	var metti := func(L: Array, ang: float, seme: int, col := "") -> void:
+		for i in L.size():
+			var v := q4(L[i][0], L[i][1]); var c := make_car(v.x, v.y, ang + (h2(i, seme + 1) - .5) * .06, "", col if col else CARCOLS[int(h2(i, seme + 2) * CARCOLS.size())]); c.model = "berlina" if col else ["panda", "berlina", "panda", "pickup"][int(h2(i, seme + 3) * 4)]; c.keep = true; cars.append(c); COM_PARK.append(c)
+	metti.call(COM_AUTO, atan2(17, 3.5), 51, "#f2f4f6"); metti.call(CONDO_AUTO, -PI / 4, 61); metti.call(DISCESA_AUTO, 0.0, 71)

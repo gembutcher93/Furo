@@ -5,7 +5,7 @@ extends RefCounted
 
 const GRIGIO := Color("#7a7f86")
 const SCURO := Color("#2a2d33")
-const FRASI := ["BUS", "P", "P 2 €", "STAZIONE", "VIGILANZA", "PRONTO SOCCORSO", "PARCHEGGIO", "CANALIS SPORT", "AVIO"]
+const FRASI := ["BUS", "P", "P 2 €", "STAZIONE", "VIGILANZA", "PRONTO SOCCORSO", "PARCHEGGIO", "CANALIS SPORT", "AVIO", "Comune di Ozieri", "POLIZIA", "BAR POLO", "GOMMISTA", "TIPOGRAFIA", "PALAZZI LOGUDORO"]
 static var _lettere := {}  # scritta -> [triangoli alti 1, larghezza]: si fanno sul thread principale (prepara)
 
 static func prepara() -> void:
