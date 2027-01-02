@@ -201,7 +201,7 @@ static func _palazzetto(K) -> float:
 		if l.n.y > -.45 and l.n.x < .8:  # pannelli solari sulle falde verso sud
 			var U := (B - A).normalized(); var V := (cima - (A + B) / 2).normalized()
 			for i in 3: for j in 3: var o := (A + B) / 2 + V * (3.0 + i * 1.9) + U * (j - 1) * 2.2 + n * .12; K.det.quad(o - U * 1.0, o + U * 1.0, o + U * 1.0 + V * 1.6, o - U * 1.0 + V * 1.6, n, Color("#22324d") if (i + j) % 2 else Color("#283a58"))
-	# ingresso basso a sud, chiuso fino alla 0.17.0
+	# ingresso basso a sud: dalla 0.17.0 ci si entra (gze_pallavolo)
 	var q := 461.6; var AT := [[1122.6, 522.5], [1123.5, 527.5], [1126, 528], [1128.5, 527.2], [1129.3, 524.5]]
 	for l in K.corpo(AT, 457.5, q + 3.5, col.lightened(.08)):
 		if l.n.y < .5: continue

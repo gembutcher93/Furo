@@ -25,6 +25,7 @@ const GIRO := [
 	{n = "Rissa con 10 persone", at = PIAZZA, rissa = 10},
 	{n = "Battuta di caccia", caccia = true},  # 0.15.0
 	{n = "Torneo, 8 in vista", torneo = true},  # 0.16.0
+	{n = "Pallavolo, scambio", pallavolo = true},  # 0.17.0
 	{n = "Dentro il bar Taras", poi = "Taras"},
 	{n = "Dentro un supermercato", poi = "Mereu"},
 	{n = "Dentro l'ospedale", ospedale = true}]
@@ -169,6 +170,7 @@ func _prossima() -> void:
 		G.enter_interior(G.H0, {x = G.OSP_DOOR.x, y = G.OSP_DOOR.y + 30})
 	if T.has("caccia"): G.caccia_prova(true)
 	if T.has("torneo"): G.torneo_prova({arena = "1", vicini = "8", dio = 1})
+	if T.has("pallavolo"): G.pv_prova({turno = "2", finto = 1, seme = "3"})
 	G.cam_x = G.player.x; G.cam_y = G.player.y
 	if T.has("rissa"): G.rissa_prova(T.rissa)
 	_senza(T.get("senza", ""), true)

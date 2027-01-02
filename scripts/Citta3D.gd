@@ -916,6 +916,7 @@ func _camera() -> void:
 	cam.position = T + gb * (Vector3(0, cos(i), sin(i)) * d)
 	if G.ed_on: cam.position.y = maxf(cam.position.y, _terra_a(cam.position) + 1.0)
 	cam.look_at(T, gb * Vector3(0, 0, -1))
+	if G.pv != null and in_int: Palazzetto3D.camera(self, G, cam, vs, dt)  # 0.17.0
 	if occhio.size() == 6:  # 0.14.3, solo per le foto: camera in un punto qualunque (--occhio=x,y,quota,x,y,quota in metri e quote vere)
 		cam.position = Vector3(occhio[0] - O.x, occhio[2] - q0, occhio[1] - O.y); cam.look_at(Vector3(occhio[3] - O.x, occhio[5] - q0, occhio[4] - O.y)); cam.near = .2; cam.fov = 62
 	var r: float = 0.0 if G.ed_on else G.camera_rot()
@@ -1288,6 +1289,7 @@ const Posti3D := preload("res://scripts/Posti3D.gd")
 const Case3D := preload("res://scripts/Case3D.gd")
 const Partenza3D := preload("res://scripts/Partenza3D.gd")
 const Luoghi3D := preload("res://scripts/Luoghi3D.gd")  # 0.16.1
+const Palazzetto3D := preload("res://scripts/Palazzetto3D.gd")  # 0.17.0
 const Distributori3D := preload("res://scripts/Distributori3D.gd")  # 0.16.2
 class Arr:
 	var V := PackedVector3Array()
@@ -1996,7 +1998,7 @@ func _prepara_porte(budget := 0.0) -> void:
 		else:
 			var p: Dictionary = G.POIS[_porte_i]
 			if G.enterable(p):
-				var d = p.get("su3d", G.door_of(p))
+				var d = p.get("su3d", G.door_of(p)) if p.get("custom") != "palazzetto" else null  # 0.17.0: l'ingresso è già nel modello
 				if d: o = {p = p, q = Vector2(d.x, d.y), nome = p.n, col = Color(G.DCOL[p.c] if p.c < G.DCOL.size() else "#555555"), tipo = _tipo_porta(p)}
 		_porte_i += 1
 		if o: _porta_di(o)
@@ -2730,6 +2732,8 @@ func _personaggi(dt: float) -> void:
 	else:
 		gem.visible = true; G.nascosti_3d[pl] = true
 		if not pl.in_car: _anima(gem, pl, dt, false)
+		_scala_pers(gem)
+		if G.pv != null: gem.visible = false  # in campo c'è già, con la maglia
 	n_pers = 1 if gem.visible else 0
 	# passanti: i più vicini dentro la vista, al massimo PERS_MAX
 	var vis := rect_vista.grow(60.0); var c: Array = []
@@ -2757,6 +2761,10 @@ func _personaggi(dt: float) -> void:
 	n_pers += passanti.size()
 	_fissi(dt)
 
+## 0.17.0: nel palazzetto sono grandi 1,25 volte il vero e non 1,8 (se no il campo sembra da bambini)
+func _scala_pers(p: Node3D) -> void:
+	var s: float = G.pers_scala()
+	if p.scala != s: p.scala = s; p.scale = Vector3.ONE * s
 func _nome_fisso(L) -> String:
 	for f in FISSI:
 		var v = G.get(f[0])
@@ -2777,7 +2785,7 @@ func _fissi(dt: float) -> void:
 		if bi < 0:
 			if not _puo_nascere(): continue  # 0.13.2: compare al prossimo fotogramma
 			var nome := _nome_fisso(L)
-			var p := _nuovo(P3D.ricetta(nome) if nome != "" else P3D.simile(P3D.da_look(L if L is Dictionary else {}, hash(L), G.SKINS)))
+			var p := _nuovo(P3D.ricetta(nome) if nome != "" else L._ricetta if L is Dictionary and L.has("_ricetta") else P3D.simile(P3D.da_look(L if L is Dictionary else {}, hash(L), G.SKINS)))
 			fissi.append({p = p, L = L, pos = pos, x = pos.x, y = pos.y, atk = 0.0, v = 0.0, nome = nome}); bi = fissi.size() - 1
 		usati[bi] = true
 		var f: Dictionary = fissi[bi]; var p: Node3D = f.p
@@ -2806,13 +2814,15 @@ func _fissi(dt: float) -> void:
 			var d := Vector2(cos(e[1]), sin(e[1])) * 0.5 * G.PXM
 			p.position = _pp(pos.x - d.x, pos.y - d.y, .64); p.rotation.y = PI / 2 - e[1] + PI
 		else: p.position = _pp(pos.x, pos.y, chi.z + G.alza(chi) if chi else 0.0); p.rotation.y = PI / 2 - e[1]
+		if o.has("pv"): p.position.y += o.pv.z * Palazzetto3D.ZK; Palazzetto3D.posa(p, o.pv, G.pv_tempo())  # 0.17.0
+		_scala_pers(p)
 		var dm := Vector2(pos.x - pl.x, pos.y - pl.y).length() / G.PXM; var lont := dm > PERS_LONTANO
 		p.vicino(dm < PERS_VICINO)
 		p.lontano(lont)
 		if lont: p.avanza_lontano(dt)
 	for i in range(fissi.size() - 1, -1, -1):
 		if not usati.has(i):
-			var p: Node3D = fissi[i].p; p.visible = false; p.posa(""); p.a_terra(false); p.mani_su(false); p.arma("", null, null); _pool.append(p); fissi.remove_at(i)
+			var p: Node3D = fissi[i].p; p.visible = false; p.posa(""); p.a_terra(false); p.mani_su(false); p.pallavolo("", 0, 0); p.arma("", null, null); _pool.append(p); fissi.remove_at(i)
 	n_pers += fissi.size()
 
 # ------------------------------------------------------------------ manichino 3D di prova: segue il giocatore e cammina con lui
@@ -3004,6 +3014,8 @@ func _interno(I: Dictionary) -> Node3D:
 	var pav := Arr.new()
 	pav.quad(_pp(-600, -600), _pp(w + 600, -600), _pp(w + 600, h + 600), _pp(-600, h + 600), Vector3.UP, Color.WHITE)
 	_mesh(n, pav.arrays(), M.suolo, false)
+	if I.get("kind") == "palazzetto":  # 0.17.0: ha muri, tribune e attrezzi suoi
+		var pa := Palazzetto3D.new(self, G); n.add_child(pa); pa.costruisci(); return n
 	var fianchi := Arr.new(); var piani := Arr.new(); var sud := Arr.new()
 	var tetto: bool = I == G.get("ROOF")
 	var col := Color(INTONACI_INT[absi(hash(I.get("name", ""))) % INTONACI_INT.size()])

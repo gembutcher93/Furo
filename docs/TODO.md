@@ -30,13 +30,13 @@
 - **0.16.0** (2 gennaio 2027): torneo di Grodde. **Da provare sul telefono**: una partita per arena, i tre pulsanti delle abilità col pollice, "Guarda la fine", interrompere a metà, Prova prestazioni (tappa "Torneo, 8 in vista").
 - **0.16.1** (2 gennaio 2027): via la casetta, acciottolato solo in via San Francesco, chiesa di Gesù Bambino di Praga, scuole medie, palazzetto (fuori), stadio, porte e canestri veri, campetti e giardini di San Gavino, scuola Deledda. **Da provare sul telefono**: girare nei posti nuovi, tappe "Campetti di San Gavino, sera" e "Palazzetto e stadio". **Da chiedere a Gem**: ingresso della chiesa verso il sagrato (est), quota del campo da basket (362), dove finisce l'acciottolato; quali campi mettere in piano (`docs/campi-dislivelli.md`); un disegno suo per il pannello della scuola (misure in `assets/murali/LEGGIMI.md`).
 - **0.16.2** (2 gennaio 2027): tredici distributori veri con quattro marche inventate, benzina nelle auto (35 km, riserva a 8, tanica, soccorso stradale). **Da provare sul telefono**: fare il pieno tenendo premuto e con un tocco, arrivare in riserva e toccare il messaggio, restare a secco e chiamare il soccorso, tappa "Distributore di San Sebastiano". **Da chiedere a Gem**: prezzi e consumo vanno bene? In via Umberto si rifornisce da un lato solo dell'isola (dall'altro c'è una ringhiera).
+- **0.17.0** (2 gennaio 2027): palazzetto da dentro e pallavolo 6 contro 6 (torneo, amichevole, lezione). **Da provare sul telefono**: la lezione, un set intero in orizzontale e in verticale (tempi di BAGHER e COLPISCI, pallonetto col tocco leggero o col pulsante), quanto è difficile la finale, Prova prestazioni (tappa "Pallavolo, scambio"), interrompere a metà.
 
 ## Prossimi lavori, in quest'ordine (Gem, gennaio 2027)
 
-1. **Pallavolo** (sopra `gy1_modo`, come il torneo).
-2. Altre zone del paese dal video del drone (`docs/ozieri-dall-alto.md`).
-3. Estetica della mappa.
-4. Missioni 1.2–1.5.
+1. Altre zone del paese dal video del drone (`docs/ozieri-dall-alto.md`).
+2. Estetica della mappa.
+3. Missioni 1.2–1.5.
 
 Da decidere con Gem sul torneo: l'ultima fase in cui la zona si chiude del tutto (aggiunta per non far durare all'infinito i duelli finali) e la durata (media 3,9 minuti).
 

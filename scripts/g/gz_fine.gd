@@ -1,4 +1,4 @@
-extends "res://scripts/g/gzd_benzina.gd"
+extends "res://scripts/g/gze_pallavolo.gd"
 ## Ultimo anello della catena dei moduli: è l'autoload G.
 
 ## --fai per fotografare i pannelli (prove in verticale): pausa, mappa, codici, fine, zaino, parole, negozio
@@ -20,6 +20,7 @@ func debug_moduli(a: Dictionary) -> void:
 			else: player.inv.erase("doppietta"); player.inv.erase("mazza"); use_service({armeria = 1})
 		"caccia": caccia_prova(a.has("subito"), int(a.get("onda", "0")))  # 0.15.0: la battuta (--subito [--onda=0..6]: già alla posta, quell'ondata tra 2 s)
 		"torneo": torneo_prova(a)  # 0.16.0: --arena=0..2 [--salta=secondi già giocati] [--chip=scatto,ogu,nuraghe] [--arma2=g_mitra] [--schermo=fuori|fine|iscrizione]
+		"pallavolo": pv_prova(a)  # 0.17.0: --turno=0..2|-1|-2 [--ferma=ricevi|alza|schiaccia|mura|tuffo|punto] [--salta=S] [--finto] [--schermo=presenta|fine|chiede]
 		"cacciatori": dopo_timer(3.0, func() -> void: if INT: print("CACCIATORI ", gruppo_metti(INT)); player.x = _gruppo.x; player.y = _gruppo.y + 24)  # con --poi=Locale
 		"benzina":  # 0.16.2: in auto alla pompa di San Sebastiano; --serb=0.12 serbatoio, --pieno rifornimento in corso, --distr=N un altro posto
 			M1_step = 6; var s: Dictionary = DISTR[int(a.get("distr", "0"))]; var q := di(s, s.get("ie", [0.0])[0] + .5, s.iso[0] + 2.2 * s.get("solo", 1.0)); var c := make_car(q.x, q.y, s.a, "", "#c9302c"); c.x_.benzina = float(a.get("serb", ".12")); cars.append(c); player.in_car = c; player.x = q.x; player.y = q.y; cam_x = q.x; cam_y = q.y; player.money = 100

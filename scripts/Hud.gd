@@ -215,6 +215,9 @@ func _disegna() -> void:
 	if G.iscrizione and G.started and not G.dlg_open and not G.pause_open:
 		if _ht == null: _ht = preload("res://scripts/HudTorneo.gd").new(self)
 		_ht.iscrizione()
+	if G.pv_chiede and G.started and G.pv == null and not G.dlg_open and not G.pause_open and G.fade_txt == "":  # 0.17.0
+		if _hv == null: _hv = preload("res://scripts/HudPallavolo.gd").new(self)
+		_hv.chiede()
 	_sovrapposti()
 	_versione()
 	if fps_on() and not cr_open: _fps()
@@ -367,7 +370,7 @@ func _debug_tasti(p: Vector2) -> void:
 		["GemButcher a caso", func(_q) -> void: G.c3d.gem_casuale()], ["GemButcher vero", func(_q) -> void: G.c3d.gem_vero()],
 		["Fumo subito", func(_q) -> void: G.fumo_start()], ["Alcol subito", func(_q) -> void: G.NT.alc = .95],
 		["Battuta di caccia", func(_q) -> void: G.caccia_prova()],
-		["Torneo", func(_q) -> void: G.torneo_parti()]]
+		["Torneo", func(_q) -> void: G.torneo_parti()], ["Pallavolo", func(_q) -> void: G.pv_chiede = true]]
 	for i in L.size():
 		var r := Rect2(p.x, p.y - (i + 1) * 30, 230, 26)
 		rr(r, 8, "rgba(0,0,0,.7)", "#7be38f"); t(L[i][0], r.get_center().x, r.get_center().y, "700 11px Rubik", "#7be38f", 1, 1); hit(r, L[i][1])
@@ -603,7 +606,11 @@ func _notte() -> void:
 
 # ------------------------------------------------------------------ HUD di gioco
 var _ht
+var _hv
 func _hud() -> void:
+	if G.pv != null:  # 0.17.0
+		if _hv == null: _hv = preload("res://scripts/HudPallavolo.gd").new(self)
+		_hv.disegna(); return
 	if G.torneo != null:  # 0.16.0
 		if _ht == null: _ht = preload("res://scripts/HudTorneo.gd").new(self)
 		_ht.disegna(); return
@@ -955,6 +962,8 @@ func _pausa() -> void:
 		b.call("Comandi", func(_p) -> void: G.help_open = true), b.call("Impostazioni", func(_p) -> void: impost_open = true),
 		b.call("Editor della mappa", func(_p) -> void: ed.apri()),
 		b.call("Salva ed esci al menu", func(_p) -> void: G.write_save(); G.esci_al_menu())]
+	if G.in_modo():  # 0.17.0: torneo, caccia, pallavolo: si lascia senza passare dal menu; a metà non si salva
+		righe[3] = b.call("Lascia la partita", func(_p) -> void: G.set_pause(false); G.modo_annulla(); G.banner("Partita lasciata", "Tutto com'era prima", 2200))
 	righe.append({h = 22.0, draw = func(px: float, py: float, cw: float) -> void: t(G.pause_msg, px + cw / 2, py + 10, "14px Rubik", SUN, 1, 1)})
 	scheda("pausa", w, "Pausa", righe, Furo.GIOCO + " · " + Furo.CAPITOLO + " · " + Furo.VERSIONE)
 ## Impostazioni: schermo, ombre dei rilievi, audio, e le fonti dei dati (la licenza chiede di citarle)

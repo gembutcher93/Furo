@@ -463,6 +463,29 @@ func mani_su(on: bool) -> void:
 	if on and _ik == null: _fai_ik()
 	_ik.active = on; _ik.influence = 1.0
 	if on: for i in 2: (_mani[i] as Node3D).global_position = global_transform * Vector3(-.34 if i else .34, 2.0, .05)
+## 0.17.0: gesti della pallavolo sullo stesso scheletro: le mani vanno dove servono (x in fuori, y su, z avanti, in metri del modello), il busto
+## si piega. u = 0..1 dentro il gesto; "" = niente, torna a correre o a stare fermo
+const PV_MANI := {attesa = [Vector3(.30, 1.02, .42), .28], bagher = [Vector3(.05, .92, .62), .42], fermo = [Vector3(.30, .98, .12), 0.0], giu = [Vector3(.24, .80, .12), .30], muro = [Vector3(.20, 2.35, .24), .02], esulta = [Vector3(.42, 2.2, .05), -.06], tuffo = [Vector3(.14, 2.25, .18), 1.32]}
+var _pvm := [Vector3.ZERO, Vector3.ZERO]; var _pvi := 0.0; var _pvb := 0.0
+func pallavolo(k: String, u: float, t: float) -> void:
+	if k == "" and _pvi == 0.0 or not at: return
+	if _ik == null: _fai_ik()
+	var D := Vector3.ZERO; var S := Vector3.ZERO; var busto := 0.0  # mano destra (x = verso l'esterno), sinistra
+	match k:
+		"palleggio": D = Vector3(.15, lerpf(1.78, 2.15, smoothstep(.3, .65, u)), .28); S = D
+		"schiaccia", "servizio_salto", "servizio":
+			var a := smoothstep(0.0, .3, u) * (1 - smoothstep(.42, .55, u)); var c := smoothstep(.42, .55, u) * (1 - smoothstep(.62, .85, u))
+			D = Vector3(.34, 1.9, -.38) * a + Vector3(.12, 2.3, .42) * c + Vector3(.05, .95, .5) * (1 - a - c); S = Vector3(.16, 2.1, .36).lerp(Vector3(.34, 1.0, .1), smoothstep(.35, .6, u)); busto = lerpf(-.22, .34, smoothstep(.35, .62, u))
+		"bagher": D = PV_MANI.bagher[0] + Vector3(0, .34, .05) * smoothstep(.4, .75, u); S = D; busto = .42 - .2 * smoothstep(.4, .8, u)
+		"": D = _pvm[1]; S = _pvm[0]
+		_: D = PV_MANI[k][0]; S = D; busto = PV_MANI[k][1]
+	if k == "esulta": D.y += sin(t * 11) * .12; S.y -= sin(t * 11) * .12
+	if k == "tuffo": busto *= smoothstep(0, .22, u) * (1 - smoothstep(.75, 1.0, u))
+	var dt := minf(get_process_delta_time(), .05); var e := 1 - exp(-(26.0 if k in ["schiaccia", "servizio", "servizio_salto", "muro"] else 15.0) * dt)
+	_pvm[1] = (_pvm[1] as Vector3).lerp(D, e) if _pvi > 0 else D; _pvm[0] = (_pvm[0] as Vector3).lerp(S, e) if _pvi > 0 else S
+	_pvi = move_toward(_pvi, 0.0 if k == "" else 1.0, dt * 8); _pvb = lerpf(_pvb, busto, e); radice.rotation.x = _pvb; radice.position.y = .22 * _pvb if k == "tuffo" else 0.0
+	_ik.active = _pvi > 0; _ik.influence = _pvi; if _pvi == 0: radice.rotation.x = 0.0; radice.position.y = 0.0; return
+	for i in 2: var m: Vector3 = _pvm[i]; (_mani[i] as Node3D).global_position = radice.global_transform * Vector3(-m.x if i else m.x, m.y, m.z)
 func _fai_ik() -> void:
 	var sk: Skeleton3D = radice.find_child("Skeleton3D", true, false)
 	_ik = TwoBoneIK3D.new(); sk.add_child(_ik); _ik.set_setting_count(2); _mani.clear()

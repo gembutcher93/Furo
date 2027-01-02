@@ -176,7 +176,7 @@ func _draw() -> void:
 		if nome == "wpn": draw_arc(co, r - 1, 0, TAU, 64, Ctx.col(SUN), 2, true)
 		var f := Furo.font_rubik(800) if nome != "wpn" else Furo.font_rubik(400)
 		var fs: int = roundi(b[5] * kf)
-		var t: String = lab[0]
+		var t: String = lab[0]; fs = mini(fs, int(fs * r * 1.8 / maxf(f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, 1)))  # 0.17.0: una parola lunga (PALLONETTO) sta dentro
 		if nome in ["t1", "t2", "t3"]:  # icona, e sopra il velo che si ritira mentre si ricarica
 			var la := r * 1.35; var pronto: bool = lab[3] <= 0
 			draw_texture_rect(_coltello(t), Rect2(co - Vector2(la, la) / 2, Vector2(la, la)), false, Color.WHITE if pronto else Color(1, 1, 1, .35))
