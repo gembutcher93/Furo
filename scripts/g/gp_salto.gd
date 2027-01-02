@@ -83,6 +83,7 @@ func salto_avanza(o: E, dt: float) -> void:
 	if u >= 1.0: _salto_fine(o)
 func _salto_fine(o: E) -> void:
 	var S: Dictionary = o.salto; o.salto = null; o.x = S.x1; o.y = S.y1; o.z = 0.0
+	if S.k == 0 and not free_circle(o.x, o.y, 7) and free_circle(S.x0, S.y0, 7): o.x = S.x0; o.y = S.y0  # 0.16.0: a filo di un muro si ricade dov'eri
 	_suono_passo("atterra_" + suolo_di(o.x, o.y), o)
 	if c3d and c3d.attiva: c3d.polvere(o.x, o.y, suolo_di(o.x, o.y))
 	var D := danno_caduta(S.q0 - S.q1)

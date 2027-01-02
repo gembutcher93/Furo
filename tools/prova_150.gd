@@ -100,7 +100,7 @@ func _case() -> Array:
 	return out
 func _rifai() -> void: g._celle.clear(); for k in g._fini.size(): g._fini[k].clear()
 func _arresto() -> void:
-	pulisci(); var P = g.player; P.inv = {panino = 2}; for W in g.WEAPONS: if W.k != "": g.add_item(W.k)
+	pulisci(); var P = g.player; P.inv = {panino = 2}; for W in g.WEAPONS: if W.k != "" and not W.has("gioco"): g.add_item(W.k)
 	P.inv.colpi = 20; P.inv.cartucce = 10; P.money = 2000; P.weapon = 4; g.sequestro = []; g.after_respawn("ARRESTATO")
 	dillo(P.inv.keys().filter(func(k): return g.arma_i(k) > 0) == ["leppa"] and int(P.inv.panino) == 2, "arresto: resta solo la leppa (%s)" % ", ".join(P.inv.keys()))
 	dillo(not P.inv.has("colpi") and not P.inv.has("cartucce") and g.carico(P) == 0, "via anche le munizioni"); dillo(g.sequestro == ["revolver", "resolza"] and g.verbale.armi.size() == 6, "allo sportello revolver e resolza, sei armi nel verbale"); g.verbale = {}

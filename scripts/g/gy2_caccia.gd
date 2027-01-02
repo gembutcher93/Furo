@@ -1,4 +1,4 @@
-extends "res://scripts/g/gy_armi.gd"
+extends "res://scripts/g/gy1_modo.gd"
 ## 0.15.0, caccia: i cacciatori (inventati) nei bar, la battuta in montagna, la paga. Solo con la città 3D, come salto e terrazze.
 ## Durante la battuta `caccia` non è null: write_save non scrive (nel salvataggio resti al bar, con le tue cose), game_over e menu passano
 ## da caccia_annulla. Gli animali della battuta stanno in `animals` come gli altri, ma li muove _selvatico (stato "corsa").
@@ -201,9 +201,7 @@ func tronco_davanti(x: float, y: float, d: Vector2, L: float) -> float:
 ## sei nella zona: tutto quello che cambia si rimette a posto in _rimetti_mie
 func caccia_arriva() -> void:
 	var P := caccia_poste(); var n: Vector2 = P[1]; var u := n.orthogonal(); var posta: Vector2 = P[0][1]
-	var torna := {I = INT, out = int_return, x = player.x, y = player.y, a = player.a, weapon = player.weapon, obj = main_obj, miss = MISS.duplicate(),
-		inv = player.inv.duplicate(true), carico = (player.x_.get("carico", {}) as Dictionary).duplicate()}
-	_gruppo_via(); rissa_fine(); _rimetti_int(); INT = null; player.in_car = null; player.salto = null; player.z = 0.0; animals.clear(); cani.clear(); compagni.clear(); foes.clear()
+	var torna := modo_mette(); modo_sgombra(); compagni.clear()
 	caccia = {fase = "parla", t = 0.0, posta = posta, n = n, u = u, torna = torna, presi = {hare = 0, partridge = 0, boar = 0}, loro = 0, sprechi = 0, richiami = 0, rich_t = -9.0,
 		prog = caccia_programma(), poste = P[0], acceso = [-9.0, -9.0, -9.0], intoppi = [], macchia = [], sentiero = PackedVector2Array(), via_t = 0.0, prima = caccia_st.n == 0, paga = 0, scan = 0.0, corre = 0.0, px = 0.0, py = 0.0, sec = -1}
 	var S: PackedVector2Array = caccia.sentiero
@@ -230,20 +228,16 @@ func _largo_da(p: Vector2) -> Vector2:
 	return p
 ## le tue cose com'erano prima di partire, meno le cartucce tue che hai sparato
 func _rimetti_mie() -> void:
-	var T: Dictionary = caccia.torna; var mie := int(T.inv.get("cartucce", 0)); var restano := int(player.inv.get("cartucce", 0)); var nuove := player.inv
-	player.inv = T.inv
+	var T: Dictionary = caccia.torna; var mie := int(T.inv.get("cartucce", 0)); var restano := int(player.inv.get("cartucce", 0)); var nuove := player.inv; var doppie := carico_k("doppietta")
+	modo_rimette(T)
 	for k in nuove: if k != "cartucce" and not player.inv.has(k): player.inv[k] = nuove[k]  # quello che è arrivato intanto non si perde
 	if mie > 0: player.inv.cartucce = mini(mie, restano)
 	if int(player.inv.get("cartucce", 0)) <= 0: player.inv.erase("cartucce")
-	var c: Dictionary = T.carico; if has_item("doppietta"): c.doppietta = carico_k("doppietta")
-	player.x_.carico = c; player.x_.ric = 0.0; player.weapon = T.weapon; mira = null; main_obj = T.obj; MISS.assign(T.miss)
+	if has_item("doppietta"): player.x_.carico.doppietta = doppie
 ## via dalla montagna subito, senza paga: torni dov'eri con le tue cose (menu, prove, caricamento)
 func caccia_annulla() -> void:
 	if caccia == null: return
-	_rimetti_mie(); var T: Dictionary = caccia.torna; caccia = null; animals.clear(); cani.clear(); compagni.clear(); spari.clear()
-	if T.I: enter_interior(T.I, T.out)
-	player.x = T.x; player.y = T.y; player.a = T.a; player.hp = 100.0; cam_x = player.x; cam_y = player.y
-	if c3d: c3d.azzera_camera()
+	_rimetti_mie(); var T: Dictionary = caccia.torna; caccia = null; compagni.clear(); modo_posto(T); player.hp = 100.0
 ## fine della battuta: schermo nero, di nuovo al bar, paga
 func caccia_torna(paga: int, testo: String) -> void:
 	if caccia == null or caccia.fase == "via": return
@@ -257,17 +251,16 @@ func caccia_paga(paga: int, testo: String) -> void:
 	if paga > 0: give_money(paga, "Caccia"); sfx("win")
 	write_save(); banner("BATTUTA FINITA", testo, 5200)
 	if prima: messaggio("bobore", "{nome}, in montagna ti sei fatto vedere. Quando vuoi venire ancora ci trovi al bar, la sera o la mattina presto, oppure dall'app Giochi del telefono." if paga > 0 else "{nome}, la prossima volta con più calma. Ci trovi al bar, la sera o la mattina presto.", [], "caccia_prima")
-func write_save() -> bool: return true if caccia != null else super()
+func in_modo() -> bool: return caccia != null or super()
+func modo_annulla() -> void: caccia_annulla(); super()
+func modo_sgombra() -> void: _gruppo_via(); super()
 func salva_extra(d: Dictionary) -> void: super(d); d.caccia = caccia_st.duplicate()
 func tel_carica(s: Dictionary) -> void:
 	caccia = null; cani.clear(); compagni.clear(); _gruppo_via(); super(s); var c = s.get("caccia"); caccia_st = {giorno = "", n = 0}
 	if c is Dictionary: caccia_st = {giorno = str(c.get("giorno", "")), n = int(c.get("n", 0)), o = int(c.get("o", 1))}
-func esci_al_menu() -> void: caccia_annulla(); super()
 func game_over(t: String) -> void:
 	if caccia == null: super(t); return
 	player.hp = 100.0; caccia_torna(0, "Ti hanno riportato al bar. Niente di rotto")
-func crime(n := 1) -> void: if caccia == null: super(n)
-func in_paese(x: float, y: float) -> bool: return caccia == null and super(x, y)
 
 # ------------------------------------------------------------------ la battuta
 func osp_tick(dt: float) -> void:

@@ -460,6 +460,8 @@ func _stroke_poly(p: PackedVector2Array, closed: bool) -> void:
 			var l3 := l
 			if closed: l3 = l.duplicate(); l3.append(l[0])
 			_thin(l3, w, c)
+		elif not closed and l.size() > 3 and l[0].distance_to(l[-1]) < .01:  # 0.16.0: un anello uscito intero dal ritaglio (col contorno di sotto perdeva il buco e si riempiva)
+			_ring(l, w, c)
 		elif not closed:
 			# linea aperta: contorno esatto calcolato in C++ (giunti e terminali come il canvas)
 			var polys := Geometry2D.offset_polyline(l, w / 2, Geometry2D.JOIN_ROUND if line_join == 1 else (Geometry2D.JOIN_SQUARE if line_join == 2 else Geometry2D.JOIN_MITER),

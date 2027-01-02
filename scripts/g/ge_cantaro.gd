@@ -143,14 +143,24 @@ func _cel_bit(x: float, y: float) -> int:
 	var v := super(x, y)
 	if v == 0 or CNT.is_empty() or x < CNT.bb[0] - CEL_R or x > CNT.bb[2] + CEL_R or y < CNT.bb[1] - CEL_R or y > CNT.bb[3] + CEL_R: return v
 	return 0 if poli_vicino(PARKP, x, y, CEL_R) or poli_vicino(VALP, x, y, CEL_R) else v & 1
+var CNT_VIC_W := {}; var CNT_VIC_D := {}  # quadrato da 5 m -> muri e cerchi che lo toccano
+func _cnt_vicini() -> void:
+	var A := {}; var B := {}
+	var metti := func(dove: Dictionary, e: Array, x0: float, y0: float, x1: float, y1: float) -> void:
+		for i in range(floori(x0 / 50), floori(x1 / 50) + 1):
+			for j in range(floori(y0 / 50), floori(y1 / 50) + 1): dove.get_or_add(Vector2i(i, j), []).append(e)
+	for w in CNT_WALLS: metti.call(A, w, minf(w[0], w[2]) - 6, minf(w[1], w[3]) - 6, maxf(w[0], w[2]) + 6, maxf(w[1], w[3]) + 6)
+	for d in CNT_DOTS: metti.call(B, d, d[0] - d[2], d[1] - d[2], d[0] + d[2], d[1] + d[2])
+	CNT_VIC_W = A; CNT_VIC_D = B
 func solid_at(x: float, y: float, car := false) -> bool:
 	if cnt_in(x, y):
 		if car:
 			if pip(PARKP, x, y) or pip(VALP, x, y): SOLID_HARD = true; SOLID_H = INF; return true
 		else:
-			for w in CNT_WALLS:
+			var v := Vector2i(floori(x / 50), floori(y / 50))  # 0.16.0: solo le siepi e i giochi del quadrato da 5 m
+			for w in CNT_VIC_W.get(v, EMPTY):
 				if seg_d2(x, y, w[0], w[1], w[2], w[3]) < 30: SOLID_HARD = true; SOLID_H = 1.2; return true
-			for d in CNT_DOTS:
+			for d in CNT_VIC_D.get(v, EMPTY):
 				if Vector2(x - d[0], y - d[1]).length() < d[2]: SOLID_HARD = true; SOLID_H = d[3]; return true
 	return super(x, y, car)
 ## macchine parcheggiate negli stalli quando si passa di lì (spariscono come le altre quando si è lontani)
@@ -195,6 +205,7 @@ func cnt_parco_nuovo() -> void:
 	var ux := -cos(dir); var uy := -sin(dir); var vx := -uy; var vy := ux
 	for k in 25: var a := -PI / 2 + k * PI / 24; CNT_PALCO_P.append([c[0] + ux * cos(a) * dep + vx * sin(a) * hw, c[1] + uy * cos(a) * dep + vy * sin(a) * hw])
 	for gg in CNT_GIOCHI: CNT_DOTS.append([gg[1] * PXM, gg[2] * PXM, GIOCO_R.get(gg[0], .8) * PXM, GIOCO_H.get(gg[0], INF)])
+	_cnt_vicini()
 	# tavolini e ombrelloni: due file lungo il vialetto, passaggio stretto in mezzo
 	if CNT_TAV.get("estate"):
 		for lo in CNT_TAV.locali:
