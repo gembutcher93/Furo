@@ -303,9 +303,19 @@ Scelte fatte senza chiedere a Gem:
 - **Non provato sul telefono.** Foto in `docs/prova160/`.
 - **Versione 0.16.0** (code 32) su `main`. APK release in `build/furo-0.16.0.apk` (solo Mobile).
 
+## 0.16.1 (posti veri attorno a San Gavino, alla chiesa e allo stadio)
+
+- **Partenza**: tolta la casetta sul parcheggio dei condomini, al suo posto due auto parcheggiate. L'acciottolato resta in via San Francesco e finisce all'incrocio con via Trento.
+- **Gesù Bambino di Praga**: chiesa rotonda col tetto a tenda, costoloni, vela con la croce, portico, sagrato in cotto, cipressi. Prima sulla mappa il suo nome cadeva sulle scuole medie: spostato sotto l'icona, e le medie hanno il loro.
+- **Scuole medie** col cortile, la guardiola e il cancello; **palazzetto** a dodici lati coi pannelli solari (dentro si entra dalla 0.17.0); **Stadio Masala** in piano a 455 m, tribuna coperta, panchine, rete e fari.
+- **Porte e canestri veri** su tutti i campi della mappa. Dislivelli di ogni campo in `docs/campi-dislivelli.md`: quasi tutti pendono, da sistemare uno per uno se Gem vuole.
+- **San Gavino**: calcetto e basket su due piani (360 e 362 m), scaletta, gradinate, rete, spogliatoi; giardini coi vialetti, giochi, aiuole e lampioni; scuola Deledda col corpo bianco e un pannello a fasce inventato (il murale vero non si riproduce).
+- **Corretto per strada**: la prova "in auto" dei percorsi passava senza girare dalla 0.14.4 (lista delle strade vuota). Ora gira davvero, e le strade provate sono libere.
+- Foto in `docs/prova161/`. **Non provato sul telefono.** APK in `build/furo-0.16.1.apk`.
+
 ## Dove siamo adesso
 
-- **Versione 0.15.2** (code 31) su `main`. APK release in `build/furo-0.15.2.apk` (solo Mobile).
+- **Versione 0.16.1** (code 33) su `main`. APK release in `build/furo-0.16.1.apk` (solo Mobile).
 - **Prove automatiche OK**: guida contro il web nei due orientamenti, avvio con Continua e Nuova partita, camera dopo porte e viaggi, pulsanti che non si sovrappongono, 10 minuti di gioco senza cali.
 - **Da provare sul telefono**: partita nuova (prima inquadratura), scala e terrazza dei portici, Teatro, bar Polo, tappa "Partenza, davanti al Comune" della Prova prestazioni; mira col pollice, armeria e battuta di caccia della 0.15.1 (anche dal pannello di debug, a qualunque ora); piazza Satta, Duomo, Cantareddu e Cantaro della 0.14.4; Prova prestazioni intera (c'è la tappa "Dentro un supermercato", la prima tappa ripetuta alla fine e la batteria), entrare in negozi e bar; cabina di Rai, San Sebastiano, spostare un pullman con l'editor, tappa "San Sebastiano a piedi" della Prova prestazioni; cellulare, arresto e risse della 0.14.0; Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
 - **Problema noto**: una volta, su molte prove, un Godot chiuso da DebugShot a metà caricamento è rimasto fermo (CPU a zero). Non si è più ripetuto in 9 prove fatte apposta: causa non trovata.

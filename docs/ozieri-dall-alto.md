@@ -32,7 +32,7 @@ Corpo bianco con fasce grigie sotto i tetti; navata alta a due falde, ali più b
 - Piazza Garibaldi coi portici, e la zona dal Logudoro alla Curva del Gobbo (dalle foto di Gem).
 
 ## Differenze tra le fonti
-- **Casetta a 30219,25142** (davanti al commissariato, sul parcheggio dei condomini): nelle foto non c'è, ma l'ha messa Gem con l'editor il 14 dicembre. È rimasta. Se non serve si toglie dall'editor.
+- **Casetta a 30219,25142** (parcheggio dei condomini): nelle foto non c'è. Tolta nella 0.16.1.
 - **Santa Lucia**: dal video si vede che il campanile sta nel rientro a sud-ovest; che la facciata col portone sia a sud è la lettura più probabile, non certa.
 - **Logudoro**: nei dati è una sagoma sola a L; le due torri più indietro sono messe dalle foto.
 - **Comune**: nei dati è un contorno unico; l'altezza diversa dei due corpi viene dalle foto.

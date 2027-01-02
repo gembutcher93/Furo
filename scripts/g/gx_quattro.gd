@@ -10,20 +10,22 @@ func q4(x: float, y: float) -> Vector2: return (O4 + Vector2(x, y)) * PXM
 const Q_CEL := 40.0
 var _qs := {}  # cella -> [[x, y, cos, sin, mezza lunghezza, mezza larghezza, altezza m]] in px
 var _q_zone: Array[Rect2] = []
-func ferma(c: Vector2, hl: float, hw: float, ang: float, alt: float) -> void:
-	var o := [c.x, c.y, cos(ang), sin(ang), hl * PXM, hw * PXM, alt]; var r := (hl + hw) * PXM + 10
+var _sparo := false  # 0.16.1: una rete (ottavo valore vero) ferma chi cammina, non i colpi
+func ferma(c: Vector2, hl: float, hw: float, ang: float, alt: float, rete := false) -> void:
+	var o := [c.x, c.y, cos(ang), sin(ang), hl * PXM, hw * PXM, alt, rete]; var r := (hl + hw) * PXM + 10
 	for i in range(floori((c.x - r) / Q_CEL), floori((c.x + r) / Q_CEL) + 1):
 		for j in range(floori((c.y - r) / Q_CEL), floori((c.y + r) / Q_CEL) + 1):
 			var k := Vector2i(i, j)
 			if not _qs.has(k): _qs[k] = []
 			_qs[k].append(o)
 ## muretto o ringhiera lungo una linea (px)
-func ferma_linea(P: Array, hw: float, alt: float) -> void:
-	for i in P.size() - 1: var d: Vector2 = P[i + 1] - P[i]; ferma((P[i] + P[i + 1]) / 2, d.length() / PXM / 2 + hw * .5, hw, d.angle(), alt)
+func ferma_linea(P: Array, hw: float, alt: float, rete := false) -> void:
+	for i in P.size() - 1: var d: Vector2 = P[i + 1] - P[i]; ferma((P[i] + P[i + 1]) / 2, d.length() / PXM / 2 + hw * .5, hw, d.angle(), alt, rete)
 func solid_at(x: float, y: float, car := false) -> bool:
 	if super(x, y, car): return true
 	if not _t3d: return false
 	for o: Array in _qs.get(Vector2i(floori(x / Q_CEL), floori(y / Q_CEL)), []):
+		if _sparo and o[7]: continue
 		var dx: float = x - o[0]; var dy: float = y - o[1]
 		if absf(dx * o[2] + dy * o[3]) < o[4] and absf(dy * o[2] - dx * o[3]) < o[5]: SOLID_H = o[6]; SOLID_HARD = true; return true
 	return false

@@ -32,6 +32,7 @@ Sbarra di Rai, sbarra del parcheggio, pullman e pensilina, panchine e statua di 
 | Hangarino in lamiera | aeroporto |
 | Scale, chiosco, cartelli P, soletta della rampa, gazebo, tavolini, fioriera, bordo della fontanella, paletti | Cantareddu |
 | Sbarra e paletti messi con l'editor | prima erano solo disegnati |
+| Porte, canestri, reti da tennis e pallavolo di tutti i campi (0.16.1) | le righe restano a terra |
 
 ## Restano disegnati, e perché
 

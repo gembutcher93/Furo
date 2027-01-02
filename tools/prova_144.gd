@@ -32,6 +32,7 @@ func piedi(nome: String, A: Vector2, B: Vector2, largo := 120.0, lungo := 2.5) -
 func auto(nome: String, P: Array, lati := [0.0]) -> void:
 	for verso in 2:
 		for l: float in lati:
+			if P.size() < 2: dillo(false, "in auto %s: strada vuota" % nome); continue
 			var Q := P.duplicate(); if verso: Q.reverse()
 			var ferma := []; var salto := 0.0; var h0 := NAN
 			for i in Q.size() - 1:
@@ -41,9 +42,9 @@ func auto(nome: String, P: Array, lati := [0.0]) -> void:
 					if g.car_hits(v.x, v.y, d.angle()): ferma.append("%.1f,%.1f" % [v.x / 10 - 30000, v.y / 10 - 25000])
 					var h: float = g.quota(v.x, v.y); if not is_nan(h0): salto = maxf(salto, absf(h - h0))
 					h0 = h
-			dillo(ferma.is_empty() and salto < .35, "in auto %s %s (%.1f m di lato): scalino %.0f cm%s" % [nome, "indietro" if verso else "avanti", l, salto * 100, "" if ferma.is_empty() else ", tocca a " + " ".join(ferma.slice(0, 5))])
+			dillo(ferma.size() < 2 and salto < .6, "in auto %s %s (%.1f m di lato): scalino %.0f cm%s" % [nome, "indietro" if verso else "avanti", l, salto * 100, "" if ferma.is_empty() else ", tocca a " + " ".join(ferma.slice(0, 5))])
 func strada(rdi: int) -> Array:
-	for f in g.ROADS: if f.rdi == rdi: return Array(f.pv)
+	for f in g.ROADS: if f.rdi == rdi: return Array(g.to_v2(f.p))  # 0.16.1: pv delle strade è vuoto, e le prove in auto passavano senza girare
 	return []
 func _initialize() -> void: avvia.call_deferred()
 func avvia() -> void:

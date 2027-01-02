@@ -143,17 +143,42 @@ func dopo_core() -> void:
 	if TN == 0: return
 	DECOR.append({x = 301940.0, y = 250840.0, r = 200, fisso = true, solo3d = true, lo = _stalli_gobbo})
 	for f in ROADS:
-		if f.name == "Via Trento" and f.p.size() >= 4 and Vector2(f.p[0], f.p[1]).distance_to(Vector2(303000, 252500)) < 1500:
-			var b: PackedFloat32Array = f.bb; DECOR.append({x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2, r = maxf(b[2] - b[0], b[3] - b[1]) / 2 + 60, fisso = true, solo3d = true, lo = _ciottoli.bind(f)})
+		if f.rdi == CIOTTOLI_VIA:
+			var P := _ciottoli_linea(f); var b := Rect2(P[0], Vector2.ZERO)
+			for q in P: b = b.expand(q)
+			var c := b.get_center(); DECOR.append({x = c.x, y = c.y, r = maxf(b.size.x, b.size.y) / 2 + 60, fisso = true, solo3d = true, lo = _ciottoli.bind(P, f.w / 2 - .5)})
 func _stalli_gobbo(x: Ctx) -> void:
 	var a := Vector2(GOBBO_STALLI[0], GOBBO_STALLI[1]) * PXM; var b := Vector2(GOBBO_STALLI[2], GOBBO_STALLI[3]) * PXM; var u := (b - a).normalized(); var n := Vector2(-u.y, u.x)
 	if n.x < 0: n = -n
 	x.save(); x.stroke_style = "#3f7fc4"; x.line_width = 1.4; x.begin_path(); x.move_to(a.x + n.x * 20, a.y + n.y * 20); x.line_to(b.x + n.x * 20, b.y + n.y * 20)
 	for i in int(GOBBO_STALLI[4]) + 1: var p := a.lerp(b, i / float(GOBBO_STALLI[4])); x.move_to(p.x, p.y); x.line_to(p.x + n.x * 20, p.y + n.y * 20)
 	x.stroke(); x.restore()
+## 0.16.1: l'acciottolato di San Francesco è solo su questa via e scende fino a CIOTTOLI_FINE, subito dopo la curva a gomito (se Gem lo vuole
+## più su o più giù si sposta questo punto, in metri); da lì asfalto
+const CIOTTOLI_VIA := 1802
+const CIOTTOLI_FINE := Vector2(30262, 25195)
+## la linea da pavimentare: dall'alto fino a CIOTTOLI_FINE, accorciata dove comincia la carreggiata di un'altra strada
+func _ciottoli_linea(f: F) -> PackedVector2Array:
+	var V := to_v2(f.p); var fine := CIOTTOLI_FINE * PXM; var P := PackedVector2Array([V[0]]); var bi := 0; var bd := INF; var bq := V[0]
+	for i in V.size() - 1:
+		var q := Geometry2D.get_closest_point_to_segment(fine, V[i], V[i + 1])
+		if q.distance_to(fine) < bd: bd = q.distance_to(fine); bi = i; bq = q
+	for i in range(1, bi + 1): P.append(V[i])
+	P.append(bq)
+	while P.size() > 1:  # in cima: via quello che sta sopra un'altra strada che arriva allo stesso incrocio
+		var d := (P[1] - P[0]).normalized()
+		if P[0].distance_to(P[1]) < 4: P.remove_at(0); continue
+		if not _su_altra(f, P[0]): break
+		P[0] += d * 2
+	return P
+func _su_altra(f: F, q: Vector2) -> bool:
+	for o: F in ROADS:
+		if is_same(o, f) or o.cls == "steps" or q.x < o.bb[0] - 60 or q.x > o.bb[2] + 60 or q.y < o.bb[1] - 60 or q.y > o.bb[3] + 60: continue
+		for i in range(2, o.p.size(), 2): if Geometry2D.get_closest_point_to_segment(q, Vector2(o.p[i - 2], o.p[i - 1]), Vector2(o.p[i], o.p[i + 1])).distance_to(q) < o.w / 2 + 2: return true
+	return false
 ## acciottolato con le guide di pietra: due strisce lungo la via e una fascia ogni 5 m
-func _ciottoli(x: Ctx, f: F) -> void:
-	var P := to_v2(f.p); var hw: float = f.w / 2 - .5; var R := Rnd.new(5); x.save(); x.line_join = 1
+func _ciottoli(x: Ctx, P: PackedVector2Array, hw: float) -> void:
+	var R := Rnd.new(5); x.save(); x.line_join = 1
 	var linea := func(off: float, w: float, col: String) -> void:
 		x.stroke_style = col; x.line_width = w; x.begin_path()
 		for i in P.size():
@@ -172,6 +197,10 @@ func _ciottoli(x: Ctx, f: F) -> void:
 		var L := P[i].distance_to(P[i + 1]); var d := (P[i + 1] - P[i]) / maxf(L, .1); var n := Vector2(-d.y, d.x)
 		while pross <= tot + L: var c := P[i] + d * (pross - tot); x.begin_path(); x.move_to(c.x - n.x * hw, c.y - n.y * hw); x.line_to(c.x + n.x * hw, c.y + n.y * hw); x.stroke(); pross += 50.0
 		tot += L
+	for k: int in [0, P.size() - 1]:  # dove finisce, una fascia di lastre di traverso
+		var d := (P[mini(k + 1, P.size() - 1)] - P[maxi(k - 1, 0)]).normalized(); var n := Vector2(-d.y, d.x); x.stroke_style = "#a79c86"; x.line_width = 4.0; x.begin_path(); x.move_to(P[k].x - n.x * (hw + 1), P[k].y - n.y * (hw + 1)); x.line_to(P[k].x + n.x * (hw + 1), P[k].y + n.y * (hw + 1)); x.stroke()
+		x.stroke_style = "#6f6656"; x.line_width = .5
+		for j in 9: var o: Vector2 = P[k] + n * hw * (j - 4) / 4.0; x.begin_path(); x.move_to(o.x - d.x * 2, o.y - d.y * 2); x.line_to(o.x + d.x * 2, o.y + d.y * 2); x.stroke()
 	x.restore()
 
 ## un'auto ferma qui tocca un muro? (prova automatica)

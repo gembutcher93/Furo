@@ -15,6 +15,8 @@ const GIRO := [
 	{n = "Partenza, davanti al Comune", at = [30209, 25148]},  # 0.15.2
 	{n = "Cantaro a piedi", at = [30205, 25300]},
 	{n = "Duomo", at = [30481, 25261]},  # 0.14.4
+	{n = "Campetti di San Gavino, sera", at = [30546, 25086], sera = true},  # 0.16.1
+	{n = "Palazzetto e stadio", at = [31165, 25500]},  # 0.16.1
 	{n = "San Sebastiano a piedi", at = [30387, 25040]},
 	{n = "In auto (centro)", at = [30330, 25260], auto = true},
 	{n = "Piazza, Inclinata", at = PIAZZA, vista = 2},
@@ -47,6 +49,7 @@ var i := -1
 var t := 0.0
 var c: Dictionary = {}  # misure della tappa in corso
 var _vista0 := -1
+var _citta0 := -1  # giorno o tramonto scelto prima della prova
 var _pp0 := {}
 var _peggiori: Array = []  # [ms, tappa, cosa è successo]
 var _esiti: Array = []     # [nome, cpu, gpu, fps]
@@ -103,7 +106,7 @@ func avvia(breve := false) -> void:
 	TAPPE = _tappe(breve)
 	if parte != "": var kn := parte.split("/"); var tutte := TAPPE; TAPPE = range(int(kn[0]), tutte.size(), int(kn[1])).map(func(j) -> Dictionary: return tutte[j])
 	G.prove.prova = true  # Citta3D: risoluzione 3D ferma a quella della qualità scelta
-	attiva = true; mostra = true; rapporto = ""; corto = ""; i = -1; _vista0 = -1; _peggiori = []; _esiti = []
+	attiva = true; mostra = true; rapporto = ""; corto = ""; i = -1; _vista0 = -1; _citta0 = -1; _peggiori = []; _esiti = []
 	_rid = [get_viewport().get_viewport_rid()]
 	if G.c3d: G.c3d.misura_suolo(true); _cull = G.c3d.cam.cull_mask
 	_cause = {}; _scatti = 0; _schermo = 1000.0 / minf(maxf(30.0, DisplayServer.screen_get_refresh_rate()), Engine.max_fps if Engine.max_fps > 0 else 999)
@@ -142,12 +145,15 @@ func _prossima() -> void:
 	G.modo_annulla(); G.rissa_fine(); G.tel_chiudi(); G.verbale = {}
 	if G.INT: G.exit_interior()
 	if G.player.in_car: G.player.in_car = null
+	if _citta0 > 0: G.citta3d = _citta0
 	if G.c3d and _vista0 >= 0: G.c3d.vista_i = _vista0  # G0.13: ogni tappa con la sua vista, poi quella scelta
 	if i >= TAPPE.size(): _fine(); return
 	var T: Dictionary = TAPPE[i]
 	if G.c3d:
 		if _vista0 < 0: _vista0 = G.c3d.vista_i
 		G.c3d.vista_i = int(T.get("vista", 0))
+	if _citta0 < 0: _citta0 = G.citta3d
+	if _citta0 > 0: G.citta3d = 2 if T.get("sera") else _citta0  # non si salva: torna com'era alla tappa dopo
 	if T.has("at"):
 		var p := Vector2(T.at[0] * G.PXM, T.at[1] * G.PXM)
 		if not G.free_circle(p.x, p.y, 7): p = G.debug_libero(p.x, p.y)

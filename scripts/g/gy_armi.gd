@@ -62,6 +62,7 @@ func vola(chi: E, x: float, y: float, z0: float, a: float, pend: float, L: float
 	if not INT:  # 0.15.1: i tronchi fermano il colpo, chiome e cespugli no
 		var t := tronco_davanti(x, y, d, fine_)
 		if t < fine_: fine_ = t; cosa = "tronco"
+	_sparo = true
 	while s < fine_:
 		var px := x + d.x * s; var py := y + d.y * s; var z := z0 + pend * s / PXM
 		if INT:
@@ -69,7 +70,7 @@ func vola(chi: E, x: float, y: float, z0: float, a: float, pend: float, L: float
 		elif not cel(px, py) & 2 and solid_at(px, py) and z < _cima(px, py): fine_ = s; cosa = "muro"
 		elif _t3d and int(s) % 10 == 0 and z < quota(px, py): fine_ = s; cosa = "terra"
 		s += 2.0
-	cur_o = c0
+	_sparo = false; cur_o = c0
 	return {d = fine_, cosa = cosa}
 ## px fino al primo tronco (raggio vero) lungo d, INF = nessuno. Il tronco a cui sei appoggiato non conta
 func tronco_davanti(x: float, y: float, d: Vector2, L: float) -> float:

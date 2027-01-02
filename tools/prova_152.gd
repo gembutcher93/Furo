@@ -69,9 +69,9 @@ func _piazza() -> void:
 		if p.n in ["Manunta Sport Calzature", "Armeria", "Caffè Torino", "Cardinale caffè"]: var d: Dictionary = g.door_of(p); var q := Vector2(d.x, d.y) + Vector2(g.POR_O[0], g.POR_O[1]) * (25 if p.n in ["Manunta Sport Calzature", "Armeria"] else 0); piedi("dall'isola a " + p.n, g.gar(40, 20), q, 300, 4)
 	piedi("isola, da nord a sud", p(304, 185), p(331, 231), 120, 3)
 	for r in g.ROADS:
-		if r.pr >= 4 and r.pv.size() > 1:
+		if r.pr >= 4 and r.p.size() > 3:
 			var R := Rect2(p(275, 155), Vector2(900, 1050))
-			if Array(r.pv).all(func(v) -> bool: return R.has_point(v)): auto("strada %d" % r.rdi, Array(r.pv), [-.8, 0.0, .8])
+			if Array(g.to_v2(r.p)).all(func(v) -> bool: return R.has_point(v)): auto("strada %d" % r.rdi, Array(g.to_v2(r.p)), [-.8, 0.0, .8])
 	var n := 0
 	for q in g.posti_gar(): var c = g.make_car(q[0].x, q[0].y, q[1], ""); n += int(g.car_hits(q[0].x, q[0].y, q[1]))
 	dillo(n == 0, "%d stalli in diagonale, %d toccano qualcosa" % [g.posti_gar().size(), n])
@@ -83,8 +83,8 @@ func _partenza() -> void:
 			piedi("dalla strada a " + p.n, Q.call(246, 167.5) if d.x > 302200 and d.y > 251550 else (Q.call(209, 148) if d.x < 302150 else Q.call(219.5, 129)), q, 250, 4)
 	piedi("gradoni del Logudoro", Q.call(291, 162.5), Q.call(290.95, 158.6), 30); piedi("giù per la discesa", Q.call(273, 167), Q.call(265, 122), 60, 2); piedi("davanti al Comune fino all'aiuola a sud", Q.call(209, 148), Q.call(220.5, 182.5), 200, 3)
 	piedi("dal Comune alla strada di mezzo", Q.call(209, 148), Q.call(208.5, 100), 200, 3); piedi("dalla partenza alla strada bassa", Q.call(209, 148), Q.call(219.5, 100), 250, 4); piedi("Santa Lucia, attorno al campanile", Q.call(443, 575), Q.call(456, 587.5), 150, 3)
-	for r in [[1229, "discesa"], [1237, "stradina del Comune"], [8618, "stradina del Comune, ingresso"], [1228, "strada bassa"]]: auto(r[1], strada(r[0]), [-.3, 0.0, .3])
-	for r in [[191, "via Vittorio Veneto"], [149, "via Rosselli"]]: auto(r[1], strada(r[0]).filter(func(v) -> bool: return v.x > 301700 and v.x < 303200 and v.y > 250850 and v.y < 251800), [-1.5, 0.0, 1.5])
+	for r in [[1229, "discesa"], [1237, "stradina del Comune"], [8618, "stradina del Comune, ingresso"], [1228, "strada bassa"]]: auto(r[1], strada(r[0]), [0.0])
+	for r in [[191, "via Vittorio Veneto"], [149, "via Rosselli"]]: auto(r[1], strada(r[0]).slice(28, 41) if r[0] == 191 else strada(r[0]).filter(func(v) -> bool: return v.x > 301700 and v.x < 303200 and v.y > 250850 and v.y < 251800), [0.0])
 	var n := 0
 	for l in [[g.COM_AUTO, 1.37], [g.CONDO_AUTO, -PI / 4], [g.DISCESA_AUTO, 0.0]]:
 		for v in l[0]:

@@ -5,6 +5,7 @@ render_mode cull_back, specular_schlick_ggx;
 #include "res://shaders/c3d_comune.gdshaderinc"
 uniform sampler2D t_intonaco : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D t_murale : filter_linear_mipmap_anisotropic, repeat_disable;  // assets/murali: aspetto 4, UV 0..1
+uniform sampler2D t_murale2 : filter_linear_mipmap_anisotropic, repeat_disable;  // 0.16.1: scuola Deledda, COLOR.b = 1
 uniform sampler2D t_sassi : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; bid = CUSTOM0.r; }
@@ -36,7 +37,7 @@ void fragment() {
 			c *= 1.0 - 0.22 * w * (1.0 - smoothstep(0.0, 0.012, min(v, 1.0 - v)));      // casseforme
 			c *= 1.0 - 0.18 * smoothstep(0.1, 0.4, texture(t_intonaco, vec2(m.x / 1.3, 0.2)).r - 0.42);  // colature
 		} else if (a > 3.5) {
-			c = texture(t_murale, m).rgb * (1.0 + 0.18 * (texture(t_intonaco, m * vec2(7.0, 1.0)).r - 0.5));
+			c = (COLOR.b > 0.5 ? texture(t_murale2, m).rgb : texture(t_murale, m).rgb) * (1.0 + 0.18 * (texture(t_intonaco, m * vec2(7.0, 1.0)).r - 0.5));
 		} else {
 			// 0.13.6: macchie e scrostature a scale diverse, spostate da un rumore largo: niente righe verticali che si ripetono
 			vec2 sp = vec2(texture(t_intonaco, m / 19.0).r, texture(t_intonaco, m / 23.0 + 0.4).r) * 1.7;

@@ -285,6 +285,7 @@ func _quote() -> void:
 						var x: float = (o.x + C.O.x) * G.PXM; var y: float = (o.z + C.O.y) * G.PXM
 						if T.sopra(x, y) and absf(o.y + C.q0 - T.quota(x, y)) < TOLL: h = o.y
 					n += 1; var d := o.y - h
+					if mi.get_meta("tipo", "") == "rete_r" and d > 1.0: d -= 1.45  # 0.16.1: la rete da pallavolo comincia a 1,45 m da terra
 					if absf(d) > TOLL: _problema("Quota, " + str(mi.get_meta("tipo", "albero" if mi.has_meta("albero") else "oggetto")), (o.x + C.O.x) * G.PXM, (o.z + C.O.y) * G.PXM, "%s di %.0f cm" % ["galleggia" if d > 0 else "sprofonda", absf(d) * 100])
 			for j in 60:  # la gente: _pp usa la quota vera, il terreno è a triangoli da 5 m
 				var bx: int = k % 100000; var by: int = k / 100000; var w: Vector2 = Vector2(bx + randf(), by + randf()) * C.BLK

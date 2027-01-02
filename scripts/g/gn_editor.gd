@@ -19,19 +19,27 @@ var BLOCCHI := {}        # "i,j" (celle da 2 m) -> "tutti" | "auto" | "pedoni" |
 var BLOCCHI_BB := Rect2()
 var PEZZI := {}          # "kit/nome" -> {kit, nome, file, misure, tri, mini}
 
+## 0.16.1: correzioni che Gem ha chiesto di togliere. Se una copia è rimasta nelle bozze del telefono (o in un codice) non torna nel gioco
+const TOLTE := ["ed-edificio-210224-2"]  # la casetta davanti al commissariato
+func _senza_tolte(l: Array) -> Array: return l.filter(func(c) -> bool: return not (c is Dictionary and c.get("id", "") in TOLTE))
 func correzioni_bozze() -> Array:
 	# con DebugShot le bozze di prova contano solo con --editor, --ed-… o --bozze (i confronti con il web restano puliti)
 	if _prova and not Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--ed") or a == "--bozze"): return []
 	if not FileAccess.file_exists(BOZZE): return []
 	var j = JSON.parse_string(FileAccess.get_file_as_string(BOZZE))
-	return _da_parte(j.get("correzioni", [])) if j is Dictionary else []
+	return _da_parte(_senza_tolte(j.get("correzioni", []))) if j is Dictionary else []
 ## 0.14.3: zone rifatte da noi. Le bozze di terreno fatte prima (ord più vecchio) che ci cadono dentro non si applicano più: restano nel file
 ## col segno da_parte, e l'editor chiede se rimetterle. Chi rifà una zona aggiunge una riga, o alza l'ord di quella che c'è
 const ZONE_RIFATTE := [{id = "san-sebastiano", nome = "San Sebastiano", ord = 1798830000.0, p = [[366, 20], [384, 4], [399, -10], [414, -18], [430, -12], [439, 2], [439, 18], [428, 33], [404, 48], [382, 52], [366, 46]], da = [30000, 25000]},
 	{id = "piazza-satta", nome = "piazza Satta", ord = 1798840000.0, p = [[618, 430], [632, 433], [641, 434], [662, 448], [669, 458], [664, 462], [656, 455], [640, 446], [632, 447], [618, 445]], da = [30000, 25000]},
 	{id = "duomo", nome = "il Duomo", ord = 1798840000.0, p = [[496.2, 246], [500.5, 265.2], [491, 268.5], [485.5, 247.5]], da = [30000, 25000]},
 	{id = "cantareddu", nome = "piazza Cantareddu", ord = 1798840000.0, p = [[414.6, 400.2], [431.4, 410.4], [446.4, 411.3], [456.4, 399.8], [454.3, 386.8], [433, 366.5], [418.5, 370.5], [416.4, 382.4], [398, 383.5], [396, 386.5], [409, 394.5]], da = [30000, 25000]},
-	{id = "cantaro", nome = "il Cantaro", ord = 1798840000.0, p = [[122.5, 329], [110.8, 340.6], [200.4, 328.4], [214.6, 263.6], [163.5, 244], [157.4, 268.3], [148.6, 296.8]], da = [30000, 25000]}]
+	{id = "cantaro", nome = "il Cantaro", ord = 1798840000.0, p = [[122.5, 329], [110.8, 340.6], [200.4, 328.4], [214.6, 263.6], [163.5, 244], [157.4, 268.3], [148.6, 296.8]], da = [30000, 25000]},
+	{id = "campetti", nome = "i campetti di San Gavino", ord = 1798850000.0, p = [[506.5, 49.9], [495.9, 71.1], [502, 88], [540, 100], [551.6, 101.1], [564.7, 77.4], [555.3, 72.5], [540.1, 64.5]], da = [30000, 25000]},
+	{id = "giardini", nome = "i giardini di San Gavino", ord = 1798850000.0, p = [[534.0, 113.0], [552.6, 109.2], [574.3, 90.0], [583.6, 106.6], [588.6, 114.3], [593.6, 127.6], [602.9, 124.4], [610.9, 150.2], [612.5, 150.5], [611.5, 178], [604, 183.3], [597, 185.9], [577.5, 185.9], [568.1, 180.7], [560.4, 166.4], [547.3, 137.2], [535.5, 118.7]], da = [30000, 25000]},
+	{id = "stadio", nome = "lo Stadio Masala", ord = 1798850000.0, p = [[1198.6, 462.8], [1149.3, 562.9], [1214.9, 594.7], [1264.2, 494.6]], da = [30000, 25000]},
+	{id = "sagrato", nome = "il sagrato di Gesù Bambino", ord = 1798850000.0, p = [[1041.5, 600], [1062.3, 600], [1062.3, 619], [1043, 619], [1041, 617]], da = [30000, 25000]},
+	{id = "palazzetto", nome = "l'ingresso del palazzetto", ord = 1798850000.0, p = [[1121, 524], [1131, 524], [1131, 531.5], [1121, 531.5]], da = [30000, 25000]}]
 func _da_parte(l: Array) -> Array:
 	var gia := {}
 	for z: Dictionary in ZONE_RIFATTE:
@@ -70,7 +78,7 @@ func correzioni_tutte(bozze_: Array) -> Array:
 	var tutte: Array = (c.get("correzioni", []) if c is Dictionary else []).duplicate(true)
 	var per_id := {}
 	for i in tutte.size(): per_id[tutte[i].get("id", "")] = i
-	for b in bozze_:
+	for b in _senza_tolte(bozze_):
 		if per_id.has(b.get("id", "")): tutte[per_id[b.id]] = b
 		else: tutte.append(b)
 	return tutte.filter(func(x) -> bool: return not x.get("elimina_bozza", false))

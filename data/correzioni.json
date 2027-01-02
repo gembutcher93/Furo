@@ -3653,38 +3653,6 @@
    "tipo": "oggetto"
   },
   {
-   "id": "ed-edificio-210224-2",
-   "intonaco": "#d9a77a",
-   "nuovo": 1,
-   "persiane": 2,
-   "piani": 2,
-   "poligono": [
-    [
-     30218.400390625,
-     25148.44140625
-    ],
-    [
-     30212.546875,
-     25139.33203125
-    ],
-    [
-     30222.54296875,
-     25134.728515625
-    ],
-    [
-     30226.224609375,
-     25143.28515625
-    ],
-    [
-     30218.65234375,
-     25147.810546875
-    ]
-   ],
-   "quando": "2026-12-14",
-   "tetto": "padiglione",
-   "tipo": "edificio"
-  },
-  {
    "aspetto": 0,
    "cima": "niente",
    "id": "ed-t_muro-733178-2",
@@ -6069,6 +6037,438 @@
     30183,
     25329.4
    ]
+  },
+  {
+   "id": "sgav-calcetto",
+   "tipo": "t_piano",
+   "ord": 1798850001.0,
+   "quando": "2027-01-02",
+   "commento": "0.16.1: calcetto di San Gavino in piano",
+   "poligono": [
+    [
+     30506.97,
+     25049.92
+    ],
+    [
+     30495.77,
+     25071.25
+    ],
+    [
+     30526.85,
+     25087.55
+    ],
+    [
+     30537.35,
+     25067.05
+    ],
+    [
+     30539.3,
+     25068.07
+    ],
+    [
+     30539.99,
+     25066.74
+    ],
+    [
+     30538.04,
+     25065.72
+    ]
+   ],
+   "quota": 360.0,
+   "bordo": "muro",
+   "cima": "niente",
+   "aspetto": 3,
+   "raccordo": 2
+  },
+  {
+   "id": "sgav-basket",
+   "tipo": "t_piano",
+   "ord": 1798850002.0,
+   "quando": "2027-01-02",
+   "commento": "0.16.1: campo da basket e pallavolo, due metri più su del calcetto",
+   "poligono": [
+    [
+     30535.5,
+     25070.6
+    ],
+    [
+     30526.85,
+     25087.55
+    ],
+    [
+     30527.76,
+     25088.07
+    ],
+    [
+     30542.93,
+     25096.02
+    ],
+    [
+     30555.3,
+     25072.49
+    ],
+    [
+     30540.14,
+     25064.53
+    ],
+    [
+     30537.45,
+     25071.61
+    ]
+   ],
+   "quota": 362.0,
+   "bordo": "muro",
+   "cima": "niente",
+   "aspetto": 3,
+   "raccordo": 2
+  },
+  {
+   "id": "sgav-scaletta",
+   "tipo": "t_piano",
+   "ord": 1798850003.0,
+   "quando": "2027-01-02",
+   "commento": "0.16.1: scaletta tra i due campi",
+   "poligono": [
+    [
+     30537.35,
+     25067.05
+    ],
+    [
+     30539.3,
+     25068.07
+    ],
+    [
+     30537.45,
+     25071.61
+    ],
+    [
+     30535.5,
+     25070.6
+    ]
+   ],
+   "quota": 360.0,
+   "bordo": "muro",
+   "cima": "niente",
+   "aspetto": 3,
+   "raccordo": 1,
+   "quota2": 362.0,
+   "da": [
+    30538.32,
+    25067.56
+   ],
+   "a": [
+    30536.47,
+    25071.1
+   ]
+  },
+  {
+   "id": "sgav-gradinata",
+   "tipo": "t_piano",
+   "ord": 1798850004.0,
+   "quando": "2027-01-02",
+   "commento": "0.16.1: gradinate verso via Dante Alighieri",
+   "poligono": [
+    [
+     30555.3,
+     25072.49
+    ],
+    [
+     30542.93,
+     25096.02
+    ],
+    [
+     30550.73,
+     25100.09
+    ],
+    [
+     30563.11,
+     25076.56
+    ]
+   ],
+   "quota": 362.0,
+   "bordo": "muro",
+   "cima": "niente",
+   "aspetto": 3,
+   "raccordo": 2,
+   "quota2": 367.8,
+   "da": [
+    30549.11,
+    25084.25
+   ],
+   "a": [
+    30556.92,
+    25088.32
+   ]
+  },
+  {
+   "id": "sgav-cima",
+   "tipo": "t_piano",
+   "ord": 1798850005.0,
+   "quando": "2027-01-02",
+   "commento": "0.16.1: passaggio in cima alle gradinate",
+   "poligono": [
+    [
+     30563.11,
+     25076.56
+    ],
+    [
+     30550.73,
+     25100.09
+    ],
+    [
+     30551.56,
+     25101.09
+    ],
+    [
+     30564.7,
+     25077.39
+    ]
+   ],
+   "quota": 367.8,
+   "bordo": "scarpata",
+   "cima": "niente",
+   "aspetto": 0,
+   "raccordo": 1.5
+  },
+  {
+   "id": "sgav-spogliatoi",
+   "tipo": "t_piano",
+   "ord": 1798850006.0,
+   "quando": "2027-01-02",
+   "commento": "0.16.1: spogliatoi",
+   "poligono": [
+    [
+     30501.26,
+     25077.41
+    ],
+    [
+     30520.06,
+     25087.21
+    ],
+    [
+     30516.74,
+     25093.59
+    ],
+    [
+     30497.94,
+     25083.79
+    ]
+   ],
+   "quota": 364.9,
+   "bordo": "scarpata",
+   "cima": "niente",
+   "aspetto": 0,
+   "raccordo": 1.5
+  },
+  {
+   "id": "sgav-giardini",
+   "tipo": "t_naturale",
+   "ord": 1798850007.0,
+   "quando": "2027-01-02",
+   "commento": "0.16.1: i giardini scendono lisci, senza muri in mezzo",
+   "poligono": [
+    [
+     30534.0,
+     25113.0
+    ],
+    [
+     30552.6,
+     25109.2
+    ],
+    [
+     30574.3,
+     25090.0
+    ],
+    [
+     30583.6,
+     25106.6
+    ],
+    [
+     30588.6,
+     25114.3
+    ],
+    [
+     30593.6,
+     25127.6
+    ],
+    [
+     30602.9,
+     25124.4
+    ],
+    [
+     30610.9,
+     25150.2
+    ],
+    [
+     30612.5,
+     25150.5
+    ],
+    [
+     30611.5,
+     25178
+    ],
+    [
+     30604,
+     25183.3
+    ],
+    [
+     30597,
+     25185.9
+    ],
+    [
+     30577.5,
+     25185.9
+    ],
+    [
+     30568.12,
+     25180.68
+    ],
+    [
+     30560.42,
+     25166.39
+    ],
+    [
+     30547.35,
+     25137.24
+    ],
+    [
+     30535.53,
+     25118.72
+    ]
+   ]
+  },
+  {
+   "id": "stadio-campo",
+   "tipo": "t_piano",
+   "ord": 1798850008.0,
+   "quando": "2027-01-02",
+   "commento": "0.16.1: Stadio Masala: il campo è in piano, con le scarpate attorno",
+   "poligono": [
+    [
+     31198.59,
+     25462.82
+    ],
+    [
+     31149.32,
+     25562.91
+    ],
+    [
+     31214.91,
+     25594.68
+    ],
+    [
+     31264.18,
+     25494.59
+    ]
+   ],
+   "quota": 455.0,
+   "bordo": "scarpata",
+   "cima": "niente",
+   "aspetto": 0,
+   "raccordo": 10
+  },
+  {
+   "id": "stadio-tribuna",
+   "tipo": "t_piano",
+   "ord": 1798850009.0,
+   "quando": "2027-01-02",
+   "commento": "0.16.1: la tribuna resta dov'era",
+   "poligono": [
+    [
+     31178,
+     25480.5
+    ],
+    [
+     31150.5,
+     25534
+    ],
+    [
+     31157,
+     25537
+    ],
+    [
+     31184.5,
+     25484
+    ]
+   ],
+   "quota": 458.5,
+   "bordo": "scarpata",
+   "cima": "niente",
+   "aspetto": 0,
+   "raccordo": 1.5,
+   "quota2": 461.2,
+   "da": [
+    31170.75,
+    25510.5
+   ],
+   "a": [
+    31164.25,
+    25507.3
+   ]
+  },
+  {
+   "id": "praga-sagrato",
+   "tipo": "t_piano",
+   "ord": 1798850010.0,
+   "quando": "2027-01-02",
+   "commento": "0.16.1: sagrato della chiesa di Gesù Bambino di Praga",
+   "poligono": [
+    [
+     31041.5,
+     25600
+    ],
+    [
+     31062.3,
+     25600
+    ],
+    [
+     31062.3,
+     25619
+    ],
+    [
+     31043,
+     25619
+    ],
+    [
+     31041,
+     25617
+    ]
+   ],
+   "quota": 455.0,
+   "bordo": "scarpata",
+   "cima": "niente",
+   "aspetto": 0,
+   "raccordo": 3
+  },
+  {
+   "id": "pala-ingresso",
+   "tipo": "t_piano",
+   "ord": 1798850011.0,
+   "quando": "2027-01-02",
+   "commento": "0.16.1: ingresso del palazzetto",
+   "poligono": [
+    [
+     31121,
+     25524
+    ],
+    [
+     31131,
+     25524
+    ],
+    [
+     31131,
+     25531.5
+    ],
+    [
+     31121,
+     25531.5
+    ]
+   ],
+   "quota": 461.6,
+   "bordo": "scarpata",
+   "cima": "niente",
+   "aspetto": 0,
+   "raccordo": 2.5
   }
  ]
 }

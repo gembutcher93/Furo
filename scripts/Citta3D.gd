@@ -387,8 +387,9 @@ func _ready() -> void:
 	for t in ["intonaco", "sassi"]: M.facciata.set_shader_parameter("t_" + t, load("res://assets/facciate/%s.png" % t))
 	M.muro = ShaderMaterial.new(); M.muro.shader = load("res://shaders/c3d_muro.gdshader")
 	for t in ["intonaco", "sassi"]: M.muro.set_shader_parameter("t_" + t, load("res://assets/facciate/%s.png" % t))
-	M.muro.set_shader_parameter("t_murale", load("res://assets/murali/san-sebastiano.png"))  # 0.14.3
+	M.muro.set_shader_parameter("t_murale", load("res://assets/murali/san-sebastiano.png")); M.muro.set_shader_parameter("t_murale2", load("res://assets/murali/scuola-deledda.png"))  # 0.14.3, 0.16.1
 	M.ferro = ShaderMaterial.new(); M.ferro.shader = load("res://shaders/c3d_ringhiera.gdshader")
+	M.alone = ShaderMaterial.new(); M.alone.shader = load("res://shaders/c3d_alone.gdshader")
 	M.tetto = ShaderMaterial.new(); M.tetto.shader = load("res://shaders/c3d_tetto.gdshader")
 	M.colore = ShaderMaterial.new(); M.colore.shader = load("res://shaders/c3d_colore.gdshader")
 	M.sotto = ShaderMaterial.new(); M.sotto.shader = M.colore.shader  # 0.14.3: il buio sotto la piazza di San Sebastiano, da solo per lo stesso motivo
@@ -413,7 +414,7 @@ func _ready() -> void:
 		if k.begins_with("albero") or k == "cesp":
 			for pn in ["foglie", "lontano"]: m.set_shader_parameter(pn, M[k].get_shader_parameter(pn))
 		if k == "facciata" or k == "muro":
-			for pn in ["t_intonaco", "t_sassi"] + (["t_murale"] if k == "muro" else []): m.set_shader_parameter(pn, M[k].get_shader_parameter(pn))
+			for pn in ["t_intonaco", "t_sassi"] + (["t_murale", "t_murale2"] if k == "muro" else []): m.set_shader_parameter(pn, M[k].get_shader_parameter(pn))
 	vignetta = MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(1, 1); vignetta.mesh = qm
 	var mv := ShaderMaterial.new(); mv.shader = load("res://shaders/c3d_vignetta.gdshader"); vignetta.material_override = mv
 	vignetta.extra_cull_margin = 16384.0; vignetta.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -699,7 +700,7 @@ func _luce() -> void:
 	env.ambient_light_energy = 0.8 if sera else 0.78
 	env.background_color = Color("#e0a07a") if sera else Color("#c8d2d6")  # 0.13.3: come la foschia
 	env.fog_light_color = Color("#e0a07a") if sera else Color("#c8d2d6")
-	for k in ["facciata", "tetto", "colore", "lucido"]: (M[k] as ShaderMaterial).set_shader_parameter("sera", 1.0 if sera else 0.0)
+	for k in ["facciata", "tetto", "colore", "lucido", "alone"]: (M[k] as ShaderMaterial).set_shader_parameter("sera", 1.0 if sera else 0.0)
 	vignetta.visible = not G.ed_on
 	(vignetta.material_override as ShaderMaterial).set_shader_parameter("forza", 0.6 if sera else 0.42)
 
@@ -791,7 +792,7 @@ func _ciuffi_agg(xpx: float, ypx: float) -> void:
 					for f in G.bcell(px, py):
 						var bb: Array = f.bb
 						if px > bb[0] and px < bb[2] and py > bb[1] and py < bb[3] and G.pip_f(f, px, py): dentro = true; break
-					if not dentro: tr.append(Transform3D(Basis(Vector3.UP, ang).scaled(Vector3(s, s, s)), _p3(px, py)))
+					if not dentro and not G.senza_ciuffi(px, py): tr.append(Transform3D(Basis(Vector3.UP, ang).scaled(Vector3(s, s, s)), _p3(px, py)))
 				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _ciuffo; mm.instance_count = tr.size()
 				for i in tr.size(): mm.set_instance_transform(i, tr[i])
 				var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _mat_ciuffi
@@ -1151,8 +1152,9 @@ const TESSERA := 500.0
 const ALB_R1 := 26.0
 const ALB_LONTANO := 170.0  # m dalla camera: oltre, alberi a due palle (ALB_FINE = dove spariscono nella foschia)
 const ALB_FINE := 420.0
-const ARREDI_PICCOLI := ["panchina", "tavolino", "cassonetto", "cespuglio"]  # a media distanza non si disegnano
+const ARREDI_PICCOLI := ["porta_r", "canestro_r", "rete_r", "panchina", "tavolino", "cassonetto", "cespuglio"]  # a media distanza non si disegnano
 const ARREDI_FINE := 150.0
+const RETI := ["porta_r", "canestro_r", "rete_r"]  # 0.16.1: maglie (c3d_ringhiera)
 ## nel thread: il nodo del blocco con dentro tutto. Non legge niente dal RenderingServer (aspetterebbe il thread principale).
 ## d.celle = [rettangolo in px, coi puntini?, nodi]: _pieni sceglie il materiale coi puntini solo per le celle attorno al giocatore
 func _costruisci(d: Dictionary, q: int) -> void:
@@ -1220,7 +1222,7 @@ func _costruisci(d: Dictionary, q: int) -> void:
 				mi.visibility_range_end = ALB_FINE; mi.visibility_range_end_margin = 40.0  # G0.13: vista inclinata, lontano c'è la nebbia
 			else: mi.set_meta("piccolo", nome in ARREDI_PICCOLI); mi.visibility_range_end = minf(QQ.ogg, ARREDI_FINE) if nome in ARREDI_PICCOLI else QQ.ogg; mi.visibility_range_end_margin = 10.0
 			if veri.has(nome): n.add_child(mi); mi.set_meta("m", null)
-			else: metti.call(mi, M.cesp if nuovi else M.colore, c)
+			else: metti.call(mi, M.cesp if nuovi else (M.alone if nome == "alone" else (M.ferro if nome in RETI else M.colore)), c)
 			tri.oggetti += _tri(me) * G2[kk].size()
 	d.nodi_portici = []
 	for p in d.portici:
@@ -1285,6 +1287,7 @@ const Arredi3D := preload("res://scripts/Arredi3D.gd")
 const Posti3D := preload("res://scripts/Posti3D.gd")
 const Case3D := preload("res://scripts/Case3D.gd")
 const Partenza3D := preload("res://scripts/Partenza3D.gd")
+const Luoghi3D := preload("res://scripts/Luoghi3D.gd")  # 0.16.1
 class Arr:
 	var V := PackedVector3Array()
 	var N := PackedVector3Array()
@@ -1332,7 +1335,7 @@ class Arr:
 func _calcola_blocco(k: int) -> void:
 	var t_b := Time.get_ticks_usec()
 	var bx := k % 100000; var by := k / 100000
-	var d := {k = k, ogg = {albero = [], cespuglio = [], lampione = [], panchina = [], tavolino = [], cassonetto = [], ombrellone = []}, portici = []}
+	var d := {k = k, ogg = {albero = [], cespuglio = [], lampione = [], panchina = [], tavolino = [], cassonetto = [], ombrellone = [], porta = [], porta_r = [], canestro = [], canestro_r = [], rete_t = [], rete_v = [], rete_r = [], alone = []}, portici = []}
 	d.terra = []; d.terra_l = []  # 0.13.7: a piastre, ognuna con la maglia piena e (se conviene) quella larga
 	for i in NTERRA * NTERRA:
 		d.terra.append(_terra(bx, by, i)); var la := _terra(bx, by, i, TERRA_TOL) if _terrazze(bx * BLK, by * BLK) else []
@@ -1372,7 +1375,7 @@ func _calcola_blocco(k: int) -> void:
 	d.traspa = traspa.arrays()
 	var orli := Arr.new(); orli.uv = true; Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro, orli); d.orli = orli.arrays()
 	var pia := Arr.new(); Piazze3D.blocco(self, k, terr, piatti, pia, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by)
-	var det := Arr.new(); Posti3D.blocco(self, d, terr, piatti, det, tetti, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by); Partenza3D.blocco(self, d, terr, piatti, det, tetti, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by); Partenza3D.palazzi(self, d, veri, muri, piatti, det, terr, tetti, ferro, d.ogg); d.det = det.arrays()
+	var det := Arr.new(); Posti3D.blocco(self, d, terr, piatti, det, tetti, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by); Partenza3D.blocco(self, d, terr, piatti, det, tetti, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by); Luoghi3D.blocco(self, d, terr, piatti, det, tetti, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by); Partenza3D.palazzi(self, d, veri, muri, piatti, det, terr, tetti, ferro, d.ogg); d.det = det.arrays()
 	d.terr = terr.arrays(); d.ferro = ferro.arrays(); d.pia = pia.arrays(); d.scale = sca.arrays()
 	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays(); d.vetri = vetri.arrays()
 	_costruisci(d, maxi(qualita, 0))
@@ -1839,7 +1842,7 @@ func _filari(cx: int, cy: int, dentro: Callable, ogg: Dictionary, piatti: Arr) -
 			var a := Vector2(p[i - 2], p[i - 1]); var b := Vector2(p[i], p[i + 1]); var L := a.distance_to(b); var d := 0.0
 			while d < L:
 				var q := a.lerp(b, d / L); d += 70.0
-				if floori(q.x / G.CS) != cx or floori(q.y / G.CS) != cy or not dentro.call(q.x, q.y) or G.solid_at(q.x, q.y) or G.on_road_at(q.x, q.y): continue
+				if floori(q.x / G.CS) != cx or floori(q.y / G.CS) != cy or not dentro.call(q.x, q.y) or G.niente_alberi(q) or G.solid_at(q.x, q.y) or G.on_road_at(q.x, q.y): continue
 				var libero := true
 				for j in 9:
 					for t in G.REALT.get(G.gi(cx + j % 3 - 1, cy + j / 3 - 1), []): libero = libero and Vector2(t[0], t[1]).distance_to(q) > 45.0
@@ -1858,7 +1861,7 @@ func _alberi(bx: int, by: int, ogg: Dictionary, piatti: Arr) -> void:
 			var l: PackedFloat32Array = G.alberi_cella(G.gi(cx, cy), cx, cy)
 			for i in range(0, l.size(), 4):
 				var x := l[i]; var y := l[i + 1]
-				if x < x0 or x >= x0 + BLK or y < y0 or y >= y0 + BLK: continue
+				if x < x0 or x >= x0 + BLK or y < y0 or y >= y0 + BLK or G.niente_alberi(Vector2(x, y)): continue  # anche se il blocco nasce prima che il 3D sia acceso
 				var r := l[i + 2] / G.PXM; var tipo := int(l[i + 3]); var hh := G.h2(int(x), int(y))
 				if tipo == 1:
 					var hk := G.h2(int(y), int(x) + 3); var tc := _tr(x, y, hh * TAU, clampf(r * 0.7, 0.8, 2.5)); tc.basis = tc.basis * Basis.from_scale(Vector3(1, .7 + hk * .9, 1))  # 0.15.1: altezze e verdi diversi, come nella macchia
@@ -1880,7 +1883,7 @@ func _alberi(bx: int, by: int, ogg: Dictionary, piatti: Arr) -> void:
 			var xx := x + (G.h2(int(x), int(y) + 3) - .5) * st; var yy := y + (G.h2(int(y), int(x) + 7) - .5) * st
 			if G.h2(int(xx), int(yy)) < 0.22:
 				var a: int = G.area_at(xx, yy)
-				if (a == 1 or a == 5 or a == 12) and not G.on_road_at(xx, yy) and not G.solid_at(xx, yy):
+				if (a == 1 or a == 5 or a == 12) and not G.on_road_at(xx, yy) and not G.solid_at(xx, yy) and not G.niente_alberi(Vector2(xx, yy)) and not G.senza_ciuffi(xx, yy):
 					ogg.cespuglio.append([_tr(xx, yy, G.h2(int(yy), 1) * TAU, 0.6 + G.h2(int(xx), 2) * 0.7), Color(0.9, 1, 0.85), Color((5 if G.h2(int(xx), 4) < 0.6 else 1) / 8.0, G.h2(int(yy), 3), 0, 0)])
 			x += st
 		y += st
@@ -2238,29 +2241,37 @@ func _cantaro(bx: int, by: int, piatti: Arr, ogg: Dictionary) -> void:
 	for gg in G.CNT_GIOCHI:
 		var X: float = gg[1] * M; var Y: float = gg[2] * M
 		if not dentro.call(X, Y): continue
-		var ang := deg_to_rad(gg[3]); var u := Vector3(cos(ang), 0, sin(ang)); var w := Vector3(-sin(ang), 0, cos(ang)); var b := _p3(X, Y)
-		match String(gg[0]):
-			"scivolo":
-				piatti.scatola(b - u * 0.85, 0.45, 0.5, 1.5, ang, Color("#d24b3c"))  # torretta con la scaletta
-				var t0 := b - u * 0.4 + Vector3(0, 1.5, 0); var t1 := b + u * 1.4 + Vector3(0, 0.15, 0)
-				piatti.quad(t0 - w * 0.4, t0 + w * 0.4, t1 + w * 0.4, t1 - w * 0.4, (t1 - t0).cross(w).normalized() * -1, Color("#e0b02e"))
-			"altalena":
-				for sg in [-1.0, 1.0]: piatti.scatola(b + u * sg * 1.6, 0.06, 0.5, 2.2, ang, Color("#3b5f8a"))
-				piatti.scatola(b + Vector3(0, 2.1, 0), 1.65, 0.06, 0.12, ang, Color("#3b5f8a"))
-				for sg in [-1.0, 1.0]:
-					piatti.scatola(b + u * sg * 0.7 + Vector3(0, 0.45, 0), 0.25, 0.15, 0.06, ang, Color("#e0b02e"))
-					piatti.scatola(b + u * sg * 0.7 + Vector3(0, 0.5, 0), 0.015, 0.015, 1.6, ang, Color("#555555"))
-			"giostrina":
-				_cilindro(piatti, b + Vector3(0, 0.15, 0), 1.1, 0.12, Color("#3f8fd0"), 14)
-				_cilindro(piatti, b, 0.12, 0.9, Color("#d24b3c"), 6)
-			"molla":
-				piatti.scatola(b, 0.06, 0.06, 0.5, ang, Color("#888888")); piatti.scatola(b + Vector3(0, 0.5, 0), 0.4, 0.15, 0.25, ang, Color("#4caf50"))
-			_: ogg.panchina.append([_tr(X, Y, ang, 1.0), Color.WHITE])
+		_gioco(String(gg[0]), X, Y, gg[3], piatti, ogg)
 	# tavolini di Supio e Marilena con gli ombrelloni
 	for t in G.CNT_TAVOLI:
 		if dentro.call(t.x, t.y): ogg.tavolino.append([_tr(t.x, t.y, t.a, 1.0), Color(.75, .75, .75) if t.lo.chi == "Marilena" else Color.WHITE])
 	for o in G.CNT_OMBR:
 		if dentro.call(o.x, o.y): ogg.ombrellone.append([_tr(o.x, o.y, 0.0, 1.0), Color(o.c)])
+## giochi dei parchi (Cantaro, giardini di San Gavino)
+func _gioco(k: String, X: float, Y: float, gradi: float, piatti: Arr, ogg: Dictionary) -> void:
+	var ang := deg_to_rad(gradi); var u := Vector3(cos(ang), 0, sin(ang)); var w := Vector3(-sin(ang), 0, cos(ang)); var b := _p3(X, Y)
+	match k:
+		"scivolo":
+			piatti.scatola(b - u * 0.85, 0.45, 0.5, 1.5, ang, Color("#d24b3c"))  # torretta con la scaletta
+			var t0 := b - u * 0.4 + Vector3(0, 1.5, 0); var t1 := b + u * 1.4 + Vector3(0, 0.15, 0)
+			piatti.quad(t0 - w * 0.4, t0 + w * 0.4, t1 + w * 0.4, t1 - w * 0.4, (t1 - t0).cross(w).normalized() * -1, Color("#e0b02e"))
+		"altalena":
+			for sg in [-1.0, 1.0]: piatti.scatola(b + u * sg * 1.6, 0.06, 0.5, 2.2, ang, Color("#3b5f8a"))
+			piatti.scatola(b + Vector3(0, 2.1, 0), 1.65, 0.06, 0.12, ang, Color("#3b5f8a"))
+			for sg in [-1.0, 1.0]:
+				piatti.scatola(b + u * sg * 0.7 + Vector3(0, 0.45, 0), 0.25, 0.15, 0.06, ang, Color("#e0b02e"))
+				piatti.scatola(b + u * sg * 0.7 + Vector3(0, 0.5, 0), 0.015, 0.015, 1.6, ang, Color("#555555"))
+		"giostrina":
+			_cilindro(piatti, b + Vector3(0, 0.15, 0), 1.1, 0.12, Color("#3f8fd0"), 14)
+			_cilindro(piatti, b, 0.12, 0.9, Color("#d24b3c"), 6)
+		"molla":
+			piatti.scatola(b, 0.06, 0.06, 0.5, ang, Color("#888888")); piatti.scatola(b + Vector3(0, 0.5, 0), 0.4, 0.15, 0.25, ang, Color("#4caf50"))
+		"casetta":  # rossa, col tetto a punta
+			piatti.scatola(b, .9, .8, 1.3, ang, Color("#c8402f")); piatti.scatola(b + w * .78 + Vector3(0, .1, 0), .3, .06, .9, ang, Color("#3a2a22"))
+			for sg in [-1.0, 1.0]:
+				piatti.quad(b - u * 1.05 + w * sg * .95 + Vector3(0, 1.2, 0), b + u * 1.05 + w * sg * .95 + Vector3(0, 1.2, 0), b + u * 1.05 + Vector3(0, 2.0, 0), b - u * 1.05 + Vector3(0, 2.0, 0), (w * sg + Vector3.UP).normalized(), Color("#e0b02e"))
+				piatti.tri(b + u * sg * .9 - w * .8 + Vector3(0, 1.3, 0), b + u * sg * .9 + w * .8 + Vector3(0, 1.3, 0), b + u * sg * .9 + Vector3(0, 1.95, 0), u * sg, Color("#c8402f"))
+		_: ogg.panchina.append([_tr(X, Y, ang, 1.0), Color.WHITE])
 # ------------------------------------------------------------------ oggetti generati (o modelli veri da data/modelli3d.json)
 func _leggi_modelli() -> void:
 	var t := FileAccess.get_file_as_string("res://data/modelli3d.json")
@@ -2284,6 +2295,7 @@ func _crea_oggetti() -> void:
 	for f in 3: mesh_alb.append([_m_albero3d(f), _m_albero3d(f, true), _m_albero3d(f, true, true)])  # 0.13.3: carte, piena, lontana
 	mesh_cesp3d = _m_cespuglio3d()
 	var gen := {albero = _m_albero(), cespuglio = _m_cespuglio(), lampione = _m_lampione(), panchina = _m_panchina(), tavolino = _m_tavolino(), cassonetto = _m_cassonetto(), ombrellone = _m_ombrellone()}
+	gen.merge(Luoghi3D.modelli(self, func() -> Arr: return Arr.new()))  # 0.16.1: porte, canestri, reti
 	for k in gen:
 		var vero := _modello(k)
 		mesh_ogg[k] = vero if vero else gen[k]

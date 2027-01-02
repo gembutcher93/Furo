@@ -26,8 +26,9 @@
 
 - **0.15.0** (2 gennaio 2027): armi da fuoco (mira, munizioni, armeria), caccia coi cacciatori dei bar, animali in 3D. **Da provare sul telefono**: mirare col pollice, una battuta intera, quanto si guadagna, "Prova prestazioni" (tappa "Battuta di caccia").
 - **0.15.1** (2 gennaio 2027): mira alle spalle, tre poste di caccia.
-- **0.15.2** (2 gennaio 2027): case strette come dal drone, terrazza sui portici, dal Logudoro alla Curva del Gobbo, Santa Lucia. **Da provare sul telefono**: partita nuova, scala e terrazza, Teatro, bar Polo, Prova prestazioni (tappa nuova "Partenza, davanti al Comune"). **Da chiedere a Gem**: la casetta a 30219,25142 sul parcheggio dei condomini (messa con l'editor) resta o si toglie?
+- **0.15.2** (2 gennaio 2027): case strette come dal drone, terrazza sui portici, dal Logudoro alla Curva del Gobbo, Santa Lucia. **Da provare sul telefono**: partita nuova, scala e terrazza, Teatro, bar Polo, Prova prestazioni (tappa nuova "Partenza, davanti al Comune"). La casetta sul parcheggio dei condomini è stata tolta nella 0.16.1.
 - **0.16.0** (2 gennaio 2027): torneo di Grodde. **Da provare sul telefono**: una partita per arena, i tre pulsanti delle abilità col pollice, "Guarda la fine", interrompere a metà, Prova prestazioni (tappa "Torneo, 8 in vista").
+- **0.16.1** (2 gennaio 2027): via la casetta, acciottolato solo in via San Francesco, chiesa di Gesù Bambino di Praga, scuole medie, palazzetto (fuori), stadio, porte e canestri veri, campetti e giardini di San Gavino, scuola Deledda. **Da provare sul telefono**: girare nei posti nuovi, tappe "Campetti di San Gavino, sera" e "Palazzetto e stadio". **Da chiedere a Gem**: ingresso della chiesa verso il sagrato (est), quota del campo da basket (362), dove finisce l'acciottolato; quali campi mettere in piano (`docs/campi-dislivelli.md`); un disegno suo per il pannello della scuola (misure in `assets/murali/LEGGIMI.md`).
 
 ## Prossimi lavori, in quest'ordine (Gem, gennaio 2027)
 

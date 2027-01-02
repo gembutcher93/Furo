@@ -268,7 +268,7 @@ func _big_scritte(c: Ctx, s: float, ox: float, oy: float) -> void:
 		if big_:
 			for p in POIS:
 				if p_hide.has(p.c): continue
-				var x: float = X.call(p.x); var y: float = Y.call(p.y) - 14
+				var x: float = X.call(p.x); var y: float = Y.call(p.y) + (15 if p.get("giu", false) else -14)
 				if big_fuori(x, y, 80): continue
 				var w := c.measure_text(p.n) / 2 + 3; var bx := [x - w, y - 8, x + w, y + 8]; var hit := false
 				for q in boxes:

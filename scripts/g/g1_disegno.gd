@@ -315,6 +315,7 @@ func lavori_blocco(k: int) -> Dictionary:
 				J.append(_avvia_area.bind(st))
 				x = _item(Z_AREE, items)
 			else: J.append(_draw_area_static.bind(x, f))
+			if f.kind in CAMPI: J.append(draw_attrezzi.bind(_attrezzi_item(items), f)); x = _item(Z_AREE, items)
 	if B.te.size():
 		var x := _item(Z_TE, items)
 		for t: F in B.te:
@@ -578,14 +579,18 @@ func _grandi(vx0: float, vy0: float, vx1: float, vy1: float, fine := 0) -> bool:
 		var vis := not (b[2] < vx0 - BLK or b[0] > vx1 + BLK or b[3] < vy0 - BLK or b[1] > vy1 + BLK)
 		if vis and not grandi_items.has(f.id):
 			if _grandi_st.has(f.id): continue
-			var items: Array = []
+			var items: Array = []; var att: F = null
+			if f.L == 0 and _area_dipinta(f) and f.kind in CAMPI: att = f
 			if fine and (f.L != 0 or _area_dipinta(f)):
 				var x := _item(Z_AREE if f.L == 0 else (Z_FERR if f.L != 1 else (Z_FILARI if f.t == 2 else Z_ACQUE)), items); _ctx_aperti.erase(x)
 				_grandi_st[f.id] = {f = f, x = x, id = -1, items = items, fn = _draw_area_static if f.L == 0 else (draw_water if f.L == 1 else draw_rail)}
-				_avvia_area(_grandi_st[f.id]); continue
+				_avvia_area(_grandi_st[f.id])
+				if att: var xo := _attrezzi_item(items); _ctx_aperti.erase(xo); draw_attrezzi(xo, f); xo.flush()
+				continue
 			if f.L == 0: _draw_area_static(_item(Z_AREE, items), f)
 			elif f.L == 1: draw_water(_item(Z_FILARI if f.t == 2 else Z_ACQUE, items), f)
 			else: draw_rail(_item(Z_FERR, items), f)
+			if att: draw_attrezzi(_attrezzi_item(items), f)
 			_chiudi_ctx()
 			grandi_items[f.id] = items
 		elif not vis and grandi_items.has(f.id) and not _vicino(b, vx0, vy0, vx1, vy1):
@@ -672,9 +677,9 @@ func draw_area(x: Ctx, f: F) -> bool:
 		"basket": court(x, L, Wd, 280, 150, "#6d6f73", "#5d5f63", func(g: Ctx, w: float, h: float, s: float) -> void: g.fill_style = "#b0633e"; g.fill_rect(-w / 2, -h / 2, w, h); hoops(g, w, h, s))
 		"volley": court(x, L, Wd, 180, 90, "#c9a26a", "#b8915c", func(g: Ctx, w: float, h: float, s: float) -> void:
 			g.fill_style = "#d7b27a"; g.fill_rect(-w / 2, -h / 2, w, h); line_rect(g, -w / 2, -h / 2, w, h, 2)
-			g.begin_path(); g.move_to(-30 * s, -h / 2); g.line_to(-30 * s, h / 2); g.move_to(30 * s, -h / 2); g.line_to(30 * s, h / 2); g.stroke(); net(g, 0, -h / 2 - 10 * s, 0, h / 2 + 10 * s))
+			g.begin_path(); g.move_to(-30 * s, -h / 2); g.line_to(-30 * s, h / 2); g.move_to(30 * s, -h / 2); g.line_to(30 * s, h / 2); g.stroke())
 		"multi": court(x, L, Wd, 280, 150, "#3d6b8a", "#355d78", func(g: Ctx, w: float, h: float, s: float) -> void:
-			g.fill_style = "#4a7fa3"; g.fill_rect(-w / 2, -h / 2, w, h); hoops(g, w, h, s); goal(g, -w / 2, 0, -1, 30 * s, 10 * s); goal(g, w / 2, 0, 1, 30 * s, 10 * s))
+			g.fill_style = "#4a7fa3"; g.fill_rect(-w / 2, -h / 2, w, h); hoops(g, w, h, s))
 		"atletica": _atletica(x, L, Wd)
 		"bocce": _bocce(x, L, Wd)
 		"campo": grass_stripes(x, L, Wd, 8, "#5f9e48", "#67a750"); line_rect(x, -L / 2 + 8, -Wd / 2 + 8, L - 16, Wd - 16, 2)
@@ -708,11 +713,46 @@ func grass_stripes(g: Ctx, L: float, W_: float, n: int, c1: String, c2: String) 
 	g.fill_style = c1; g.fill_rect(-L / 2 - SPR_M, -W_ / 2 - SPR_M, L + 2 * SPR_M, W_ + 2 * SPR_M); g.fill_style = c2
 	var st := L / n
 	for i in range(0, n, 2): g.fill_rect(-L / 2 + i * st, -W_ / 2 - SPR_M, st, W_ + 2 * SPR_M)
+## 0.16.1: porte, canestri e reti di un campo lungo L e largo W, nelle coordinate del campo. Li usano il disegno e i modelli 3D (Campi3D):
+## {k = porta|canestro|rete, x, y, d verso (±1), w larghezza, p profondità, s scala}
+func attrezzi_di(kind: String, L: float, Wd: float) -> Array:
+	match kind:
+		"calcio": return porte_soccer(L, Wd)
+		"atletica": return porte_soccer(L - 152, Wd - 152)
+		"stadio": return porte_soccer(L - 250, Wd - 250)
+	var c: Array = {basket = [280, 150], volley = [180, 90], multi = [280, 150], tennis = [237.7, 109.7]}.get(kind, [])
+	if c.is_empty(): return []
+	var out := []; var G_ := celle_court(L, Wd, c[0], c[1]); var s: float = G_.s
+	for q: Vector2 in G_.c:
+		if kind in ["basket", "multi"]: for d: int in [-1, 1]: out.append({k = "canestro", x = q.x + d * G_.w / 2, y = q.y, d = d, s = s})
+		if kind == "multi": for d: int in [-1, 1]: out.append({k = "porta", x = q.x + d * G_.w / 2, y = q.y, d = d, w = 30 * s, p = 10 * s})
+		if kind in ["volley", "tennis"]: out.append({k = "rete", x = q.x, y = q.y, w = G_.h + (20 if kind == "volley" else 18) * s, s = s, volley = kind == "volley"})
+	return out
+func porte_soccer(L: float, W_: float) -> Array:
+	var ins := 15.0 if L > 300 else 6.0; var fl := L - 2 * ins; var fw := W_ - 2 * ins; var sr := minf(fl / 1050, fw / 680)
+	return [-1, 1].map(func(s: int) -> Dictionary: return {k = "porta", x = s * fl / 2, y = 0.0, d = s, w = maxf(30, 73.2 * fw / 680), p = maxf(10, 20 * sr)})
+func celle_court(L: float, W_: float, cw: float, ch: float) -> Dictionary:
+	var s := minf(1, minf(L / (cw * 1.25), W_ / (ch * 1.35))); var nx := clampi(floori(L / (cw * 1.25 * s)), 1, 4); var ny := clampi(floori(W_ / (ch * 1.35 * s)), 1, 4); var c: Array[Vector2] = []
+	for i in nx: for j in ny: c.append(Vector2(-L / 2 + L / nx * (i + .5), -W_ / 2 + W_ / ny * (j + .5)))
+	return {s = s, w = cw * s, h = ch * s, c = c}
+const CAMPI := ["calcio", "atletica", "stadio", "basket", "volley", "multi", "tennis"]
+func _attrezzi_item(items: Array) -> Ctx: var x := _item(Z_AREE, items); RenderingServer.canvas_item_set_visibility_layer(x.item, Ctx.S_SOLO2D); return x
+## gli attrezzi disegnati a terra: solo nel 2D (col 3D sono veri)
+func draw_attrezzi(g: Ctx, f: F) -> void:
+	if not f.obb_done: obb_of(f)
+	if f.pv.is_empty(): f.pv = to_v2(f.p)
+	g.save(); g.clip_path(f.pv); g.translate(f.cx, f.cy); g.rotate(f.ang); g.join("miter"); g.cap("butt")
+	for o in attrezzi_di(str(f.kind), 2 * f.hl, 2 * f.hw):
+		match o.k:
+			"porta": goal(g, o.x, o.y, o.d, o.w, o.p)
+			"rete": net(g, o.x, o.y - o.w / 2, o.x, o.y + o.w / 2)
+			"canestro": g.fill_style = "#eee"; g.fill_rect(o.x - o.d * 12 * o.s - (2 if o.d > 0 else 0), o.y - 9 * o.s, 2, 18 * o.s); g.stroke_style = "#e8622a"; g.line_width = 2; circ(g, o.x - o.d * 15.75 * o.s, o.y, 4.5 * o.s)
+	g.restore()
 func soccer(g: Ctx, L: float, W_: float) -> void:
 	var ins := 15.0 if L > 300 else 6.0; var fl := L - 2 * ins; var fw := W_ - 2 * ins; var sx := fl / 1050; var sy := fw / 680; var sr := minf(sx, sy); var x0 := -fl / 2
 	grass_stripes(g, L, W_, maxi(6, roundi(fl / 90)), "#4e9a3d", "#5aa748")
 	line_rect(g, x0, -fw / 2, fl, fw); g.begin_path(); g.move_to(0, -fw / 2); g.line_to(0, fw / 2); g.stroke(); circ(g, 0, 0, 91.5 * sr); g.fill_style = LW; circ(g, 0, 0, 3, true)
-	var pd := 165 * sx; var pw := minf(403 * sy, fw * .72); var gd := 55 * sx; var gw2 := minf(183 * sy, pw * .55); var ps := 110 * sx; var ar := 91.5 * sr; var gw := maxf(30, 73.2 * sy)
+	var pd := 165 * sx; var pw := minf(403 * sy, fw * .72); var gd := 55 * sx; var gw2 := minf(183 * sy, pw * .55); var ps := 110 * sx; var ar := 91.5 * sr
 	for s: int in [-1, 1]:
 		var xe: float = s * fl / 2
 		g.stroke_rect(xe - pd if s > 0 else xe, -pw / 2, pd, pw); g.stroke_rect(xe - gd if s > 0 else xe, -gw2 / 2, gd, gw2); circ(g, xe - s * ps, 0, 3, true)
@@ -727,14 +767,11 @@ func soccer(g: Ctx, L: float, W_: float) -> void:
 			var a0: float = (PI if t > 0 else PI / 2) if s > 0 else (-PI / 2 if t > 0 else 0.0)
 			var a1: float = (PI * 1.5 if t > 0 else PI) if s > 0 else (0.0 if t > 0 else PI / 2)
 			g.arc(xe, t * fw / 2, 10 * sr, a0, a1); g.stroke()
-		goal(g, xe, 0, s, gw, maxf(10, 20 * sr))
 func court(g: Ctx, L: float, W_: float, cw: float, ch: float, surf: String, out: String, draw: Callable) -> void:
 	g.fill_style = out; g.fill_rect(-L / 2 - SPR_M, -W_ / 2 - SPR_M, L + 2 * SPR_M, W_ + 2 * SPR_M)
-	var s := minf(1, minf(L / (cw * 1.25), W_ / (ch * 1.35))); var nx := clampi(floori(L / (cw * 1.25 * s)), 1, 4); var ny := clampi(floori(W_ / (ch * 1.35 * s)), 1, 4)
-	var sw := cw * s; var sh := ch * s; var gx := L / nx; var gy := W_ / ny
-	for i in nx:
-		for j in ny:
-			g.save(); g.translate(-L / 2 + gx * (i + .5), -W_ / 2 + gy * (j + .5)); g.fill_style = surf; g.fill_rect(-sw / 2 - 12 * s, -sh / 2 - 12 * s, sw + 24 * s, sh + 24 * s); draw.call(g, sw, sh, s); g.restore()
+	var K := celle_court(L, W_, cw, ch); var s: float = K.s; var sw: float = K.w; var sh: float = K.h
+	for q: Vector2 in K.c:
+		g.save(); g.translate(q.x, q.y); g.fill_style = surf; g.fill_rect(-sw / 2 - 12 * s, -sh / 2 - 12 * s, sw + 24 * s, sh + 24 * s); draw.call(g, sw, sh, s); g.restore()
 func hoops(g: Ctx, w: float, h: float, s: float) -> void:
 	line_rect(g, -w / 2, -h / 2, w, h, 2); g.begin_path(); g.move_to(0, -h / 2); g.line_to(0, h / 2); g.stroke(); circ(g, 0, 0, 18 * s)
 	for d: int in [-1, 1]:
@@ -742,7 +779,6 @@ func hoops(g: Ctx, w: float, h: float, s: float) -> void:
 		g.stroke_rect(xe - 58 * s if d > 0 else xe, -24.5 * s, 58 * s, 49 * s); circ(g, xe - d * 58 * s, 0, 18 * s)
 		var a := atan2(66, 14.25); g.begin_path(); g.move_to(xe, -66 * s); g.line_to(xe - d * 30 * s, -66 * s); g.move_to(xe, 66 * s); g.line_to(xe - d * 30 * s, 66 * s); g.stroke()
 		g.begin_path(); g.arc(xe - d * 15.75 * s, 0, 67.5 * s, PI - a if d > 0 else -a, PI + a if d > 0 else a); g.stroke()
-		g.fill_style = "#eee"; g.fill_rect(xe - d * 12 * s - (2 if d > 0 else 0), -9 * s, 2, 18 * s); g.stroke_style = "#e8622a"; g.line_width = 2; circ(g, xe - d * 15.75 * s, 0, 4.5 * s); g.stroke_style = LW; g.line_width = 2
 func _stadio(g: Ctx, L: float, W_: float) -> void:
 	g.fill_style = "#8c8a84"; g.fill_rect(-L / 2 - SPR_M, -W_ / 2 - SPR_M, L + 2 * SPR_M, W_ + 2 * SPR_M)
 	g.stroke_style = "rgba(0,0,0,.22)"; g.line_width = 2
@@ -755,8 +791,7 @@ func _tennis(g: Ctx, L: float, W_: float, R: Rnd) -> void:
 		g2.fill_style = "#c96d42" if cl else "#4a8fc4"; g2.fill_rect(-w / 2, -h / 2, w, h); line_rect(g2, -w / 2, -h / 2, w, h, 2); var si := 13.7 * s
 		g2.begin_path(); g2.move_to(-w / 2, -h / 2 + si); g2.line_to(w / 2, -h / 2 + si); g2.move_to(-w / 2, h / 2 - si); g2.line_to(w / 2, h / 2 - si)
 		var sv := 64 * s; g2.move_to(-sv, -h / 2 + si); g2.line_to(-sv, h / 2 - si); g2.move_to(sv, -h / 2 + si); g2.line_to(sv, h / 2 - si); g2.move_to(-sv, 0); g2.line_to(sv, 0)
-		g2.move_to(-w / 2, 0); g2.line_to(-w / 2 + 4, 0); g2.move_to(w / 2, 0); g2.line_to(w / 2 - 4, 0); g2.stroke()
-		net(g2, 0, -h / 2 - 9 * s, 0, h / 2 + 9 * s))
+		g2.move_to(-w / 2, 0); g2.line_to(-w / 2 + 4, 0); g2.move_to(w / 2, 0); g2.line_to(w / 2 - 4, 0); g2.stroke())
 func _atletica(g: Ctx, L: float, W_: float) -> void:
 	g.fill_style = "#4e9a3d"; g.fill_rect(-L / 2 - SPR_M, -W_ / 2 - SPR_M, L + 2 * SPR_M, W_ + 2 * SPR_M); var r := W_ / 2 - 4
 	g.fill_style = "#b5523b"; g.begin_path(); g.round_rect(-L / 2 + 4, -W_ / 2 + 4, L - 8, W_ - 8, r); g.fill()

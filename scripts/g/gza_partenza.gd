@@ -241,7 +241,7 @@ const POLO_TAV := [[253.8, 162.3], [256.2, 162.1], [258.4, 161.9], [263.8, 161.5
 const LOG_BUS := [285.0, 163.4]
 const LUCIA_C := [447.0, 578.0]
 const COM_AUTO := [[207.35, 159.0], [208.45, 164.3]]          # polizia locale, accanto al Comune
-const CONDO_AUTO := [[223.0, 101.5], [223.0, 106.0], [223.0, 115.9], [223.2, 124.3], [223.3, 131.2]]  # il palazzetto a 30219,25142 l'ha messo Gem con l'editor: resta
+const CONDO_AUTO := [[223.0, 101.5], [223.0, 106.0], [223.0, 115.9], [223.1, 120.3], [223.2, 124.3], [223.3, 131.2], [223.3, 135.7]]  # 0.16.1: la casetta a 30219,25142 è stata tolta
 const DISCESA_AUTO := [[260.8, 126.5], [261.0, 130.0], [261.2, 137.0]]
 var COM_PARK: Array = []
 func _comune_ferma() -> void:
