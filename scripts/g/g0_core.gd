@@ -1115,12 +1115,13 @@ func _seg_zona(nome: String, lista: Array, x: float, y: float) -> bool:
 		if seg_d2(x, y, s[0], s[1], s[2], s[3]) < (s[4] + CEL_R) ** 2: return true
 	return false
 func _zona(nome: String, lista: Array, x: float, y: float) -> Array:
-	var k := nome + str(floori(y / BCS) * BGW + floori(x / BCS)); var l = _zone.get(k)
+	# 0.15.0: gli altri thread (città 3D) non toccano la tabella: scritta mentre qualcuno la legge chiudeva Godot
+	var mio := OS.get_thread_caller_id() == _filo; var k := nome + str(floori(y / BCS) * BGW + floori(x / BCS)) if mio else ""; var l = _zone.get(k) if mio else null
 	if l == null:
 		var c := Vector2(floorf(x / BCS) + .5, floorf(y / BCS) + .5) * BCS; l = []
 		for s in lista:
 			if Rect2(s[0], s[1], 0, 0).expand(Vector2(s[2], s[3])).grow(s[4] + CEL_R + BCS / 2).has_point(c): l.append(s)
-		_zone[k] = l
+		if mio: _zone[k] = l
 	return l
 ## il punto è dentro il poligono o a meno di r dal bordo
 static func poli_vicino(p: PackedFloat32Array, x: float, y: float, r: float) -> bool:

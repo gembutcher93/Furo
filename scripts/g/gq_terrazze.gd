@@ -125,8 +125,9 @@ func solid_at(x: float, y: float, car := false) -> bool:
 		var s := _muro_a(x, y, MURO_R)
 		if s:
 			var a := Vector2(s[0], s[1]); var d := Vector2(s[2], s[3]) - a; var h: float = lerpf(s[4], s[5], clampf((Vector2(x, y) - a).dot(d) / maxf(d.length_squared(), .01), 0, 1))
+			# 0.15.0: cur_o si legge solo dal thread principale: è un oggetto contato, letto mentre cambia chiudeva Godot (i thread della città passano di qui)
 			if h >= GRADINO:
-				SOLID_HARD = true; SOLID_H = INF if casa else (s[6] if cur_o and quota(cur_o.x, cur_o.y) > s[7] else h + s[6])  # dall'alto solo la ringhiera, dal basso tutto il muro
+				SOLID_HARD = true; SOLID_H = INF if casa else (s[6] if OS.get_thread_caller_id() == _filo and cur_o and quota(cur_o.x, cur_o.y) > s[7] else h + s[6])  # dall'alto solo la ringhiera, dal basso tutto il muro
 				return true
 	return casa
 

@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (1 gennaio 2027, 0.14.4)
+# FURO – resoconto per stare al passo (2 gennaio 2027, 0.15.0)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -270,14 +270,22 @@ Scelte fatte senza chiedere a Gem:
 - "Prestazioni costanti" non si vede sui telefoni che non hanno quelle funzioni; tolte le quattro tappe dalla prova, aggiunta "Duomo".
 - Foto in `docs/prova144/`.
 
+## 0.15.0 (armi e caccia)
+
+- **Mira**: si trascina il pollice da SPARA e compare la linea; tocco veloce = bersaglio più vicino davanti; tornando al centro si annulla. I colpi si fermano su palazzi, muraglioni, auto e sul primo bersaglio; sopra i muretti bassi passano. Gli alberi non li fermano.
+- **Armi**: revolver a 6 colpi, doppietta, catena (prende due persone), spranga, mazza; munizioni e ricarica. Un colpo da mano ora prende una persona sola. Si comprano all'armeria di piazza Garibaldi. Con l'arresto spariscono armi e munizioni. Nei locali pubblici non si spara.
+- **Caccia**: tre cacciatori inventati in un bar su tre, dalle 18 alle 8, una battuta al giorno, solo con la città 3D. Posta in una radura a quota 969, cane che punta, lepri, pernici, cinghiali feriti che caricano. Lepre 15 €, pernice 10 €, cinghiale 60 €, +30 € senza colpi a vuoto. Due volte verso i compagni o il cane e si torna a casa senza paga. Chi si interrompe torna al bar con le sue cose.
+- **Animali in 3D**: mucca, pecora, cinghiale, lepre, pernice, cane. In giro si incontrano anche le lepri.
+- Foto in `docs/prova150/`.
+
 ## Dove siamo adesso
 
-- **Versione 0.14.4** (code 28) su `main`. APK release in `build/furo-0.14.4.apk` (solo Mobile).
+- **Versione 0.15.0** (code 29) su `main`. APK release in `build/furo-0.15.0.apk` (solo Mobile).
 - **Prove automatiche OK**: guida contro il web nei due orientamenti, avvio con Continua e Nuova partita, camera dopo porte e viaggi, pulsanti che non si sovrappongono, 10 minuti di gioco senza cali.
-- **Da provare sul telefono**: piazza Satta, Duomo, Cantareddu e Cantaro della 0.14.4; Prova prestazioni intera (c'è la tappa "Dentro un supermercato", la prima tappa ripetuta alla fine e la batteria), entrare in negozi e bar; cabina di Rai, San Sebastiano, spostare un pullman con l'editor, tappa "San Sebastiano a piedi" della Prova prestazioni; cellulare, arresto e risse della 0.14.0; Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
+- **Da provare sul telefono**: mira col pollice, armeria e battuta di caccia della 0.15.0 (anche dal pannello di debug, a qualunque ora); piazza Satta, Duomo, Cantareddu e Cantaro della 0.14.4; Prova prestazioni intera (c'è la tappa "Dentro un supermercato", la prima tappa ripetuta alla fine e la batteria), entrare in negozi e bar; cabina di Rai, San Sebastiano, spostare un pullman con l'editor, tappa "San Sebastiano a piedi" della Prova prestazioni; cellulare, arresto e risse della 0.14.0; Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
 - **Problema noto**: una volta, su molte prove, un Godot chiuso da DebugShot a metà caricamento è rimasto fermo (CPU a zero). Non si è più ripetuto in 9 prove fatte apposta: causa non trovata.
 - **Problema noto**: all'uscita dopo certe prove compare un errore "Attempted to free invalid ID". C'era già nella G0.12 e non dà fastidio in gioco.
 
-## Prossimo: G0.14
+## Prossimo
 
-Cellulare con l'app Missioni, risse e carabinieri (in ogni posto affollato, locali veri e inventati, in strada e agli eventi; i testi non danno la colpa al locale), missioni 1.2–1.5. Dopo: la web app. Vedi `docs/TODO.md`.
+Missioni 1.2–1.5 avviate dal cellulare, poi Battle Royale. Vedi `docs/TODO.md`.

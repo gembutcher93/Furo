@@ -306,6 +306,7 @@ Anche la **Fontana Grixoni** si sposta da qui (0.14.3). Le due scalette ai lati 
 
 ## 3. Comodità
 
+- Durante una battuta di caccia (0.15.0) l'editor non si apre: prima si finisce.
 - **Annulla/Rifai**: ↶ ↷ o Ctrl+Z / Ctrl+Y, 60 passi.
 - **Salvataggio**: da solo ogni 2 minuti, quando chiudi e con Applica; Ctrl+S o Salva quando vuoi.
 - Tutto si vede **anche in 2D** (città 3D spenta): oggetti, siepi, scale, strisce, stalli, aree, zone bloccate. I pezzi 3D in 2D sono rettangoli.

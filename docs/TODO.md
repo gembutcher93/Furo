@@ -20,11 +20,13 @@
 - **0.14.2** (1 gennaio 2027): posti e corsie calcolati al caricamento, traffico e urti più leggeri; negozi e bar con mobili e merce veri in 3D. **Da provare sul telefono**: Prova prestazioni intera (mandare il rapporto), entrare in supermercato, bar Taras, abbigliamento, scarpe, forno.
 - **0.14.3** (1 gennaio 2027): piazza San Sebastiano com'è davvero, col parcheggio sotto; piani e pendenze dell'editor che lasciano aperte le strade; Fontana Grixoni; muri doppi tolti (bug dalla 0.13.6), suolo a pezzi più piccoli, "Prestazioni costanti". **Da provare sul telefono**: Prova prestazioni intera (ultime tappe "Prestazioni costanti: no / sì", mandare il rapporto), la piazza a piedi e in auto, la fontana.
 - **0.14.4** (1 gennaio 2027): piazza Satta col palazzo del passaggio, Duomo, piazza Cantareddu e Cantaro rifatti dalle foto; siepi e muretti che seguono il terreno; "Prestazioni costanti" nascosta sui telefoni che non le hanno (il GT2 Pro non le ha). **Da provare sul telefono**: i quattro posti a piedi e in auto, l'ingresso nel parcheggio di Cantareddu in auto, Prova prestazioni (tappa nuova "Duomo").
+- **Da guardare**: nella prova Muri, una volta su 15, "Salto giù: arrivo dentro un ostacolo" (30341, 24359; punti a caso). Ipotesi da verificare: `SOLID_H` scritto anche dai thread della città.
 - **Da guardare**: entrando nei locali, sul PC, circa uno scatto isolato da 90–110 ms per avvio (attesa dello schermo o della GPU). C'era già nella 0.14.1.
 
-**Ordine deciso dopo la 0.14.1** (la 0.14.2 è fatta):
+- **0.15.0** (2 gennaio 2027): armi da fuoco (mira, munizioni, armeria), caccia coi cacciatori dei bar, animali in 3D. **Da provare sul telefono**: mirare col pollice, una battuta intera, quanto si guadagna, "Prova prestazioni" (tappa "Battuta di caccia").
 
-2. **0.15 – armi da fuoco e caccia**: mira, munizioni, colpi fermati dai muri, acquisti in armeria, animali in 3D, battute coi cacciatori incontrati nei bar.
+**Ordine deciso dopo la 0.14.1** (0.14.2 e 0.15 sono fatte):
+
 3. **Missioni 1.2–1.5**, avviate dal cellulare.
 4. **Battle Royale**, che usa le armi della 0.15.
 
