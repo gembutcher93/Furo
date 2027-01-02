@@ -98,7 +98,7 @@ func dopo_core() -> void:
 					add_solid(p)
 			"portico":
 				if c.get("da") and c.get("a") and not c.get("elimina", false):
-					PORTICO(c.da[0], c.da[1], c.a[0], c.a[1], float(c.get("dentro", 3.5)), float(c.get("fuori", 0.0)), float(c.get("passo", 4.0)))
+					var pt := PORTICO(c.da[0], c.da[1], c.a[0], c.a[1], float(c.get("dentro", 3.5)), float(c.get("fuori", 0.0)), float(c.get("passo", 4.0))); pt.terr = c.get("sopra") == "terrazza"
 	var per_id := {}
 	for c in CORR: per_id[c.get("id", "")] = c
 	for f in ROADS:  # marciapiedi scelti con l'editor

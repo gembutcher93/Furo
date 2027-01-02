@@ -38,6 +38,7 @@ vec3 persiana(float s, float PK) {
 	if (k < 0.80) return vec3(0.34, 0.22, 0.13);   // marroni
 	return vec3(0.52, 0.16, 0.12);                  // rosse
 }
+bool acceso0(float b, float f, float s) { return sera > 0.5 && h1(b * 9.1 + f * 3.3 + s) < 0.35; }
 void fragment() {
 #ifndef PIENO
 	if (scarta(wpos, FRAGCOORD.xy)) discard;
@@ -45,7 +46,8 @@ void fragment() {
 	float pu = floor(par.x / 100.0), sm = par.x - pu * 100.0;  // 0.13.5: piani in più dove la strada è più bassa
 	float PK = floor(sm / 10.0);
 	bool libera = par.y > 50.0;  // 0.13.2: parete della porta 3D (piani + 100): al piano terra niente finestre, portoni o vetrine
-	float seed = sm - PK * 10.0, piani = libera ? par.y - 100.0 : par.y;
+	bool cieco = par.y > 250.0;  // 0.15.2: timpani e fianchi (piani + 300): solo intonaco
+	float seed = sm - PK * 10.0, piani = cieco ? par.y - 300.0 : libera ? par.y - 100.0 : par.y;
 	float y = UV.y, bx = floor(UV.x), cx = fract(UV.x) - 0.5;
 	float top = (piani + pu) * HP;
 	bool moderno = piani >= 4.5;
@@ -71,7 +73,8 @@ void fragment() {
 	float rough = 0.92, spec = 0.2;
 	vec3 em = vec3(0.0);
 	float zt = 0.62 + 0.22 * texture(t_intonaco, vec2(um.x / 5.0, 0.1)).r;  // zoccolo consumato: bordo irregolare
-	if (y < zt) {
+	if (cieco) c *= 0.97;
+	else if (y < zt) {
 		float bk = h1(floor(UV.x * 5.0 + floor(y / 0.25) * 0.5) + floor(y / 0.25) * 31.0 + seed);
 		c = vec3(0.50, 0.47, 0.42) * (0.78 + 0.32 * bk);
 		if (fract(y / 0.25) < 0.1) c *= 0.7;
@@ -84,9 +87,16 @@ void fragment() {
 	} else if (y < top - 0.4 && abs(cx) < 0.49 && !(libera && y < HP)) {
 		float r = h1(bx * 1.7 + f * 5.3 + seed * 11.0);
 		float hw = moderno ? 0.22 : 0.16;
+		if (!moderno && f > 0.5 && h1(bx * 6.3 + f * 4.1 + seed * 29.0) < 0.22) r = -1.0;  // 0.15.2: finestre più rade
 		vec3 vetro = vec3(0.10, 0.12, 0.15);
+		bool attico = COLOR.a > 0.57 && COLOR.a < 0.7 && f > piani + pu - 1.5;  // 0.15.2: palazzi dei portici
+		if (attico) {
+			float fx = fract(UV.x * 3.0) - 0.5; r = -1.0;
+			if (abs(fx) < 0.3 && fy > 1.15 && fy < 2.1) { c = vetro; rough = 0.2; spec = 0.5; if (acceso0(bx, f, seed)) em = vec3(1.0, 0.78, 0.5) * 0.5; }
+			else if (abs(fx) < 0.36 && fy > 1.05 && fy < 2.2) c *= 0.9;
+		}
 		bool acceso = sera > 0.5 && h1(bx * 9.1 + f * 3.3 + seed) < 0.35;
-		if (f < 0.5) {
+		if (attico) {} else if (f < 0.5) {
 			float rp = h1(bx * 2.3 + seed * 7.0);
 			if (rp < 0.3) {  // portone di legno con l'arco
 				float ac = abs(cx) / 0.2;
@@ -104,7 +114,7 @@ void fragment() {
 				c = vetro; rough = 0.2; spec = 0.5;
 				if (fract(cx * 30.0) < 0.15 || fract(fy * 6.0) < 0.1) c = vec3(0.08);
 			}
-		} else {
+		} else if (r >= 0.0) {
 			bool balcone = h1(seed * 3.0 + f * 1.3) < 0.4 && h1(bx * 0.9 + seed + f) < 0.75 && !moderno;
 			float hb = moderno ? 2.2 : 2.35;
 			if (abs(cx) < hw && fy > 0.75 && fy < hb) {

@@ -1010,7 +1010,7 @@ func render() -> void:
 	var xs: Ctx = dyn[Z_SOTTO]
 	for P: Portico in PORTICI:
 		var dx := o.x - P.cx; var dy := o.y - P.cy; var u := dx * P.c + dy * P.s; var v := dx * P.ox + dy * P.oy
-		P.open += ((1.0 if absf(u) < P.hl + 40 and v > -P.hw and v < P.hw + 70 else 0.0) - P.open) * .12
+		P.open += ((1.0 if o.lv != 1 and absf(u) < P.hl + 40 and v > -P.hw and v < P.hw + 70 else 0.0) - P.open) * .12
 		if vis_r(P, P.r) and not P.it_pav.is_valid(): P.it_pav = _fisso(Z_PAV, 0, draw_portico_floor.bind(P))
 	for d in DECOR:
 		if d.has("lo") and vis_r(d, d.r):
@@ -1094,7 +1094,7 @@ func _render_3d() -> void:
 	var o: E = player.in_car if player.in_car else player
 	for P: Portico in PORTICI:
 		var dx := o.x - P.cx; var dy := o.y - P.cy; var u := dx * P.c + dy * P.s; var v := dx * P.ox + dy * P.oy
-		P.open += ((1.0 if absf(u) < P.hl + 40 and v > -P.hw and v < P.hw + 70 else 0.0) - P.open) * .12
+		P.open += ((1.0 if o.lv != 1 and absf(u) < P.hl + 40 and v > -P.hw and v < P.hw + 70 else 0.0) - P.open) * .12
 	Ctx.lim = Rect2(); Ctx.campo = vista; Ctx.misura = true
 	var xm: Ctx = dyn[Z_MEZZO]; var xg: Ctx = dyn[Z_GIOCATORE]
 	for d in _decor_vivi:

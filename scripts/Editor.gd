@@ -1058,6 +1058,10 @@ func _proprieta(W: float, H: float, ins: Vector4, fondo: float) -> void:
 	if tipo == "area" and sel_v >= 0: bot.call("Togli il vertice %d" % sel_v, togli_vertice)
 	if tipo == "portico":
 		riga.call("Dentro %.1f m" % float(c.get("dentro", 3.5)), func() -> void: fai(); c.dentro = maxf(1.0, float(c.get("dentro", 3.5)) - .5), func() -> void: fai(); c.dentro = float(c.get("dentro", 3.5)) + .5)
+		var ter: bool = c.get("sopra") == "terrazza"
+		bot.call("Sopra: " + ("terrazza" if ter else "palazzo"), func() -> void:
+			fai(); c.sopra = "palazzo" if ter else "terrazza"
+			if not ter: c.fuori = maxf(4.0, float(c.get("fuori", 0.0))))
 	if tipo in ["oggetto", "muro", "area", "portico"] and not mappa: bot.call("Duplica", func() -> void: duplica(c))
 	if not c.get("_sosp"): bot.call("Rimetti al suo posto" if mappa else "Elimina", func() -> void: elimina(c))
 	bot.call("Nota" + (" ✓" if c.get("commento") else ""), func() -> void: te.num = {nome = "Nota (per Claude)", v = str(c.get("commento", "")), testo = true, metti = func(t: String) -> void: fai(); c.commento = t})

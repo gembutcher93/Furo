@@ -1,4 +1,4 @@
-extends "res://scripts/g/gy2_caccia.gd"
+extends "res://scripts/g/gza_partenza.gd"
 ## Ultimo anello della catena dei moduli: è l'autoload G.
 
 ## --fai per fotografare i pannelli (prove in verticale): pausa, mappa, codici, fine, zaino, parole, negozio

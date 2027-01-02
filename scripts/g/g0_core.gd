@@ -497,6 +497,7 @@ static func box_poly(cx: float, cy: float, a: float, hl: float, hw: float) -> Pa
 
 # ------------------------------------------------------------------ portici
 class Portico:
+	var terr := false  # 0.15.2: sopra c'è una terrazza scoperta (gza_partenza), non il palazzo
 	var cx := 0.0
 	var cy := 0.0
 	var x := 0.0

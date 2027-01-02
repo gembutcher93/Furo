@@ -145,7 +145,6 @@ func _tri(m: Mesh) -> int:
 		_tri_cache[k] = n
 	return _tri_cache[k]
 const STRATO_MONDO := 2  # visibility_layer del mondo 2D mentre il 3D è acceso (lo schermo principale lo salta)
-const INTONACI := ["#e8c77a", "#d9a55b", "#e3a99a", "#efe3c4", "#e9e4d8", "#d99a7c", "#eebf98", "#e6d3a3", "#f0d9b5"]
 const INTONACI_MODERNI := ["#ddd6c8", "#cfc6b5", "#e2dccf", "#d6c9ae"]
 
 var occhio := PackedFloat64Array()
@@ -261,7 +260,7 @@ func _alzata(dt: float, T: Vector3, fw: Vector3, d: float, gb: Basis, salto: boo
 	if not on: _alza_v = 0.0
 	elif salto or Engine.get_process_frames() % 3 == 0:
 		var o = G.player.in_car if G.player.in_car else G.player
-		var testa := _pp(o.x, o.y, 1.2)
+		var testa := _pp(o.x, o.y, 1.2 + G.alza(o))
 		_alza_v = ALZA_MAX
 		for k in 7:
 			var i := deg_to_rad(maxf(incl - k * 3.0, 0.0))
@@ -599,7 +598,7 @@ func _lavora(dt: float) -> void:
 	if not in_int: _portici(); _fontane()
 	var o = G.player.in_car if G.player.in_car else G.player
 	_ciuffi_agg(o.x, o.y)
-	var testa := _pp(o.x, o.y, 1.2)
+	var testa := _pp(o.x, o.y, 1.2 + G.alza(o))
 	if G.ed_on: _dir.clear()  # 0.13.7: nell'editor niente si dirada attorno al personaggio
 	elif not in_int: _dirada(dt, testa)
 	var buco := 0.0 if G.ed_on else 1.0
@@ -719,11 +718,7 @@ var _mat_ciuffi: ShaderMaterial
 var _acque: Array = []
 func _fontane() -> void:
 	if _acque.is_empty():
-		var fg := Vector2(G.FONT_GAR[0], G.FONT_GAR[1]); var getti: Array = []
-		for j in 12:  # come il disegno 2D: ogni getto cade un quarto di giro più in là, sul cerchio da 3,2 m
-			var a := j / 12.0 * TAU; getti.append([Vector2.from_angle(a) * 3.2, Vector2.from_angle(a + PI / 2) * 3.2, 1.7, j * .9])
-		_acque.append(_acqua(fg * G.PXM, getti, 4.4, 0.0, 6))
-		getti = []
+		var getti: Array = []
 		for j in 6: getti.append([Vector2.ZERO, Vector2.from_angle(j / 6.0 * TAU + .3) * .8, .9, j * 1.3])
 		_acque.append(_acqua(Vector2(G.CT_FONT.x, G.CT_FONT.y) * G.PXM, getti, 1.1, 1.0, 3))
 		# 0.14.3: Fontana Grixoni, sei zampilli dai mascheroni alla vasca: [da, a, arco, fase, quota di partenza, quota d'arrivo]
@@ -880,7 +875,7 @@ func _camera() -> void:
 	if G.ed_on != _era_ed: _editor_entra_esce()
 	# stessa scala del 2D sul bersaglio: il lato corto dello schermo copre gli stessi metri
 	var corto_v := minf(G.W, G.H) / (G.cam_z * (1.0 if G.ed_on else G.camera_scala())) / G.PXM
-	var Tv := _pp(G.cam_x, G.cam_y)
+	var Tv := _pp(G.cam_x, G.cam_y, 0.0 if G.ed_on else G.alza(G.player))
 	# G0.13: quota e zoom morbidi (zona morta di 0,4 m, poi 1 - exp(-k dt): uguale a 30 e a 60 fps); di colpo dopo un salto
 	var dt := get_process_delta_time()
 	var pos := Vector2(G.cam_x, G.cam_y)
@@ -1286,6 +1281,8 @@ const Mobili3D := preload("res://scripts/Mobili3D.gd")
 const Piazze3D := preload("res://scripts/Piazze3D.gd")
 const Arredi3D := preload("res://scripts/Arredi3D.gd")
 const Posti3D := preload("res://scripts/Posti3D.gd")
+const Case3D := preload("res://scripts/Case3D.gd")
+const Partenza3D := preload("res://scripts/Partenza3D.gd")
 class Arr:
 	var V := PackedVector3Array()
 	var N := PackedVector3Array()
@@ -1372,7 +1369,7 @@ func _calcola_blocco(k: int) -> void:
 	d.traspa = traspa.arrays()
 	var orli := Arr.new(); orli.uv = true; Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro, orli); d.orli = orli.arrays()
 	var pia := Arr.new(); Piazze3D.blocco(self, k, terr, piatti, pia, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by)
-	var det := Arr.new(); Posti3D.blocco(self, d, terr, piatti, det, tetti, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by); d.det = det.arrays()
+	var det := Arr.new(); Posti3D.blocco(self, d, terr, piatti, det, tetti, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by); Partenza3D.blocco(self, d, terr, piatti, det, tetti, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by); d.det = det.arrays()
 	d.terr = terr.arrays(); d.ferro = ferro.arrays(); d.pia = pia.arrays(); d.scale = sca.arrays()
 	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays(); d.vetri = vetri.arrays()
 	_costruisci(d, maxi(qualita, 0))
@@ -1463,28 +1460,68 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 	var piani: int = fo.piani
 	var top := gmax + piani * PIANO + 0.05
 	var seme := G.h2(f.asp, 11)
-	var lista: Array = INTONACI_MODERNI if fo.moderno else INTONACI
+	var lista: Array = INTONACI_MODERNI
 	var col := Color(lista[int(G.h2(f.asp, 7) * lista.size()) % lista.size()])
 	if f.k == 1: col = Color("#efe6d2")
-	if not fo.moderno and f.k != 1: col.a = 1.0  # case vecchie: la facciata sceglie l'intonaco casa per casa (lo shader)
-	else: col.a = 0.5
+	elif not fo.moderno: col = Case3D.tinta(Case3D.MURI, G.h2(f.asp, 44), G.h2(f.asp, 45))
+	col.a = 0.5
 	var ce: Dictionary = G.D.get("BH", {}).get(str(f.bi), {})  # G0.12: intonaco e persiane scelti con l'editor
 	if ce.get("intonaco"): col = Color(ce.intonaco); col.a = 0.5
 	if ce.get("persiane"): seme += 10.0 * clampi(int(ce.persiane), 0, 5)
+	# 0.15.2: case strette (Case3D), ognuna con la quota della sua strada, piani, colore e tetto. `tutte` = [contorno, asse, casa]
+	var divisa := _divisa(f, fo, ce)
+	var tutte: Array = []
+	if divisa:
+		var po: Array = PORTE_ID.get(muri.cur, []).map(func(w): return [w.P0 / G.PXM - O, w.hw])
+		for pz: PackedVector2Array in pezzi: Case3D.taglia(pz, 15.0 if f.por else 6.0 + seme * 2.0, po, f.asp, tutte)
+		var ng := gmax; top = -INF
+		for k in tutte.size():
+			var ca: Array = tutte[k]; var pz: PackedVector2Array = ca[0]; var g1 := -INF; var fuori := []
+			for i in pz.size():
+				var m := (pz[i] + pz[(i + 1) % pz.size()]) / 2; var est := false
+				for o: PackedVector2Array in pezzi:
+					for z in o.size(): est = est or m.distance_squared_to(Geometry2D.get_closest_point_to_segment(m, o[z], o[(z + 1) % o.size()])) < .0025
+				fuori.append(est)
+				if est: g1 = maxf(g1, _terra_lato(pz[i], pz[(i + 1) % pz.size()])[1])
+			if g1 == -INF: g1 = ng
+			var h := func(n: int) -> float: return G.h2(f.asp + k * 13, 40 + n)
+			var pn: float = clampi(piani + (1 if h.call(0) > .78 else 0) - (1 if h.call(1) > .72 and piani > 1 else 0), 1, 6) + h.call(2) * .33
+			var c := {pz = pz, g = g1, piani = pn, top = g1 + pn * PIANO + .05, seme = fposmod(h.call(3) * .98 + .01, 1.0), fuori = fuori, col = Case3D.tinta(Case3D.MURI, h.call(4), h.call(5)), tcol = Case3D.tinta(Case3D.TETTI, h.call(6), h.call(7)), para = .7 if h.call(8) < .1 else 0.0}
+			if f.por: c.piani = 2.0 + int(h.call(0) < .5); c.top = g1 + c.piani * PIANO + .05 + h.call(2) * .6; c.col = Case3D.tinta(Case3D.PORTICI, h.call(4), h.call(5)); c.col.a = .62; c.para = 0.0  # 0.15.2: chiari, l'ultimo piano a finestrelle fitte
+			if c.para == 0.0: c.t = Case3D.Tetto.new(pz, ca[1], h.call(9), .36 + h.call(10) * .12)
+			ca.append(c); top = maxf(top, c.top)
+	else:
+		for pz in pezzi: tutte.append([pz, Vector2.RIGHT, {}])
+	var basso := INF
+	for ca in tutte: if divisa: basso = minf(basso, ca[2].top)
 	var para := 1.0 if fo.tetto == "terrazza" or fo.tetto == "eliporto" else 0.0
+	var tot := top
 	var u0 := 0.0
-	for pz: PackedVector2Array in pezzi:
+	for ca in tutte:
+		var pz: PackedVector2Array = ca[0]; var c: Dictionary = ca[2]; var pianf := float(piani)
+		if divisa: gmax = c.g; pianf = c.piani; top = c.top; seme = c.seme; col = c.col; para = c.para
 		for i in pz.size():
 			var a := pz[i]; var b := pz[(i + 1) % pz.size()]
 			var e := b - a; var L := e.length()
 			if L < 0.05: continue
 			var n := Vector3(e.y, 0, -e.x) / L
+			if divisa:
+				var vic := basso
+				if not c.fuori[i]:  # la gronda del vicino più basso lungo il confine: sotto quella il fianco non si vede
+					vic = INF
+					for k in [.1, .37, .63, .9]:
+						var m := a.lerp(b, k) + Vector2(n.x, n.z) * .12
+						for al in tutte: if al[0] != pz and Geometry2D.is_point_in_polygon(m, al[0]): vic = minf(vic, al[2].top); break
+					if vic == INF: vic = basso
+				_timpano(muri, a, b, n, c, col, vic)
+				if not c.fuori[i]: continue
 			# campate intere per lato: le finestre stanno al centro e non tagliano gli spigoli
 			var nb := roundi(L / (2.9 + 0.6 * seme)) if L > 1.8 else 0
 			var u1 := u0 + nb
 			# 0.13.2: dove c'è una porta 3D il muro si divide e quel pezzo resta liscio (piani + 100: niente finestre né portoni)
 			var pezzi_m: Array = [[0.0, L, 0.0]]
 			for w in PORTE_ID.get(muri.cur, []):
+				if w.has("su"): continue  # sta sulla terrazza
 				var pm: Vector2 = w.P0 / G.PXM - O
 				var t := (pm - a).dot(e / L)
 				if absf((pm - a).cross(e / L)) > 0.3 or t < 0.0 or t > L: continue
@@ -1516,10 +1553,17 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 				if tg[2] == 200.0: ba = bocca; tg[2] = 0.0
 				var A := Vector3(pa.x, ba, pa.y); var Bv := Vector3(pb.x, ba, pb.y)
 				var A2 := Vector3(pa.x, top + para, pa.y); var B2 := Vector3(pb.x, top + para, pb.y)
-				muri.quad(A, Bv, B2, A2, n, col, Vector2(ua, ba - gu), Vector2(ub, ba - gu), Vector2(ub, top + para - gu), Vector2(ua, top + para - gu), Vector2(seme + 100.0 * pu, piani + tg[2]))
+				muri.quad(A, Bv, B2, A2, n, col, Vector2(ua, ba - gu), Vector2(ub, ba - gu), Vector2(ub, top + para - gu), Vector2(ua, top + para - gu), Vector2(seme + 100.0 * pu, pianf + tg[2]))
 			if para > 0: piatti.quad(Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), Vector3(b.x, top + para, b.y), Vector3(a.x, top + para, a.y), -n, Color("#c9c2b4"))
 			u0 = u1 + 0.5
-	var tcol := Color(G.ROOFS[f.ri]) if f.ri < G.ROOFS.size() else Color("#c79a72")
+		if divisa:
+			if para > 0: _piano(pz, top, Color("#aaa59b"), piatti)
+			else:
+				Case3D.falde(self, tetti, pz, c.t, top, c.tcol, .22)
+				if c.seme < .4:  # comignolo
+					var m := pz[0].lerp(pz[pz.size() / 2], .35 + c.seme * .5); piatti.scatola(Vector3(m.x, top, m.y), .28, .35, c.t.alto(m) + .9, 0.0, Color("#c9b8a4"))
+	if divisa: return tot
+	var tcol := Case3D.tinta(Case3D.TETTI, G.h2(f.asp, 46), G.h2(f.asp, 47)) if f.ri < G.ROOFS.size() else Color("#c79a72")
 	match fo.tetto:
 		"falde": _falde(f, top, tcol, tetti, muri, col, gmax, seme, piani)
 		"padiglione": _padiglione(f, top, tcol, tetti)
@@ -1537,8 +1581,36 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 			for q in [[0.0, -1.6, .35, 2.4], [0.0, 1.6, .35, 2.4], [0.0, 0.0, 1.3, .3]]:  # la H
 				piatti.scatola(Vector3(c.x + q[1], top + .05, c.y + q[0]), q[3] if q[2] < 1 else q[2], q[2] if q[2] < 1 else q[3], .03, PI / 2, Color("#f2f2ee"))
 		_:
-			for pz in pezzi: _tetto_contorno(pz, top, tcol, tetti)
+			for pz: PackedVector2Array in pezzi:
+				var rq := Case3D.riquadro(pz)  # 0.15.2: edifici lunghi e stretti in un pezzo solo: due falde vere
+				if f.k != 1 and rq.size() and rq[2] - rq[1] > rq[3] * 2.0 and rq[3] < 16.0 and absf(Case3D.area(pz)) > (rq[2] - rq[1]) * rq[3] * .75:
+					var t := Case3D.Tetto.new(pz, rq[0], .5, .42); var c := {pz = pz, g = gmax, piani = float(piani), top = top, seme = seme, t = t, fuori = []}
+					for i in pz.size(): c.fuori.append(true)
+					for i in pz.size(): var b: Vector2 = pz[(i + 1) % pz.size()]; var e := b - pz[i]; _timpano(muri, pz[i], b, Vector3(e.y, 0, -e.x).normalized(), c, col, top)
+					Case3D.falde(self, tetti, pz, t, top, tcol, .3)
+				else: _tetto_contorno(pz, top, tcol, tetti)
 	return top
+## 0.15.2: si divide solo quello che nella realtà è una fila di case: niente chiese, palazzi moderni, edifici coi loro modelli o scelti con l'editor
+const INTERI := []  # numeri (f.bi) degli edifici veri in un pezzo solo
+func _divisa(f, fo: Dictionary, ce: Dictionary) -> bool:
+	return not fo.moderno and f.k != 1 and fo.tetto != "eliporto" and ce.is_empty() and not (f.por and not f.por.terr) and not is_same(f, G.TUN.get("f")) and not INTERI.has(int(f.bi)) and f.area > 2500
+## muro cieco: il pezzo sopra la gronda (timpano) e, dove confina, quello che spunta dal vicino. UV2.y + 300 = niente finestre né cornicione
+func _timpano(muri: Arr, a: Vector2, b: Vector2, n: Vector3, c: Dictionary, col: Color, basso: float) -> void:
+	var i := -1; var est := true
+	for k in c.pz.size(): if c.pz[k] == a: i = k; break
+	est = c.fuori[i]
+	var giu: float = c.top if est else basso - .05
+	var P := [a, b]
+	if c.has("t"):
+		var t: Case3D.Tetto = c.t; var da := a.dot(t.v) - t.c; var db := b.dot(t.v) - t.c
+		if da * db < -.0025: P = [a, a.lerp(b, da / (da - db)), b]
+	var L := a.distance_to(b)
+	for k in P.size() - 1:
+		var p: Vector2 = P[k]; var q: Vector2 = P[k + 1]
+		var hp: float = c.top + (c.t.alto(p) if c.has("t") else c.para); var hq: float = c.top + (c.t.alto(q) if c.has("t") else c.para)
+		if maxf(hp, hq) - giu < .03: continue
+		var up := p.distance_to(a) / 3.0; var uq := q.distance_to(a) / 3.0; var u2 := Vector2(c.seme, c.piani + 300.0)
+		muri.quad(Vector3(p.x, giu, p.y), Vector3(q.x, giu, q.y), Vector3(q.x, hq, q.y), Vector3(p.x, hp, p.y), n, col, Vector2(up, giu - c.g), Vector2(uq, giu - c.g), Vector2(uq, hq - c.g), Vector2(up, hp - c.g), u2)
 ## quota (minima, massima) del terreno mezzo metro fuori da un lato, ogni 2 m; un lato attaccato a un'altra casa vale lo stesso
 func _terra_lato(a: Vector2, b: Vector2) -> Vector2:
 	var L := a.distance_to(b)
@@ -1654,6 +1726,10 @@ func _portico(P) -> Dictionary:
 	var gt := -INF
 	for p in q: gt = maxf(gt, _alt(p.x, p.y))
 	if top == 0.0: top = gt + 3 * PIANO
+	if P.terr:
+		for T in G.TERRAZZE:
+			if T.P == P: Partenza3D.soletta(self, T, piatti); break
+		return {P = P, muri = muri.arrays(), tetti = tetti.arrays(), piatti = piatti.arrays(), edif = ed}
 	var y0 := gt + 3.6
 	var pts := PackedVector2Array()
 	for p in q: pts.append(p / G.PXM - O)
@@ -1830,8 +1906,6 @@ func _strade(strade: Array, ogg: Dictionary) -> void:
 ## piazza Garibaldi: statua sulla seduta quadrata e panchine (dagli stessi dati del 2D)
 func _piazza(bx: int, by: int, piatti: Arr, ogg: Dictionary) -> void:
 	var dentro := func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by
-	for b in G.PANCHINE:
-		if dentro.call(b[0], b[1]): ogg.panchina.append([_tr(b[0], b[1], b[2], 1.0), Color.WHITE])
 	var sx := 30343.7 * G.PXM; var sy := 25275.7 * G.PXM
 	if not dentro.call(sx, sy): return
 	var sa := 1.022; var g := _alt(sx, sy); var c := _p3(sx, sy) - Vector3(0, 0.3, 0)
@@ -1910,7 +1984,7 @@ func _prepara_porte(budget := 0.0) -> void:
 		else:
 			var p: Dictionary = G.POIS[_porte_i]
 			if G.enterable(p):
-				var d = G.door_of(p)
+				var d = p.get("su3d", G.door_of(p))
 				if d: o = {p = p, q = Vector2(d.x, d.y), nome = p.n, col = Color(G.DCOL[p.c] if p.c < G.DCOL.size() else "#555555"), tipo = _tipo_porta(p)}
 		_porte_i += 1
 		if o: _porta_di(o)
@@ -1952,6 +2026,7 @@ func _porta_di(o: Dictionary) -> void:
 	var n := Vector2(-u.y, u.x)
 	if n.dot(q - P0) < 0: n = -n
 	var w := {P0 = P0, u = u, n = n, id = id, tipo = o.tipo, col = o.col, nome = o.nome, hw = PORTA_LARGA[o.tipo], portico = portico, info = info}
+	if o.p and o.p.has("su3d"): w.su = o.p.su3d.q - q0
 	var ing := P0 + n * 9.0  # 0,9 m davanti alla porta
 	if o.p: o.p.door3d = {x = ing.x, y = ing.y, a = atan2(n.y, n.x)}
 	else: G.STUDIO_3D = {x = ing.x, y = ing.y, a = atan2(n.y, n.x)}
@@ -1965,7 +2040,8 @@ func _porte3d(bx: int, by: int, a: Arr, vetri: Arr) -> void:
 	for w in PORTE.get(by * 100000 + bx, []):
 		var P0: Vector2 = w.P0; var u: Vector2 = w.u; var n: Vector2 = w.n
 		var an := atan2(u.y, u.x); a.cur = w.id; vetri.cur = w.id
-		var g := _p3(P0.x + n.x * 4, P0.y + n.y * 4).y
+		var g: float = w.get("su", _p3(P0.x + n.x * 4, P0.y + n.y * 4).y)
+		if w.has("su"): a.scatola(Vector3(P0.x / G.PXM - O.x, g, P0.y / G.PXM - O.y) + Vector3(n.x, 0, n.y) * .03, w.hw + .9, .05, 3.0, an, Color("#e9e2d0"))  # muro liscio dietro la porta
 		var pp := func(lu: float, ln: float, y: float) -> Vector3:
 			var q: Vector2 = P0 + (u * lu + n * ln) * G.PXM
 			var h := _p3(q.x, q.y); return Vector3(h.x, g + y, h.z)
@@ -2581,7 +2657,7 @@ func _anima(p: Node3D, o, dt: float, lont: bool) -> void:
 	p.a_terra(o.state == "ko" or o.state == "dead" or o.lying or o.hp <= 0)
 	p.muovi(st.v, dt)
 	st.atk = o.atk; st.hurt = o.hurt; _stato[o] = st
-	p.position = _pp(o.x, o.y, o.z); p.rotation.y = PI / 2 - o.a
+	p.position = _pp(o.x, o.y, o.z + G.alza(o)); p.rotation.y = PI / 2 - o.a
 	if is_same(o, G.player): p.posa("seduto" if o.x_.has("sedia") else "")  # 0.14.1: SIEDITI
 	p.lontano(lont)
 	if lont: p.avanza_lontano(dt)
