@@ -82,11 +82,16 @@ func _input(e: InputEvent) -> void:
 			for nome in BTN:
 				if visibile(nome) and pos.distance_to(_centro(nome)) <= _misure(nome)[0] / 2.0:
 					_btn_dito[e.index] = nome
-					if nome == "atk" and G.fuoco(G.player): _dito_atk = e.index; _da = pos  # 0.15.0: si spara quando si lascia
+					if nome == "atk" and G.fuoco(G.player): _dito_atk = e.index; _da = pos; G.mira_premi()  # 0.15.0: si spara quando si lascia
 					else: G.premi(nome)
 					queue_redraw()
 					get_viewport().set_input_as_handled()
 					return
+			# 0.15.1: doppio tocco su una zona libera a destra = camera alle spalle
+			if pos.x > size.x * .55 and pos.y > size.y * .3 and not G.paused and not G.big_open:
+				var ora := Time.get_ticks_msec()
+				if ora - _tocco_t < 320 and pos.distance_to(_tocco_p) < 60 and G.c3d and G.c3d.attiva: G.c3d.rigira(); _tocco_t = 0
+				else: _tocco_t = ora; _tocco_p = pos
 			# zona del joystick: sinistra 55%, dal 30% dell'altezza in giù
 			if G.joy_attivo() and joy_id < 0 and pos.x < size.x * 0.55 and pos.y > size.y * 0.3:
 				joy_id = e.index; bx = pos.x; by = pos.y; kx = 0; ky = 0
@@ -100,7 +105,7 @@ func _input(e: InputEvent) -> void:
 			if e.index == joy_id:
 				joy_id = -1; G.joy_x = 0; G.joy_y = 0; G.joy_mag = 0; queue_redraw()
 	elif e is InputEventScreenDrag and e.index == _dito_atk and _dito_atk >= 0:
-		_verso = get_global_transform_with_canvas().affine_inverse() * e.position - _da; G.mira_trascina(_verso); queue_redraw(); get_viewport().set_input_as_handled()
+		var qui: Vector2 = get_global_transform_with_canvas().affine_inverse() * e.position; _verso = qui - _da; G.mira_trascina(_verso, qui.distance_to(zona_x()) < 46); queue_redraw(); get_viewport().set_input_as_handled()
 	elif e is InputEventScreenDrag and e.index == joy_id:
 		var pos: Vector2 = get_global_transform_with_canvas().affine_inverse() * e.position
 		var dx := pos.x - bx; var dy := pos.y - by; var l := Vector2(dx, dy).length()
@@ -110,11 +115,14 @@ func _input(e: InputEvent) -> void:
 		queue_redraw()
 		get_viewport().set_input_as_handled()
 
+var _tocco_t := 0; var _tocco_p := Vector2.ZERO
+## la ✕ che annulla la mira: in alto a sinistra di SPARA, fuori dal giro orizzontale del pollice
+func zona_x() -> Vector2: return _centro("atk") + (Vector2(-150, -118) if size.x > size.y else Vector2(-6, -214))  # in verticale sopra l'arma: di lato coprirebbe il personaggio
 ## 0.13.3: si ridisegnano solo quando cambia qualcosa (il tocco chiama queue_redraw da solo); si guarda a fotogrammi alterni
 var _firma := 0
 func _process(_dt: float) -> void:
 	if not touch or Engine.get_process_frames() % 2: return
-	var k: Array = [size, ins, tema, SUN]
+	var k: Array = [size, ins, tema, SUN, G.mira != null and _dito_atk >= 0]
 	for nome in BTN:
 		if visibile(nome): k.append(nome); k.append(G.btn_testo(nome))
 	var h := hash(k)
@@ -122,6 +130,10 @@ func _process(_dt: float) -> void:
 
 func _draw() -> void:
 	if not touch: return
+	if G.mira and _dito_atk >= 0:
+		var x := zona_x(); var on: bool = G.mira.annulla
+		draw_circle(x, 36, Color(.91, .28, .23, .95) if on else Color(.06, .07, .09, .72)); draw_arc(x, 35, 0, TAU, 48, Color(1, 1, 1, .9 if on else .6), 2.5, true)
+		for s in [1, -1]: draw_line(x + Vector2(-12, -12 * s), x + Vector2(12, 12 * s), Color.WHITE, 4, true)
 	if joy_id >= 0:
 		draw_circle(Vector2(bx, by), 60, Color(1, 1, 1, .07))
 		draw_arc(Vector2(bx, by), 59, 0, TAU, 64, Color(1, 1, 1, .35), 2, true)

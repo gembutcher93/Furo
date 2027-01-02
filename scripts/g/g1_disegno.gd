@@ -166,6 +166,14 @@ func alberi_cella(ci: int, cx: int, cy: int) -> PackedFloat32Array:
 		gy += 52
 	for t in REALT.get(ci, []): list.append_array([t[0], t[1], t[2], 2])
 	return list
+## 0.15.1: una cella subito, sul thread principale (chi ha bisogno dei tronchi prima che la camera ci arrivi)
+func alberi_ora(cx: int, cy: int) -> void:
+	var ci := gi(cx, cy)
+	if tree_cells.has(ci) or tree_jobs.has(ci): return
+	make_trees(ci, cx, cy); tree_mutex.lock()
+	for i in range(tree_done.size() - 1, -1, -1):
+		if tree_done[i][0] == ci: tree_cells[ci] = {trees = tree_done[i][1], trunks = tree_done[i][2]}; tree_done.remove_at(i); break
+	tree_mutex.unlock()
 func _trees_pump(cells: Array) -> void:
 	tree_mutex.lock()
 	var done := tree_done; tree_done = []

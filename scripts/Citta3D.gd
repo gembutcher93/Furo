@@ -186,7 +186,17 @@ func _rotta(dt: float) -> float:
 		return c.a if cos(h - c.a) < 0.0 else h
 	return G.player.a if v > 5.0 and v < 2000.0 else NAN
 func _gira(dt: float, salto: bool) -> void:
-	if G.big_open or G.mira: return  # 0.15.0: mentre si mira la camera sta ferma
+	if G.big_open: return
+	if G.mira:  # 0.15.1: alle spalle in un quarto di secondo, poi sempre la linea verso l'alto (Dall'alto e nei locali resta ferma)
+		if not G.mira.get("rel", false): return
+		if _mira_t == 0.0: _mira_g0 = giro
+		_mira_t += dt; giro = lerp_angle(_mira_g0, _dietro(G.mira.a), smoothstep(0.0, .25, _mira_t)); _rigira = NAN; return
+	_mira_t = 0.0
+	if G.time < G.mira_dopo.t and not salto: return
+	if not is_nan(_rigira):  # doppio tocco: torna alle spalle anche se cammini verso la camera
+		giro += wrapf(_rigira - giro, -PI, PI) * (1.0 - exp(-9.0 * dt)); _insegue = false
+		if absf(wrapf(_rigira - giro, -PI, PI)) < .02 or not spalle(): _rigira = NAN
+		return
 	if G.ed_on: giro = -G.ed_giro; _insegue = false; return  # 0.13.7: attorno alla verticale del punto guardato
 	var on := spalle()
 	var h := _rotta(dt)
@@ -212,6 +222,31 @@ func _gira(dt: float, salto: bool) -> void:
 	elif ad < deg_to_rad(2.0): _insegue = false
 	if not _insegue: return
 	giro = wrapf(giro + clampf(df * (1.0 - exp(-3.0 * vk * dt)), -vmax * f * dt, vmax * f * dt), -PI, PI)
+var _mira_t := 0.0; var _mira_g0 := 0.0; var _mira_k := 0.0; var _mira_s := Vector2.ZERO; var _rigira := NAN
+static func _dietro(a: float) -> float: return atan2(-cos(a), -sin(a))
+## 0.15.1: doppio tocco su una zona libera a destra
+func rigira() -> void: if spalle(): _rigira = _dietro(G.player.in_car.a if G.player.in_car else G.player.a)
+## 0.15.1, la camera mentre si mira. → {d = distanza, av = m in avanti lungo il terreno, s = spostamento in m (Dall'alto)}
+## Alle spalle: personaggio al 75% dell'altezza e fine della portata al 7% dall'alto, anche in salita. Dall'alto: a metà strada col punto mirato
+func _mira_camera(dt: float, d: float, i: float, vs: Vector2) -> Dictionary:
+	var on: bool = G.mira != null or (G.time < G.mira_dopo.t and G.mira_dopo.mirato)
+	if on and G.fuoco(G.player):
+		var a: float = G.mira.a if G.mira else G.mira_dopo.a; var L: float = G.WEAPONS[G.player.weapon].range; var v := Vector2.from_angle(a) * L
+		if in_int and G.mira: var M: Dictionary = G.mira_punto(); v = Vector2(M.x - G.player.x, M.y - G.player.y)
+		if _mira_k == 0.0: _mira_s = v
+		_mira_s = v if G.mira_rel() else _mira_s.lerp(v, 1.0 - exp(-12.0 * dt))
+	_mira_k = move_toward(_mira_k, 1.0 if on else 0.0, dt / (.25 if on else .5))
+	if _mira_k == 0.0: return {}
+	var ty := tan(deg_to_rad(fov) / 2.0); var vert := vs.y > vs.x; var tx := ty if vert else ty * vs.x / vs.y; ty *= vs.y / vs.x if vert else 1.0
+	var s := _mira_s / G.PXM; var h := 0.0 if in_int else _alt(G.player.x + _mira_s.x, G.player.y + _mira_s.y) - _alt(G.player.x, G.player.y)
+	_mira_h = h if _mira_k < .3 else _mira_h + (h - _mira_h) * (1.0 - exp(-6.0 * dt)); h = clampf(_mira_h, -6.0, 16.0)
+	if spalle_mira():
+		var A := .5 * ty / (cos(i) + .5 * ty * sin(i)); var den := maxf(cos(i) - .86 * ty * sin(i), .15); var B := .86 * ty / den
+		var dd := maxf(d, (s.length() + maxf(h, 0.0) * (.86 * ty * cos(i) + sin(i)) / den) / (A + B))
+		return {d = dd, av = A * dd, s = Vector2.ZERO}
+	return {d = maxf(d, maxf(absf(s.x) / tx, absf(s.y) / ty) * .5 / .72 + maxf(h, 0.0)), av = 0.0, s = s * .5}
+var _mira_h := 0.0
+func spalle_mira() -> bool: return vista_i >= 1 and not in_int
 const VEL_CAM := [0.6, 1.0, 1.5]  # lenta, normale, veloce
 
 ## 0.13.2: nei vicoli e nei cortili, se un palazzo copre il personaggio, la camera si alza (incl più bassa) solo di quanto basta,
@@ -296,6 +331,7 @@ var dbg_manichino := false  # G0.9: il manichino della G0.8 solo dal pannello di
 const P3D := preload("res://scripts/Personaggio3D.gd")
 var armi: Node3D  # 0.15.0: Armi3D
 var animali: Node3D  # Animali3D
+var macchia: Node3D  # Macchia3D, 0.15.1
 const PERS_MAX := 12        # passanti 3D visibili al massimo
 const PERS_SCALA := 1.8     # più grandi del vero come le persone del 2D (larghe 1,5 m): leggibili dalla camera alta della G0.8
 const PERS_LONTANO := 28.0  # m dal giocatore: oltre, niente contorno e animazione a 10 Hz
@@ -503,6 +539,7 @@ func _nuovo_suolo() -> void:
 	suolo = Suolo3D.new(); suolo.name = "Suolo3D"; add_child(suolo)
 	armi = preload("res://scripts/Armi3D.gd").new(self); armi.name = "Armi3D"; add_child(armi)
 	animali = preload("res://scripts/Animali3D.gd").new(self); animali.name = "Animali3D"; add_child(animali)
+	macchia = preload("res://scripts/Macchia3D.gd").new(self); macchia.name = "Macchia3D"; add_child(macchia)
 	suolo.prepara(M.suolo, O, 192 if qualita == 0 else 256); suolo.aggiungi_mat(M.suolo_b)
 	if _mat_ciuffi: suolo.aggiungi_mat(_mat_ciuffi)
 	G.suolo3d = suolo
@@ -865,9 +902,12 @@ func _camera() -> void:
 	var corto := _corto
 	var T := Vector3(Tv.x, _ty, Tv.z)
 	var d := corto / 2.0 / tan(deg_to_rad(fov) / 2.0)
+	var mc := _mira_camera(dt, d, deg_to_rad(maxf(incl - alza, 0.0)), vs); var mk := smoothstep(0.0, 1.0, _mira_k)
+	if mc.size(): d = lerpf(d, mc.d, mk); corto = d * 2.0 * tan(deg_to_rad(fov) / 2.0); T += Vector3(mc.s.x, 0, mc.s.y) * mk
 	var gb := Basis(Vector3.UP, giro)
 	# il bersaglio va avanti lungo lo schermo: il personaggio scende al 63% dell'altezza
 	var fw := gb * Vector3(0, 0, -1) * (_avanti * 0.13 * corto * (vs.y / vs.x if vert else 1.0))
+	if mc.size(): fw = fw.lerp(gb * Vector3(0, 0, -1) * mc.av * cos(deg_to_rad(maxf(incl - alza, 0.0))), mk)
 	_alzata(dt, T, fw, d, gb, salto)
 	var i := deg_to_rad(maxf(incl - alza, 0.0))
 	if G.ed_on:
@@ -1739,7 +1779,8 @@ func _alberi(bx: int, by: int, ogg: Dictionary, piatti: Arr) -> void:
 				if x < x0 or x >= x0 + BLK or y < y0 or y >= y0 + BLK: continue
 				var r := l[i + 2] / G.PXM; var tipo := int(l[i + 3]); var hh := G.h2(int(x), int(y))
 				if tipo == 1:
-					ogg.cespuglio.append([_tr(x, y, hh * TAU, clampf(r * 0.7, 0.8, 2.5)), Color(0.85 + hh * 0.2, 0.95, 0.8), Color(5 / 8.0, hh, 0, 0)])
+					var hk := G.h2(int(y), int(x) + 3); var tc := _tr(x, y, hh * TAU, clampf(r * 0.7, 0.8, 2.5)); tc.basis = tc.basis * Basis.from_scale(Vector3(1, .7 + hk * .9, 1))  # 0.15.1: altezze e verdi diversi, come nella macchia
+					ogg.cespuglio.append([tc, Color(0.8 + hk * 0.55, 0.9 + hh * .25, 0.7 + hk * .35), Color(5 / 8.0, hh, 0, 0)])
 				else:
 					var h3 := G.h2(int(y), int(x) + 11)
 					_un_albero(ogg, x, y, r, tipo)

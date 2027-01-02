@@ -9,7 +9,10 @@ const AUTO_H := 1.5
 const AVANTI := .26            # rad: il tocco veloce cerca un bersaglio in questo cono
 const RAGGI := {foe = 7.0, ped = 7.0, cc = 7.0, tu = 7.0, cow = 13.0, boar = 9.0, sheep = 9.0}  # px
 const SPARO_R := 450.0         # px: chi lo sente scappa
-var mira = null                # del giocatore: {a, annulla, tocco} oppure null
+var mira = null                # del giocatore: {a, annulla, rel = la camera segue (viste Media e Inclinata)} oppure null
+var mira_dopo := {t = -9.0, a = 0.0, mirato = false}  # 0.15.1: dopo lo sparo la camera resta dov'è fino a t
+const MIRA_SENS := [.6, 1.0, 1.6]
+var _mx := 0.0; var _mt := 0; var _premuto := -1.0
 var spari: Array = []          # per Armi3D e per il 2D: {t, chi, x, y, z, a, k, punti = [{x, y, z, cosa}]}
 var _sparo_t := -99.0
 var _clic := false
@@ -56,6 +59,9 @@ func vola(chi: E, x: float, y: float, z0: float, a: float, pend: float, L: float
 			var t := _auto_ferma(c, x, y, d, fine_, z0, pend)
 			if t < fine_: fine_ = t; cosa = "auto"
 	var c0 := cur_o; cur_o = null if INT else chi; var s := 4.0
+	if not INT:  # 0.15.1: i tronchi fermano il colpo, chiome e cespugli no
+		var t := tronco_davanti(x, y, d, fine_)
+		if t < fine_: fine_ = t; cosa = "tronco"
 	while s < fine_:
 		var px := x + d.x * s; var py := y + d.y * s; var z := z0 + pend * s / PXM
 		if INT:
@@ -65,6 +71,20 @@ func vola(chi: E, x: float, y: float, z0: float, a: float, pend: float, L: float
 		s += 2.0
 	cur_o = c0
 	return {d = fine_, cosa = cosa}
+## px fino al primo tronco (raggio vero) lungo d, INF = nessuno. Il tronco a cui sei appoggiato non conta
+func tronco_davanti(x: float, y: float, d: Vector2, L: float) -> float:
+	var a := Vector2(x, y); var b := a + d * L; var best := INF
+	for cy in range(floori((minf(a.y, b.y) - 10) / CS), floori((maxf(a.y, b.y) + 10) / CS) + 1):
+		for cx in range(floori((minf(a.x, b.x) - 10) / CS), floori((maxf(a.x, b.x) + 10) / CS) + 1):
+			var t = tree_cells.get(gi(cx, cy))
+			if not t: continue
+			var k: PackedFloat32Array = t.trunks
+			for i in range(0, k.size(), 3):
+				var vx := k[i] - x; var vy := k[i + 1] - y; var l := vx * d.x + vy * d.y
+				if l < 6 or l > L or l > best: continue
+				var o := absf(vx * d.y - vy * d.x)
+				if o < k[i + 2]: best = maxf(0.0, l - sqrt(k[i + 2] * k[i + 2] - o * o))
+	return best
 ## pendenza del tiro senza bersaglio: segue il terreno dolce, non i gradini (un muraglione lo ferma)
 func _pendenza_tiro(chi: E, a: float) -> float:
 	if INT or not _t3d: return 0.0
@@ -140,7 +160,7 @@ func spara(chi: E, a: float) -> Dictionary:
 	spari.append({t = time, chi = chi, x = chi.x, y = chi.y, z = piedi(chi) + CANNA, a = a, k = W.k, punti = R.punti})
 	for p in R.presi: colpito(chi, p[0][0], p[0][1], p[1], W)
 	sfx("sparo_" + W.k); sparo_sentito(chi, R)
-	if chi == player: scossa(.5 if W.k == "doppietta" else .3)
+	if chi == player: scossa(.5 if W.k == "doppietta" else .3); mira_dopo = {t = time + 1.5, a = a, mirato = mira != null or (mira_dopo.mirato and time < mira_dopo.t)}
 	if carico(chi) <= 0: ricarica(chi)
 	return R
 func colpito(chi: E, o, tipo: String, danno: float, W: Dictionary) -> void:
@@ -204,9 +224,32 @@ func attack() -> void:
 	if not _pronto_a_sparare() or player.atk_cd > 0 or _qui_no(): return
 	var b: Variant = mira_auto(player, player.a); spara(player, atan2(b[0].y - player.y, b[0].x - player.x) if b != null else player.a)
 func arriva(o) -> bool: return in_vista(player, [o, "", 7.0, 1.0])
-## il pollice trascinato da SPARA: v in px dello schermo dal punto del tocco. Sotto 18 px si torna al centro: annullato
-func mira_trascina(v: Vector2) -> void:
+## 0.15.1: nelle viste Media e Inclinata la camera sta alle spalle e il pollice lavora a spostamento; Dall'alto e nei locali come prima
+func mira_rel() -> bool: return _t3d and INT == null and c3d != null and c3d.attiva and c3d.vista_i >= 1
+func _mira_inizia() -> void:
+	if time < mira_dopo.t and mira_dopo.mirato: player.a = mira_dopo.a
+	mira = {a = player.a, annulla = false, rel = true}; _premuto = -1.0
+func mira_premi() -> void: _premuto = 0.0; _mx = 0.0; _mt = Time.get_ticks_msec()
+## dx in px: veloce gira di più (il bordo dello schermo è vicino), vicino a un bersaglio un po' meno
+func mira_gira(dx: float) -> void:
+	var ora := Time.get_ticks_msec(); var vel := absf(dx) * 1000.0 / maxf(ora - _mt, 4.0); _mt = ora
+	var k: float = .0055 * MIRA_SENS[clampi(int(ls_get("furo_mira", 1)), 0, 2)] * clampf(.6 + vel / 500.0, .6, 2.2)
+	if mira_auto(player, mira.a, .05) != null: k *= .55
+	mira.a = wrapf(mira.a + dx * k, -PI, PI); player.a = mira.a
+## il pollice trascinato da SPARA: v in px dello schermo dal punto del tocco; via = è sulla ✕ (lasciando lì non si spara)
+func mira_trascina(v: Vector2, via := false) -> void:
 	if not _pronto_a_sparare(): mira = null; return
+	if mira_rel():
+		var dx := v.x - _mx; _mx = v.x
+		if mira == null:
+			if v.length() < 10: return
+			_mira_inizia(); _mt = Time.get_ticks_msec(); return
+		mira.annulla = via
+		if not via: mira_gira(dx)
+		return
+	if via:
+		if mira: mira.annulla = true
+		return
 	if v.length() < 18:
 		if mira: mira.annulla = true
 		return
@@ -214,24 +257,37 @@ func mira_trascina(v: Vector2) -> void:
 	player.a = giro_comandi(v.x, v.y).angle(); mira = {a = player.a, annulla = false}
 ## si lascia: se non si è mai trascinato è il tocco veloce
 func mira_lascia() -> void:
-	var m = mira; mira = null
-	if m == null: attack()
-	elif not m.annulla and _pronto_a_sparare() and not _qui_no(): spara(player, m.a)
+	var m = mira; mira = null; _premuto = -1.0
+	if m == null:
+		if time < mira_dopo.t and mira_dopo.mirato: player.a = mira_dopo.a
+		attack()
+	elif not m.annulla and _pronto_a_sparare() and not _qui_no():
+		mira_dopo.mirato = true; spara(player, m.a); mira_dopo = {t = time + 1.5, a = m.a, mirato = true}
 func step_foot(dt: float) -> void:
 	if mira == null or mira.annulla: super(dt); return
 	super(dt * .45); player.a = mira.a
 func osp_tick(dt: float) -> void:
 	super(dt); arma_tick(player, dt); player.x_.mira = mira != null and not mira.annulla
 	if mira and not _pronto_a_sparare(): mira = null
+	if _premuto >= 0 and mira == null and mira_rel() and _pronto_a_sparare():  # tenuto premuto senza muovere il pollice: si mira lo stesso
+		_premuto += dt; if _premuto > .22: _mira_inizia()
+	if mira == null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if DisplayServer.is_touchscreen_available() or prove.has("prova"): return
 	# PC: tasto destro del mouse = mira, sinistro = spara
 	var su := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and _pronto_a_sparare():
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and _pronto_a_sparare() and mira_rel():  # 0.15.1: il movimento orizzontale gira
+		if mira == null: _mira_inizia(); mira.mouse = true; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if su and not _clic and not _qui_no(): spara(player, mira.a)
+	elif Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and _pronto_a_sparare():
 		var p := _sotto_il_mouse(); var v := p - Vector2(player.x, player.y)
 		if v.length() > 5: player.a = v.angle(); mira = {a = player.a, annulla = false, mouse = true}
 		if su and not _clic and mira != null and not _qui_no(): spara(player, player.a)
 	elif mira and mira.has("mouse"): mira = null
 	_clic = su
+func _input(e: InputEvent) -> void:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: return
+	if mira == null or paused: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif e is InputEventMouseMotion and mira.has("mouse"): mira_gira(e.screen_relative.x * .6)
 func _sotto_il_mouse() -> Vector2:
 	var vp := get_viewport(); var m: Vector2 = vp.get_mouse_position()
 	if c3d and c3d.attiva: return c3d.da_schermo(m, vp.get_visible_rect().size)
@@ -267,7 +323,7 @@ func add_item(k: String, n := 1) -> void:
 	if nuova and WEAPONS[i].has("fuoco"): metti_carico(player, k, WEAPONS[i].fuoco.cap)  # un'arma presa è carica
 func salva_extra(d: Dictionary) -> void: super(d); d.carico = (player.x_.get("carico", {}) as Dictionary).duplicate()
 func tel_carica(s: Dictionary) -> void:
-	super(s); var c = s.get("carico"); player.x_.carico = {}; player.x_.ric = 0.0; mira = null; spari.clear(); armeria_open = false
+	super(s); var c = s.get("carico"); player.x_.carico = {}; player.x_.ric = 0.0; mira = null; mira_dopo.t = -9.0; spari.clear(); armeria_open = false
 	if c is Dictionary: for k in c: metti_carico(player, k, int(c[k]))
 	elif s.get("inv") is Dictionary and s.inv.has("revolver"):  # salvataggio di prima della 0.15: il revolver non contava i colpi
 		metti_carico(player, "revolver", 6); s.inv.colpi = int(s.inv.get("colpi", 0)) + 12

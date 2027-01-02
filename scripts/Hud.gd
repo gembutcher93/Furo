@@ -975,6 +975,9 @@ func _impostazioni() -> void:
 	var vc := clampi(int(G.ls_get("furo_velcam", 1)), 0, 2)  # 0.13.2
 	righe.append(b.call("Velocità della camera: " + ["lenta", "normale", "veloce"][vc], func(_p) -> void:
 		G.sfx("tick"); G.ls_set("furo_velcam", (vc + 1) % 3)))
+	var ms := clampi(int(G.ls_get("furo_mira", 1)), 0, 2)  # 0.15.1
+	righe.append(b.call("Sensibilità della mira: " + ["bassa", "normale", "alta"][ms], func(_p) -> void:
+		G.sfx("tick"); G.ls_set("furo_mira", (ms + 1) % 3)))
 	righe.append(b.call("Camera automatica nei vicoli: " + ("sì" if G.ls_get("furo_vicoli", true) else "no"), func(_p) -> void:
 		G.sfx("tick"); G.ls_set("furo_vicoli", not bool(G.ls_get("furo_vicoli", true)))))
 	righe.append(b.call("Qualità 3D: " + ["bassa", "media", "alta"][clampi(int(G.ls_get("furo_qualita3d", 1)), 0, 2)], func(_p) -> void:
@@ -1132,7 +1135,9 @@ func _aiuto() -> void:
 	var w := minf(W * .92, 420.0)
 	var testo := ["Telefono: joystick con il pollice sinistro, a destra SALI/SCENDI, COLPISCI (a piedi) e FRENO (in auto). Tocca la minimappa per la mappa grande. Tocca il riquadro dei dialoghi per andare avanti.",
 		"Tastiera: WASD o frecce per muoverti, E per salire e scendere, F per colpire, Spazio per il freno a mano e i dialoghi, M per la mappa."]
-	if G.citta3d > 0: testo = testo + ["Città 3D: V (o il pulsante con l'angolo sotto lo zoom) cambia la vista: dall'alto, media, inclinata."]
+	if G.citta3d > 0: testo = testo + ["Città 3D: V (o il pulsante con l'angolo sotto lo zoom) cambia la vista: dall'alto, media, inclinata.",
+		"Mira (viste media e inclinata): tieni premuto SPARA e sposta il pollice di lato, la camera resta alle spalle; lascia per sparare, lascia sulla ✕ per annullare. Dall'alto trascini verso dove vuoi tirare. Col mouse: tasto destro per mirare, sinistro per sparare.",
+		"Doppio tocco a destra, dove non ci sono pulsanti: la camera torna alle spalle."]
 	var righe: Array = []
 	for p in testo:
 		var ls = a_capo(p, "14px Rubik", w - 36)

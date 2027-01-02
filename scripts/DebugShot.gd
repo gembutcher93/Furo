@@ -91,6 +91,7 @@ func _process(dt: float) -> void:
 	if _args.has("prova-scorri"): _prova_scorri()
 	if _args.has("sovrapposti"): _sovrapposti()
 	if _args.has("prova-salti"): _prova_salti()
+	if _args.has("prova-mira") and _frame == 2: _prova_mira()
 	if _args.has("prova-finestra"): _prova_finestra()
 	if _args.has("senza-hud"): get_tree().root.get_node("Main/HUD").visible = false
 	# --seq=N: un fotogramma ogni N salvato accanto a --shot (nome_000.png…): per vedere il parallasse della città 3D
@@ -145,7 +146,7 @@ func _process(dt: float) -> void:
 	if _t_ric and G.started: print("DebugShot: partita ripresa %d ms dopo la ricarica, giocatore a %d,%d m" % [Time.get_ticks_msec() - _t_ric, G.player.x / 10, G.player.y / 10]); _t_ric = 0
 	# --vicino=GEM|LUCA|VICKY|ALDO: al fotogramma 10 il giocatore va accanto a quel personaggio fisso (G0.11, foto)
 	if _args.has("obj") and _frame == 12: G.set_objective(_args.obj)  # G0.13: --obj=testo (riquadro dell'obiettivo)
-	if _args.has("mira") and _frame > 20: G.player.a = deg_to_rad(float(_args.mira)); G.mira = {a = G.player.a, annulla = false}  # 0.15.0: --mira=gradi [--spara=fotogramma]
+	if _args.has("mira") and _frame > 20: G.player.a = deg_to_rad(float(_args.mira)); G.mira = {a = G.player.a, annulla = _args.has("via"), rel = G.mira_rel()}; get_tree().root.get_node("Main/HUD/Comandi")._dito_atk = 0  # 0.15.0: --mira=gradi [--spara=fotogramma]
 	if _args.has("bestie") and _frame == 20:  # 0.15.0: --bestie=fermo|corsa|morto (tutti gli animali in fila, per le foto)
 		G.animals.clear(); var ti := ["cow", "sheep", "boar", "dog", "hare", "partridge"]
 		for i in 6:
@@ -842,3 +843,34 @@ func _occhi() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(str(_args.shot).get_base_dir() + "/" + n + ".png"); print("OCCHI ", n)
 	get_tree().quit()
+
+## --prova-mira (0.15.1, con --citta3d=1 --wait=99999): nelle tre viste, guardando verso la camera, di lato e di spalle: dopo 0,3 s la linea va
+## verso l'alto entro 3° (Media e Inclinata) e finisce dentro lo schermo; col pollice fermo di lato 3 s non gira niente
+func _prova_mira() -> void:
+	await get_tree().create_timer(4.0).timeout
+	var C = G.c3d; var male := 0; var n := 0; var peg := 0.0; var P = G.player; P.inv.doppietta = 1; G.metti_carico(P, "doppietta", 2); P.weapon = G.arma_i("doppietta"); G._prova = true
+	var aspetta := func(s: float) -> void:
+		var t := 0.0
+		while t < s: await get_tree().process_frame; t += get_process_delta_time()
+	var posti := [[30310, 25371], [30160, 25295], [30410, 25030], [30318, 25215], [36100, 34300]]
+	for posto in [posti[int(_args["prova-mira"]) % 5]]:
+		P.x = posto[0] * 10.0; P.y = posto[1] * 10.0; var q: Vector2 = G._largo_da(Vector2(P.x, P.y)); P.x = q.x; P.y = q.y; C.azzera_camera()
+		for vi in 3:
+			C.cambia_vista(vi); await aspetta.call(.8)
+			for k in 4:
+				P.a = (-PI / 2 - G.giro_cam) + k * PI / 2; var a0: float = P.a; G.mira_premi()
+				if vi: G.mira_trascina(Vector2(12, 0))
+				else: G.mira_trascina(Vector2.from_angle(a0) * 60)
+				await aspetta.call(.31); await get_tree().process_frame  # la camera si muove dopo
+				var vs := get_viewport().get_visible_rect().size; var L: float = G.WEAPONS[P.weapon].range; var v := Vector2.from_angle(G.mira.a) * L; var M: Dictionary = G.mira_punto()
+				var p0: Vector2 = C.cam.unproject_position(C._pp(P.x, P.y)); var p1: Vector2 = C.cam.unproject_position(C._pp(P.x + v.x, P.y + v.y)); var pm: Vector2 = C.cam.unproject_position(C.armi.punto(M.x, M.y, M.z))
+				var px: Vector2 = C.cam.unproject_position(C._pp(P.x, P.y) + Vector3(v.x, 0, v.y) * .03); var st := absf(rad_to_deg(wrapf((px - p0).angle() + PI / 2, -PI, PI))); var giu: bool = C.coperto(C.cam.position, C._pp(P.x, P.y)) if false else false
+				var ok: bool = Rect2(Vector2.ZERO, vs).has_point(p1) and Rect2(Vector2.ZERO, vs).has_point(pm) and not giu and (vi == 0 or (st < 3.0 and p0.y / vs.y > .66 and p0.y / vs.y < .84)); n += 1; peg = maxf(peg, st if vi else 0.0)
+				if not ok: male += 1; print("MIRA MALE posto %s vista %d lato %d: storta %.1f°, io a %.0f%%, portata a %.0f%%,%.0f%%, punto a %.0f%%,%.0f%%" % [posto, vi, k, st, p0.y / vs.y * 100, p1.x / vs.x * 100, p1.y / vs.y * 100, pm.x / vs.x * 100, pm.y / vs.y * 100])
+				if k == 1 and vi:
+					G.mira_trascina(Vector2(60, 0)); await aspetta.call(.1); var g0: float = C.giro; var b0: float = G.mira.a; await aspetta.call(3.0 if posto[0] == 30310 else .5)
+					if absf(wrapf(C.giro - g0, -PI, PI)) > .002 or G.mira.a != b0 or absf(wrapf(b0 - a0, -PI, PI)) < .1: male += 1; print("MIRA MALE: pollice fermo, la camera gira")
+				if k == 2: G.mira_trascina(Vector2(-90, -90), true)  # annulla
+				var c0: int = G.carico(P); G.mira_lascia(); if (k == 2) != (G.carico(P) == c0): male += 1; print("MIRA MALE: annulla o sparo sbagliato, lato ", k)
+				G.metti_carico(P, "doppietta", 2); P.atk_cd = 0.0; G.wanted = 0; await aspetta.call(.35); G.mira_dopo.t = -9.0; await aspetta.call(.6)
+	print("PROVA-MIRA %s: %d prove, %d problemi, storta al massimo %.1f°" % ["verticale" if get_viewport().get_visible_rect().size.y > get_viewport().get_visible_rect().size.x else "orizzontale", n, male, peg]); get_tree().quit(mini(male, 1))

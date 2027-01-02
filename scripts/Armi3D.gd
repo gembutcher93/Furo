@@ -95,8 +95,8 @@ func _spara(s: Dictionary) -> void:
 		if l > 1:
 			var sc := BoxMesh.new(); sc.size = Vector3(.035, .035, l); var n := _vivo(sc, _m_luce, (canna + b) / 2, .07, "scia"); n.look_at_from_position((canna + b) / 2, b + Vector3(0, .0001, 0))
 		if p.cosa == "": continue
-		_vivo(fu, _mat(Color(.72, .66, .58, .55) if p.cosa in ["muro", "terra", "auto"] else Color(.9, .88, .84, .4)), b, .45, "fumo").scale = Vector3.ONE * .5  # polvere: niente sangue
-		if p.cosa in ["muro", "terra", "auto"]:
+		_vivo(fu, _mat(Color(.72, .66, .58, .55) if p.cosa in ["muro", "terra", "auto", "tronco"] else Color(.9, .88, .84, .4)), b, .45, "fumo").scale = Vector3.ONE * .5  # polvere: niente sangue
+		if p.cosa in ["muro", "terra", "auto", "tronco"]:
 			var q := SphereMesh.new(); q.radius = .07; q.height = .14; q.radial_segments = 6; q.rings = 3
 			var sg := _mi(q, _mat(Color(.1, .09, .08, .85))); sg.position = b; _segni.append(sg)
 			if _segni.size() > SEGNI_MAX: (_segni.pop_front() as Node).queue_free()
