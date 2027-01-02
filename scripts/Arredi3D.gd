@@ -5,7 +5,7 @@ extends RefCounted
 
 const GRIGIO := Color("#7a7f86")
 const SCURO := Color("#2a2d33")
-const FRASI := ["BUS", "P", "P 2 €", "STAZIONE", "VIGILANZA", "PRONTO SOCCORSO", "PARCHEGGIO", "CANALIS SPORT", "AVIO", "Comune di Ozieri", "POLIZIA", "BAR POLO", "GOMMISTA", "TIPOGRAFIA", "PALAZZI LOGUDORO", "PALAZZETTO DELLO SPORT", "APRE PRESTO", "SCUOLE MEDIE", "SCUOLA DELEDDA", "SU CAMPETTU", "STADIO"]
+const FRASI := ["BUS", "P", "P 2 €", "STAZIONE", "VIGILANZA", "PRONTO SOCCORSO", "PARCHEGGIO", "CANALIS SPORT", "AVIO", "Comune di Ozieri", "POLIZIA", "BAR POLO", "GOMMISTA", "TIPOGRAFIA", "PALAZZI LOGUDORO", "PALAZZETTO DELLO SPORT", "APRE PRESTO", "SCUOLE MEDIE", "SCUOLA DELEDDA", "SU CAMPETTU", "STADIO", "MIRTO", "SA POMPA", "BENTHU", "CHERVU", "1,79", "1,69"]
 static var _lettere := {}  # scritta -> [triangoli alti 1, larghezza]: si fanno sul thread principale (prepara)
 
 static func prepara() -> void:
@@ -16,6 +16,7 @@ static func prepara() -> void:
 		for i in (I.size() if I else V.size()): var v: Vector3 = V[I[i]] if I else V[i]; out.append(Vector2(v.x, v.y)); r = Rect2(out[0], Vector2.ZERO) if i == 0 else r.expand(out[i])
 		for i in out.size(): out[i] = (out[i] - r.get_center()) / r.size.y
 		_lettere[s] = [out, r.size.x / r.size.y]
+static func largo(s: String) -> float: return _lettere[s][1] if _lettere.has(s) else 1.0  # larghezza di una scritta alta 1
 ## scritta piatta: centro, verso destra (u), altezza delle lettere. Si legge da u × su
 static func scritta(a: Object, s: String, c: Vector3, u: Vector3, h: float, col := Color.WHITE) -> void:
 	if not _lettere.has(s): return

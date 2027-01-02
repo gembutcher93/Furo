@@ -39,7 +39,8 @@ const ZONE_RIFATTE := [{id = "san-sebastiano", nome = "San Sebastiano", ord = 17
 	{id = "giardini", nome = "i giardini di San Gavino", ord = 1798850000.0, p = [[534.0, 113.0], [552.6, 109.2], [574.3, 90.0], [583.6, 106.6], [588.6, 114.3], [593.6, 127.6], [602.9, 124.4], [610.9, 150.2], [612.5, 150.5], [611.5, 178], [604, 183.3], [597, 185.9], [577.5, 185.9], [568.1, 180.7], [560.4, 166.4], [547.3, 137.2], [535.5, 118.7]], da = [30000, 25000]},
 	{id = "stadio", nome = "lo Stadio Masala", ord = 1798850000.0, p = [[1198.6, 462.8], [1149.3, 562.9], [1214.9, 594.7], [1264.2, 494.6]], da = [30000, 25000]},
 	{id = "sagrato", nome = "il sagrato di Gesù Bambino", ord = 1798850000.0, p = [[1041.5, 600], [1062.3, 600], [1062.3, 619], [1043, 619], [1041, 617]], da = [30000, 25000]},
-	{id = "palazzetto", nome = "l'ingresso del palazzetto", ord = 1798850000.0, p = [[1121, 524], [1131, 524], [1131, 531.5], [1121, 531.5]], da = [30000, 25000]}]
+	{id = "palazzetto", nome = "l'ingresso del palazzetto", ord = 1798850000.0, p = [[1121, 524], [1131, 524], [1131, 531.5], [1121, 531.5]], da = [30000, 25000]},
+	{id = "distributore", nome = "il distributore di San Sebastiano", ord = 1798860000.0, p = [[447.2, 54.2], [439.5, 52.1], [436.7, 49.1], [452.0, 34.9], [459.4, 42.9]], da = [30000, 25000]}]
 func _da_parte(l: Array) -> Array:
 	var gia := {}
 	for z: Dictionary in ZONE_RIFATTE:

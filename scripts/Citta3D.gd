@@ -1288,6 +1288,7 @@ const Posti3D := preload("res://scripts/Posti3D.gd")
 const Case3D := preload("res://scripts/Case3D.gd")
 const Partenza3D := preload("res://scripts/Partenza3D.gd")
 const Luoghi3D := preload("res://scripts/Luoghi3D.gd")  # 0.16.1
+const Distributori3D := preload("res://scripts/Distributori3D.gd")  # 0.16.2
 class Arr:
 	var V := PackedVector3Array()
 	var N := PackedVector3Array()
@@ -1349,13 +1350,14 @@ func _calcola_blocco(k: int) -> void:
 	for f in B.get("edifici", []):
 		if f.por: continue
 		if is_same(f, G.TUN.get("f")): d.portici.append(_palazzo_tunnel(f)); d.edif.append_array(d.portici[-1].edif); continue  # 0.14.4
+		if f.bi == G.SSEB_BI: continue  # 0.16.2: è un distributore (Distributori3D)
 		if is_same(f, G.DUOMO.get("f")): continue  # ha il suo modello (Posti3D)
 		if Partenza3D.VERI.has(int(f.bi)) and G.D.get("BH", {}).get(str(f.bi), {}).is_empty(): veri.append(f); continue  # 0.15.2: anche questi
 		var id := float(f.bi + 1); muri.cur = id; tetti.cur = id; piatti.cur = id
 		var top := _edificio(f, muri, tetti, piatti)
 		if top > 0.0: d.edif.append(_ingombro(f, id, top))
 	muri.cur = 0.0; tetti.cur = 0.0; piatti.cur = 0.0
-	for t in B.get("te", []): _tettoia(t, piatti, d.ogg)
+	for t in B.get("te", []): if G.distr_di(t.cx, t.cy).is_empty(): _tettoia(t, piatti, d.ogg)
 	for P in G.PORTICI:
 		if floori(P.cx / BLK) == bx and floori(P.cy / BLK) == by: d.portici.append(_portico(P)); d.edif.append_array(d.portici[-1].edif)
 	_alberi(bx, by, d.ogg, piatti)
@@ -1376,6 +1378,7 @@ func _calcola_blocco(k: int) -> void:
 	var orli := Arr.new(); orli.uv = true; Terrazze3D.muri(G, Vector3(O.x, q0, O.y), k, terr, ferro, orli); d.orli = orli.arrays()
 	var pia := Arr.new(); Piazze3D.blocco(self, k, terr, piatti, pia, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by)
 	var det := Arr.new(); Posti3D.blocco(self, d, terr, piatti, det, tetti, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by); Partenza3D.blocco(self, d, terr, piatti, det, tetti, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by); Luoghi3D.blocco(self, d, terr, piatti, det, tetti, ferro, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by); Partenza3D.palazzi(self, d, veri, muri, piatti, det, terr, tetti, ferro, d.ogg); d.det = det.arrays()
+	Distributori3D.blocco(self, d, piatti, det, d.ogg, func(x: float, y: float) -> bool: return floori(x / BLK) == bx and floori(y / BLK) == by)
 	d.terr = terr.arrays(); d.ferro = ferro.arrays(); d.pia = pia.arrays(); d.scale = sca.arrays()
 	d.muri = muri.arrays(); d.tetti = tetti.arrays(); d.piatti = piatti.arrays(); d.vetri = vetri.arrays()
 	_costruisci(d, maxi(qualita, 0))
@@ -1905,7 +1908,7 @@ func _strade(strade: Array, ogg: Dictionary) -> void:
 				var x := ax + dx * t - dy * off * lato; var y := ay + dy * t + dx * off * lato
 				if not G.solid_at(x, y) and not G.on_road_at(x, y):
 					var a := atan2(dy, dx)
-					ogg.lampione.append([_tr(x, y, a + (PI / 2 if lato > 0 else -PI / 2), 1.0), Color.WHITE])
+					if not G.in_piazzale(x, y): ogg.lampione.append([_tr(x, y, a + (PI / 2 if lato > 0 else -PI / 2), 1.0), Color.WHITE])
 					if G.h2(int(x), int(y)) < 0.18:
 						var x2 := x + dx * 40; var y2 := y + dy * 40
 						if not G.solid_at(x2, y2) and not G.on_road_at(x2, y2): ogg.cassonetto.append([_tr(x2, y2, a, 1.0), Color.WHITE if G.h2(int(y), 3) < .5 else Color(0.7, 0.75, 0.7)])

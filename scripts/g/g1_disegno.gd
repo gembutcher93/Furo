@@ -319,9 +319,9 @@ func lavori_blocco(k: int) -> Dictionary:
 	if B.te.size():
 		var x := _item(Z_TE, items)
 		for t: F in B.te:
+			if t.fuel: var xf := _item(Z_TE, items); RenderingServer.canvas_item_set_visibility_layer(xf.item, Ctx.S_SOLO2D); J.append(draw_fuel_floor.bind(xf, t)); continue  # 0.16.2: nel 3D c'è il distributore vero
 			J.append(func() -> void:
-				if t.fuel: draw_fuel_floor(x, t)
-				elif t.tables.size():
+				if t.tables.size():
 					for tb in t.tables: _draw_table(x, tb[0], tb[1]))
 	if B.acque.size():
 		var x := _item(Z_ACQUE, items)

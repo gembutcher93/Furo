@@ -17,6 +17,7 @@ const GIRO := [
 	{n = "Duomo", at = [30481, 25261]},  # 0.14.4
 	{n = "Campetti di San Gavino, sera", at = [30546, 25086], sera = true},  # 0.16.1
 	{n = "Palazzetto e stadio", at = [31165, 25500]},  # 0.16.1
+	{n = "Distributore di San Sebastiano", at = [30440, 25037]},  # 0.16.2
 	{n = "San Sebastiano a piedi", at = [30387, 25040]},
 	{n = "In auto (centro)", at = [30330, 25260], auto = true},
 	{n = "Piazza, Inclinata", at = PIAZZA, vista = 2},

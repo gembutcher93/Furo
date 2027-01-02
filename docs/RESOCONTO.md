@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (2 gennaio 2027, 0.16.0)
+# FURO – resoconto per stare al passo (2 gennaio 2027, 0.16.2)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -313,9 +313,16 @@ Scelte fatte senza chiedere a Gem:
 - **Corretto per strada**: la prova "in auto" dei percorsi passava senza girare dalla 0.14.4 (lista delle strade vuota). Ora gira davvero, e le strade provate sono libere.
 - Foto in `docs/prova161/`. **Non provato sul telefono.** APK in `build/furo-0.16.1.apk`.
 
+## 0.16.2 (distributori e benzina)
+
+- Tredici distributori con quattro marche inventate (Mirto, Sa Pompa, Benthu, Chervu): pensilina sotto cui si passa, isole con le pompe, chiosco, totem coi prezzi. Quello di piazza San Sebastiano sta al posto di un palazzo che non c'è, e dietro il palazzo lungo ha portico, balconata bianca e coppi.
+- Benzina: un pieno fa 35 km (Ape 25, furgone e pickup 40), a tutta velocità consuma il 30% in più. A 8 km spia, suono e messaggio col distributore più vicino. Si riempie alla pompa (tenendo premuto o con un tocco, circa 40 € da vuoto), con la tanica (15 €, 8 km) o col Soccorso stradale dal cellulare (circa un minuto, 30 € o debito). Non conta nelle missioni, nel torneo, nella caccia e nelle prove. Impostazioni → "Benzina: sì / no".
+- L'ultima auto guidata resta nel salvataggio, dov'era e con la sua benzina.
+- Foto in `docs/prova162/`. **Non provato sul telefono.** APK in `build/furo-0.16.2.apk`.
+
 ## Dove siamo adesso
 
-- **Versione 0.16.1** (code 33) su `main`. APK release in `build/furo-0.16.1.apk` (solo Mobile).
+- **Versione 0.16.2** (code 34) su `main`. APK release in `build/furo-0.16.2.apk` (solo Mobile).
 - **Prove automatiche OK**: guida contro il web nei due orientamenti, avvio con Continua e Nuova partita, camera dopo porte e viaggi, pulsanti che non si sovrappongono, 10 minuti di gioco senza cali.
 - **Da provare sul telefono**: partita nuova (prima inquadratura), scala e terrazza dei portici, Teatro, bar Polo, tappa "Partenza, davanti al Comune" della Prova prestazioni; mira col pollice, armeria e battuta di caccia della 0.15.1 (anche dal pannello di debug, a qualunque ora); piazza Satta, Duomo, Cantareddu e Cantaro della 0.14.4; Prova prestazioni intera (c'è la tappa "Dentro un supermercato", la prima tappa ripetuta alla fine e la batteria), entrare in negozi e bar; cabina di Rai, San Sebastiano, spostare un pullman con l'editor, tappa "San Sebastiano a piedi" della Prova prestazioni; cellulare, arresto e risse della 0.14.0; Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
 - **Problema noto**: una volta, su molte prove, un Godot chiuso da DebugShot a metà caricamento è rimasto fermo (CPU a zero). Non si è più ripetuto in 9 prove fatte apposta: causa non trovata.

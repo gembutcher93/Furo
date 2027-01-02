@@ -150,7 +150,7 @@ static func _piazza(C: Node, te: Object, a: Object, det: Object, ogg: Dictionary
 				det.quad(p - w, p + w, z + w, z - w, e, Color("#a9825a")); det.quad(p - w, p + w, z + w, z - w, -e, Color("#8f6c49"))
 
 # ------------------------------------------------------------------ palazzi veri: contorno dei dati, facciate fatte a mano. x, y in metri da 30000, 25000; quote vere
-const VERI := [11088, 10040, 1551, 7369, 6878, 10728, 7450, 7441, 7246, 16500, 7420]  # numero nei dati; se Gem cambia piani o tetto con l'editor tornano generici
+const VERI := [11088, 10040, 1551, 7369, 6878, 10728, 7450, 7441, 7246, 16500, 7420, 10905]  # numero nei dati; se Gem cambia piani o tetto con l'editor tornano generici
 const VETRO := Color("#232a30")
 const LUCIA := [[449, 584.5], [461.5, 584.5], [462, 557], [445, 556.5], [445, 572.5], [449, 572.5]]
 
@@ -218,6 +218,7 @@ static func palazzi(C: Node, d: Dictionary, veri: Array, mu: Object, a: Object, 
 			7369: top = _condomini(K, ogg)
 			6878: top = _chiaro(K)
 			10728: top = _santa_lucia(K)
+			10905: top = load("res://scripts/Distributori3D.gd").palazzo_lungo(K, ogg)  # 0.16.2
 			_: top = load("res://scripts/Luoghi3D.gd").palazzo(int(f.bi), K, ogg)  # 0.16.1
 		d.edif.append(C._ingombro(f, id, top - C.q0)); K.id(0.0)
 		print("Partenza3D: palazzo %d, %d triangoli" % [f.bi, tr.call() - n0])

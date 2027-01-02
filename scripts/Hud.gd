@@ -620,6 +620,7 @@ func _hud() -> void:
 	var auto = G.player.in_car
 	var k := [inside, tl_open, G.wanted, lampeggio, ceili(clampf(G.player.hp, 0, 100) * 3), G.player.money]
 	if tl_open: k.append_array([roundi(absf(auto.sp) * 0.36) if auto else -1, G.cur_street, G.cur_district, G.cur_alt, G.weapon_label()])
+	var be: Array = G.benzina_hud(); k.append(be)  # 0.16.2
 	_pezzo("stato", k, _stato.bind(Rect2(px, py, 150, hpan), show_money))
 	# obiettivo (G0.13: con la disposizione nuova, in orizzontale sta in alto al centro)
 	var oriz := W > H
@@ -634,6 +635,10 @@ func _hud() -> void:
 	if not inside: _mini_on = true; _mini_r = mr; _mini_tonda = int(tema.get("mappa", 0)) == 1  # si disegna nel fotogramma dopo, sul suo elemento
 	_pezzo("icone", [inside, dlg, G.non_letti(), G.c3d.vista_i if G.c3d and G.c3d.attiva else -1, touch], _icone.bind(inside, dlg, mr))
 	_zona(inside)
+	if G.pieno:  # 0.16.2: litri ed euro che scorrono
+		_pezzo("benzina", [roundi(G.pieno.euro * 10), G.pieno.tieni], func() -> void:
+			var s := "%.1f litri  ·  %.2f €" % [G.pieno.euro / G.LITRO_EURO, G.pieno.euro]; var bw := 210.0; var r := Rect2(W / 2 - bw / 2, H * .62, bw, 46); pannello(r)
+			t(s.replace(".", ","), W / 2, r.position.y + 17, "800 15px Rubik", FG, 1, 1); t("Lascia per fermarti" if G.pieno.tieni else "Pieno in corso: tocca per fermarti", W / 2, r.position.y + 34, "11px Rubik", MUTED, 1, 1))
 func _dist(m) -> String: return " · " + _fmt_d(Vector2(m.x - G.player.x, m.y - G.player.y).length() / G.PXM) if m and not G.INT else ""
 func _stato(r: Rect2, show_money: bool) -> void:
 	var px := r.position.x; var py := r.position.y
@@ -657,7 +662,14 @@ func _stato(r: Rect2, show_money: bool) -> void:
 		x.save(); x.begin_path(); x.round_rect(px + 9, hy, 132, 7, 4); x.clip(); x.fill_style = g; x.fill_rect(px + 9, hy, hw, 7); x.restore()
 	var yy := hy + 7
 	if show_money:
-		yy += 5; t(_euro(G.player.money) + " €", px + 9, yy + 12, "800 12px Rubik", OK, 0, 0); yy += 15
+		yy += 5; t(_euro(G.player.money) + " €", px + 9, yy + 12, "800 12px Rubik", OK, 0, 0)
+		var be: Array = G.benzina_hud()  # 0.16.2: pompa e barretta, solo in auto; in riserva arancione coi km rimasti
+		if be.size():
+			var ris: bool = be[1] >= 0; var bw := 26.0 if ris else 44.0; var cb := "#ff8a1f" if ris else ("#2b1d12" if carta else "#ffffff"); var bx := px + 141 - bw
+			if ris: t(("%.1f km" % (be[1] / 10.0)).replace(".", ","), px + 141, yy + 11, "800 11px Rubik", cb, 2, 0); bx -= 42
+			G.pompa_icona(x, bx - 9, yy + 7, 5.5, cb); rr(Rect2(bx, yy + 4, bw, 7), 3, "rgba(43,29,18,.18)" if carta else "rgba(255,255,255,.18)")
+			if be[0] > 0: rr(Rect2(bx, yy + 4, maxf(3, bw * be[0] / 44.0), 7), 3, cb)
+		yy += 15
 	if tl_open:
 		yy += 6; x.fill_style = LINE; x.fill_rect(px + 9, yy, 132, 1); yy += 2
 		if G.player.in_car:
@@ -960,6 +972,7 @@ func _impostazioni() -> void:
 		b.call("Mostra fps: " + ("sì" if fps_on() else "no"), func(_p) -> void: G.sfx("tick"); G.ls_set("furo_mostra_fps", not fps_on())),
 		b.call("Crediti", func(_p) -> void: G.sfx("tick"); cr_open = true; cr_t0 = Time.get_ticks_msec(); cr_auto = true; scroll["crediti"] = 0.0)]
 	righe.append(b.call("Cellulare silenzioso: " + ("sì" if G.silenzioso() else "no"), func(_p) -> void: G.sfx("tick"); G.ls_set("furo_silenzioso", not G.silenzioso())))
+	righe.append(b.call("Benzina: " + ("sì" if G.benzina_on() else "no"), func(_p) -> void: G.sfx("tick"); G.ls_set("furo_benzina", not G.benzina_on())))  # 0.16.2
 	righe.append({h = 22.0, draw = func(px: float, py: float, _cw: float) -> void: t("AUDIO", px, py + 12, "800 11px Rubik", SUN, 0, 1)})
 	for c in G.CANALI:  # audio.js: un interruttore e il volume per canale
 		var k: String = c[0]
