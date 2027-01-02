@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (2 gennaio 2027, 0.15.0)
+# FURO – resoconto per stare al passo (2 gennaio 2027, 0.15.1)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -278,11 +278,17 @@ Scelte fatte senza chiedere a Gem:
 - **Animali in 3D**: mucca, pecora, cinghiale, lepre, pernice, cane. In giro si incontrano anche le lepri.
 - Foto in `docs/prova150/`.
 
+## 0.15.1 (mira alle spalle, tre poste di caccia)
+
+- **Mira** (viste Media e Inclinata): la camera va alle spalle in un quarto di secondo e la linea punta sempre in alto; il pollice sposta, fermo = fermo; si annulla lasciando sulla ✕; dopo lo sparo la camera aspetta 1,5 s. Dall'alto la camera scivola verso il punto mirato. Doppio tocco a destra = camera alle spalle. Sensibilità nelle impostazioni. I tronchi fermano i colpi.
+- **Caccia**: tre poste segnate, 12–14 passaggi sempre diversi, "Alla seconda!" 10 secondi prima, macchia mediterranea con massi, tronchi e sentiero, tre battute per giorno vero del telefono, anche dall'app Giochi. Paghe 11/7/32 € (con 12/8/40 le battute buone passavano i 200): su 30 simulate la media è circa 150.
+- Foto in `docs/prova151/`.
+
 ## Dove siamo adesso
 
-- **Versione 0.15.0** (code 29) su `main`. APK release in `build/furo-0.15.0.apk` (solo Mobile).
+- **Versione 0.15.1** (code 30) su `main`. APK release in `build/furo-0.15.1.apk` (solo Mobile).
 - **Prove automatiche OK**: guida contro il web nei due orientamenti, avvio con Continua e Nuova partita, camera dopo porte e viaggi, pulsanti che non si sovrappongono, 10 minuti di gioco senza cali.
-- **Da provare sul telefono**: mira col pollice, armeria e battuta di caccia della 0.15.0 (anche dal pannello di debug, a qualunque ora); piazza Satta, Duomo, Cantareddu e Cantaro della 0.14.4; Prova prestazioni intera (c'è la tappa "Dentro un supermercato", la prima tappa ripetuta alla fine e la batteria), entrare in negozi e bar; cabina di Rai, San Sebastiano, spostare un pullman con l'editor, tappa "San Sebastiano a piedi" della Prova prestazioni; cellulare, arresto e risse della 0.14.0; Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
+- **Da provare sul telefono**: mira col pollice, armeria e battuta di caccia della 0.15.1 (anche dal pannello di debug, a qualunque ora); piazza Satta, Duomo, Cantareddu e Cantaro della 0.14.4; Prova prestazioni intera (c'è la tappa "Dentro un supermercato", la prima tappa ripetuta alla fine e la batteria), entrare in negozi e bar; cabina di Rai, San Sebastiano, spostare un pullman con l'editor, tappa "San Sebastiano a piedi" della Prova prestazioni; cellulare, arresto e risse della 0.14.0; Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
 - **Problema noto**: una volta, su molte prove, un Godot chiuso da DebugShot a metà caricamento è rimasto fermo (CPU a zero). Non si è più ripetuto in 9 prove fatte apposta: causa non trovata.
 - **Problema noto**: all'uscita dopo certe prove compare un errore "Attempted to free invalid ID". C'era già nella G0.12 e non dà fastidio in gioco.
 

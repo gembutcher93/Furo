@@ -20,6 +20,7 @@
 - **0.14.2** (1 gennaio 2027): posti e corsie calcolati al caricamento, traffico e urti più leggeri; negozi e bar con mobili e merce veri in 3D. **Da provare sul telefono**: Prova prestazioni intera (mandare il rapporto), entrare in supermercato, bar Taras, abbigliamento, scarpe, forno.
 - **0.14.3** (1 gennaio 2027): piazza San Sebastiano com'è davvero, col parcheggio sotto; piani e pendenze dell'editor che lasciano aperte le strade; Fontana Grixoni; muri doppi tolti (bug dalla 0.13.6), suolo a pezzi più piccoli, "Prestazioni costanti". **Da provare sul telefono**: Prova prestazioni intera (ultime tappe "Prestazioni costanti: no / sì", mandare il rapporto), la piazza a piedi e in auto, la fontana.
 - **0.14.4** (1 gennaio 2027): piazza Satta col palazzo del passaggio, Duomo, piazza Cantareddu e Cantaro rifatti dalle foto; siepi e muretti che seguono il terreno; "Prestazioni costanti" nascosta sui telefoni che non le hanno (il GT2 Pro non le ha). **Da provare sul telefono**: i quattro posti a piedi e in auto, l'ingresso nel parcheggio di Cantareddu in auto, Prova prestazioni (tappa nuova "Duomo").
+- **Dopo la 0.15.2, dal video del drone**: elenco in fondo a `docs/ozieri-dall-alto.md`.
 - **Da guardare**: nella prova Muri, una volta su 15, "Salto giù: arrivo dentro un ostacolo" (30341, 24359; punti a caso). Ipotesi da verificare: `SOLID_H` scritto anche dai thread della città.
 - **Da guardare**: entrando nei locali, sul PC, circa uno scatto isolato da 90–110 ms per avvio (attesa dello schermo o della GPU). C'era già nella 0.14.1.
 

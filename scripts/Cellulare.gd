@@ -64,6 +64,7 @@ func disegna() -> void:
 		"missioni": _missioni(_testa(pag))
 		"soldi": _soldi(_testa(pag))
 		"eventi": _eventi(_testa(pag))
+		"giochi": _giochi(_testa(pag))
 		"impostazioni": _impostazioni(_testa(pag))
 	_barra()
 	if G.tel_nota != "":
@@ -213,6 +214,14 @@ func _soldi(p: Rect2) -> void:
 			h.t(h._taglia(m.w, F14, w - h.tw(s, F15B) - 12), px + 2, py + 13, F14, C.testo, 0, 1); h.t(m.t, px + 2, py + 32, F14, C.testo2, 0, 1); h.x.fill_style = C.linea; h.x.fill_rect(px, py + 43, w, 1)})
 	if G.tel.mov.is_empty(): R.append(_testo("Ancora nessun movimento.", p.size.x))
 	lista(p, "tel_soldi", R)
+func _giochi(p: Rect2) -> void:  # 0.15.1
+	var R: Array = []
+	for g in G.giochi():
+		R.append(_testo(g.n, p.size.x, C.testo, "800 16px Rubik")); R.append(_testo(g.x, p.size.x))
+		if g.no != "": R.append(_testo(g.no, p.size.x, C.accento))
+		else: R.append(_bott("Gioca", func(_q) -> void: G.tel_chiudi(); g.fn.call(), C.verde))
+	if R.is_empty(): R = [_testo("Ancora niente", p.size.x, C.accento, "800 20px Rubik"), _testo("Qui trovi i giochi che hai già provato in giro, per rifarli quando vuoi.", p.size.x)]
+	lista(p, "tel_giochi", R)
 func _eventi(p: Rect2) -> void:
 	var R: Array = []
 	for e in G.tel.eventi:

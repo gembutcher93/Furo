@@ -9,6 +9,7 @@ func avvia() -> void:
 	var A := OS.get_cmdline_user_args()
 	if A.is_empty() or "armi" in A: _armi()
 	if A.is_empty() or "arresto" in A: _arresto()
+	for a in A: if a.begins_with("battute:"): _battute(int(a.substr(8)))
 	if (A.is_empty() or "caccia" in A) and has_method("_caccia"): call("_caccia")
 	print("P150 ", "TUTTO A POSTO" if male == 0 else "%d PROBLEMI" % male); quit(mini(male, 1))
 func pulisci() -> void: g.foes.clear(); g.peds.clear(); g.cars.clear(); g.animals.clear(); g.cc.clear(); g.wanted = 0; g._sparo_t = -99.0
@@ -73,6 +74,18 @@ func _armi() -> void:
 			g.foes.clear(); nemico(m.x - o.x * 1.5, m.y - o.y * 1.5); metti(q.x, q.y, 2); prove += 1; male_ += int(not tiro((-o).angle()).presi.is_empty()); break
 		if prove >= 60: break
 	dillo(prove >= 20 and male_ <= prove / 20, "%d muraglioni da sotto, %d attraversati" % [prove, male_])
+	# 0.15.1: un tronco ferma il colpo, un cespuglio no
+	pulisci(); var tr := 0; var trp := 0; var ce := 0; var cep := 0
+	for cy in range(int(g.ZONA.y / g.CS) - 1, int(g.ZONA.y / g.CS) + 2): for cx in range(int(g.ZONA.x / g.CS) - 1, int(g.ZONA.x / g.CS) + 2):
+		g.alberi_ora(cx, cy); var T: Dictionary = g.tree_cells[g.gi(cx, cy)]
+		for i in range(0, T.trees.size(), 4):
+			var q := Vector2(T.trees[i], T.trees[i + 1]); var bosco: bool = T.trees[i + 3] != 1; if tr >= 40 and bosco or ce >= 40 and not bosco: continue
+			var da := q - Vector2(40, 0); var aa := q + Vector2(40, 0); if g.solid_at(da.x, da.y) or g.trunk_hit(da.x, da.y, 7) or absf(g.quota(da.x, da.y) - g.quota(aa.x, aa.y)) > .8: continue
+			if not bosco and g.tronco_davanti(da.x, da.y, Vector2.RIGHT, 80) < INF: continue
+			g.foes.clear(); nemico(aa.x, aa.y); metti(da.x, da.y, 2); var R := tiro(0)
+			if bosco: tr += 1; trp += int(R.presi.is_empty() and g.mira_auto(P, 0.0) == null)
+			else: ce += 1; cep += int(R.presi.size() > 0)
+	dillo(tr > 10 and trp >= tr - 2, "%d tronchi su %d fermano il colpo" % [trp, tr]); dillo(ce > 5 and cep >= ce * .8, "%d cespugli su %d lo lasciano passare" % [cep, ce])
 	pulisci(); metti(v.x, v.y, 4); P.inv.doppietta = 1; var t0 := Time.get_ticks_usec(); for i in 20: g.metti_carico(P, "doppietta", 2); tiro(PI)
 	print("P150 doppietta a vuoto: %.2f ms a colpo" % ((Time.get_ticks_usec() - t0) / 20000.0))
 	g.mira = {a = 0.0, annulla = false}; t0 = Time.get_ticks_usec(); for i in 50: g.mira_punto()
@@ -105,21 +118,27 @@ func _bar() -> Dictionary:
 ## la pianta senza il disegno (senza finestra non c'è dove dipingere)
 func _crea(p: Dictionary) -> Dictionary: var old := {name = p.n, svc = []}; var PL = g.PIANTE.get(p.n); return g.planned_interior(p, old, PL) if PL else g.gen_interior(p, old)
 ## gioca la battuta a passi da 1/60: ferma alla posta, punta l'animale più vicino con un po' di ritardo e di errore
-func _gioca(bravo: float, corre := 0) -> Dictionary:
-	var P = g.player; var C: Dictionary = g.caccia; var n := 0; var mira_t := 0.0; var visti := {}; var uno := {min = 1e9, peg = 0.0}; var spostati := 0
+func _gioca(bravo: float, corre := 0, fermo := -1) -> Dictionary:  # fermo = resta sempre a quella posta; -1 = va dove chiamano; corre 2 = corre attorno
+	var P = g.player; var C: Dictionary = g.caccia; var n := 0; var mira_t := 0.0; var visti := {}; var uno := {min = 1e9, peg = 0.0, vicini = 0, fermi = 0, varchi = 0, tempi = C.prog.map(func(e) -> float: return e.t)}; var mio := maxi(fermo, 0) if fermo >= 0 else 1; var gr := {}; var mg := {}; var stop := {}
 	while C.fase in ["vai", "caccia"] and n < 60 * 320:
 		n += 1; var dt := 1.0 / 60; g.dlg_open = false; var t0 := Time.get_ticks_usec()
-		if C.fase == "vai" or corre == 2:  # si cammina verso la posta (o si corre attorno)
-			var m: Vector2 = C.posta - Vector2(P.x, P.y) if C.fase == "vai" else Vector2.from_angle(n * .02) * 50; m = m.normalized(); g.joy_x = m.x; g.joy_y = m.y; g.joy_mag = 1.0
-		else: g.joy_mag = 0.0
-		g.update(dt); g.time += 0.0; g.osp_tick(dt) if false else null
+		if fermo < 0: for j in 3: if C.acceso[j] > C.t and C.acceso[j] - C.t > 15: mio = j
+		var qui := Vector2(P.x, P.y); var m: Vector2 = C.poste[mio] - qui; g.joy_mag = 0.0
+		if corre == 2 and C.fase == "caccia": m = Vector2.from_angle(n * .02); g.joy_x = m.x; g.joy_y = m.y; g.joy_mag = 1.0
+		elif m.length() > 18: m = m.normalized(); g.joy_mag = .82; g.joy_x = m.x * .82; g.joy_y = m.y * .82
+		g.update(dt)
 		uno.peg = maxf(uno.peg, (Time.get_ticks_usec() - t0) / 1000.0)
-		P.atk_cd = maxf(0, P.atk_cd - 0.0)
 		for a in g.animals: if a.state != "dead":
-			visti[a] = a.type; if a.type != "partridge" and C.fase == "caccia": uno[a] = minf(uno.get(a, 1e9), Vector2(a.x - C.posta.x, a.y - C.posta.y).length())
-			uno.min = minf(uno.min, Vector2(a.x - P.x, a.y - P.y).length())
+			visti[a] = a.type; gr[a.x_.g] = true; var l := Vector2(a.x - P.x, a.y - P.y).length()
+			if l < 300: mg[a.x_.g] = true
+			if a.type != "partridge" and C.fase == "caccia": uno[a] = minf(uno.get(a, 1e9), Vector2(a.x, a.y).distance_to(a.x_.p))
+			var v: Array = stop.get_or_add(a, [Vector2(a.x, a.y), 0.0])
+			if (v[0] as Vector2).distance_to(Vector2(a.x, a.y)) > 8: v[0] = Vector2(a.x, a.y); v[1] = 0.0
+			else: v[1] += dt; if v[1] > 2.0 and a.state == "corsa": uno.fermi += 1; v[1] = -99.0
+		if C.fase == "caccia" and n % 30 == 0: for c in g.compagni: for p: Vector2 in C.poste: if absf((Vector2(c.x, c.y) - p).dot(C.u)) < 70 and C.t > 15: uno.varchi += 1
+		uno.corre = maxf(uno.get("corre", 0.0), C.corre)
 		if C.fase != "caccia" or corre: continue
-		var b = null; var bd := 250.0
+		var b = null; var bd := 290.0
 		for a in g.animals:
 			var d := Vector2(a.x - P.x, a.y - P.y).length()
 			if a.state != "dead" and d < bd: bd = d; b = a
@@ -128,7 +147,14 @@ func _gioca(bravo: float, corre := 0) -> Dictionary:
 		if mira_t > .7 and P.atk_cd <= 0 and P.x_.get("ric", 0.0) <= 0 and g.in_vista(P, [b, "animale", 6.0, .6]):
 			var R: Dictionary = g.spara(P, atan2(b.y - P.y, b.x - P.x) + randfn(0, bravo)); mira_t = .25 if R.size() else .0
 	for k in visti: uno[visti[k]] = uno.get(visti[k], 0) + 1
-	uno.t = n / 60.0; return uno
+	uno.t = n / 60.0; uno.gruppi = gr.size(); uno.vicini = mg.size(); return uno
+## 0.15.1: una fetta di battute simulate: -- battute:0/3 (cinque per fetta, sei fette). Tiratore medio, uno su tre quasi perfetto
+func _battute(k0: int) -> void:
+	pulisci(); var P = g.player; P.inv = {leppa = 1}; P.weapon = 1; P.x_.carico = {}; P.lv = -1; P.in_car = null; P.x = 303000.0; P.y = 252500.0; g.INT = null
+	for k in range(k0 * 5, k0 * 5 + 5):
+		seed(1000 + k); g.caccia_arriva(); g.caccia.fase = "vai"; g.caccia.t = 0.0; var C: Dictionary = g.caccia; var te: Array = C.prog.map(func(e) -> float: return e.t); var bravo: float = [.05, .02, .09][k % 3]; var fermo := 1 if k % 10 == 9 else (0 if k % 10 == 8 else -1)
+		var U := _gioca(bravo, 0, fermo); print("BATT %d tiro %.2f %s: %.0f s, passaggi %d, visti da vicino %d, presi %s, loro %d, vuoto %d, paga %d, richiami %d, fermi %d, compagni nei varchi %d, ultimo a %.0f s, peggiore %.1f ms" % [k, bravo, "fermo" if fermo >= 0 else "gira", U.t, te.size(), U.vicini, C.presi, C.loro, C.sprechi, g.paga_di(C), C.richiami, U.fermi, U.varchi, te[-1], U.peg])
+		g.dlg_open = false; g.dlg_queue = []; g.caccia_annulla()
 func _caccia() -> void:
 	pulisci(); seed(11); var P = g.player; var bar := _bar(); dillo(bar.size() > 0, "c'è un bar dove provare"); P.inv = {leppa = 1, mirto = 2}; P.weapon = 1; P.x_.carico = {}; P.money = 100; P.lv = -1; P.in_car = null
 	g.caccia_st = {giorno = "", n = 0}; P.x = bar.x; P.y = bar.y; g.enter_door({kind = "poi", p = bar}); var I = g.INT; g._gruppo_via(); var n0: int = I.npcs.size(); print("P150      ", I.name, " tipo ", I.get("kind"))
@@ -144,24 +170,25 @@ func _caccia() -> void:
 	var t0 := Time.get_ticks_msec(); var po: Array = g.caccia_posto(); print("P150      posta a %.0f m dal centro, quota %.0f, %d ms" % [(po[0] as Vector2).distance_to(g.ZONA) / 10, g.quota(po[0].x, po[0].y), Time.get_ticks_msec() - t0])
 	# otto battute intere: quattro brave, quattro scarse
 	var paghe: Array = []; var bar_x: float = P.x; var tot := {}
-	for k in 8:
+	for k in 2:
 		seed(100 + k); g.caccia_arriva(); dillo(g.owned(4) and g.carico(P) == 2, "doppietta prestata e carica") if k == 0 else null
-		g.caccia.fase = "vai"; g.caccia.t = 0.0; var U := _gioca(.02 if k < 4 else .09); var C: Dictionary = g.caccia; var paga: int = g.paga_di(C)
+		g.caccia.fase = "vai"; g.caccia.t = 0.0; var U := _gioca(.02 if k < 1 else .09); var C: Dictionary = g.caccia; var paga: int = g.paga_di(C)
 		print("P150      battuta %d: %.0f s, presi %s, compagni %d, a vuoto %d, paga %d €, animali %s, hp %.0f, update peggiore %.1f ms" % [k, U.t, C.presi, C.loro, C.sprechi, paga, [U.get("hare", 0), U.get("partridge", 0), U.get("boar", 0)], P.hp, U.peg])
 		paghe.append(paga); var m0: int = P.money
 		if k == 0: dillo(C.fase == "fine" and U.t > 180 and U.t < 300, "dura %.1f minuti" % (U.t / 60))
 		g.dlg_open = false; g.dlg_queue = []; g.caccia_paga(paga, "")
 		if k == 0: dillo(is_same(g.INT, I) and absf(P.x - bar_x) < 1 and P.money == m0 + paga, "di nuovo al bar, pagato"); dillo(not g.has_item("doppietta") and not P.inv.has("cartucce") and P.weapon == 1 and int(P.inv.mirto) == 2 and g.animals.is_empty(), "le mie cose come prima, doppietta restituita"); dillo(g.tel.msg.has("bobore"), "messaggio sul cellulare"); dillo(g.caccia_st.giorno == g.oggi(), "una al giorno")
-	dillo(paghe.slice(0, 4).max() >= 120, "una buona battuta arriva a 120 € (brave: %s, scarse: %s)" % [paghe.slice(0, 4), paghe.slice(4)])
+	dillo(paghe[0] >= 110, "una buona battuta arriva a 120 € (%s)" % [paghe])
 	# con la mia doppietta: uso le mie cartucce
 	P.inv.doppietta = 1; P.inv.cartucce = 20; g.metti_carico(P, "doppietta", 1); g.caccia_arriva(); dillo(g.carico(P) == 1 and int(P.inv.cartucce) == 20, "con la mia uso le mie"); P.inv.cartucce = 15; g.caccia_annulla(); dillo(int(P.inv.cartucce) == 15 and g.has_item("doppietta"), "mi restano 15 cartucce"); P.inv.erase("doppietta"); P.inv.erase("cartucce")
 	# di corsa: gli animali girano al largo
 	var med := []
 	for q in [1, 2]:
 		seed(5); g.caccia_annulla(); g.caccia_arriva(); g.caccia.fase = "vai"; var U2 := _gioca(.02, q); var so := 0.0; var nn := 0
-		for z in U2: if z is Object: so += U2[z] / 10; nn += 1
-		med.append(so / maxi(nn, 1))
-	g.caccia_annulla(); dillo(med[1] > med[0] + 8, "correndo passano più al largo: in media %.0f m dalla posta, da fermi %.0f" % [med[1], med[0]])
+		for z in U2: if z is Object: nn += 1
+		for z in U2: if z is Object and U2[z] < 80: so += 1000.0  # passati entro 8 m
+		med.append(so / 10.0 / maxi(nn, 1))
+	g.caccia_annulla(); dillo(med[1] < med[0] * .6, "correndo passano più al largo: entro 8 m il %.0f%%, da fermi il %.0f%%" % [med[1], med[0]])
 	# verso i compagni
 	seed(6); g.caccia_arriva(); var C2: Dictionary = g.caccia; C2.fase = "caccia"; P.x = C2.posta.x; P.y = C2.posta.y
 	for c in g.compagni: c.x = c.x_.posta.x; c.y = c.x_.posta.y

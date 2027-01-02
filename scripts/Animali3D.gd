@@ -62,7 +62,7 @@ func _process(dt: float) -> void:
 	n_vivi = _nodi.size(); G.pp["animali3d"] = G.pp.get("animali3d", 0) + Time.get_ticks_usec() - t0
 func _via(o) -> void: (_nodi[o].n as Node).queue_free(); _nodi.erase(o)
 func _muovi(o, S: Dictionary, dt: float, ombra: bool) -> void:
-	var t: String = o.type; var n: MeshInstance3D = S.n; var k: float = SCALA * PIU.get(t, 1.0); var morto: bool = o.state == "dead"
+	var t: String = o.type; var n: MeshInstance3D = S.n; var k: float = SCALA * PIU.get(t, 1.0) * float(o.x_.get("gr", 1.0)); var morto: bool = o.state == "dead"
 	var v := Vector2(o.x - S.x, o.y - S.y).length() / G.PXM / maxf(dt, .001); S.x = o.x; S.y = o.y; S.v = lerpf(S.v, minf(v, 30.0), 1 - exp(-10 * dt))
 	var vola: bool = t == "partridge" and o.z > .05; var nome := "fermo"; var i := 0
 	if morto: pass

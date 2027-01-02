@@ -40,6 +40,10 @@ def eventi(d, sc):
     for x in (.36, .64): d.rounded_rectangle(p(x - .032, .18, x + .032, .33), .03 * N, fill=C)
     a = [(.5 + (.125 if i % 2 == 0 else .055) * math.sin(i * math.pi / 5), .62 - (.125 if i % 2 == 0 else .055) * math.cos(i * math.pi / 5)) for i in range(10)]
     d.polygon([(x * N, y * N) for x, y in a], fill=sc.col)
+def giochi(d, sc):  # comando da gioco
+    d.rounded_rectangle(p(.16, .33, .84, .68), .17 * N, fill=C); d.ellipse(p(.16, .42, .40, .78), fill=C); d.ellipse(p(.60, .42, .84, .78), fill=C)
+    d.rounded_rectangle(p(.25, .465, .43, .525), .02 * N, fill=sc.col); d.rounded_rectangle(p(.31, .405, .37, .585), .02 * N, fill=sc.col)
+    for x, y in ((.63, .54), (.71, .45)): d.ellipse(p(x - .04, y - .04, x + .04, y + .04), fill=sc.col)
 def impostazioni(d, sc):  # ingranaggio
     a = []
     for i in range(8):
@@ -48,7 +52,7 @@ def impostazioni(d, sc):  # ingranaggio
     d.polygon(a, fill=C); d.ellipse(p(.26, .26, .74, .74), fill=C); d.ellipse(p(.395, .395, .605, .605), fill=sc.col)
 
 ICONE = [(telefono, "#3fa56b", "#1f6f45"), (messaggi, "#e2743f", "#a83c1e"), (missioni, "#d2493c", "#8a1f1d"), (mappa, "#4f8fae", "#285a78"),
-         (zaino, "#a9713f", "#6d4422"), (soldi, "#e0a92e", "#a06c10"), (eventi, "#8a63b0", "#553678"), (impostazioni, "#7d838c", "#454a52")]
+         (zaino, "#a9713f", "#6d4422"), (soldi, "#e0a92e", "#a06c10"), (eventi, "#8a63b0", "#553678"), (giochi, "#3f9aa0", "#1f5f68"), (impostazioni, "#7d838c", "#454a52")]
 os.makedirs(OUT, exist_ok=True); tutte = []
 for f, a, b in ICONE:
     im = fondo(a, b); m = tuple((x + y) // 2 for x, y in zip(esa(a), esa(b)))

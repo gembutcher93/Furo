@@ -15,6 +15,7 @@
     {"id": "zaino", "nome": "Zaino", "icona": "res://assets/cellulare/zaino.png"},
     {"id": "soldi", "nome": "Soldi", "icona": "res://assets/cellulare/soldi.png"},
     {"id": "eventi", "nome": "Eventi", "icona": "res://assets/cellulare/eventi.png"},
+    {"id": "giochi", "nome": "Giochi", "icona": "res://assets/cellulare/giochi.png"},
     {"id": "impostazioni", "nome": "Impostazioni", "icona": "res://assets/cellulare/impostazioni.png"}
   ],
   "avvisi": {"Hai già un lavoretto": "missioni", "Non bastano i soldi": "soldi", "Busta ritirata": "missioni", "Look nuovo": "soldi", "Messo nello zaino": "zaino"},
@@ -38,7 +39,7 @@
     "larentu": {"risponde": ["Pronto, {nome}. Qui in piazza tutto tranquillo."]},
     "peppina": {"risponde": ["{nome}! Da Tula ti saluto. Vieni a trovarmi quando vuoi."]},
     "antoni": {"risponde": ["Oh {nome}! Per ora niente manifesti, ti faccio sapere."]},
-    "bobore": {"risponde": ["Eh, {nome}! Ci trovi al bar, la sera o la mattina presto. Una battuta al giorno, che le bestie devono respirare."]},
+    "bobore": {"risponde": ["Eh, {nome}! Ci trovi al bar, la sera o la mattina presto. Tre battute al giorno al massimo, che le bestie devono respirare."]},
     "commissariato": {"risponde": ["Commissariato, buongiorno. Per ritirare qualcosa passi allo sportello, siamo sempre aperti."]}
   },
   "messaggi_m1": {

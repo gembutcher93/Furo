@@ -155,7 +155,7 @@ func notifica(app: String, nome: String, testo: String, arg := "") -> void:
 	if notif_q.size() > 12: notif_q.pop_front()
 ## dialoghi, inseguimenti, scontri e risse: le notifiche aspettano
 func notifica_ferma() -> bool:
-	return not started or menu_on() or dlg_open or call_open or msg_text != "" or fade_txt != "" or wanted > 0 or ed_on or big_open or foes.any(func(f) -> bool: return f.state == "chase")
+	return not started or menu_on() or dlg_open or call_open or msg_text != "" or fade_txt != "" or wanted > 0 or ed_on or big_open or bag_open or get("caccia") != null or foes.any(func(f) -> bool: return f.state == "chase")
 func tocca_notifica() -> void:
 	var n = notif; notif = null
 	if n: tel_apri(n.app, n.arg)
