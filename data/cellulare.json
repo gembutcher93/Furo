@@ -23,6 +23,7 @@
     "gem": {"risponde": ["Ehi {nome}! Per ora è tutto tranquillo. Se mi serve una mano ti chiamo io.", "{nome}! Sto finendo un tatuaggio, ma dimmi. Tutto a posto? Allora ci vediamo in studio."], "obiettivo": ["Ehi {nome}. Te lo ripeto volentieri: {obiettivo}. Fai con calma.", "Allora, {nome}: {obiettivo}. Se hai dubbi richiamami."]},
     "luca": {"risponde": ["Ciao {nome}! Sono in studio con un cliente. Passa quando vuoi, che un caffè c'è sempre."]},
     "vicky": {"risponde": ["Ciao {nome}! Qui tutto bene. Se passi da Oschiri fatti vedere."]},
+    "grodde": {"risponde": ["Ajò, {nome}! Il torneo è sempre pronto: lo trovi nell'app Giochi, oppure passa all'Hangar."]},
     "aldo": {"risponde": ["{nome}! Che piacere. Passa in studio che facciamo due chiacchiere."]},
     "luciennn": {"risponde": ["{nome}! Sto preparando i dischi per stasera. Ci si vede all'Hangar!"]},
     "carlo": {"risponde": ["Oh, {nome}! Ti sento poco, qui c'è musica. Passa a trovarmi."]},

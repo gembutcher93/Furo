@@ -1,4 +1,4 @@
-extends "res://scripts/g/gza_partenza.gd"
+extends "res://scripts/g/gzb_torneo.gd"
 ## Ultimo anello della catena dei moduli: è l'autoload G.
 
 ## --fai per fotografare i pannelli (prove in verticale): pausa, mappa, codici, fine, zaino, parole, negozio
@@ -14,11 +14,12 @@ func debug_moduli(a: Dictionary) -> void:
 		"fine": open_end("fine")
 		"zaino": bag_apri()
 		"ruota", "armeria":  # G0.13; 0.15.0: con tutte le armi
-			player.money = 500; for W in WEAPONS: if W.k != "": add_item(W.k)
+			player.money = 500; for W in WEAPONS: if W.k != "" and not W.has("gioco"): add_item(W.k)
 			add_item("colpi", 12); add_item("cartucce", 10)
 			if a.fai == "ruota": wheel_apri()
 			else: player.inv.erase("doppietta"); player.inv.erase("mazza"); use_service({armeria = 1})
 		"caccia": caccia_prova(a.has("subito"), int(a.get("onda", "0")))  # 0.15.0: la battuta (--subito [--onda=0..6]: già alla posta, quell'ondata tra 2 s)
+		"torneo": torneo_prova(a)  # 0.16.0: --arena=0..2 [--salta=secondi già giocati] [--chip=scatto,ogu,nuraghe] [--arma2=g_mitra] [--schermo=fuori|fine|iscrizione]
 		"cacciatori": dopo_timer(3.0, func() -> void: if INT: print("CACCIATORI ", gruppo_metti(INT)); player.x = _gruppo.x; player.y = _gruppo.y + 24)  # con --poi=Locale
 		"cellulare": tel_prova(); notif = null; notif_q.clear(); tel_apri(a.get("app", ""), a.get("chi", ""))  # 0.14.0: --app=messaggi --chi=gem
 		"notifica": messaggio("gem", "Passa in studio quando puoi, ti spiego tutto lì.")

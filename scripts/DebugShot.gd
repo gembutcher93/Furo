@@ -448,11 +448,11 @@ func _sovrapposti() -> void:
 			for h in hud.hits:
 				var r: Rect2 = h[0]
 				if h.size() == 2 and r.size.x < 140 and r.size.y < 140: rq.append(r)
-			for gruppo in [["car", "atk", "wpn", "act", "jump", "ric"], ["car", "hand", "radio", "radiooff", "act"]]:
+			for gruppo in [["car", "atk", "wpn", "act", "jump", "ric"], ["car", "hand", "radio", "radiooff", "act"], ["atk", "act", "jump", "ric", "wpn", "t1", "t2", "t3"]]:
 				var cer: Array = []
 				for n in gruppo: var m: Array = cm._misure(n); cer.append([n, cm._centro(n), m[0] / 2.0])
 				for a in cer.size():
-					for r: Rect2 in rq:
+					for r: Rect2 in (rq if not cer[a][0] in ["t1", "t2", "t3"] else []):  # durante il torneo zoom e vista non ci sono
 						var q: Vector2 = cer[a][1].clamp(r.position, r.end)
 						if q.distance_to(cer[a][1]) < cer[a][2] + 2: _sv_err += 1; print("SOVRAPPOSTI %s: %s tocca il riquadro %s" % [nomi, cer[a][0], r])
 					for b in range(a + 1, cer.size()):

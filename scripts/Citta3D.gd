@@ -331,6 +331,7 @@ const P3D := preload("res://scripts/Personaggio3D.gd")
 var armi: Node3D  # 0.15.0: Armi3D
 var animali: Node3D  # Animali3D
 var macchia: Node3D  # Macchia3D, 0.15.1
+var torneo3d: Node3D  # Torneo3D, 0.16.0
 const PERS_MAX := 12        # passanti 3D visibili al massimo
 const PERS_SCALA := 1.8     # più grandi del vero come le persone del 2D (larghe 1,5 m): leggibili dalla camera alta della G0.8
 const PERS_LONTANO := 28.0  # m dal giocatore: oltre, niente contorno e animazione a 10 Hz
@@ -538,6 +539,7 @@ func _nuovo_suolo() -> void:
 	suolo = Suolo3D.new(); suolo.name = "Suolo3D"; add_child(suolo)
 	armi = preload("res://scripts/Armi3D.gd").new(self); armi.name = "Armi3D"; add_child(armi)
 	animali = preload("res://scripts/Animali3D.gd").new(self); animali.name = "Animali3D"; add_child(animali)
+	torneo3d = preload("res://scripts/Torneo3D.gd").new(self); torneo3d.name = "Torneo3D"; add_child(torneo3d)
 	macchia = preload("res://scripts/Macchia3D.gd").new(self); macchia.name = "Macchia3D"; add_child(macchia)
 	suolo.prepara(M.suolo, O, 192 if qualita == 0 else 256); suolo.aggiungi_mat(M.suolo_b)
 	if _mat_ciuffi: suolo.aggiungi_mat(_mat_ciuffi)
@@ -2658,7 +2660,8 @@ func _anima(p: Node3D, o, dt: float, lont: bool) -> void:
 	if o.hurt > st.hurt + .01: st.dopo = true
 	if st.get("dopo", false) and S == null: st.dopo = false; p.colpito()  # 0.13.4: prima finisce il salto, poi reagisce
 	_salto(p, o, S)
-	p.a_terra(o.state == "ko" or o.state == "dead" or o.lying or o.hp <= 0)
+	var fuori_t: bool = G.torneo != null and o == G.player and G.player.x_.g.out  # 0.16.0: preso al torneo = in piedi con le mani alzate
+	p.mani_su(fuori_t); p.a_terra(not fuori_t and (o.state == "ko" or o.state == "dead" or o.lying or o.hp <= 0))
 	p.muovi(st.v, dt)
 	st.atk = o.atk; st.hurt = o.hurt; _stato[o] = st
 	p.position = _pp(o.x, o.y, o.z + G.alza(o)); p.rotation.y = PI / 2 - o.a
@@ -2775,6 +2778,7 @@ func _fissi(dt: float) -> void:
 			var hu: float = o.get("hurt", 0.0)
 			if hu > f.get("hurt", 0.0) + .01: p.colpito()
 			f.hurt = hu; p.a_terra(o.ko)
+		p.mani_su(o.get("resa", false))  # 0.16.0: fuori dal torneo
 		var steso: bool = o.get("lying", false)
 		p.sdraiato(steso)  # G0.13: sul lettino a pancia in su (prima la posa della caduta, con le braccia sopra la testa)
 		if f.nome != "" and G.dlg_open and G.dlg_who == f.nome: p.posa("parla")  # parla e guarda il giocatore (il 2D lo gira già)
@@ -2786,14 +2790,14 @@ func _fissi(dt: float) -> void:
 			# la schiena sul piano del lettino (0,6 m): prima testa e braccia entravano nel muro e le gambe nel lettino
 			var d := Vector2(cos(e[1]), sin(e[1])) * 0.5 * G.PXM
 			p.position = _pp(pos.x - d.x, pos.y - d.y, .64); p.rotation.y = PI / 2 - e[1] + PI
-		else: p.position = _pp(pos.x, pos.y, chi.z if chi else 0.0); p.rotation.y = PI / 2 - e[1]
+		else: p.position = _pp(pos.x, pos.y, chi.z + G.alza(chi) if chi else 0.0); p.rotation.y = PI / 2 - e[1]
 		var dm := Vector2(pos.x - pl.x, pos.y - pl.y).length() / G.PXM; var lont := dm > PERS_LONTANO
 		p.vicino(dm < PERS_VICINO)
 		p.lontano(lont)
 		if lont: p.avanza_lontano(dt)
 	for i in range(fissi.size() - 1, -1, -1):
 		if not usati.has(i):
-			var p: Node3D = fissi[i].p; p.visible = false; p.posa(""); p.a_terra(false); p.arma("", null, null); _pool.append(p); fissi.remove_at(i)
+			var p: Node3D = fissi[i].p; p.visible = false; p.posa(""); p.a_terra(false); p.mani_su(false); p.arma("", null, null); _pool.append(p); fissi.remove_at(i)
 	n_pers += fissi.size()
 
 # ------------------------------------------------------------------ manichino 3D di prova: segue il giocatore e cammina con lui

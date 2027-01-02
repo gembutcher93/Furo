@@ -27,6 +27,16 @@
 - **0.15.0** (2 gennaio 2027): armi da fuoco (mira, munizioni, armeria), caccia coi cacciatori dei bar, animali in 3D. **Da provare sul telefono**: mirare col pollice, una battuta intera, quanto si guadagna, "Prova prestazioni" (tappa "Battuta di caccia").
 - **0.15.1** (2 gennaio 2027): mira alle spalle, tre poste di caccia.
 - **0.15.2** (2 gennaio 2027): case strette come dal drone, terrazza sui portici, dal Logudoro alla Curva del Gobbo, Santa Lucia. **Da provare sul telefono**: partita nuova, scala e terrazza, Teatro, bar Polo, Prova prestazioni (tappa nuova "Partenza, davanti al Comune"). **Da chiedere a Gem**: la casetta a 30219,25142 sul parcheggio dei condomini (messa con l'editor) resta o si toglie?
+- **0.16.0** (2 gennaio 2027): torneo di Grodde. **Da provare sul telefono**: una partita per arena, i tre pulsanti delle abilità col pollice, "Guarda la fine", interrompere a metà, Prova prestazioni (tappa "Torneo, 8 in vista").
+
+## Prossimi lavori, in quest'ordine (Gem, gennaio 2027)
+
+1. **Pallavolo** (sopra `gy1_modo`, come il torneo).
+2. Altre zone del paese dal video del drone (`docs/ozieri-dall-alto.md`).
+3. Estetica della mappa.
+4. Missioni 1.2–1.5.
+
+Da decidere con Gem sul torneo: l'ultima fase in cui la zona si chiude del tutto (aggiunta per non far durare all'infinito i duelli finali) e la durata (media 3,9 minuti).
 
 **Ordine deciso dopo la 0.14.1** (0.14.2 e 0.15 sono fatte):
 

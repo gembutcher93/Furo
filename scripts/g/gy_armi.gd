@@ -345,7 +345,7 @@ func compra_arma(i: int) -> void:
 	give_money(-v[2], n); add_item(k, v[1]); sfx("pick"); write_save()
 
 # ------------------------------------------------------------------ disegni (ruota, zaino, pulsante) e 2D
-const DISEGNATE := ["leppa", "resolza", "revolver", "doppietta", "catena", "spranga", "mazza", "colpi", "cartucce"]
+const DISEGNATE := ["leppa", "resolza", "revolver", "doppietta", "catena", "spranga", "mazza", "colpi", "cartucce", "g_pistola", "g_mitra", "g_rosa", "g_preciso", "g_gavettoni"]
 func paint_knife(c: Ctx, kind: String) -> void:
 	if kind == "leppa" or kind == "resolza": super(c, kind); return
 	var O := "rgba(25,18,12,.9)"; c.join("round"); c.stroke_style = O; c.line_width = .5

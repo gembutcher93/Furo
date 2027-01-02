@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (2 gennaio 2027, 0.15.2)
+# FURO – resoconto per stare al passo (2 gennaio 2027, 0.16.0)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -291,6 +291,17 @@ Scelte fatte senza chiedere a Gem:
 - **Dal Logudoro alla Curva del Gobbo**: Logudoro, discesa con gommista e tipografia, bar Polo (si entra), commissariato, Comune con le aiuole, condomini coi negozi. La partita nuova comincia guardando il Comune.
 - **Santa Lucia** col campanile e la statua.
 - Tutto questo solo con la città 3D accesa. Differenze tra foto, video e dati, e cosa si può fare dopo: in fondo a `docs/ozieri-dall-alto.md`. Foto in `docs/prova152/`.
+
+## 0.16.0 (torneo di Grodde)
+
+- **Cosa è**: 1 contro 11 con la vernice, tre arene (piazza Garibaldi, Cantaro, San Sebastiano). Nessuno muore: chi è preso alza le mani, si colora ed esce. Cinque armi, sei chip tattici e tre speciali (solo negli airdrop), casse, zona che si stringe.
+- **Come si entra**: messaggio di Gem Butcher, poi Grodde all'Hangar; iscrizione 20 €, premi 250/125/60, pieni per i primi tre tornei del giorno, poi al 30%. Chi è senza soldi entra all'Hangar e gioca la prima volta gratis. Dopo la prima partita è anche nell'app Giochi. Serve la città 3D.
+- **Base comune** `gy1_modo`: la caccia e il torneo mettono da parte tutto e lo rimettono a posto; servirà per pallavolo e calcetto.
+- **Prove sul PC**: 108 partite simulate con la versione finale: media 3,9 minuti, nessun avversario fermo più di 10 secondi, circa 1 su 6 preso dalla zona; qualche partita finisce prima dei 3 minuti e mezzo chiesti (la più corta 134 secondi). 1.500 cerchi estratti: tutti dentro il precedente e raggiungibili. 12 interruzioni: tutto com'era. Salvataggio vecchio: si apre. Caccia: 30 battute, a posto. Con 8 persone in vista 60 fps e 7,8 ms di CPU, come la rissa da 10.
+- **Aggiunto rispetto al prompt**: una quinta fase in cui la zona si chiude del tutto.
+- **Corretti per strada**: saltello che una volta su centinaia finiva a filo di un muro; cerchi della minimappa che si riempivano.
+- **Non provato sul telefono.** Foto in `docs/prova160/`.
+- **Versione 0.16.0** (code 32) su `main`. APK release in `build/furo-0.16.0.apk` (solo Mobile).
 
 ## Dove siamo adesso
 

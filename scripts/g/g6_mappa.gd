@@ -85,11 +85,12 @@ func freccia_mini(c: Ctx) -> void:
 	c.fill_style = "#fff"; c.stroke_style = "#000"; c.line_width = 2; c.join("miter")
 	c.begin_path(); c.move_to(10, 0); c.line_to(-7, -7); c.line_to(-3, 0); c.line_to(-7, 7); c.close_path(); c.fill(); c.stroke()
 
+func mini_raggio() -> float: return 6000.0  # px attorno al giocatore (il torneo guarda più da vicino)
 ## minimappa: c è un Ctx con l'origine nell'angolo della minimappa, lato `lato` px CSS (la web app usa una tela 236×236 per 118 px)
 func draw_mini(c: Ctx, lato: float) -> void:
 	var k := lato / 236.0
 	c.save(); c.scale(k, k)
-	var R := 6000.0; var w := 236.0; var sc := w / (R * 2); var ox := player.x - R; var oy := player.y - R
+	var R := mini_raggio(); var w := 236.0; var sc := w / (R * 2); var ox := player.x - R; var oy := player.y - R
 	c.fill_style = "#8f8c55"; c.fill_rect(0, 0, w, w)
 	c.draw_image_region(map_img(), ox * MS, oy * MS, R * 2 * MS, R * 2 * MS, 0, 0, w, w)
 	for m in MISS:
@@ -103,7 +104,7 @@ func draw_mini(c: Ctx, lato: float) -> void:
 var _marche: Array = []; var _marche_t := -1.0
 func chiave_mini(lato: float) -> Array:
 	if absf(time - _marche_t) > 0.5: _marche_t = time; _marche = osp_marks().map(func(m) -> Vector2: return Vector2(m.x, m.y))  # scorre tutti i posti: due volte al secondo
-	var q := 12000.0 / lato / 4.0; var k: Array = [int(time * 6) % 2, map_img() != null, sq_fatte.size()]
+	var q := mini_raggio() * 2 / lato / 4.0; var k: Array = [int(time * 6) % 2, map_img() != null, sq_fatte.size()]
 	var via: Array = MISS.map(func(m) -> Vector2: return Vector2(m.x, m.y)); via.append_array(_marche); via.append(Vector2(player.x, player.y))
 	var pol := false
 	for car in cars:

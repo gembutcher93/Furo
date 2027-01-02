@@ -455,6 +455,14 @@ func salta(S, bordo := Vector3.ZERO, lato := Vector3.ZERO) -> void:
 	var a := .14 if k == 1 else .16; var b := .25 if k == 1 else .3  # poi il corpo è già sopra e le mani lasciano
 	_ik.influence = 0.0 if not mani else smoothstep(a - .08, a, u) * (1 - smoothstep(b, b + .1, u))
 	for i in 2: (_mani[i] as Node3D).global_position = bordo + lato * (.2 if i else -.2) * scala
+## 0.16.0: mani in alto ("Fuori!" nel torneo), con le stesse ossa del bordo
+var _su := false
+func mani_su(on: bool) -> void:
+	if on == _su or not at: return
+	_su = on
+	if on and _ik == null: _fai_ik()
+	_ik.active = on; _ik.influence = 1.0
+	if on: for i in 2: (_mani[i] as Node3D).global_position = global_transform * Vector3(-.34 if i else .34, 2.0, .05)
 func _fai_ik() -> void:
 	var sk: Skeleton3D = radice.find_child("Skeleton3D", true, false)
 	_ik = TwoBoneIK3D.new(); sk.add_child(_ik); _ik.set_setting_count(2); _mani.clear()

@@ -31,7 +31,7 @@ func _input(e: InputEvent) -> void:
 func avvia(tutto_ := false, solo := "") -> void:
 	if attiva or not G.started: return
 	if not (G.c3d and G.c3d.attiva): G.banner("Serve la città 3D", "Accendila in Impostazioni, Grafica", 2500); return
-	if G.player.in_car or G.INT or G.QST or G.foes.size() or G.caccia != null: G.banner("Non adesso", "Si fa a piedi, all'aperto e senza una missione in corso", 2800); return
+	if G.player.in_car or G.INT or G.QST or G.foes.size() or G.in_modo(): G.banner("Non adesso", "Si fa a piedi, all'aperto e senza una missione in corso", 2800); return
 	attiva = true; tutto = tutto_; mostra = true; rapporto = ""; corto = ""; _stop = false; _male.clear(); _fatto.clear()
 	var f := FileAccess.open(SEGNO, FileAccess.READ); var d = JSON.parse_string(f.get_as_text()) if f else null
 	_segno = d if d is Dictionary and not tutto else {}

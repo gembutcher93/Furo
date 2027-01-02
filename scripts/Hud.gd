@@ -212,6 +212,9 @@ func _disegna() -> void:
 			var ra := Rect2(r.end.x + 8, r.position.y, 84, 36); rr(ra, 12, "rgba(16,19,24,.84)", "rgba(255,255,255,.3)", 1); t("🚗 Auto", ra.get_center().x, ra.get_center().y, "800 14px Rubik", "#f6f1e4", 1, 1)  # 0.13.6: per provare anche a guidare
 			if G.player.in_car == null and not G.INT: hit(ra, func(_p) -> void: var q := G.free_spot_near(G.player.x + 30, G.player.y); G.cars.append(G.make_car(q.x, q.y, 0.0, "", "#e8c13a")))
 	x = xs; xs.oversample = _x0.oversample
+	if G.iscrizione and G.started and not G.dlg_open and not G.pause_open:
+		if _ht == null: _ht = preload("res://scripts/HudTorneo.gd").new(self)
+		_ht.iscrizione()
 	_sovrapposti()
 	_versione()
 	if fps_on() and not cr_open: _fps()
@@ -363,7 +366,8 @@ func _debug_tasti(p: Vector2) -> void:
 	var L := [["Manichino 3D: " + ("sì" if G.c3d.dbg_manichino else "no"), func(_q) -> void: G.c3d.dbg_manichino = not G.c3d.dbg_manichino],
 		["GemButcher a caso", func(_q) -> void: G.c3d.gem_casuale()], ["GemButcher vero", func(_q) -> void: G.c3d.gem_vero()],
 		["Fumo subito", func(_q) -> void: G.fumo_start()], ["Alcol subito", func(_q) -> void: G.NT.alc = .95],
-		["Battuta di caccia", func(_q) -> void: G.caccia_prova()]]
+		["Battuta di caccia", func(_q) -> void: G.caccia_prova()],
+		["Torneo", func(_q) -> void: G.torneo_parti()]]
 	for i in L.size():
 		var r := Rect2(p.x, p.y - (i + 1) * 30, 230, 26)
 		rr(r, 8, "rgba(0,0,0,.7)", "#7be38f"); t(L[i][0], r.get_center().x, r.get_center().y, "700 11px Rubik", "#7be38f", 1, 1); hit(r, L[i][1])
@@ -598,7 +602,11 @@ func _notte() -> void:
 	x.composite("source-over"); x.global_alpha = 1
 
 # ------------------------------------------------------------------ HUD di gioco
+var _ht
 func _hud() -> void:
+	if G.torneo != null:  # 0.16.0
+		if _ht == null: _ht = preload("res://scripts/HudTorneo.gd").new(self)
+		_ht.disegna(); return
 	var inside: bool = G.INT != null
 	var dlg: bool = G.dlg_open
 	# riquadro in alto a sinistra

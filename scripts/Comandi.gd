@@ -27,12 +27,14 @@ const BTN := {
 	"ric": [50, 98, 226, "#e9e2d0", "#111", 9],
 	"radio": [44, 24, 128, "#2a2433", "#f6ead0", 20],
 	"radiooff": [44, 76, 128, "#2a2433", "#f6ead0", 18],
+	"t1": [62, 28, 44, "#2c3350", "#fff4dc", 12], "t2": [56, 190, 30, "#2c3350", "#fff4dc", 12], "t3": [56, 192, 98, "#5a2450", "#fff4dc", 12],  # 0.16.0: abilità del torneo (t3 = speciale)
 }
 
 ## G0.13: disposizione nuova a ventaglio (diametro, destra, basso), stile e grandezza dal tema dell'HUD
 const BTN_NUOVA := {
 	"car": [66, 26, 112], "hand": [80, 16, 18], "atk": [80, 16, 18], "act": [66, 110, 16],
 	"wpn": [50, 106, 98], "jump": [60, 170, 74], "ric": [42, 151, 132], "radio": [44, 108, 100], "radiooff": [44, 158, 96],
+	"t1": [56, 28, 110], "t2": [52, 98, 156], "t3": [52, 30, 176],
 }
 var tema := {}
 var SUN := "#f2b632"
@@ -43,6 +45,8 @@ func _misure(nome: String) -> Array:
 		if nome == "radiooff": b = [44, 24, 180]  # l'arma va dov'è la mano (a piedi non c'è)
 		elif nome == "wpn" and size.x > size.y: b = [54, 186, 27] if G.c3d and G.c3d.attiva else [54, 117, 27]  # 0.13.4: accanto a SALTA
 		elif nome == "ric" and size.x > size.y: b = [50, 190, 92]  # 0.15.0: sopra l'arma
+		elif nome == "t2" and size.x > size.y: b = [56, 252, 26]
+		elif nome == "t3" and size.x > size.y: b = [56, 250, 94]
 	var k: float = Tema.DIM[int(tema.get("dim", 1))][1]
 	return [b[0] * k, b[1] * k, b[2] * k]  # 0.13.1: anche le distanze crescono coi pulsanti (prima i grandi si toccavano)
 const Tema := preload("res://scripts/Tema.gd")
@@ -173,6 +177,14 @@ func _draw() -> void:
 		var f := Furo.font_rubik(800) if nome != "wpn" else Furo.font_rubik(400)
 		var fs: int = roundi(b[5] * kf)
 		var t: String = lab[0]
+		if nome in ["t1", "t2", "t3"]:  # icona, e sopra il velo che si ritira mentre si ricarica
+			var la := r * 1.35; var pronto: bool = lab[3] <= 0
+			draw_texture_rect(_coltello(t), Rect2(co - Vector2(la, la) / 2, Vector2(la, la)), false, Color.WHITE if pronto else Color(1, 1, 1, .35))
+			if pronto: draw_arc(co, r - 2, 0, TAU, 48, Ctx.col("#ff3d7f" if nome == "t3" else SUN), 3, true)
+			else:
+				draw_arc(co, r - 2.5, -PI / 2, -PI / 2 + TAU * (1 - lab[3]), 48, Color(1, 1, 1, .85), 4, true)
+				var fq := roundi(17 * kf); var sq := f.get_string_size(str(lab[4]), HORIZONTAL_ALIGNMENT_LEFT, -1, fq); draw_string(f, Vector2(co.x - sq.x / 2, co.y - sq.y / 2 + f.get_ascent(fq)), str(lab[4]), HORIZONTAL_ALIGNMENT_LEFT, -1, fq, Color.WHITE)
+			continue
 		if nome == "wpn" and t in G.DISEGNATE:  # G0.13: lo stesso disegno della ruota delle armi
 			var tx := _coltello(t)
 			var lato := r * 1.25
@@ -205,7 +217,8 @@ func _coltello(k: String) -> Texture2D:
 	if not _coltelli.has(k):
 		var tl := Tela.nuova(self, 96, 96)
 		tl.dipingi(func(x: Ctx) -> void:
-			x.translate(48, 48); x.rotate(-PI / 4); x.scale(64 / 22.0 * 1.6, 64 / 22.0 * 1.6); x.translate(-1.6 if k == "leppa" else -.4, 0); G.paint_knife(x, k))  # anche le armi nuove
+			x.translate(48, 48); if not G.ABIL.has(k): x.rotate(-PI / 4)
+			x.scale(64 / 22.0 * 1.6, 64 / 22.0 * 1.6); x.translate(-1.6 if k == "leppa" else -.4, 0); G.paint_knife(x, k))  # anche le armi nuove
 		_coltelli[k] = tl
 	return (_coltelli[k] as Tela).get_texture()
 ## icone semplici disegnate a linee (pulsanti con icone, G0.13): true se il pulsante ne ha una

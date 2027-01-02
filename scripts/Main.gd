@@ -45,7 +45,7 @@ var _pp0 := {}
 var _shp := 0
 var _ogp := 0
 func _process(delta: float) -> void:
-	if Pronti.prepara and Pronti.fatti >= 5: print("Pronti: scritti"); get_tree().quit(); return
+	if Pronti.prepara and Pronti.fatti >= 6: print("Pronti: scritti"); get_tree().quit(); return
 	if _carico >= 0:
 		if WorkerThreadPool.is_task_completed(_carico): _finisci_carico()
 		return
