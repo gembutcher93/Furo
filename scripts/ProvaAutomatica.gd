@@ -281,6 +281,9 @@ func _quote() -> void:
 				for j in range(0, tot, maxi(1, tot / 60)):
 					var o: Vector3 = mi.transform * mi.multimesh.get_instance_transform(j).origin; var h := _altezza(terra, o)
 					if is_nan(h): continue
+					for T in G.TERRAZZE:  # 0.15.2: i tavoli del Teatro poggiano sulla terrazza, non a terra
+						var x: float = (o.x + C.O.x) * G.PXM; var y: float = (o.z + C.O.y) * G.PXM
+						if T.sopra(x, y) and absf(o.y + C.q0 - T.quota(x, y)) < TOLL: h = o.y
 					n += 1; var d := o.y - h
 					if absf(d) > TOLL: _problema("Quota, " + str(mi.get_meta("tipo", "albero" if mi.has_meta("albero") else "oggetto")), (o.x + C.O.x) * G.PXM, (o.z + C.O.y) * G.PXM, "%s di %.0f cm" % ["galleggia" if d > 0 else "sprofonda", absf(d) * 100])
 			for j in 60:  # la gente: _pp usa la quota vera, il terreno è a triangoli da 5 m
@@ -650,6 +653,8 @@ func _porta(d: Dictionary) -> void:
 	var p := Vector2(pv.x, pv.y)
 	if not G.free_circle(p.x, p.y, 7): p = G.debug_libero(p.x, p.y)
 	_vai(p.x, p.y)
+	if not st and d.p.has("su3d"):  # 0.15.2: la porta del Teatro sta sopra i portici
+		for T in G.TERRAZZE: if T.sopra(pv.x, pv.y): _vai(pv.x, pv.y); G.player.br = T; G.player.lv = 1
 	if G.near_door() == null: _problema(nome, pv.x, pv.y, "davanti alla porta non si può stare (posto libero più vicino a %.1f m)" % (p.distance_to(Vector2(pv.x, pv.y)) / G.PXM)); return
 	if not _alla_strada(p): _problema(nome, pv.x, pv.y, "la porta non si raggiunge a piedi dalla strada")
 	if not await _citta(15000): _problema(nome, pv.x, pv.y, "davanti alla porta la città non compare"); return  # come giocando: si entra da un posto già caricato

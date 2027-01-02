@@ -12,6 +12,7 @@ const CASI := [["normale", ""], ["senza ombre", "ombre"], ["suolo 2D fermo", "su
 const CASI_PC := [["senza bagliore", "bagliore"], ["senza contorno", "contorno"], ["senza nebbia", "nebbia"], ["senza palazzi", "palazzi"]]  # --prova=casi
 const GIRO := [
 	{n = "Piazza Garibaldi a piedi", at = PIAZZA},
+	{n = "Partenza, davanti al Comune", at = [30209, 25148]},  # 0.15.2
 	{n = "Cantaro a piedi", at = [30205, 25300]},
 	{n = "Duomo", at = [30481, 25261]},  # 0.14.4
 	{n = "San Sebastiano a piedi", at = [30387, 25040]},

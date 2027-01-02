@@ -19,8 +19,7 @@ void fragment() {
 	vec3 tinta = mix(vec3(1.0), vec3(1.0 + 0.14 * (hc - 0.5), 1.0, 1.0 - 0.2 * (hc - 0.5)), aa);
 	if (hc < 0.05) tinta *= mix(1.0, 0.68, aa);
 	else if (hc > 0.96) tinta = mix(tinta, vec3(1.15, 0.92, 0.75), aa);
-	float mac = 0.9 + 0.1 * sin(wpos.x * 0.9 + sin(wpos.z * 0.7) * 2.0);
-	mac *= 0.86 + 0.26 * h1(floor(wpos.x / 7.0) + floor(wpos.z / 7.0) * 57.0);  // chiazze: tegole di case diverse
+	float mac = 0.97 + 0.03 * sin(wpos.x * 0.9 + sin(wpos.z * 0.7) * 2.0);  // 0.15.2: appena; il colore diverso lo dà ogni casa (Case3D)
 	ALBEDO = lin(COLOR.rgb * tinta * conv * ov * va * mac);
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.3;

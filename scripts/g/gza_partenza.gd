@@ -46,7 +46,13 @@ func alza(o) -> float: return o.br.quota(o.x, o.y) - quota(o.x, o.y) - scala_su(
 func dopo_core() -> void:
 	super(); _partenza_ferma(); _comune_ferma()
 	place_poi({n = "Bar Polo", c = 0, t = "cafe", x = 30259, y = 25153, dx = 30261, dy = 25160.2, a = PI / 2})
-func carica() -> void: super(); _fai_terrazze()
+func carica() -> void:
+	super(); _fai_terrazze()
+	if citta3d > 0: player.a = 1.95
+## partita nuova: si comincia guardando il Comune
+func begin_game(step: int, pos = null) -> void:
+	if step == 0 and citta3d > 0: player.a = 1.95
+	super(step, pos)
 func ritocca(ops: Array) -> Rect2: var r := super(ops); _fai_terrazze(); return r  # dall'editor: la terrazza segue il terreno
 func _fai_terrazze() -> void:
 	if GRADINATE.all(func(s) -> bool: return s.tipo != "logudoro"):

@@ -25,6 +25,8 @@
 - **Da guardare**: entrando nei locali, sul PC, circa uno scatto isolato da 90–110 ms per avvio (attesa dello schermo o della GPU). C'era già nella 0.14.1.
 
 - **0.15.0** (2 gennaio 2027): armi da fuoco (mira, munizioni, armeria), caccia coi cacciatori dei bar, animali in 3D. **Da provare sul telefono**: mirare col pollice, una battuta intera, quanto si guadagna, "Prova prestazioni" (tappa "Battuta di caccia").
+- **0.15.1** (2 gennaio 2027): mira alle spalle, tre poste di caccia.
+- **0.15.2** (2 gennaio 2027): case strette come dal drone, terrazza sui portici, dal Logudoro alla Curva del Gobbo, Santa Lucia. **Da provare sul telefono**: partita nuova, scala e terrazza, Teatro, bar Polo, Prova prestazioni (tappa nuova "Partenza, davanti al Comune"). **Da chiedere a Gem**: la casetta a 30219,25142 sul parcheggio dei condomini (messa con l'editor) resta o si toglie?
 
 **Ordine deciso dopo la 0.14.1** (0.14.2 e 0.15 sono fatte):
 

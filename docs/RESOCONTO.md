@@ -1,4 +1,4 @@
-# FURO – resoconto per stare al passo (2 gennaio 2027, 0.15.1)
+# FURO – resoconto per stare al passo (2 gennaio 2027, 0.15.2)
 
 Questo documento serve per passare il contesto a un'altra chat. Lo scrive Claude Code, che lavora sul PC di Gem dentro il progetto.
 
@@ -284,11 +284,19 @@ Scelte fatte senza chiedere a Gem:
 - **Caccia**: tre poste segnate, 12–14 passaggi sempre diversi, "Alla seconda!" 10 secondi prima, macchia mediterranea con massi, tronchi e sentiero, tre battute per giorno vero del telefono, anche dall'app Giochi. Paghe 11/7/32 € (con 12/8/40 le battute buone passavano i 200): su 30 simulate la media è circa 150.
 - Foto in `docs/prova151/`.
 
+## 0.15.2 (case strette, portici, partenza, Santa Lucia)
+
+- **Case**: gli isolati sono divisi in case strette come si vede dal drone, ognuna col suo tetto, altezza e colore (`scripts/Case3D.gd`).
+- **Piazza Garibaldi**: sopra i portici c'è una terrazza vera, larga 4 m e lunga 86, dove si cammina; si sale dalla scala esterna e lì c'è la porta del Teatro. Sotto si cammina come prima. La soletta ferma i colpi, chi insegue prende la scala, dalla ringhiera si salta giù (4–5 m, fa male). La fontana non c'è più: isola a riquadri, due aiuole, panchine di legno, 16 posti in diagonale.
+- **Dal Logudoro alla Curva del Gobbo**: Logudoro, discesa con gommista e tipografia, bar Polo (si entra), commissariato, Comune con le aiuole, condomini coi negozi. La partita nuova comincia guardando il Comune.
+- **Santa Lucia** col campanile e la statua.
+- Tutto questo solo con la città 3D accesa. Differenze tra foto, video e dati, e cosa si può fare dopo: in fondo a `docs/ozieri-dall-alto.md`. Foto in `docs/prova152/`.
+
 ## Dove siamo adesso
 
-- **Versione 0.15.1** (code 30) su `main`. APK release in `build/furo-0.15.1.apk` (solo Mobile).
+- **Versione 0.15.2** (code 31) su `main`. APK release in `build/furo-0.15.2.apk` (solo Mobile).
 - **Prove automatiche OK**: guida contro il web nei due orientamenti, avvio con Continua e Nuova partita, camera dopo porte e viaggi, pulsanti che non si sovrappongono, 10 minuti di gioco senza cali.
-- **Da provare sul telefono**: mira col pollice, armeria e battuta di caccia della 0.15.1 (anche dal pannello di debug, a qualunque ora); piazza Satta, Duomo, Cantareddu e Cantaro della 0.14.4; Prova prestazioni intera (c'è la tappa "Dentro un supermercato", la prima tappa ripetuta alla fine e la batteria), entrare in negozi e bar; cabina di Rai, San Sebastiano, spostare un pullman con l'editor, tappa "San Sebastiano a piedi" della Prova prestazioni; cellulare, arresto e risse della 0.14.0; Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
+- **Da provare sul telefono**: partita nuova (prima inquadratura), scala e terrazza dei portici, Teatro, bar Polo, tappa "Partenza, davanti al Comune" della Prova prestazioni; mira col pollice, armeria e battuta di caccia della 0.15.1 (anche dal pannello di debug, a qualunque ora); piazza Satta, Duomo, Cantareddu e Cantaro della 0.14.4; Prova prestazioni intera (c'è la tappa "Dentro un supermercato", la prima tappa ripetuta alla fine e la batteria), entrare in negozi e bar; cabina di Rai, San Sebastiano, spostare un pullman con l'editor, tappa "San Sebastiano a piedi" della Prova prestazioni; cellulare, arresto e risse della 0.14.0; Togli muro, Togli terrazza, Gomma e forma della piazza della 0.13.8; gesti a due dita e mappa grande della 0.13.7, Prova prestazioni intera; editor Terrazze col dito, Condividi file, Import; dalla 0.13.5 i tre posti a piedi e in auto, Prova automatica (due volte), Prova prestazioni.
 - **Problema noto**: una volta, su molte prove, un Godot chiuso da DebugShot a metà caricamento è rimasto fermo (CPU a zero). Non si è più ripetuto in 9 prove fatte apposta: causa non trovata.
 - **Problema noto**: all'uscita dopo certe prove compare un errore "Attempted to free invalid ID". C'era già nella G0.12 e non dà fastidio in gioco.
 

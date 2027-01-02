@@ -90,11 +90,14 @@ static func terrazza(C: Node, T, a: Object, det: Object, fe: Object, ogg: Dictio
 	ring(C, fe, T.xy(S.s1, S.v1 - .05), T.xy(S.s2, S.v1 - .05), S.qb, S.qb); ring(C, fe, T.xy(S.s2, S.v1 - .05), T.xy(S.s2, W - .1), S.qb, S.qb)
 
 static func blocco(C: Node, d: Dictionary, te: Object, a: Object, det: Object, tetti: Object, fe: Object, ogg: Dictionary, qui: Callable) -> void:
+	var n0: int = a.V.size() + det.V.size() + fe.V.size()
 	for T in G.TERRAZZE: if qui.call(T.cx, T.cy): terrazza(C, T, a, det, fe, ogg)
 	var g0: Vector2 = G.gar(43, 20)
 	if qui.call(g0.x, g0.y): _piazza(C, te, a, det, ogg)
 	var g1: Vector2 = G.q4(215, 160)
 	if qui.call(g1.x, g1.y): _giardini(C, a, det, fe, ogg)
+	var n: int = (a.V.size() + det.V.size() + fe.V.size() - n0) / 3
+	if n: print("Partenza3D: terrazza, piazza e aiuole %d triangoli" % n)
 
 static func palma(C: Node, a: Object, q: Vector2, alta: float) -> void:
 	var c := p3(C, q, -.1); C._cilindro(a, c, .24, alta, Color("#7d6a50"), 7); var k := c + Vector3(0, alta, 0); C._cilindro(a, k - Vector3(0, .5, 0), .36, .6, Color("#8a7550"), 7)
@@ -188,8 +191,8 @@ class Lato:
 		for r in [[s0 + z, z, s0 + z, prof - z], [s0 + z, prof - z, s1 - z, prof - z], [s1 - z, prof - z, s1 - z, z]]: var A := pt(r[0], h, r[1]); var B := pt(r[2], h, r[3]); Q3.T3.ringhiera(K.fe, A, B, 0.0, A.distance_to(B), .05, alta)
 	func tondo(s: float, h: float, r: float, col: Color) -> void:  # balcone a mezzo cerchio, col parapetto di ferro
 		var U := Vector3(u.x, 0, u.y); var c := pt(s, h)
-		for i in 6:
-			var e := (U * cos(PI * i / 6) + N * sin(PI * i / 6)) * r; var f := (U * cos(PI * (i + 1) / 6) + N * sin(PI * (i + 1) / 6)) * r; var g := Vector3(0, -.2, 0); var m := (e + f).normalized()
+		for i in 5:
+			var e := (U * cos(PI * i / 5) + N * sin(PI * i / 5)) * r; var f := (U * cos(PI * (i + 1) / 5) + N * sin(PI * (i + 1) / 5)) * r; var g := Vector3(0, -.2, 0); var m := (e + f).normalized()
 			K.a.tri(c, c + e, c + f, Vector3.UP, col); K.a.tri(c + g, c + e + g, c + f + g, Vector3.DOWN, col.darkened(.2)); K.a.quad(c + e + g, c + f + g, c + f, c + e, m, col)
 			K.det.quad(c + e * .98, c + f * .98, c + f * .98 + Vector3(0, .95, 0), c + e * .98 + Vector3(0, .95, 0), m, Color("#6d5a4c")); K.det.quad(c + e * .97, c + f * .97, c + f * .97 + Vector3(0, .95, 0), c + e * .97 + Vector3(0, .95, 0), -m, Color("#5c4b40"))
 	func scritta(s: String, c: float, h: float, alt: float, col: Color, fuori := .08) -> void: Arr3.scritta(K.a, s, pt(c, h, fuori), Vector3(-u.x, 0, -u.y), alt, col)
@@ -204,7 +207,9 @@ static func lato(L: Array, x: float, y: float) -> Lato:  # il lato più vicino a
 	for l: Lato in L: var q := Vector2(x, y); var d := q.distance_to(Geometry2D.get_closest_point_to_segment(q, l.da, l.da + l.u * l.L)); if d < bd: bd = d; b = l
 	return b
 static func palazzi(C: Node, d: Dictionary, veri: Array, mu: Object, a: Object, det: Object, te: Object, tt: Object, fe: Object, ogg: Dictionary) -> void:
+	var tr := func() -> int: return (mu.V.size() + a.V.size() + det.V.size() + te.V.size() + tt.V.size() + fe.V.size()) / 3
 	for f in veri:
+		var n0: int = tr.call()
 		var K := Casa.new(); K.C = C; K.mu = mu; K.a = a; K.det = det; K.te = te; K.tt = tt; K.fe = fe; var id := float(f.bi + 1); K.id(id); var top := 0.0
 		match int(f.bi):
 			11088: top = _logudoro(K, ogg)
@@ -214,6 +219,7 @@ static func palazzi(C: Node, d: Dictionary, veri: Array, mu: Object, a: Object, 
 			6878: top = _chiaro(K)
 			10728: top = _santa_lucia(K)
 		d.edif.append(C._ingombro(f, id, top - C.q0)); K.id(0.0)
+		print("Partenza3D: palazzo %d, %d triangoli" % [f.bi, tr.call() - n0])
 
 static func _logudoro(K: Casa, ogg: Dictionary) -> float:
 	var g := 357.3; var t := g + 7.4; var col := Color("#dcc8a6"); var L := K.corpo([[286.5, 124], [271, 125.5], [273.5, 158], [311.5, 156.5], [302.5, 139], [293, 139], [293.5, 145], [288.5, 145.5]], 349.0, t, col)
@@ -338,14 +344,14 @@ static func _condomini(K: Casa, ogg: Dictionary) -> float:
 		if ovest:  # negozi: vetrine, tende e insegne senza nomi
 			for i in n:
 				var s := (i + .5) * w; var vicino := false
-				for p in G.POIS: if p.has("door3d") and p.door3d: var q := Vector2(p.door3d.x / 10 - 30000, p.door3d.y / 10 - 25000) - l.da; if absf(q.dot(l.n)) < 2.5 and absf(q.dot(l.u) - s) < 2.6: vicino = true
+				for o in K.C.PORTE_ID.get(7370.0, []): vicino = vicino or absf((o.P0 / 10 - Vector2(30000, 25000) - l.da).dot(l.u) - s) < 2.6  # le porte 3D (non G.POIS: qui siamo in un thread)
 				if vicino: continue
 				l.rett(K.a, s - 1.5, s + 1.5, g + .25, g + 2.6, VETRO, .04)
 				if i % 2: l.tenda(s - 1.7, s + 1.7, g + 2.95, .5, 1.2, [Color("#8a2e35"), Color("#3c6a55")][i / 2 % 2])
 				else: l.scat(K.a, s - 1.6, s + 1.6, g + 2.7, g + 3.2, .1, [Color("#e9dfc8"), Color("#41607e")][i / 2 % 2])
 	return t
 static func _chiaro(K: Casa) -> float:  # l'edificio chiaro più basso, sul muro di pietra
-	var g := 358.4; var t := g + 9.8; var col := Color("#ece0cc")
+	var g := 358.4; var t := g + 11.0; var col := Color("#ece0cc")
 	for l: Lato in K.corpo([[188.5, 112], [186.5, 112.5], [186.5, 114.5], [182, 115], [189, 150.5], [199.5, 148.5], [192.5, 113.5], [189, 114]], 353.5, t, col):
 		if l.L < 6 or l.n.x < -.5: continue
 		var n := int(l.L / 3.6); l.scat(K.a, 0, l.L, t - .2, t + .15, .5, Color("#b58a73"), -.1)

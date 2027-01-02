@@ -18,6 +18,7 @@ func avvia() -> void:
 	var A := OS.get_cmdline_user_args(); var t := Time.get_ticks_msec(); T = g.TERRAZZE[0]
 	if A.is_empty() or "terrazza" in A: _terrazza()
 	if A.is_empty() or "piazza" in A: _piazza()
+	if "traffico" in A: _traffico(A[1])
 	if has_method("_partenza") and (A.is_empty() or "partenza" in A): call("_partenza")
 	print("P152 %s in %.0f s" % ["TUTTO A POSTO" if male == 0 else "%d PROBLEMI" % male, (Time.get_ticks_msec() - t) / 1000.0]); quit(mini(male, 1))
 func _terrazza() -> void:
@@ -90,3 +91,17 @@ func _partenza() -> void:
 			var c: Vector2 = Q.call(v[0], v[1])
 			if g.car_hits(c.x, c.y, l[1]): n += 1; print("P152      auto ferma dentro qualcosa a ", v)
 	dillo(n == 0, "auto parcheggiate al posto giusto"); dillo(g.free_circle(302090, 251480, 7), "la partenza è libera")
+## tre minuti di traffico e pullman: nessuno fermo oltre 30 s. Due punti: la partenza e piazza Garibaldi
+func _traffico(dove_: String) -> void:
+	var c: Vector2 = g.q4(225, 160) if dove_ == "partenza" else g.q4(305, 205); g.player.in_car = null; g.player.x = c.x; g.player.y = c.y; g.cars.clear(); g.peds.clear(); g.COM_PARK.clear(); g._comune_auto(); var fermi := {}; var peggio := 0.0; var dove := ""; var n := 0; var park: Array = g.cars.duplicate()
+	for i in 3 * 60 * 30:
+		g.time += 1 / 30.0; g._passo += 1
+		if g.cars.size() - park.size() < 14 and i % 20 == 0: g.spawn_car("traffic", 120, 700)
+		for a in g.cars.duplicate():
+			if a in park: continue
+			var da := Vector2(a.x, a.y); g.step_car(a, g.ai_traffic(a), 1 / 30.0); var v := Vector2(a.x, a.y)
+			if v.distance_to(c) > 1500: g.cars.erase(a); fermi.erase(a); continue
+			n += int(v.distance_to(c) < 500); fermi[a] = fermi.get(a, 0.0) + 1 / 30.0 if da.distance_to(v) < .2 else 0.0
+			if fermi[a] > peggio: peggio = fermi[a]; dove = "%.1f,%.1f arco %d" % [v.x / 10 - 30000, v.y / 10 - 25000, a.e]
+		g.collisions()
+	dillo(peggio < 30 and n > 2000, "traffico %s, 3 minuti: ferma al massimo %.1f s (%s), %d passaggi" % [dove_, peggio, dove, n])

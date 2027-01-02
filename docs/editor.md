@@ -252,7 +252,7 @@ Anche la **Fontana Grixoni** si sposta da qui (0.14.3). Le due scalette ai lati 
 
 - **Scegli**: tocca un palazzo. Sposta i vertici, aggiungine dalle maniglie verdi. Proprietà: **piani**, **tetto** (auto, coppi, falde, padiglione, terrazza), **intonaco** (8 colori), **persiane** (verdi, marroni, rosse, grigie, azzurre).
 - **Disegna nuovo**: tocca i vertici uno dopo l'altro, poi **✓ Fine** (o Invio). ✕ (o Esc) annulla il disegno.
-- **Portico**: due tocchi lungo la facciata (inizio e fine); "Dentro" è quanto è profondo.
+- **Portico**: due tocchi lungo la facciata (inizio e fine); "Dentro" è quanto è profondo. "Sopra: terrazza" mette sopra una terrazza dove si cammina invece del palazzo (serve "Fuori" di almeno 4 m: ci pensa da solo).
 - **Elimina** su un palazzo dei dati lo toglie dal gioco.
 
 ![2 · Palazzi](prova12/editor/palazzi.png)

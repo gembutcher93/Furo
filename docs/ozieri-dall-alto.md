@@ -25,3 +25,23 @@ Corpo bianco con fasce grigie sotto i tetti; navata alta a due falde, ali più b
 ## Non chiaro
 - Il punto esatto da cui è ripreso ogni fotogramma (il drone gira in fretta): la divisione delle case è verosimile, non rilevata.
 - Le altezze in metri: si leggono solo i piani e i confronti tra vicini.
+
+## Fatto nella 0.15.2
+- Gli isolati sono divisi in case strette (4–8 m), ognuna con la sua altezza, il suo colore e il suo tetto a due falde; una su dieci ha la terrazza; fianchi ciechi, meno finestre, colori più chiari. Vale per tutto il paese, tranne i palazzi moderni e quelli col loro modello.
+- Santa Lucia: navata, ali, transetto, campanile con orologio, balaustra, guglia e statua.
+- Piazza Garibaldi coi portici, e la zona dal Logudoro alla Curva del Gobbo (dalle foto di Gem).
+
+## Differenze tra le fonti
+- **Casetta a 30219,25142** (davanti al commissariato, sul parcheggio dei condomini): nelle foto non c'è, ma l'ha messa Gem con l'editor il 14 dicembre. È rimasta. Se non serve si toglie dall'editor.
+- **Santa Lucia**: dal video si vede che il campanile sta nel rientro a sud-ovest; che la facciata col portone sia a sud è la lettura più probabile, non certa.
+- **Logudoro**: nei dati è una sagoma sola a L; le due torri più indietro sono messe dalle foto.
+- **Comune**: nei dati è un contorno unico; l'altezza diversa dei due corpi viene dalle foto.
+- **Parcheggi dei portici**: nei dati erano in fila lungo la strada, nelle foto sono in diagonale. Valgono le foto (solo nella città 3D).
+
+## Cosa si potrebbe sistemare dopo, dal più visibile
+1. Cattedrale: cupole del campanile e tetti attorno, da confrontare col video (secondi 80 e 196–208).
+2. I palazzi lunghi in cima al colle (secondi 0–28): oggi sono case divise, nel video sono edifici unici.
+3. Altezze a gradoni nel centro: i palazzi arancioni di 4–5 piani (secondi 36–68) sono più alti dei vicini.
+4. Vicoli dritti (secondi 92–96, 108–116): larghezza e selciato.
+5. Antenne, parabole e panni stesi sulle terrazze: si vedono ovunque, costano poco.
+6. Le altre chiese: oggi hanno muri lisci e tetto, senza un modello loro.

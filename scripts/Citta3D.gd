@@ -1450,7 +1450,10 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 			pezzi.append(m)
 		if pezzi.is_empty(): return 0.0
 	var fo := _forma(f)
-	if tagliato and fo.tetto in ["falde", "padiglione"]: fo.tetto = "coppi"  # tetto sul contorno tagliato
+	if tagliato and fo.tetto in ["falde", "padiglione"]:  # tetto sul contorno tagliato; 0.15.2: se il passaggio è piccolo il tetto resta intero e lo copre
+		var resta := 0.0
+		for p: PackedVector2Array in pezzi: resta += absf(Case3D.area(p))
+		if resta < f.area / 100.0 * .8: fo.tetto = "coppi"
 	var gmin := INF; var gmax := -INF
 	for q in pts:
 		var g := G.quota((q.x + O.x) * G.PXM, (q.y + O.y) * G.PXM) - q0
@@ -1554,7 +1557,7 @@ func _edificio(f, muri: Arr, tetti: Arr, piatti: Arr, P = null) -> float:
 				if tg[2] == 200.0: ba = bocca; tg[2] = 0.0
 				var A := Vector3(pa.x, ba, pa.y); var Bv := Vector3(pb.x, ba, pb.y)
 				var A2 := Vector3(pa.x, top + para, pa.y); var B2 := Vector3(pb.x, top + para, pb.y)
-				muri.quad(A, Bv, B2, A2, n, col, Vector2(ua, ba - gu), Vector2(ub, ba - gu), Vector2(ub, top + para - gu), Vector2(ua, top + para - gu), Vector2(seme + 100.0 * pu, pianf + tg[2]))
+				muri.quad(A, Bv, B2, A2, n, col, Vector2(ua, ba - gu), Vector2(ub, ba - gu), Vector2(ub, top + para - gu), Vector2(ua, top + para - gu), Vector2(seme + 100.0 * pu, pianf + (300.0 if f.k == 1 else tg[2])))  # 0.15.2: chiese, niente griglia di finestre da palazzo
 			if para > 0: piatti.quad(Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), Vector3(b.x, top + para, b.y), Vector3(a.x, top + para, a.y), -n, Color("#c9c2b4"))
 			u0 = u1 + 0.5
 		if divisa:
